@@ -1,6 +1,6 @@
 # Sources, names and reuse decisions
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
 ## Project identity
 
@@ -15,9 +15,38 @@ Created 2026-12-17 · Draft 0.1
 | [Cribbage Pro](https://www.cribbagepro.net/help/hand-grade-analysis.html) | Which score components are measured and which are estimates? |
 | [AI Factory Gin Rummy](https://www.aifactory.co.uk/AIF_Games_GinRummy.htm) | Can two similarly skilled opponents prefer different lines? |
 | [TricksterBots](https://github.com/TricksterCards/TricksterBots) and [RLCard](https://github.com/datamllab/rlcard) | Would offline comparisons justify maintaining an adapter? |
-| [Ren’Py saves](https://www.renpy.org/doc/html/save_load_rollback.html) and [godot-rust](https://godot-rust.github.io/book/) | Can both hosts restore committed state deterministically? |
+| [Card3D](https://github.com/tdecker91/card3d) | Can the table display four readable hands and restore rejected actions? |
+| [Dialogic](https://github.com/dialogic-godot/dialogic) | Can authored lines control highlights and return focus safely? |
+
+Both are POC integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+
+## Traditional rules
+
+Use [Pagat Hearts](https://www.pagat.com/reverse/hearts.html) as the preferred starting reference. Record the access date, variant choices and test IDs when specifying the game. Follow [Pagat’s policy](https://www.pagat.com/policy.html). Link to references and independently write mechanics, fixtures and teaching prose. Do not import source pages or illustrations.
 
 Product descriptions are design references. No third-party code or art is included. For each rule variant record the source, access date, independent summary, variant choices and fixture IDs before implementing it.
+
+## Hearts reference register
+
+Reviewed 2026-12-18 via [Pagat’s Hearts index](https://www.pagat.com/reverse/hearts.html). These are design leads, not runtime dependencies. The stage indicates when to revisit each idea. Product descriptions do not establish that an implementation passes our tests.
+
+| Stage | Reference | Technique or question |
+|---|---|---|
+| POC | [World of Card Games tutorial](https://worldofcardgames.com/how-to-play-hearts) | Time the explanation to the visible play. Keep the winning card visible while Emily compares clubs. |
+| POC | [Pips practice hand](https://pips.club/hearts) | Let the learner advance. Reuse a fixed lesson for scene and tests. Restart is enough for now. |
+| POC | [Trickster HeartsBot source](https://github.com/TricksterCards/TricksterBots/blob/HEAD/TricksterBots/Bots/Hearts/HeartsBot.cs) | Study tactical conditions and ordering. Write independent rules that emit reasons. |
+| POC | [CardCouch](https://cardcouch.com/hearts) | Test named card controls and accessible play feedback independently of meshes. |
+| MVP | [Hearts Online](https://hearts-game.online/) | Assign skill per opponent while keeping the same information limits. |
+| MVP | [CardzMania](https://www.cardzmania.com/Hearts) and [Alan Hoyle](https://www.alanhoyle.com/hearts.html) | Document a single policy for first-trick points, breaking hearts, moon scoring and ties. Record alternate conventions separately. |
+| MVP | [Trickster settings](https://www.trickstercards.com/help/hearts-rules/) | Separate review from suggestions. Start with the last trick only. |
+| MVP | [Hardwood Hearts replay notes](https://www.hardwoodgames.com/blog/2026/10/23/b644/) | Preserve the initial deal and action order. Later, reconstruct a seat’s view without re-running today’s AI. |
+| MVP | [CardGames.io](https://cardgames.io/hearts/) and [Hearts JD](https://cardsjd.com/hearts/) | Compare pacing and how players reach rules versus strategy guidance. |
+| Later | [HeartsGame.com](https://www.heartsgame.com/) and [CardGames.club](https://www.cardgames.club/hearts/) | Test spade leads and defensive passing as preferences with counterexamples. |
+| Later | Joe Andrews, *Win at Hearts* (1998 edition), cited by Pagat | Investigate moon defense, strip plays and endgames. Book not yet reviewed. |
+| Later | [Ricketts House variant](https://www.alanhoyle.com/hearts-caltech.html) | Consider household conventions as narrative material after standard Hearts works. |
+| Later | Hearts Wizard, listed by Pagat | Investigate review and statistics if accessible. Direct review unavailable. |
+
+Keep seat switching, replay sharing, statistics and variant menus outside the MVP. Online multiplayer stays out of scope.
 
 ## Release questions
 

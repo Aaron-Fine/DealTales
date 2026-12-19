@@ -1,6 +1,10 @@
 # Narrative events for writers and implementers
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+
+## First delivery
+
+Emit one factual `queen_taken` cue after trick settlement with the recipient, penalty and stable trick ID. Dialogic chooses a reaction from the recipient. In the MVP add hearts broken, moon shot and lead change. The wider catalog below describes future options. Skill grading, simulation and counterfactual review are outside the POC and MVP.
 
 ## Two questions, two clocks
 
@@ -55,4 +59,4 @@ Set thresholds per game and scoring variant after reviewing a corpus of actual m
 
 Deliver a list of filtered cues with stable IDs, speaker eligibility, evidence references and release timing. Never expose a private cue’s existence to unauthorized listeners. Recheck delayed claims at reveal. The host chooses dialogue, facial expression, audio and rewards. Group related cues into one beat. Prefer a match result over a reversal over a routine tactic. Make minor commentary optional.
 
-Ren’Py should store consumed IDs with rollback-aware story state. Godot should restore the same ledger with its save. Preview branches are silent for persistent story effects. A rollback may replay dialogue while restoring the reward baseline. Loading after a reward must not grant it again. Include branch identity and committed action history in production IDs to distinguish divergent replays.
+Godot saves the consumed cue ledger with the session at MVP decision boundaries. Reloading after a reward must not grant it twice. The POC has no lasting rewards. Restart clears the scene and cancels stale callbacks.

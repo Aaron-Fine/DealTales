@@ -1,20 +1,60 @@
 # Verification plan and risk register
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
 All checks are proposed. No engine tests have run.
 
+## Toolchain checks
+
+Follow the [development guide](tooling.md). Run these checks without MCP. V01–V03 establish the baseline, V04–V05 exercise the finished POC. Recipes are planned until the implementation PR supplies them.
+
+| ID | Procedure | Required evidence |
+|---|---|---|
+| V01 | Bootstrap a clean checkout twice. Check exact pins, imports, templates and selected target. | Version manifest, successful import, no tracked changes or dependence on editor caches. |
+| V02 | In a disposable checkout, load a temporary script under `addons/dealtales/` containing an untyped declaration. Run the same native validation as CI. Remove it and repeat. | The first run fails specifically on the type warning, the second passes. Confirm third-party add-ons remain excluded. |
+| V03 | Run formatting checks, gdlint, native project validation and headless GdUnit4 fixture tests. During setup prove a deliberately failing assertion fails the job, then remove it. | A passing clean run, positive test count and machine-readable report. Import errors, failed tests and missing reports fail the job. |
+| V04 | Use Scene Runner with rendering enabled. Capture Emily’s explanation, learner input, rejected 4♠ and each outcome. Compare the permitted observation before and after repeated reads. | Screenshots show legible cards, speaker and focus. Reading diagnostics leaves state unchanged. No input leaks through dialogue. |
+| V05 | Inspect export contents and launch outside the editor. Complete both routes from restart without developer services. | Record target and build, William +13 and learner +13 in separate runs, and absence of test or MCP bridges. |
+
+For failures, retain the smallest reproducible fixture, exact actions, tool versions, logs and relevant audience-safe captures. At MVP, run seeded full deals and compare fixed-resolution visual checkpoints with reviewed baselines. Investigate changed images before updating baselines.
+
+## POC checks
+
+- Load `hearts.last_club` through the same resource as the table. Check 16 distinct cards, two diamonds for William and one non-penalty singleton in his hand. Reset twice and compare with the unmodified resource.
+- Run the fixture headlessly. Assert `create_void`, `preserve_low` and `discard_queen` for the three NPCs. Assert J♣, 9♣, the learner’s choice and Q♠ in order. Reject 4♠ and 8♥ separately and compare complete state before and after.
+- With 5♣ expect William +13. With K♣ expect learner +13. All other score deltas are zero. Assert one cue, four captured cards and twelve cards left in hands.
+- Give James 2♣ instead of 6♦ in a negative test. He must follow suit. Assert a forced play. Suppress both of William’s exposed-hand claims, James’s queen line and the queen cue. This catches dialogue tied to turn numbers.
+- Pause on Emily’s line. J♣, 3♣ and 9♣ stay marked and the state stays unchanged until advance. Confirm one advance cannot also play a learner card.
+- Use keyboard alone to inspect all four learner cards and attempt an illegal play. Check names, focus and restriction text. Compare both valid selections with pointer runs. Hidden card labels must not disclose rank or suit.
+- In the export, skip dialogue, click twice, try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.
+- If testing concealed play, compare identical choices with the same starting hands. Inspect dialogue and highlights for private details.
+
+### Required rules checks
+
+- **R01** — Preview every learner card. Expect two allowed clubs and two rejections with both clubs as evidence. Check James’s void permits every card before strategy selects Q♠. Compare pre/post state and legal sets across bot, UI and commit paths.
+- **R02** — Verify the two club winners above. Replace James’s discard in a rules-only test with A♦. Neither the ace nor the queen can beat the winning club.
+- **R03** — Check Q♠ costs 13 and a legal 2♥ discard costs 1 in separate runs. Use a test copy with queen value 7. Both score and displayed explanation must say 7 while the original session still scores 13.
+- **R04** — Reject a missing resource, negative points and unknown revision. Edit the source after starting a session and verify the active snapshot is unchanged. Check typed declarations, warnings and signal payloads in project code. Reject an invalid adapter card ID without advancing play.
+
+At v0.2, exercise first-trick restrictions with and without a non-penalty alternative. At v0.3, compare the summary and score before and after loading a save with changed installed defaults. Verify unsupported versions do not silently fall back.
+
+## Full game and later checks
+
 | Order | Risk | Evidence required to proceed |
 |---|---|---|
-| 1 | Native packaging fails | Draw, save, restore and repeat in packaged Ren’Py and Godot builds. Verify Ren’Py rollback against a headless transcript. |
-| 2 | Rules permit impossible states | Hearts fixtures and generated legal histories preserve 52 unique cards, suit obligations and 26 raw penalty points before adjustments. |
+| 1 | Save drift | Restore the Godot session at a stable decision. Compare cards, next action, commentary memory and cue ledger. |
+| 2 | Rules permit impossible states | Full Hearts fixtures and 10,000 generated legal histories preserve 52 unique cards, suit obligations and 26 raw penalty points before adjustments. |
 | 3 | Ordinary strategy sees hidden cards | Change only undisclosed cards in reachable deals. With matching views, memory and RNG, require identical ordinary actions, reasons and public cues. Include delayed reactions. |
 | 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. |
 | 5 | Narrative cues misattribute luck | Run the matrix below. Check both emitted events and forbidden reactions. |
 | 6 | Generalization costs exceed savings | Add Cassino captures, Cribbage cut enumeration and Gin meld fixtures. Record changes to the core API and effort per game before extracting shared abstractions. |
 | 7 | Explanations interrupt play | Observe a learner trying a new deal unaided. Record misunderstood rules and repeated interruptions. Trim automatic dialogue first. |
 
+At MVP, inspect the previous trick during a new turn and close it. Compare state, score, focus and event count before and after.
+
 ## Narrative regression matrix
+
+Use these cases as the corresponding features arrive. Advanced assessments and other games are future checks.
 
 | Fixture | Expected | Forbidden |
 |---|---|---|
@@ -25,7 +65,7 @@ All checks are proposed. No engine tests have run.
 | Gin undercut leaves same leader | Undercut | Lead change |
 | Hearts fixture in event spec | One combined reaction to two facts | Duplicate relationship rewards |
 | Private discard exposes a future threat | Private feedback where authorized | Public voice line, portrait change or sound that gives it away |
-| Ask for advice, branch, then restore | Identical next decision and original ledger | RNG drift or lasting rewards |
+| Restart during speech | Initial fixture and fresh cue ledger | Stale callback advances a seat |
 | Enter a tie then take a narrow lead | Tie, then lead if applicable | Major reversal from a zero-margin endpoint |
 
 Record ruleset, seed, ordered actions, agent versions, observations and expected outputs in private test fixtures. Minimize failing histories into regression cases. Never put hidden test diagnostics into live dialogue payloads.
