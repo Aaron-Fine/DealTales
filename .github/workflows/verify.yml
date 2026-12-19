@@ -6,9 +6,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Lets a maintainer run the lane on any branch by hand.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# Every step runs under bash with pipefail, so a failed command on the left
+# of a pipe fails the step.
+defaults:
+  run:
+    shell: bash
 
 concurrency:
   group: verify-${{ github.ref }}
