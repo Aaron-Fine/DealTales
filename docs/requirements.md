@@ -1,23 +1,36 @@
 # Scope and acceptance
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
-The initial target is local, single-player narrative play with computer opponents. Desktop is the first packaging experiment. Online services, real-money play, a rules scripting language, neural training and mobile releases are outside this first milestone.
+## Teaching trick • v0.1.0
 
-| ID | Requirement | Observable acceptance test |
-|---|---|---|
-| G01 | Enforce one documented ruleset for each supported game. | Replay a legal fixture and reject an illegal action without changing state. |
-| G02 | Preserve physical card identity independently of rank and suit. | Two identical faces from different packs can move independently in a core test. |
-| T01 | Each teacher states an opening plan, ordinary choice and reason. | Two profiles can disagree on a fixed hand and cite different evidence. |
-| T02 | Separate ordinary advice from face-up commentary. | Swap unseen hands. Only eligible commentary changes. |
-| T03 | Explain a legal alternative and its downside when available. | A forced move receives a rule explanation without fabricated alternatives. |
-| T04 | Preserve the original game when exploring a branch. | Closing a preview leaves state, random streams and next NPC action unchanged. |
-| N01 | Distinguish decision quality, score swings and outcomes. | A losing decision can earn praise. A lucky win can receive celebration alone. |
-| N02 | Respect what each speaker knows. | A private cue never reaches an uninformed character, including after reload. |
-| S01 | Resume at a decision boundary. | Save, load and replay yield the same next action and event IDs under the same versions. |
-| H01 | Share one Rust implementation between hosts. | Both packaged hosts reproduce a headless transcript. |
-| H02 | Allow hints, exposed hands, review and branching to be configured separately. | Disabling hints leaves legal actions and scores unchanged. |
+Use the [fixed position](teaching.md). P01–P09 are required. P10 is a stretch check.
 
-## Decisions still open
+| ID | Pass condition |
+|---|---|
+| P01 | Card3D shows all four hands from the start, each with four readable cards. |
+| P02 | William, Emily and James make deterministic legal choices from their own observations. |
+| P03 | Each NPC explains their own action through authored Dialogic lines matching the recorded reason. |
+| P04 | Referenced visible cards are highlighted during the line and cleared afterward. |
+| P05 | Both clubs are playable. Selecting either off-suit card explains the restriction and changes no game state. |
+| P06 | The learner can choose either club without a prescribed answer. |
+| P07 | Show why the highest club wins, who took Q♠ and why the trick costs 13. |
+| P08 | The recipient determines the reaction. Skipping or double-clicking cannot duplicate a move or reaction. |
+| P09 | Restart restores the same position and permits the other choice. Demonstrate both paths in a standalone desktop export with unmodified plug-ins and run core tests headlessly. |
+| P10 | Start a separate concealed run with identical choices and no opponent-hand leaks. |
 
-Select initial operating systems and the first host for the complete scene. Specify passing cycle and moon scoring in Hearts, build obligations and sweeps in Cassino, counting and muggins in Cribbage, and knock limits and bonuses in Gin before accepting corresponding fixtures.
+## Hearts MVP • v0.3.0
+
+| ID | Pass condition |
+|---|---|
+| G01 | Complete a documented four-player Hearts match with three bots. Reject illegal actions without state changes. |
+| T01 | Three profiles demonstrate different tactics on fixtures and explain their own choices accurately. |
+| T02 | Changing visibility at setup changes authorized presentation only. Swapping undisclosed cards leaves the acting player's ordinary decision unchanged. |
+| T03 | Explain legal restrictions at the decision, highlight playable cards, and provide an illustrated or worked example for each core rule. Never invent a choice on a forced play. |
+| N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. |
+| N02 | No private information escapes through speech, highlights, history or delayed cues. |
+| S01 | Reload at a stable decision and reproduce subsequent actions, scores and cue IDs without repeated rewards. |
+| H01 | Godot desktop export and headless rules agree on the same deal and actions. |
+| H02 | The learner can silence commentary without changing legality, scores or access to rules. |
+
+Former multi-deck test G02 and hypothetical branch T04 are deferred. The [plan](plan.md) defines the intermediate playable milestone.
