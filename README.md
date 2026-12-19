@@ -1,17 +1,17 @@
 # DealTales
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
-A proposed Rust library for Ren’Py and Godot. The first playable milestone is a four-seat Hearts teaching hand. A learner can ask an opponent what they plan to do, see how the exposed hands change that advice, and try a different play without losing the original deal.
+DealTales is a proposed Godot add-on for learning traditional card games through play. In a face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
 
 ## Project status
 
-Design stage. The engine and host bindings have yet to be implemented.
+Design stage. Start with the [delivery plan](docs/plan.md). The first experiment uses typed GDScript, Card3D and Dialogic. No executable build yet.
 
 ## Three pillars
 
-- **Gameplay** — Play Hearts, Cassino, Cribbage and Gin Rummy under documented rules with reproducible deals.
-- **Teaching** — Characters explain how they would play with ordinary knowledge, then revisit the decision with hands exposed. A beginner and an expert can disagree.
+- **Gameplay** — Start with Hearts, then explore Cassino, Cribbage and Gin Rummy under documented rules with reproducible deals.
+- **Teaching** — A casual player saves a low card. An experienced player plans for the next trick. Each speaks from their own perspective while the learner sees the whole table.
 - **Narrative** — Give writers separate cues for a strong decision, a lucky break and a reversal. A character can recognize a lesson that the player later puts to use.
 
 ## Reading guide
@@ -21,11 +21,11 @@ Design stage. The engine and host bindings have yet to be implemented.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.
 - [Verification and risks](docs/verification.md) lists experiments in implementation order.
-- [Sources and reuse](docs/provenance.md) records references, naming options and release checks.
+- [Sources and reuse](docs/provenance.md) records references, dependencies and release checks.
 
 ## First scene
 
-The instructor leads a practice deal. On the learner’s first meaningful choice, pause for a prediction. Show two legal plays and what each protects. Let the learner choose. Resolve the trick, then ask which conclusions depended on seeing everyone’s cards. Repeat the same position with hands hidden. The learner should be able to give a reason that still holds.
+William leads a club. Emily has two ways to duck the trick. She plays the higher club and explains why she keeps the three. You have two clubs too. Can you tell who will take the queen of spades before James acts? [Play through the fixture on paper](docs/teaching.md).
 
 Success means the learner can transfer that reasoning to a fresh deal. A win on the practice hand is weak evidence of learning.
 
