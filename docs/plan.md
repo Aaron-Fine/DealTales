@@ -1,6 +1,6 @@
 # Delivery plan
 
-Created 2026-12-18 · Revised 2026-12-19 · Proposed milestones · No implementation complete
+Created 2026-12-18 · Revised 2026-12-19 · Proposed milestones · Spike built, not yet shown to a learner
 
 Three questions, in order of how likely each is to end the project.
 
@@ -14,14 +14,14 @@ The milestones follow that order. Version labels are targets.
 
 Two sittings at most. Work on a branch that is never merged. No CI, no lint, no tests, no export, no typed-warning gate.
 
-- [ ] Install Godot 4.8, [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) and [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) by hand. Write down the versions that worked and anything Simple Cards does differently on 4.8, since it is documented for 4.7.2 or newer.
-- [ ] Hardcode the [sixteen-card fixture](teaching.md) in one script. Four `CardHand` containers face up, one trick area.
-- [ ] Show a line in a balloon while the cards it mentions are raised. Advance with one key or click. Then move the card.
-- [ ] Let the learner play either club with keyboard or pointer. Refuse the other two cards with the rule text.
-- [ ] Show who took the queen and the 13 points. Restart.
+- [x] Install Godot 4.8, [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) and [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) by hand. Write down the versions that worked and anything Simple Cards does differently on 4.8, since it is documented for 4.7.2 or newer.
+- [x] Hardcode the [sixteen-card fixture](teaching.md) in one script. Four `CardHand` containers face up, one trick area.
+- [x] Show a line in a balloon while the cards it mentions are raised. Advance with one key or click. Then move the card.
+- [x] Let the learner play either club with keyboard or pointer. Refuse the other two cards with the rule text.
+- [x] Show who took the queen and the 13 points. Restart.
 - [ ] Watch one person who does not know Hearts play it twice. Do not explain anything.
 
-**Exit** — Answer four questions in a short note under `docs/`.
+**Exit** — Answer four questions in a short note under `docs/`. The [spike notes](spike-notes.md) answer 3 and 4. Questions 1 and 2 wait for the learner sitting, and the branch `spike/v0.0` is kept locally until then.
 
 1. Could they say why the king took 13 points and why James could discard?
 2. Did they ask to play again or to see the next trick, unprompted?
