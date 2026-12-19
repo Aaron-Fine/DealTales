@@ -19,7 +19,9 @@ just play         # the lesson: one face-up Hearts trick
 just play-host    # a short host story that starts the lesson and reacts to its result
 ```
 
-In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. R starts the trick again.
+In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. R starts the trick again. M mutes the sound. V reduces motion: cards move at once and the flight, deal, sparks and shake are left out. Both settings carry between the host story and the lesson.
+
+Cards fly to the trick, the taker’s count runs up and the table plays card and chip sounds. All of it is presentation under `examples/shared/fx/`. The rules, the session and what a test reads do not depend on it. The sounds are six CC0 clips from Kenney’s Casino Audio in `examples/shared/casino/`. See [provenance](docs/provenance.md#example-sounds).
 
 `just screenshot` plays both scenes by script on a virtual display and saves checkpoints to `build/screenshots/`. `just export-linux` builds `build/linux/DealTales.x86_64` once the export templates are installed with `python3 tools/dev.py fetch-templates`.
 
