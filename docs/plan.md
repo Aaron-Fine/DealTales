@@ -14,7 +14,7 @@ The milestones follow that order. Version labels are targets.
 
 Two sittings at most. Work on a branch that is never merged. No CI, no lint, no tests, no export, no typed-warning gate.
 
-- [ ] Install Godot, [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) and [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) by hand. Write down the versions that worked.
+- [ ] Install Godot 4.8, [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) and [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) by hand. Write down the versions that worked and anything Simple Cards does differently on 4.8, since it is documented for 4.7.2 or newer.
 - [ ] Hardcode the [sixteen-card fixture](teaching.md) in one script. Four `CardHand` containers face up, one trick area.
 - [ ] Show a line in a balloon while the cards it mentions are raised. Advance with one key or click. Then move the card.
 - [ ] Let the learner play either club with keyboard or pointer. Refuse the other two cards with the rule text.
@@ -34,6 +34,7 @@ If the answer to 2 is no, redesign the lesson before writing v0.1 code. Delete t
 
 Use the fixture and the [v0.1 acceptance checks](requirements.md). Build in this order.
 
+- [ ] Choose the engine. Pin Godot 4.8.x if GdUnit4 has a tagged release that lists it and the spike found no Simple Cards problem. Otherwise pin 4.7.2 and record what blocked 4.8.
 - [ ] Pin Godot, Simple Cards, Dialogue Manager and GdUnit4 by exact version or commit in a short manifest. Provide `just setup`, `just verify` and `just play` only. See [tooling](tooling.md).
 - [ ] Implement the [typed Hearts ruleset](rules.md), the fixed mid-hand state, follow-suit validation, winner and penalties in typed GDScript with no scene dependencies. Exercise both learner choices and illegal input headlessly.
 - [ ] Add ordered strategy rules that return the chosen card and reason together. Share one [teaching resource](teaching.md) between the example and the tests.
@@ -87,3 +88,5 @@ Defer alternative presets, house-rule comparisons and variant menus. Try Cassino
 | Rules | Our own typed GDScript | No add-on found covers trick-taking games. Existing logic add-ons target battlers and deckbuilders. | Rust through GDExtension. See ADR 001. |
 
 Neither plug-in was run during this review. The spike is the test.
+
+**Engine.** Godot 4.8 reached stable on 2026-12-10 and has no patch release yet. Dialogue Manager's project is already on 4.8. GdUnit4's tagged 6.2.x line lists Godot 4.5 through 4.7.1, and its unreleased 7.0.0 lists a 4.8 dev snapshot only. The spike needs no test framework, so it runs on 4.8. The v0.1 pin waits on GdUnit4.
