@@ -15,6 +15,15 @@ All checks are proposed. No engine tests have run.
 - In the export, skip dialogue, click twice, try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.
 - If testing concealed play, compare identical choices with the same starting hands. Inspect dialogue and highlights for private details.
 
+### Required rules checks
+
+- **R01** — Preview every learner card. Expect two allowed clubs and two rejections with both clubs as evidence. Check James’s void permits every card before strategy selects Q♠. Compare pre/post state and legal sets across bot, UI and commit paths.
+- **R02** — Verify the two club winners above. Replace James’s discard in a rules-only test with A♦. Neither the ace nor the queen can beat the winning club.
+- **R03** — Check Q♠ costs 13 and a legal 2♥ discard costs 1 in separate runs. Use a test copy with queen value 7. Both score and displayed explanation must say 7 while the original session still scores 13.
+- **R04** — Reject a missing resource, negative points and unknown revision. Edit the source after starting a session and verify the active snapshot is unchanged. Check typed declarations, warnings and signal payloads in project code. Reject an invalid adapter card ID without advancing play.
+
+At v0.2, exercise first-trick restrictions with and without a non-penalty alternative. At v0.3, compare the summary and score before and after loading a save with changed installed defaults. Verify unsupported versions do not silently fall back.
+
 ## Full game and later checks
 
 | Order | Risk | Evidence required to proceed |
