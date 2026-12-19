@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MPL-2.0
+# A very small host story around the Hearts lesson. The host script sets
+# queen_recipient and queen_points from the typed LessonResult before it
+# asks for the closing cue, so the branch is chosen from the result.
+
+~ intro
+Aunt Clara: Rain again. Come and sit down, there is a seat open at the card table.
+Aunt Clara: We are in the middle of a hand of Hearts. Everyone has agreed to lay their cards face up while you learn.
+Aunt Clara: Watch what William and Emily do, then it is your turn. Try not to go home with the queen of spades.
+=> END
+
+~ closing
+if queen_recipient == "learner"
+	Aunt Clara: So the queen came home with you. That is {{queen_points}} points for one card. Now you know why nobody wants her.
+elif queen_recipient == "william"
+	Aunt Clara: You slipped under William’s jack and he took the queen himself. That is {{queen_points}} points on his side of the sheet. He will sulk until supper.
+else
+	Aunt Clara: Well, that trick went somewhere I did not expect. Shall we look at it again?
+=> END

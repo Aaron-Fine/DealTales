@@ -13,6 +13,7 @@ config_version=5
 config/name="DealTales"
 config/description="Learn traditional card games through play, inside a host story."
 config/version="0.1.0"
+run/main_scene="res://examples/lesson/lesson.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -78,6 +79,10 @@ window/stretch/mode="canvas_items"
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/simple_cards/plugin.cfg", "res://addons/dialogue_manager/plugin.cfg")
+
+[internationalization]
+
+locale/translations_pot_files=PackedStringArray("res://examples/shared/balloon/lesson_lines.dialogue", "res://examples/host/host_story.dialogue")
 
 [rendering]
 

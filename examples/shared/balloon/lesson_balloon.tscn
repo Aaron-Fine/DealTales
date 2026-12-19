@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/shared/balloon/lesson_balloon.gd" id="1"]
+
+[node name="LessonBalloon" type="PanelContainer"]
+custom_minimum_size = Vector2(1000, 148)
+offset_left = 140.0
+offset_top = 562.0
+offset_right = 1140.0
+offset_bottom = 710.0
+script = ExtResource("1")

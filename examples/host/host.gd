@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HostStory
+extends Control
+## A host story in miniature: three lines, the Hearts lesson, then a closing
+## line chosen from the lesson's typed result.
+##
+## This is the handshake a visual novel would do. The host owns its own
+## dialogue file and its own balloon. It adds the lesson scene, waits for
+## one [LessonResult], frees the scene and carries on. Nothing of the lesson
+## stays in the tree, and a second lesson starts from nothing.
+
+## Hook for tests and tools: a host line is on screen.
+signal line_shown(text: String)
+## A lesson stage was added and is about to begin.
+signal lesson_started(lesson: LessonStage)
+## The lesson handed back its result and the stage is gone.
+signal lesson_returned(result: LessonResult)
+## The learner chose to leave the table.
+signal story_ended
+
+enum Beat { INTRO = 0, LESSON = 1, CLOSING = 2, CHOICE = 3, ENDED = 4 }
+
+const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
+const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
+const STORY_PATH: String = "res://examples/host/host_story.dialogue"
+const ROOM: Color = Color("2b2433")
+
+var beat: Beat = Beat.INTRO
+## The running lesson, or null between lessons.
+var stage: LessonStage
+## One typed result per lesson played, oldest first.
+var results: Array[LessonResult] = []
+## How many lessons this host has started.
+var lessons_started: int = 0
+
+var balloon: LessonBalloon:
+	get:
+		return _balloon
+
+var _balloon: LessonBalloon
+var _story: DialogueResource
+var _line: DialogueLine
+var _state: Dictionary = {"queen_recipient": "", "queen_points": 0}
+var _serial: int = 0
+var _choice_panel: PanelContainer
+var _again_button: Button
+var _leave_button: Button
+var _ending: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_story = load(STORY_PATH) as DialogueResource
+	_build()
+	_balloon.advance_requested.connect(_on_advance_requested)
+	_say("intro")
+
+
+## The seat the closing branch was chosen for, as the story saw it.
+func closing_recipient() -> String:
+	var recipient: String = _state["queen_recipient"]
+	return recipient
+
+
+func is_choice_shown() -> bool:
+	return _choice_panel.visible
+
+
+func start_lesson() -> void:
+	if stage != null:
+		return
+	beat = Beat.LESSON
+	_serial += 1
+	_balloon.clear()
+	_choice_panel.hide()
+	lessons_started += 1
+	stage = LESSON_SCENE.instantiate() as LessonStage
+	stage.hosted = true
+	add_child(stage)
+	stage.completed.connect(_on_lesson_completed, CONNECT_ONE_SHOT)
+	lesson_started.emit(stage)
+	stage.begin()
+
+
+func leave_table() -> void:
+	beat = Beat.ENDED
+	_choice_panel.hide()
+	_ending.show()
+	story_ended.emit()
+
+
+func _say(cue: String) -> void:
+	_serial += 1
+	var serial: int = _serial
+	var next: DialogueLine = await DialogueManager.get_next_dialogue_line(_story, cue, [_state])
+	if serial != _serial:
+		return
+	_line = next
+	if next == null:
+		_balloon.clear()
+		_on_cue_ended()
+		return
+	_balloon.show_text(next.character, next.text, "", "", true)
+	line_shown.emit(next.text)
+
+
+func _on_advance_requested() -> void:
+	if _line != null:
+		_say(_line.next_id)
+
+
+func _on_cue_ended() -> void:
+	match beat:
+		Beat.INTRO:
+			start_lesson()
+		Beat.CLOSING:
+			beat = Beat.CHOICE
+			_choice_panel.show()
+			_again_button.grab_focus()
+
+
+## The one place the host reads the lesson's result.
+func _on_lesson_completed(result: LessonResult) -> void:
+	results.append(result)
+	_state["queen_recipient"] = (
+		String(Hearts.seat_key(result.queen_recipient)) if result.queen_taken else ""
+	)
+	_state["queen_points"] = result.score_delta(result.queen_recipient)
+	stage.hide()
+	stage.queue_free()
+	stage = null
+	beat = Beat.CLOSING
+	lesson_returned.emit(result)
+	_say("closing")
+
+
+func _build() -> void:
+	var room: ColorRect = ColorRect.new()
+	room.color = ROOM
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(room)
+	var title: Label = ExampleStyle.label("A rainy afternoon", 30, true)
+	title.position = Vector2(140.0, 150.0)
+	add_child(title)
+	var note: Label = ExampleStyle.label(
+		"A host story in three lines. The card table is a lesson it starts and hears back from.", 19
+	)
+	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.position = Vector2(140.0, 196.0)
+	add_child(note)
+	_ending = ExampleStyle.label("You leave the table. The story goes on from here.", 24)
+	_ending.position = Vector2(140.0, 300.0)
+	_ending.hide()
+	add_child(_ending)
+	_balloon = BALLOON_SCENE.instantiate() as LessonBalloon
+	add_child(_balloon)
+	_choice_panel = PanelContainer.new()
+	_choice_panel.name = "ChoicePanel"
+	_choice_panel.add_theme_stylebox_override("panel", ExampleStyle.panel_box())
+	_choice_panel.position = Vector2(140.0, 300.0)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	_choice_panel.add_child(row)
+	_again_button = ExampleStyle.button("Play the trick again")
+	_again_button.pressed.connect(start_lesson)
+	row.add_child(_again_button)
+	_leave_button = ExampleStyle.button("Leave the table")
+	_leave_button.pressed.connect(leave_table)
+	row.add_child(_leave_button)
+	_choice_panel.hide()
+	add_child(_choice_panel)

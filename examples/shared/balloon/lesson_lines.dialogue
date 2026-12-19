@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: MPL-2.0
+# Lines for the first Hearts lesson, one cue per line key.
+#
+# BalloonLinePresenter looks a cue up by line key, speaker and the seat the
+# line is about, from the most specific name to the least:
+#   <key>_<speaker>_to_<seat>, then <key>_<speaker>, then <key>.
+# A line with no cue falls back to the session's factual rule text.
+# The character lines are the authored lines of docs/teaching.md. The table
+# lines take their suit names and rule text from the evaluation.
+
+~ reason_create_void_william
+William: I’d normally lead my last club so I could throw a heart away next time clubs come around.
+=> END
+
+~ remark_void_holds_queen_william_to_james
+William: But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.
+=> END
+
+~ reason_preserve_low_emily
+Emily: Both clubs lose to the jack. I’ll keep the three for later.
+=> END
+
+~ prompt_follow_suit
+Table: {{led_suit_title}} were led. You still have {{led_suit}}, so you must play one.
+=> END
+
+~ prompt_lead
+Table: You lead this trick. Any card may start it.
+=> END
+
+~ prompt_void
+Table: You have no {{led_suit}}. You may discard any card.
+=> END
+
+~ refusal_must_follow
+Table: {{refused_card}} cannot be played. {{rule_text}}
+=> END
+
+~ reason_discard_queen_james
+James: No clubs here. I can discard any card, and I want to get rid of the queen.
+=> END
+
+~ result_queen_taken_william_to_william
+William: There goes my jack, and I get the queen with it.
+=> END
+
+~ result_queen_taken_william_to_learner
+William: Your king beat my jack, so the queen landed with you.
+=> END

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bxm6j6sgthndk"
+path="res://.godot/imported/lesson_lines.dialogue-d9a231200b7b17da9f59aec78025e797.tres"
+
+[deps]
+
+source_file="res://examples/shared/balloon/lesson_lines.dialogue"
+dest_files=["res://.godot/imported/lesson_lines.dialogue-d9a231200b7b17da9f59aec78025e797.tres"]
+
+[params]
+
+defaults=true
