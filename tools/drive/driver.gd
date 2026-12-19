@@ -4,9 +4,12 @@ extends Node
 ## events through the engine's input queue, waits for the scene to react,
 ## saves a screenshot at each named checkpoint and checks what it sees.
 ##
-## Started by tools/drive/drive.gd, which documents the arguments. The king
-## route plays by pointer and the five route by keyboard alone. Both then
-## restart and play the other club. Exit code 0 means every check passed.
+## Started by tools/drive/drive.gd, which documents the arguments. The
+## route names the learner's first club and the input method is a separate
+## argument. A lesson run plays its first club, restarts and plays the other
+## club by the same method. Each finished run prints one outcome line, and
+## tools/dev.py requires both clubs by both methods with the same outcome.
+## Exit code 0 means every check passed.
 
 const LESSON_PATH: String = "res://examples/lesson/lesson.tscn"
 const HOST_PATH: String = "res://examples/host/host.tscn"
@@ -35,11 +38,15 @@ func _ready() -> void:
 func _run() -> void:
 	var scene_name: String = _arguments.get("scene", "lesson")
 	var route: String = _arguments.get("route", "king")
+	var method: String = _arguments.get("input", "pointer")
+	var pointer: bool = method == "pointer"
+	_check(method in ["pointer", "keyboard"], "--input is pointer or keyboard, not %s" % method)
+	_check(route in ["king", "five"], "--route is king or five, not %s" % route)
 	_prefix = "%s-%s" % [scene_name, route]
 	print(
 		(
-			"drive: scene=%s route=%s engine=%s"
-			% [scene_name, route, Engine.get_version_info()["string"]]
+			"drive: scene=%s route=%s input=%s engine=%s"
+			% [scene_name, route, method, Engine.get_version_info()["string"]]
 		)
 	)
 	print(
@@ -49,9 +56,9 @@ func _run() -> void:
 		)
 	)
 	if scene_name == "host":
-		await _drive_host(route)
+		await _drive_host(route, pointer)
 	else:
-		await _drive_lesson(route)
+		await _drive_lesson(route, pointer)
 	for failure: String in _failures:
 		printerr("DRIVE CHECK FAILED: %s" % failure)
 	# A run that stopped early has few checks. That is a failure too.
@@ -64,11 +71,11 @@ func _run() -> void:
 #region Lesson
 
 
-func _drive_lesson(route: String) -> void:
+func _drive_lesson(route: String, pointer: bool) -> void:
 	var stage: LessonStage = _open(LESSON_PATH) as LessonStage
 	var other: String = "five" if route == "king" else "king"
-	await _play_lesson(stage, route, true)
-	if route == "king":
+	await _play_lesson(stage, route, pointer, true)
+	if pointer:
 		# Pointer: press the button on the result panel.
 		var button: Button = (
 			(
@@ -90,14 +97,14 @@ func _drive_lesson(route: String) -> void:
 	_check(stage.board.score_text(Hearts.Seat.WILLIAM) == "0 points", "restart resets the score")
 	await _shot("14-restarted")
 	_prefix = "%s-then-%s" % [_prefix, other]
-	await _play_lesson(stage, other, false)
+	await _play_lesson(stage, other, pointer, false)
 
 
-## Plays one run. With [param thorough] it stops at every checkpoint.
-func _play_lesson(stage: LessonStage, route: String, thorough: bool) -> void:
+## Plays one run by one input method. With [param thorough] it stops at
+## every checkpoint.
+func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bool) -> void:
 	var session: LessonSession = stage.session
 	var board: TableBoard = stage.board
-	var pointer: bool = route == "king"
 	var learner_card: String = "KC" if route == "king" else "5C"
 	var taker: Hearts.Seat = Hearts.Seat.LEARNER if route == "king" else Hearts.Seat.WILLIAM
 	var start_print: String = session.observe().state_fingerprint
@@ -210,6 +217,19 @@ func _play_lesson(stage: LessonStage, route: String, thorough: bool) -> void:
 	_check(board.trick_card_ids().is_empty(), "the trick is cleared after the result")
 	_check(session.observe().state_fingerprint != start_print, "the position changed")
 	print("drive: route=%s result: %s" % [route, stage.result_text().replace("\n", " | ")])
+	if result != null:
+		print(
+			(
+				"drive: outcome card=%s input=%s recipient=%s deltas=%s cues=%s"
+				% [
+					learner_card,
+					"pointer" if pointer else "keyboard",
+					Hearts.seat_key(result.queen_recipient) if result.queen_taken else &"none",
+					str(result.score_deltas),
+					str(result.cue_ids),
+				]
+			)
+		)
 	await _shot("13-score")
 
 
@@ -312,7 +332,7 @@ func _focus_by_keyboard(board: TableBoard, card_id: String) -> void:
 #region Host
 
 
-func _drive_host(route: String) -> void:
+func _drive_host(route: String, pointer: bool) -> void:
 	var host: HostStory = _open(HOST_PATH) as HostStory
 	var other: String = "five" if route == "king" else "king"
 	for index: int in range(3):
@@ -324,8 +344,8 @@ func _drive_host(route: String) -> void:
 		var said: String = host.balloon.line_text()
 		await _key(KEY_SPACE)
 		await _until(func() -> bool: return host.balloon.line_text() != said)
-	await _host_lesson(host, route, 1)
-	await _host_lesson(host, other, 2)
+	await _host_lesson(host, route, pointer, 1)
+	await _host_lesson(host, other, not pointer, 2)
 	_check(host.results.size() == 2, "the host holds one result per lesson")
 	_check(host.results[1].cue_ids.size() == 1, "the second lesson has a fresh cue ledger")
 	_check(host.results[0] != host.results[1], "each lesson hands back its own result")
@@ -337,7 +357,7 @@ func _drive_host(route: String) -> void:
 	await _shot("05-ended")
 
 
-func _host_lesson(host: HostStory, route: String, number: int) -> void:
+func _host_lesson(host: HostStory, route: String, pointer: bool, number: int) -> void:
 	await _until(func() -> bool: return host.stage != null)
 	_check(host.lessons_started == number, "lesson %d is started by the host" % number)
 	var stage: LessonStage = host.stage
@@ -345,7 +365,7 @@ func _host_lesson(host: HostStory, route: String, number: int) -> void:
 	var suffix: String = "%d-%s" % [number, route]
 	var saved_prefix: String = _prefix
 	_prefix = "%s-lesson%s" % [saved_prefix, suffix]
-	await _play_lesson(stage, route, false)
+	await _play_lesson(stage, route, pointer, false)
 	_prefix = saved_prefix
 	var result: LessonResult = stage.session.result()
 	await _key(KEY_ENTER)

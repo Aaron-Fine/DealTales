@@ -5,9 +5,10 @@
 # described in tools/dev.py (stage_export_drive).
 #
 # Arguments after `--`:
-#   --scene=lesson|host   which example to run (default lesson)
-#   --route=king|five     the learner's first choice (default king)
-#   --shots=DIR           where to save PNG files (omit to save none)
+#   --scene=lesson|host       which example to run (default lesson)
+#   --route=king|five         the learner's first choice (default king)
+#   --input=pointer|keyboard  how the learner plays (default pointer)
+#   --shots=DIR               where to save PNG files (omit to save none)
 #
 # A display is required. Headless runs do not deliver pointer events to
 # Simple Cards.

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -79,16 +80,57 @@ def check_engine() -> tuple[str, str]:
     return path, version
 
 
-def addon_marker(target: Path) -> str:
+def file_digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def write_marker(target: Path, commit: str, generated: list[str]) -> None:
+    """Record the commit and a hash of every installed file.
+
+    Files the engine or the plug-in rewrites are left out: the ones the
+    manifest lists as generated, and import settings.
+    """
+    skipped = {PIN_MARKER, *generated}
+    files: dict[str, str] = {}
+    for path in sorted(target.rglob("*")):
+        relative = path.relative_to(target).as_posix()
+        if path.is_file() and relative not in skipped and not relative.endswith(".import"):
+            files[relative] = file_digest(path)
+    record = {"commit": commit, "files": files}
+    (target / PIN_MARKER).write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
+
+
+def addon_problem(target: Path, commit: str) -> str:
+    """Why the installed add-on is not the pinned one, or an empty string."""
     marker = target / PIN_MARKER
-    return marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
+    if not marker.is_file():
+        return f"not installed at {commit}"
+    try:
+        record = json.loads(marker.read_text(encoding="utf-8"))
+        found: str = record["commit"]
+        files: dict[str, str] = record["files"]
+    except (ValueError, KeyError, TypeError):
+        return f"no file record for {commit}"
+    if found != commit:
+        return f"installed at {found}, the manifest pins {commit}"
+    changed = [
+        name
+        for name, digest in files.items()
+        if not (target / name).is_file() or file_digest(target / name) != digest
+    ]
+    if changed:
+        more = f" and {len(changed) - 3} more" if len(changed) > 3 else ""
+        return f"changed since install: {', '.join(changed[:3])}{more}"
+    return ""
 
 
 def install_addon(key: str, spec: dict) -> str:
     commit: str = spec["commit"]
     target = ROOT / spec["target"]
-    if addon_marker(target) == commit:
+    problem = addon_problem(target, commit)
+    if not problem:
         return "already installed"
+    restored = target.exists()
 
     repo = CACHE / key
     if not (repo / ".git").is_dir():
@@ -109,7 +151,13 @@ def install_addon(key: str, spec: dict) -> str:
     if tree != spec["tree"]:
         raise DevError(f"{key}: tree {tree} does not match the manifest's {spec['tree']}.")
 
+    # The engine gives each script a .uid file the upstream tree may not
+    # ship. A restore keeps them, so identifiers the import cache already
+    # knows stay the same.
+    uids: dict[str, bytes] = {}
     if target.exists():
+        for path in target.rglob("*.uid"):
+            uids[path.relative_to(target).as_posix()] = path.read_bytes()
         shutil.rmtree(target)
     excluded = set(spec.get("exclude", []))
 
@@ -121,8 +169,12 @@ def install_addon(key: str, spec: dict) -> str:
     shutil.copytree(repo / spec["source"], target, ignore=ignore)
     if not (ROOT / spec["license_file"]).is_file():
         raise DevError(f"{key}: license file {spec['license_file']} is missing after install.")
-    (target / PIN_MARKER).write_text(commit + "\n", encoding="utf-8")
-    return "installed"
+    write_marker(target, commit, spec.get("generated", []))
+    for name, content in uids.items():
+        kept = target / name
+        if not kept.exists() and kept.with_suffix("").is_file():
+            kept.write_bytes(content)
+    return f"restored ({problem})" if restored else "installed"
 
 
 def venv_python() -> Path:
@@ -165,26 +217,54 @@ def install_python_tools(spec: dict) -> str:
     return "installed"
 
 
-# The editor plug-ins leak objects when a headless import exits. These lines
-# appear on a clean import of the unmodified pinned add-ons and say nothing
-# about project code, so they are the only diagnostics that are not failures.
-EXIT_NOISE = re.compile(r"leaked at exit|still in use at exit|Pages in use exist at exit")
+# The editor leaks objects when a headless import or export exits with the
+# pinned plug-ins enabled. These exact lines appear on a clean import of the
+# unmodified add-ons on Godot 4.7.2 and say nothing about project code. They
+# are removed from editor runs of the real project only. Runs of project
+# scripts, the plug-in-free isolation project, rendered scenes and exported
+# builds are never filtered, so a leak there is a failure.
+EDITOR_EXIT_NOISE = (
+    re.compile(
+        r"WARNING: \d+ ObjectDB instances were leaked at exit "
+        r"\(run with `--verbose` for details\)\."
+    ),
+    re.compile(r"ERROR: \d+ resources still in use at exit \(run with --verbose for details\)\."),
+    re.compile(r"ERROR: Pages in use exist at exit in PagedAllocator: \w+"),
+    re.compile(r"ERROR: \d+ RID allocations of type '\w+' were leaked at exit\."),
+)
+# The engine source location printed under each of those lines.
+EDITOR_EXIT_LOCATION = re.compile(
+    r"\s+at: (cleanup \(core/object/object\.cpp|clear \(core/io/resource\.cpp"
+    r"|~PagedAllocator \(\./core/templates/paged_allocator\.h):\d+\)"
+)
+EDITOR_ARGUMENTS = ("--import", "--export-release", "--export-debug", "--export-pack")
 DIAGNOSTIC = re.compile(r"ERROR|WARNING|FAILED|Parse Error|Compile Error")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
-def strip_exit_noise(lines: list[str]) -> list[str]:
+def strip_editor_exit_noise(lines: list[str]) -> list[str]:
+    """Drop the known editor exit lines, each with its one location line."""
     kept: list[str] = []
     after_noise = False
     for line in lines:
-        if EXIT_NOISE.search(line):
+        if any(pattern.fullmatch(line) for pattern in EDITOR_EXIT_NOISE):
             after_noise = True
             continue
-        if after_noise and line.lstrip().startswith("at: "):
+        if after_noise and EDITOR_EXIT_LOCATION.fullmatch(line):
+            after_noise = False
             continue
         after_noise = False
         kept.append(line)
     return kept
+
+
+def diagnostics(lines: list[str]) -> list[str]:
+    return [line for line in lines if DIAGNOSTIC.search(line)]
+
+
+def is_editor_run(arguments: list[str]) -> bool:
+    """True when the engine runs as the editor: an import or an export."""
+    return any(argument in EDITOR_ARGUMENTS for argument in arguments)
 
 
 def run_engine(
@@ -205,8 +285,10 @@ def run_engine(
     except subprocess.TimeoutExpired as error:
         raise DevError(f"{label} timed out: {' '.join(command)}") from error
     raw = (result.stdout + result.stderr).splitlines()
-    lines = strip_exit_noise([ANSI.sub("", line) for line in raw])
-    problems = [line for line in lines if DIAGNOSTIC.search(line)]
+    lines = [ANSI.sub("", line) for line in raw]
+    if project == ROOT and is_editor_run(arguments):
+        lines = strip_editor_exit_noise(lines)
+    problems = diagnostics(lines)
     if not quiet or problems or result.returncode != 0:
         for line in lines:
             if line.strip() and not line.startswith("["):
@@ -248,11 +330,11 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
         failures.append(str(error))
 
     for key, spec in data["addons"].items():
-        found = addon_marker(ROOT / spec["target"])
-        state = "ok" if found == spec["commit"] else "MISSING OR WRONG COMMIT"
+        problem = addon_problem(ROOT / spec["target"], spec["commit"])
+        state = "ok" if not problem else "MISSING OR CHANGED"
         print(f"{key:<16} {spec['version']} @ {spec['commit'][:7]}  {spec['target']}  {state}")
-        if found != spec["commit"]:
-            failures.append(f"{key} is not installed at {spec['commit']}. Run `just setup`.")
+        if problem:
+            failures.append(f"{key}: {problem}. Run `just setup` to restore it.")
 
     wanted = data["python"]["gdtoolkit"]["version"]
     found = gdtoolkit_version()
@@ -348,8 +430,18 @@ def cmd_fetch_godot(args: argparse.Namespace) -> None:
 # --- Rendered runs, screenshots and the Linux export -----------------------
 
 DRIVER = ROOT / "tools" / "drive" / "driver.gd"
-# One rendered run per entry: scene, the learner's first choice.
-DRIVES = [("lesson", "king"), ("lesson", "five"), ("host", "king")]
+# One rendered run per entry: scene, the learner's first club, input method.
+# The method does not follow from the club. A lesson run plays its first
+# club, restarts and plays the other club by the same method, so the two
+# lesson runs play each club by pointer and by keyboard.
+DRIVES = [
+    ("lesson", "king", "pointer"),
+    ("lesson", "five", "keyboard"),
+    ("host", "king", "pointer"),
+]
+DRIVE_CARDS = ("5C", "KC")
+DRIVE_METHODS = ("pointer", "keyboard")
+OUTCOME = re.compile(r"drive: outcome card=(\S+) input=(\S+) (.+)")
 # Mesa's software renderer cannot change V-Sync. That line is the only
 # rendered-run diagnostic that is not a failure.
 RENDER_NOISE = re.compile(r"Could not set V-Sync mode")
@@ -397,9 +489,10 @@ def run_rendered(command: list[str], label: str, timeout: int = 180) -> str:
         for line in output.splitlines()[:60]:
             print(f"  {ANSI.sub('', line)}")
         raise DevError(f"{label} timed out: {' '.join(command)}") from error
-    lines = strip_exit_noise([ANSI.sub("", line) for line in output.splitlines()])
+    # No exit-leak filter here: a leak in a rendered or exported run is real.
+    lines = [ANSI.sub("", line) for line in output.splitlines()]
     lines = [line for line in lines if not RENDER_NOISE.search(line)]
-    problems = [line for line in lines if DIAGNOSTIC.search(line)]
+    problems = diagnostics(lines)
     passed = process.returncode == 0 and not problems and "DRIVE OK" in lines
     for line in lines:
         if line.startswith("drive:") or line.startswith("DRIVE") or not passed:
@@ -410,19 +503,83 @@ def run_rendered(command: list[str], label: str, timeout: int = 180) -> str:
     return "\n".join(lines)
 
 
-def drive_arguments(scene: str, route: str, shots: Path) -> list[str]:
-    return ["--", f"--scene={scene}", f"--route={route}", f"--shots={shots}"]
+def drive_arguments(scene: str, route: str, method: str, shots: Path) -> list[str]:
+    return ["--", f"--scene={scene}", f"--route={route}", f"--input={method}", f"--shots={shots}"]
 
 
-def prepare_output(directory: Path) -> Path:
+def compare_outcomes(lines: list[str]) -> dict[str, str]:
+    """Require each club played by each input method with one same outcome.
+
+    The driver prints one outcome line per finished run: the card, the input
+    method, then the queen recipient, score deltas and cue IDs. Returns the
+    outcome per card.
+    """
+    seen: dict[str, dict[str, set[str]]] = {}
+    for line in lines:
+        found = OUTCOME.fullmatch(line.strip())
+        if found:
+            card, method, rest = found.groups()
+            seen.setdefault(card, {}).setdefault(method, set()).add(rest)
+    outcomes: dict[str, str] = {}
+    for card in DRIVE_CARDS:
+        by_method = seen.get(card, {})
+        for method in DRIVE_METHODS:
+            if method not in by_method:
+                raise DevError(f"{card} was not played by {method} in the rendered runs.")
+        distinct = set().union(*by_method.values())
+        if len(distinct) != 1:
+            raise DevError(f"{card} ended differently by input method: {sorted(distinct)}")
+        outcomes[card] = distinct.pop()
+    return outcomes
+
+
+def report_outcomes(lines: list[str]) -> None:
+    for card, result in sorted(compare_outcomes(lines).items()):
+        print(f"{card} by pointer and by keyboard: {result}")
+
+
+# Generated output lives under these gitignored folders of the repository.
+OUTPUT_ROOTS = ("build",)
+
+
+def checked_output(directory: Path, root: Path = ROOT) -> Path:
+    """The real path of an output folder, or an error. Deletes nothing.
+
+    Output folders are emptied before use, so the only acceptable place is
+    strictly beneath one of OUTPUT_ROOTS. The repository root, its ancestors,
+    its other folders, the output root itself, any path outside and any
+    symbolic link are refused.
+    """
+    root = Path(os.path.realpath(root))
+    lexical = Path(os.path.abspath(directory))
+    real = Path(os.path.realpath(lexical))
+    if lexical.is_symlink():
+        raise DevError(f"{directory} is a symbolic link. Output folders must be real folders.")
+    for name in OUTPUT_ROOTS:
+        base = root / name
+        if base.is_symlink() or Path(os.path.realpath(base)) != base:
+            raise DevError(f"{base} is a symbolic link. Refusing to write output through it.")
+        if real != base and real.is_relative_to(base):
+            if real.exists() and not real.is_dir():
+                raise DevError(f"{directory} is a file, not a folder.")
+            return real
+    allowed = ", ".join(f"{name}/" for name in OUTPUT_ROOTS)
+    raise DevError(
+        f"{directory} is not an output folder. Choose a folder inside {allowed} of the "
+        "repository, for example build/screenshots. Nothing was deleted."
+    )
+
+
+def prepare_output(directory: Path, root: Path = ROOT) -> Path:
     """An empty output folder that the Godot importer leaves alone."""
-    directory = directory.resolve()
-    if directory.exists():
-        shutil.rmtree(directory)
-    directory.mkdir(parents=True)
-    (ROOT / "build").mkdir(exist_ok=True)
-    (ROOT / "build" / ".gdignore").touch()
-    return directory
+    target = checked_output(directory, root)
+    root = Path(os.path.realpath(root))
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    (root / "build").mkdir(exist_ok=True)
+    (root / "build" / ".gdignore").touch()
+    return target
 
 
 def cmd_screenshot(args: argparse.Namespace) -> None:
@@ -430,9 +587,10 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
     engine, _version = check_engine()
     import_project(engine)
     shots = prepare_output(Path(args.directory))
-    for scene, route in DRIVES:
-        print(f"{scene} {route}")
-        run_rendered(
+    seen: list[str] = []
+    for scene, route, method in DRIVES:
+        print(f"{scene} {route} {method}")
+        seen += run_rendered(
             [
                 engine,
                 "--path",
@@ -443,10 +601,11 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
                 "Dummy",
                 "--script",
                 "res://tools/drive/drive.gd",
-                *drive_arguments(scene, route, shots),
+                *drive_arguments(scene, route, method, shots),
             ],
-            f"rendered run {scene} {route}",
-        )
+            f"rendered run {scene} {route} {method}",
+        ).splitlines()
+    report_outcomes(seen)
     saved = sorted(shots.glob("*.png"))
     if not saved:
         raise DevError(f"no screenshot was saved under {shots}.")
@@ -599,10 +758,7 @@ def stage_export_drive(output: Path) -> Path:
     an override that names a one-node scene as the main scene, and the
     driver script. The pack that ships is not touched.
     """
-    stage = output / "drive"
-    if stage.exists():
-        shutil.rmtree(stage)
-    stage.mkdir()
+    stage = prepare_output(output / "drive")
     for name in ("DealTales.x86_64", "DealTales.pck"):
         try:
             os.link(output / name, stage / name)
@@ -616,20 +772,17 @@ def stage_export_drive(output: Path) -> Path:
 
 def cmd_export_play(args: argparse.Namespace) -> None:
     """Play both routes and the host story in the exported build."""
-    output = Path(args.directory).resolve()
+    output = checked_output(Path(args.directory))
     binary = output / "DealTales.x86_64"
     if not binary.is_file():
         raise DevError(f"{binary} is missing. Run `just export-linux` first.")
     inspect_pack(binary.with_suffix(".pck"))
     stage = stage_export_drive(output)
-    shots = output / "shots"
-    if shots.exists():
-        shutil.rmtree(shots)
-    shots.mkdir()
+    shots = prepare_output(output / "shots")
     log: list[str] = []
-    for scene, route in DRIVES:
-        print(f"{scene} {route}")
-        log.append(f"## {scene} {route}")
+    for scene, route, method in DRIVES:
+        print(f"{scene} {route} {method}")
+        log.append(f"## {scene} {route} {method}")
         result = run_rendered(
             [
                 str(stage / "DealTales.x86_64"),
@@ -637,40 +790,78 @@ def cmd_export_play(args: argparse.Namespace) -> None:
                 "x11",
                 "--audio-driver",
                 "Dummy",
-                *drive_arguments(scene, route, shots),
+                *drive_arguments(scene, route, method, shots),
             ],
-            f"exported build {scene} {route}",
+            f"exported build {scene} {route} {method}",
         )
         if "template=true" not in result:
             raise DevError("the run did not report an export template build.")
         log.append(result)
+    report_outcomes("\n".join(log).splitlines())
     (output / "export-play.log").write_text("\n".join(log) + "\n", encoding="utf-8")
     print(f"export-play: ok, log in {output / 'export-play.log'}")
 
 
-def cmd_test_report(args: argparse.Namespace) -> None:
-    """Fail unless a JUnit report exists, has tests and has no failures."""
+def summarize_reports(directory: Path) -> dict[str, int]:
+    """Total the JUnit reports under a folder. Raise unless tests ran and passed.
+
+    A report must exist, parse, agree with itself, record at least one test
+    that was not skipped, and record no failure or error.
+    """
     # The report is written by our own test run a moment earlier, so the
     # standard library parser is acceptable here.
-    directory = Path(args.directory)
     reports = sorted(directory.glob("**/results.xml"))
     if not reports:
         raise DevError(f"no results.xml under {directory}. A missing report is a failure.")
     totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for report in reports:
-        root = ElementTree.parse(report).getroot()
+        try:
+            root = ElementTree.parse(report).getroot()
+        except ElementTree.ParseError as error:
+            raise DevError(f"{report} cannot be read: {error}") from error
         suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
         for suite in suites:
+            try:
+                counts = {name: int(suite.get(name, "0") or "0") for name in totals}
+            except ValueError as error:
+                raise DevError(f"{report} is inconsistent: {error}") from error
+            cases = len(suite.findall("testcase"))
+            if (
+                min(counts.values()) < 0
+                or counts["skipped"] > counts["tests"]
+                or cases != counts["tests"]
+            ):
+                raise DevError(
+                    f"{report} is inconsistent: suite {suite.get('name')} claims {counts} "
+                    f"and lists {cases} test cases."
+                )
             for name in totals:
-                totals[name] += int(suite.get(name, "0") or "0")
-    print(
-        f"tests: {totals['tests']}  failures: {totals['failures']}  "
-        f"errors: {totals['errors']}  skipped: {totals['skipped']}  report: {reports[-1]}"
-    )
-    if totals["tests"] == 0:
-        raise DevError("zero tests ran. A zero-test run is a failure.")
+                totals[name] += counts[name]
+        declared = root.get("tests") if root.tag == "testsuites" else None
+        if declared is not None and declared != str(sum(len(s.findall("testcase")) for s in suites)):
+            raise DevError(f"{report} is inconsistent: the total {declared} is not the sum.")
+    totals["ran"] = totals["tests"] - totals["skipped"]
+    totals["report_count"] = len(reports)
+    if totals["ran"] <= 0:
+        raise DevError(
+            f"no test ran ({totals['tests']} listed, {totals['skipped']} skipped). "
+            "A run without an executed test is a failure."
+        )
     if totals["failures"] or totals["errors"]:
-        raise DevError("the report records failed tests.")
+        raise DevError(
+            f"the report records failed tests: {totals['failures']} failures, "
+            f"{totals['errors']} errors."
+        )
+    return totals
+
+
+def cmd_test_report(args: argparse.Namespace) -> None:
+    """Fail unless a JUnit report exists, ran tests and has no failures."""
+    totals = summarize_reports(Path(args.directory))
+    print(
+        f"tests: {totals['tests']}  failures: 0  errors: 0  "
+        f"skipped: {totals['skipped']}  ran: {totals['ran']}  report: {args.directory}"
+    )
 
 
 def main() -> int:

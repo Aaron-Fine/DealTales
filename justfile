@@ -53,8 +53,12 @@ test:
     {{ dev }} test-report {{ reports }}
     {{ dev }} isolation
 
-# Run doctor, lint, check and test. Changes no tracked file.
-verify: doctor lint check test
+# Run the unit tests for tools/dev.py. Standard library only.
+test-tools:
+    {{ python }} -m unittest discover -s tools/tests
+
+# Run doctor, lint, check and both test suites. Changes no tracked file.
+verify: doctor lint check test-tools test
     @echo "verify: ok"
 
 # Launch the lesson in a window: one face-up Hearts trick.
