@@ -9,14 +9,14 @@ Use the [fixed position](teaching.md). P01–P09 are required. P10 is a stretch 
 | ID | Pass condition |
 |---|---|
 | P01 | Card3D shows all four hands from the start, each with four readable cards. |
-| P02 | William, Emily and James make deterministic legal choices from their own observations. |
+| P02 | William, Emily and James make deterministic legal choices from their own observations. The first matching rule supplies the card and reason ID. |
 | P03 | Each NPC explains their own action through authored Dialogic lines matching the recorded reason. |
-| P04 | Referenced visible cards are highlighted during the line and cleared afterward. |
+| P04 | Referenced visible cards are highlighted during the line and cleared afterward. Wait for the learner to advance before moving the card. |
 | P05 | Both clubs are playable. Selecting either off-suit card explains the restriction and changes no game state. |
-| P06 | The learner can choose either club without a prescribed answer. |
+| P06 | The learner can choose either club by keyboard or pointer. Focus exposes a readable card name, playability and any restriction without relying on color. |
 | P07 | Show why the highest club wins, who took Q♠ and why the trick costs 13. |
 | P08 | The recipient determines the reaction. Skipping or double-clicking cannot duplicate a move or reaction. |
-| P09 | Restart restores the same position and permits the other choice. Demonstrate both paths in a standalone desktop export with unmodified plug-ins and run core tests headlessly. |
+| P09 | Scene and tests load the same scenario resource. Restart restores the same position and permits the other choice. Demonstrate both paths in a standalone desktop export with unmodified plug-ins and run core tests headlessly. |
 | P10 | Start a separate concealed run with identical choices and no opponent-hand leaks. |
 
 ## Hearts MVP • v0.3.0
@@ -30,6 +30,7 @@ Use the [fixed position](teaching.md). P01–P09 are required. P10 is a stretch 
 | N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. |
 | N02 | No private information escapes through speech, highlights, history or delayed cues. |
 | S01 | Reload at a stable decision and reproduce subsequent actions, scores and cue IDs without repeated rewards. |
+| S02 | Review the previous trick’s plays, winner and penalties without advancing the session or exposing private hands. |
 | H01 | Godot desktop export and headless rules agree on the same deal and actions. |
 | H02 | The learner can silence commentary without changing legality, scores or access to rules. |
 
