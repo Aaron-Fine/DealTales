@@ -2,11 +2,11 @@
 
 Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
-The v0.1 headless checks run under `just verify`. Scene, export and learner checks are still proposed.
+The v0.1 headless checks run under `just verify`, including keyboard-driven tests of the two example scenes. `just screenshot` and `just export-play` run the pointer, rendering and export checks by script on a virtual display. The learner checks and a launch of the export by a person are still open.
 
 ## Toolchain checks
 
-Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. `just setup`, `doctor`, `format`, `lint`, `check`, `test` and `verify` exist. The rendered and export recipes are planned.
+Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. `just setup`, `doctor`, `format`, `lint`, `check`, `test`, `verify`, `play`, `play-host`, `screenshot`, `export-linux` and `export-play` exist. The rendered and export recipes run locally only. Scene Runner checks and the CI lanes for them are planned.
 
 | ID | Procedure | Required evidence |
 |---|---|---|

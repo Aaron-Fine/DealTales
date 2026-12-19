@@ -6,7 +6,22 @@ DealTales is a proposed Godot add-on for learning traditional card games through
 
 ## Project status
 
-Building v0.1. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. Run `just setup`, then `just verify`. See the [development guide](docs/tooling.md). No packaged build yet.
+Building v0.1. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. See [Run it](#run-it) and the [development guide](docs/tooling.md). No packaged build is published yet. Watching a new learner play is still to do.
+
+## Run it
+
+You need Linux x86_64, Git, Python 3.11 or later, [just](https://github.com/casey/just) and Godot 4.7.2 on `PATH` as `godot-4.7.2`. `python3 tools/dev.py fetch-godot DIR` downloads and checks that build. `just setup` fetches the pinned add-ons and imports the project.
+
+```sh
+just setup        # once per checkout
+just verify       # lint, load every script and scene, run the headless tests
+just play         # the lesson: one face-up Hearts trick
+just play-host    # a short host story that starts the lesson and reacts to its result
+```
+
+In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. R starts the trick again.
+
+`just screenshot` plays both scenes by script on a virtual display and saves checkpoints to `build/screenshots/`. `just export-linux` builds `build/linux/DealTales.x86_64` once the export templates are installed with `python3 tools/dev.py fetch-templates`.
 
 ## Three pillars
 
@@ -21,7 +36,7 @@ Building v0.1. Start with the [delivery plan](docs/plan.md). A throwaway spike c
 - [Hearts rules](docs/rules.md) connects typed settings to legality, scoring and explanations.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.
-- [Development environment](docs/tooling.md) describes the planned CLI, CI and optional tools. See [AGENTS.md](AGENTS.md) for coding agent guidance.
+- [Development environment](docs/tooling.md) describes the CLI, CI and optional tools. See [AGENTS.md](AGENTS.md) for coding agent guidance.
 - [Verification and risks](docs/verification.md) lists experiments in implementation order.
 - [Sources and reuse](docs/provenance.md) records references, dependencies and release checks.
 

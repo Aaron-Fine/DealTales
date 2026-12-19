@@ -25,7 +25,7 @@ The first two are spike and v0.1 integration candidates. Pin and test exact revi
 
 ## Fonts
 
-Reviewed 2026-12-19 from each upstream repository. All five use the SIL Open Font License 1.1, which permits bundling with software under another license. No font files are in the repository yet. Add them with the first Godot project.
+Reviewed 2026-12-19 from each upstream repository. All five use the SIL Open Font License 1.1, which permits bundling with software under another license. Atkinson Hyperlegible Next (Regular and Bold) and Source Serif 4 (Regular) are in `examples/fonts/`, unmodified, each beside its upstream license text. The [manifest](../dependencies.toml) records the commits and SHA-256 hashes. Source Serif 4 is the provisional dialogue font. The choice among the three dialogue candidates is still open, and `DIALOGUE_FONT` in `examples/shared/example_style.gd` is the one line to change.
 
 | Role | Family | Upstream, revision reviewed | Reserved Font Name |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Reviewed 2026-12-19 from each upstream repository. All five use the SIL Open Fon
 - Ship original files under their original names. Do not subset, rename or convert them. That keeps the Reserved Font Name condition out of play.
 - Never offer the fonts for sale separately from the game.
 - The original Atkinson Hyperlegible is also OFL 1.1 and is an acceptable substitute. Next adds weights and wider language coverage.
-- Draw the four suit symbols as project-owned art. Do not rely on font glyphs for them.
+- Draw the four suit symbols as project-owned art. Do not rely on font glyphs for them. Done in `examples/shared/cards/suit_art.gd`, which draws the suits as polygons. The whole card face is drawn in the engine by `card_face.gd`, so the examples ship no deck image. Kenney’s CC0 Playing Cards Pack was considered and not used. Its faces are 64 pixel art with small indices, which read worse at the 96 by 134 card size.
 - Do not ship `KarenFat.ttf` from Simple Cards' `examples/` folder. Its metadata names an author and carries no license, and no source was found.
 
 ## Traditional rules

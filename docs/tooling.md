@@ -4,7 +4,7 @@ Created 2026-12-18 · Revised 2026-12-19 · v0.1 setup built, later stages propo
 
 **Staging** — The v0.0 spike uses none of this. v0.1 needs the pins, `just setup`, `just verify`, `just play` and the fast CI lane. Everything else on this page starts at v0.2.
 
-**Current status** — The Godot project, the [dependency manifest](../dependencies.toml), the v0.1 recipes and the fast CI lane exist. See [what is installed](#what-is-installed-in-v01). The rendered and export recipes are still proposals. A clean checkout supports `just setup` and `just verify` without MCP, an AI account or an editor extension.
+**Current status** — The Godot project, the [dependency manifest](../dependencies.toml), the v0.1 recipes and the fast CI lane exist. See [what is installed](#what-is-installed-in-v01). The rendered and export recipes exist in a first form: `just screenshot`, `just export-linux` and `just export-play` run locally and are not in CI. `just test-scenes` and `just test-random` are still proposals. A clean checkout supports `just setup` and `just verify` without MCP, an AI account or an editor extension.
 
 ## Bootstrap from a clean checkout
 
@@ -32,6 +32,11 @@ Prerequisites on the machine: `git`, `just` 1.25 or newer, Python 3.11 or newer,
 - **Autoloads.** `project.godot` declares `CardGlobal` and `DialogueManager` and enables both plug-ins by hand, because the plug-ins register them only from the editor. The project does not load before `just setup` has fetched them.
 - **Known noise.** A headless import of the unmodified plug-ins ends with engine messages about objects still in use at exit. The recipes ignore those lines and no others. Any other error or warning fails `just check`.
 - **Isolation.** `just test` also copies `addons/dealtales/` into an empty project and plays both routes there, with no plug-in installed.
+- **Fonts.** The example fonts are committed under `examples/fonts/` and recorded in the manifest with their hashes. See [provenance](provenance.md#fonts).
+- **Scene tests.** `tests/examples/` runs the lesson and host scenes headlessly with real key events. Pointer input needs a display, so the pointer checks live in the scripted run behind `just screenshot`.
+- **Rendered runs.** `just screenshot` starts the engine under `xvfb-run` on its own 1280 by 720 virtual display with Mesa llvmpipe, so nothing opens on the desktop. `tools/drive/driver.gd` sends real key and mouse events, checks the scene state at each step and saves PNG checkpoints to `build/screenshots/`. A failed check fails the recipe. Look at the images yourself. The checks cannot judge legibility.
+- **Export.** The export templates are not part of `just setup`. `python3 tools/dev.py fetch-templates` downloads the pinned archive (about 1.3 GB), checks its SHA-512 and installs the two Linux x86_64 templates in `~/.local/share/godot/export_templates/4.7.2.stable/`. `just export-linux` builds `build/linux/DealTales.x86_64` and its `.pck` from the checked-in `export_presets.cfg`, lists the pack in `pack-contents.txt`, fails if a file from `tests/`, `tools/`, `docs/` or GdUnit4 is in it, and copies the license texts to `build/linux/licenses/`. Dialogue Manager is exported whole, because its runtime preloads its own test scene.
+- **Driving the export.** An export template has no `--script` option. `just export-play` links the same binary and pack into `build/linux/drive/` beside an `override.cfg` that names a one-node scene holding the driver as the main scene. The pack is not changed. This proves the exported build plays both routes. It does not replace a person launching it.
 
 ## Proposed task interface
 
@@ -47,8 +52,10 @@ Run from the repository root once the recipes exist. Each check should print act
 | `just test` | Run fast GdUnit4 unit, parameterized and fixture tests headlessly. |
 | `just verify` | Run doctor, lint, check and test without rendering or modifying tracked files. |
 | `just test-scenes` | From v0.2. Exercise the teaching table through GdUnit4 Scene Runner on a display. |
-| `just play` / `just screenshot` | Launch the lesson interactively or capture named rendered checkpoints. |
-| `just export-linux` | From v0.2. Build the Linux desktop candidate with a checked-in export preset. Linux is the proposed first CI target. |
+| `just play` / `just play-host` | Launch the lesson or the host story in a window. |
+| `just screenshot` | Play both examples by script on a virtual display, check each step and capture named checkpoints. |
+| `just export-linux` | Build the Linux desktop candidate with a checked-in export preset and inspect the pack. In CI from v0.2. Linux is the proposed first CI target. |
+| `just export-play` | Play both routes and the host story in the exported build on a virtual display. |
 | `just test-random` | At MVP, run seeded full-deal invariants and report failing seeds and actions. |
 
 Document the underlying invocations in the recipes so any developer or agent can reproduce a failure directly. Keep [Godot CLI](https://docs.godotengine.org/en/4.7/tutorials/editor/command_line_tutorial.html) options aligned with the pin. For example, `godot --headless --path . --import` prepares imports. A per-script `--check-only` invocation does not exercise every scene, resource or autoload.
