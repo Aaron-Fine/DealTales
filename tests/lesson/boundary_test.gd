@@ -35,18 +35,28 @@ func test_addon_mentions_no_plugin_class_autoload_or_path() -> void:
 	assert_int(files.size()).is_greater(20)
 	var matches: Array[String] = []
 	for path: String in files:
-		var text: String = FileAccess.get_file_as_string(path)
-		for word: String in words:
-			var pattern: RegEx = RegEx.create_from_string("\\b%s\\b" % word)
-			if pattern.search(text) != null:
-				matches.append("%s mentions %s" % [path, word])
+		for word: String in _mentions(FileAccess.get_file_as_string(path), words):
+			matches.append("%s mentions %s" % [path, word])
 	assert_array(matches).is_empty()
 
 
 func test_the_scan_catches_a_plugin_reference() -> void:
-	var pattern: RegEx = RegEx.create_from_string("\\bCardHand\\b")
-	assert_object(pattern.search("var hand: CardHand = null")).is_not_null()
-	assert_object(pattern.search("var hand: PlayingCardHandful = null")).is_null()
+	var words: Array[String] = ["CardHand", "DialogueLabel"]
+	assert_array(_mentions("var hand: CardHand = null", words)).contains_exactly(["CardHand"])
+	assert_array(_mentions("## Uses a DialogueLabel.", words)).contains_exactly(["DialogueLabel"])
+	assert_array(_mentions("var hand: PlayingCardHandful = null", words)).is_empty()
+
+
+func test_annotated_class_names_are_collected() -> void:
+	var source: String = (
+		"@abstract class_name AnnotatedOne\n"
+		+ "@tool\nclass_name PlainTwo\n"
+		+ '@icon("res://icon.svg") @abstract class_name IconThree\n'
+		+ "# class_name Commented\n"
+	)
+	assert_array(_class_names_in(source)).contains_exactly(
+		["AnnotatedOne", "PlainTwo", "IconThree"]
+	)
 
 
 func test_ports_are_abstract_and_scene_free() -> void:
@@ -77,14 +87,34 @@ func test_new_source_files_carry_the_spdx_header() -> void:
 
 func _plugin_class_names() -> Array[String]:
 	var names: Array[String] = []
-	var declaration: RegEx = RegEx.create_from_string("(?m)^class_name\\s+(\\w+)")
 	for root_path: String in PLUGIN_ROOTS:
 		for path: String in _files_under(root_path, ["gd"]):
-			var text: String = FileAccess.get_file_as_string(path)
-			for found: RegExMatch in declaration.search_all(text):
-				if not names.has(found.get_string(1)):
-					names.append(found.get_string(1))
+			for found: String in _class_names_in(FileAccess.get_file_as_string(path)):
+				if not names.has(found):
+					names.append(found)
 	return names
+
+
+## Every global class a script declares, with or without annotations in
+## front of the declaration.
+func _class_names_in(text: String) -> Array[String]:
+	var names: Array[String] = []
+	var declaration: RegEx = RegEx.create_from_string(
+		"(?m)^(?:@\\w+(?:\\([^)\\n]*\\))?[ \\t]+)*class_name[ \\t]+(\\w+)"
+	)
+	for found: RegExMatch in declaration.search_all(text):
+		names.append(found.get_string(1))
+	return names
+
+
+## The words that appear in the text as whole words.
+func _mentions(text: String, words: Array[String]) -> Array[String]:
+	var found: Array[String] = []
+	for word: String in words:
+		var pattern: RegEx = RegEx.create_from_string("\\b%s\\b" % word)
+		if pattern.search(text) != null:
+			found.append(word)
+	return found
 
 
 func _files_under(directory_path: String, extensions: Array[String]) -> Array[String]:

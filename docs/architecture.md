@@ -63,6 +63,9 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - `TableView` and `LinePresenter` are abstract `RefCounted` classes. An adapter extends one and holds its own nodes, so the add-on stays free of scene types. A port reports back through `report_card_chosen`, `report_play_animated` and `report_advanced`.
 - `LessonSession.new(table, lines)`, then `start(fixture)`. It returns a `SetupReport` and touches no port when the fixture or ruleset is invalid. `finished(result: LessonResult)` fires once per run. `restart()` and `close()` complete the surface.
 - The one-trick lesson takes a `HeartsFixture`, which carries its ruleset. Visibility mode, length and the hand-boundary snapshot join `start` with the features that need them.
+- Step IDs are unique across every session that shares a port. Each port remembers the highest ID it has seen and a session starts above it, so a callback meant for a closed session cannot match a later one. The session holds no global state for this.
+- A port may call back, restart or close the session from inside any request. The session takes a new step ID before calling out and stops the interrupted work if the step is no longer current. `LessonObservation.Phase.BUSY` is the phase between steps.
+- `RuleResult` is immutable. Prompts, refusals and results carry the led suit as `LessonLine.led_suit`.
 - A learner prompt stays up while the table takes input, so `LessonLine.awaits_advance` tells the presenter whether an advance is expected.
 - The domain card type is `PlayingCard`. Simple Cards already owns the global class names `Card` and `CardPile`.
 - `LessonSession.observe()` returns the typed `LessonObservation` described in the [tooling guide](tooling.md#observing-the-lesson).

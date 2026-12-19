@@ -131,6 +131,30 @@ func test_second_lesson_starts_fresh_with_its_own_cue_ledger() -> void:
 	assert_int(_host.lessons_started).is_equal(2)
 
 
+func test_a_subscriber_that_starts_the_next_lesson_at_once_gets_one_balloon() -> void:
+	await _play_intro()
+	await _driver.play_through(_host.stage, "KC")
+	_host.lesson_returned.connect(_start_next_lesson, CONNECT_ONE_SHOT)
+	var lines_before: int = _host_lines.size()
+	await _driver.press(KEY_ENTER)
+	await _driver.frames(4)
+	assert_int(_returned.size()).is_equal(1)
+	assert_int(_host.lessons_started).is_equal(2)
+	assert_int(_host.beat).is_equal(HostStory.Beat.LESSON)
+	assert_object(_host.stage).is_not_null()
+	# The host's own balloon stays silent while the second lesson speaks.
+	assert_str(_host.balloon.line_text()).is_empty()
+	assert_int(_host_lines.size()).is_equal(lines_before)
+	assert_bool(_host.is_choice_shown()).is_false()
+	assert_str(_host.stage.balloon.speaker_text()).is_equal("William")
+	assert_int(get_tree().root.find_children("*", "LessonStage", true, false).size()).is_equal(1)
+	await _driver.play_through(_host.stage, "5C")
+	await _driver.press(KEY_ENTER)
+	assert_int(_host.results.size()).is_equal(2)
+	assert_str(_host.balloon.line_text()).is_equal(WILLIAM_CLOSING)
+	await _assert_lesson_is_gone(1)
+
+
 func test_host_scene_lives_outside_the_addon() -> void:
 	var script: Script = _host.get_script()
 	assert_bool(script.resource_path.begins_with("res://examples/")).is_true()
@@ -153,6 +177,10 @@ func _assert_lesson_is_gone(index: int) -> void:
 	assert_array(get_tree().root.find_children("*", "TableBoard", true, false)).is_empty()
 	assert_array(get_tree().root.find_children("*", "Card", true, false)).is_empty()
 	assert_int(_sessions[index].observe().phase).is_equal(LessonObservation.Phase.CLOSED)
+
+
+func _start_next_lesson(_result: LessonResult) -> void:
+	_host.start_lesson()
 
 
 func _on_host_line(text: String) -> void:

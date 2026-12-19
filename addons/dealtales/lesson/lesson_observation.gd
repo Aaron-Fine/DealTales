@@ -16,6 +16,9 @@ enum Phase {
 	RESULT_LINE = 4,
 	FINISHED = 5,
 	CLOSED = 6,
+	## Between steps. The session is calling its ports and accepts no callback.
+	## Seen only by code that runs inside a port call.
+	BUSY = 7,
 }
 
 const PHASE_KEYS: Dictionary[Phase, StringName] = {
@@ -26,6 +29,7 @@ const PHASE_KEYS: Dictionary[Phase, StringName] = {
 	Phase.RESULT_LINE: &"result_line",
 	Phase.FINISHED: &"finished",
 	Phase.CLOSED: &"closed",
+	Phase.BUSY: &"busy",
 }
 
 var fixture_id: StringName = &""

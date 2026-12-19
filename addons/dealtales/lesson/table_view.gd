@@ -16,6 +16,8 @@ signal card_chosen(step_id: int, card_id: StringName)
 ## The animation started by [method animate_play] has finished.
 signal play_animated(step_id: int)
 
+var _highest_step_id: int = 0
+
 ## Show a permitted view of the whole table, replacing anything shown
 ## before. Called at the start of a run and after a restart.
 @abstract func show_table(view: TableSnapshot) -> void
@@ -47,3 +49,15 @@ func report_card_chosen(step_id: int, card_id: StringName) -> void:
 
 func report_play_animated(step_id: int) -> void:
 	play_animated.emit(step_id)
+
+
+## The highest step ID any session has used on this port. Sessions call
+## this. An adapter never needs to.
+func highest_step_id() -> int:
+	return _highest_step_id
+
+
+## Records a step ID a session is about to use, so that the next session on
+## this port starts above it. Sessions call this.
+func note_step_id(step_id: int) -> void:
+	_highest_step_id = maxi(_highest_step_id, step_id)

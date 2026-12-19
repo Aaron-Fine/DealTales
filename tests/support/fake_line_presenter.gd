@@ -12,6 +12,8 @@ var dismiss_count: int = 0
 ## When true, every line is advanced before present_line returns, even a
 ## prompt that does not wait.
 var answers_at_once: bool = false
+## One-shot callbacks keyed by method name, run inside that method.
+var hooks: Dictionary[String, Callable] = {}
 
 
 func present_line(step_id: int, line: LessonLine) -> void:
@@ -22,12 +24,14 @@ func present_line(step_id: int, line: LessonLine) -> void:
 	calls.append("line %s %s" % [Hearts.speaker_key(line.speaker), line.key])
 	if answers_at_once:
 		report_advanced(step_id)
+	_fire("present_line")
 
 
 func dismiss() -> void:
 	current = null
 	dismiss_count += 1
 	calls.append("dismiss")
+	_fire("dismiss")
 
 
 func advance() -> void:
@@ -54,3 +58,10 @@ func count(key: StringName) -> int:
 		if line.key == key:
 			total += 1
 	return total
+
+
+func _fire(method_name: String) -> void:
+	if hooks.has(method_name):
+		var hook: Callable = hooks[method_name]
+		hooks.erase(method_name)
+		hook.call()

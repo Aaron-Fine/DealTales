@@ -12,7 +12,8 @@ extends RefCounted
 ## played), [member rule_result], [member cards] (the decision's evidence).
 ## [br]- [constant REMARK_VOID_HOLDS_QUEEN]: [member seat] is the seat that
 ## is void in the led suit and holds the queen, [member card] is the queen.
-## [br]- prompts: [member cards] are the legal cards.
+## [br]- prompts: [member cards] are the legal cards. [member led_suit] is
+## set when a card has been led, so also on [constant PROMPT_VOID].
 ## [br]- [constant REFUSAL_MUST_FOLLOW]: [member card] is the refused card,
 ## [member rule_result] says why, [member cards] are the cards to play.
 ## [br]- results: [member trick_result], [member seat] is the winner. For
@@ -62,6 +63,10 @@ var card: PlayingCard
 ## The seat the line is about. Valid when [member has_seat] is true.
 var seat: Hearts.Seat = Hearts.Seat.WILLIAM
 var has_seat: bool = false
+## The suit that was led. Valid when [member has_led_suit] is true. Set on
+## prompts and refusals once a card has been led.
+var led_suit: PlayingCard.Suit = PlayingCard.Suit.CLUBS
+var has_led_suit: bool = false
 var decision: PlayDecision
 var rule_result: RuleResult
 var trick_result: TrickResult
@@ -85,6 +90,12 @@ func _init(
 	_speaker = line_speaker
 	_awaits_advance = line_awaits_advance
 	_cards = line_cards.duplicate()
+
+
+func with_led_suit(suit: PlayingCard.Suit) -> LessonLine:
+	led_suit = suit
+	has_led_suit = true
+	return self
 
 
 func about_seat(line_seat: Hearts.Seat) -> LessonLine:

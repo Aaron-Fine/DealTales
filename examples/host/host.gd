@@ -131,7 +131,12 @@ func _on_lesson_completed(result: LessonResult) -> void:
 	stage.queue_free()
 	stage = null
 	beat = Beat.CLOSING
+	var serial: int = _serial
 	lesson_returned.emit(result)
+	# A subscriber may have started the next lesson or left the table from
+	# inside the signal. Then the closing line belongs to nobody.
+	if beat != Beat.CLOSING or stage != null or serial != _serial:
+		return
 	_say("closing")
 
 

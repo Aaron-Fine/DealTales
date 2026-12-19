@@ -95,3 +95,26 @@ func test_hands_in_the_observation_are_the_face_up_table() -> void:
 		["QS", "AD", "6D", "2H"]
 	)
 	assert_int(observation.cards_in_hands).is_equal(14)
+
+
+func test_a_table_that_edits_its_options_cannot_reach_the_session() -> void:
+	var harness: LessonHarness = LessonHarness.started()
+	harness.run()
+	harness.table.received_options.clear()
+	var observation: LessonObservation = harness.session.observe()
+	assert_int(observation.options.size()).is_equal(4)
+	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(["5C", "KC"])
+
+
+func test_rule_results_from_an_observation_cannot_be_changed() -> void:
+	var harness: LessonHarness = LessonHarness.started()
+	harness.run()
+	var refused: RuleResult = harness.session.observe().restrictions[0]
+	refused.relevant_cards.clear()
+	assert_bool(refused.has_method("with_led_suit")).is_false()
+	var fresh: RuleResult = harness.session.observe().restrictions[0]
+	assert_array(LessonTestSupport.ids(fresh.relevant_cards)).contains_exactly(["5C", "KC"])
+	assert_bool(fresh.has_led_suit).is_true()
+	assert_int(fresh.led_suit).is_equal(PlayingCard.Suit.CLUBS)
+	harness.play("4S")
+	assert_array(LessonTestSupport.ids(harness.lines.current.cards)).contains_exactly(["5C", "KC"])

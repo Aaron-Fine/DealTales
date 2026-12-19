@@ -100,13 +100,13 @@ func _on_advance_requested() -> void:
 ## The values a cue may print. All of them come from the line, which the
 ## session has already checked against what the audience may see.
 func _arguments(line: LessonLine) -> Dictionary:
+	# The session supplies the led suit as a typed argument on prompts,
+	# refusals and results. Nothing here guesses it from the cards.
 	var led_suit: String = ""
-	if line.rule_result != null and line.rule_result.has_led_suit:
+	if line.has_led_suit:
+		led_suit = HeartsRuleText.suit_name(line.led_suit)
+	elif line.rule_result != null and line.rule_result.has_led_suit:
 		led_suit = HeartsRuleText.suit_name(line.rule_result.led_suit)
-	elif line.trick_result != null:
-		led_suit = HeartsRuleText.suit_name(line.trick_result.led_suit)
-	elif line.key == LessonLine.PROMPT_FOLLOW_SUIT and not line.cards.is_empty():
-		led_suit = HeartsRuleText.suit_name(line.cards[0].suit)
 	var refused: String = ""
 	if line.key == LessonLine.REFUSAL_MUST_FOLLOW and line.card != null:
 		refused = "The %s" % HeartsRuleText.card_phrase(line.card).trim_prefix("the ")

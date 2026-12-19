@@ -139,6 +139,27 @@ func test_trick_summary_explains_winner_and_penalty() -> void:
 	assert_str(HeartsRuleText.penalty_text(clean)).is_equal("No penalty cards were played.")
 
 
+func test_r03_heart_worth_three_scores_and_reads_three() -> void:
+	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
+	fixture.ruleset.heart_points = 3
+	var report: SetupReport = HeartsSetup.validate(fixture)
+	var three: HeartsRules = HeartsRules.new(report.rules)
+	var state: HeartsState = report.initial_state.duplicate_state()
+	LessonTestSupport.commit_all(three, state, ["JC", "9C", "KC", "2H"])
+	var changed: TrickResult = three.capture_trick(state)
+	assert_int(changed.points).is_equal(3)
+	assert_array(changed.penalty_values).contains_exactly([3])
+	assert_int(state.score(Hearts.Seat.LEARNER)).is_equal(3)
+	assert_str(HeartsRuleText.penalty_text(changed)).is_equal("The two of hearts adds 3 points.")
+
+	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "KC", "2H"])
+	var original: TrickResult = _rules.capture_trick(_state)
+	assert_int(original.points).is_equal(1)
+	assert_array(original.penalty_values).contains_exactly([1])
+	assert_str(HeartsRuleText.penalty_text(original)).is_equal("The two of hearts adds 1 point.")
+	assert_int(LessonTestSupport.load_fixture().ruleset.heart_points).is_equal(1)
+
+
 func _fixture_with_queen_worth(points: int) -> HeartsFixture:
 	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
 	fixture.ruleset.queen_of_spades_points = points

@@ -41,7 +41,7 @@ The rules evaluator explains every held card. The strategy considers only allowe
 | Seat | Tactic | Reason ID |
 |---|---|---|
 | William | On lead, shed a non-penalty singleton. | `create_void` |
-| Emily | When following, play the highest card below the current winner if possible. | `preserve_low` |
+| Emily | When following with two or more cards that lose to the current winner, play the highest of them and keep the lower ones. With fewer than two there is no low card left to preserve, so the tactic does not apply and the fallback chooses. | `preserve_low` |
 | James | When void, discard the queen if legal and it cannot win. | `discard_queen` |
 
 Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s remark about James. It makes two claims, that James is void in clubs and that he holds Q♠. If either fails, omit it. The remark never changes William’s lead. James can choose another legal discard. The queen is his preference.

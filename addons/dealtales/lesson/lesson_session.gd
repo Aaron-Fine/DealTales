@@ -10,10 +10,18 @@ extends RefCounted
 ## nothing.
 ##
 ## Every request that expects an answer carries a step ID. Step IDs only
-## grow, also across [method restart]. An answer is accepted once, and only
-## when it carries the current step ID in the phase that asked for it.
-## Everything else is ignored, which makes skipped lines, double clicks and
-## callbacks left over from before a restart harmless.
+## grow, also across [method restart], and each port remembers the highest
+## one it has seen, so a later session on the same ports starts above every
+## ID an earlier session used. An answer is accepted once, and only when it
+## carries the current step ID in the phase that asked for it. Everything
+## else is ignored, which makes skipped lines, double clicks, callbacks left
+## over from before a restart and callbacks meant for an earlier session
+## harmless.
+##
+## A port may call back, restart or close the session from inside any
+## request. The session takes a new step ID before it calls out and checks
+## after each call that the step is still current. If it is not, the
+## interrupted work stops and the newer run stands.
 ##
 ## One NPC turn: select once, lock input, raise the evidence, present the
 ## line, wait for advance, clear, commit once, animate. The learner's turn:
@@ -48,6 +56,7 @@ var _result: LessonResult
 func _init(table: TableView, lines: LinePresenter) -> void:
 	_table = table
 	_lines = lines
+	_step_id = maxi(_table.highest_step_id(), _lines.highest_step_id())
 	_table.card_chosen.connect(_on_card_chosen)
 	_table.play_animated.connect(_on_play_animated)
 	_lines.advanced.connect(_on_advanced)
@@ -59,8 +68,8 @@ func start(fixture: HeartsFixture) -> SetupReport:
 	var report: SetupReport = HeartsSetup.validate(fixture)
 	if _phase == LessonObservation.Phase.CLOSED or not report.is_ok():
 		return report
-	_rules = HeartsRules.new(report.rules)
 	var had_run: bool = _initial != null
+	_rules = HeartsRules.new(report.rules)
 	_initial = report.initial_state.duplicate_state()
 	_begin_run(had_run)
 	return report
@@ -80,13 +89,15 @@ func close() -> void:
 	if _phase == LessonObservation.Phase.CLOSED:
 		return
 	var was_started: bool = _initial != null
-	_phase = LessonObservation.Phase.CLOSED
-	_step_id += 1
+	var step_id: int = _take_step(LessonObservation.Phase.CLOSED)
 	_table.card_chosen.disconnect(_on_card_chosen)
 	_table.play_animated.disconnect(_on_play_animated)
 	_lines.advanced.disconnect(_on_advanced)
+	_current_line = null
+	_highlights.clear()
+	_input_enabled = false
 	if was_started:
-		_release_presentation()
+		_release_presentation(step_id)
 
 
 ## The result of the finished run, or null while a run is in progress.
@@ -136,8 +147,24 @@ func observe() -> LessonObservation:
 	return observation
 
 
+## Takes a step ID no session has used on either port, makes it current
+## and enters the given phase. Whatever was waiting on the old step is now
+## stale.
+func _take_step(phase: LessonObservation.Phase) -> int:
+	_step_id = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
+	_table.note_step_id(_step_id)
+	_lines.note_step_id(_step_id)
+	_phase = phase
+	return _step_id
+
+
+## False once a port call has restarted, closed or advanced the session.
+func _is_current(step_id: int) -> bool:
+	return _step_id == step_id
+
+
 func _begin_run(release_first: bool) -> void:
-	_step_id += 1
+	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
 	_state = _initial.duplicate_state()
 	_decision = null
 	_pending_lines.clear()
@@ -150,21 +177,27 @@ func _begin_run(release_first: bool) -> void:
 	_current_line = null
 	_highlights.clear()
 	_input_enabled = false
-	if release_first:
-		_release_presentation()
+	if release_first and not _release_presentation(step_id):
+		return
 	_table.show_table(TableSnapshot.open_view(_state))
-	_begin_turn()
+	if _is_current(step_id):
+		_begin_turn()
 
 
-func _release_presentation() -> void:
-	_current_line = null
-	_highlights.clear()
-	_input_enabled = false
+## Clears the line, the input and the highlights. Returns false when a port
+## interrupted the step, and stops calling out at that point.
+func _release_presentation(step_id: int) -> bool:
 	_lines.dismiss()
+	if not _is_current(step_id):
+		return false
 	_table.lock_input()
+	if not _is_current(step_id):
+		return false
 	_table.clear_highlights()
+	return _is_current(step_id)
 
 
+## Called with the phase BUSY and a step no port has been given.
 func _begin_turn() -> void:
 	var seat: Hearts.Seat = _state.turn
 	_options = _rules.evaluate(_state, seat)
@@ -186,47 +219,63 @@ func _begin_npc_turn(seat: Hearts.Seat) -> void:
 	if remark != null:
 		_pending_lines.append(remark)
 	_input_enabled = false
+	var step_id: int = _step_id
 	_table.lock_input()
-	_present_next_npc_line()
+	if _is_current(step_id):
+		_present_next_npc_line()
 
 
 func _present_next_npc_line() -> void:
 	var line: LessonLine = _pending_lines.pop_front()
-	_step_id += 1
-	_phase = LessonObservation.Phase.NPC_LINE
-	_show_line(line)
+	_take_step(LessonObservation.Phase.BUSY)
+	_show_line(line, LessonObservation.Phase.NPC_LINE)
 
 
 func _begin_learner_turn() -> void:
 	var legal: Array[PlayingCard] = []
-	var rejected: int = 0
 	for option: RuleResult in _options:
 		if option.allowed:
 			legal.append(option.card)
-		else:
-			rejected += 1
-	var key: StringName = LessonLine.PROMPT_FOLLOW_SUIT
-	if not _state.has_lead():
-		key = LessonLine.PROMPT_LEAD
-	elif rejected == 0:
-		key = LessonLine.PROMPT_VOID
-	var prompt: LessonLine = LessonLine.new(key, Hearts.Speaker.TABLE, false, legal)
+	var prompt: LessonLine = LessonLine.new(
+		_prompt_key(_options), Hearts.Speaker.TABLE, false, legal
+	)
 	prompt.about_seat(_state.turn)
-	_step_id += 1
+	if _state.has_lead():
+		prompt.with_led_suit(_state.led_suit())
+	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _show_line(prompt, LessonObservation.Phase.BUSY):
+		return
 	_phase = LessonObservation.Phase.LEARNER_INPUT
-	_show_line(prompt)
 	_input_enabled = true
-	_table.enable_input(_step_id, _options)
+	# The table gets its own array. The results in it cannot be changed.
+	_table.enable_input(step_id, _options.duplicate())
 
 
-## Raises the line's evidence, then presents it. The presenter call comes
-## last so that a presenter which answers at once finds the session ready.
-func _show_line(line: LessonLine) -> void:
+## The prompt follows the reason the evaluation gave, never a count.
+func _prompt_key(options: Array[RuleResult]) -> StringName:
+	for option: RuleResult in options:
+		if option.reason == Hearts.RuleReason.OPEN_LEAD:
+			return LessonLine.PROMPT_LEAD
+		if option.reason == Hearts.RuleReason.VOID_IN_LED_SUIT:
+			return LessonLine.PROMPT_VOID
+	return LessonLine.PROMPT_FOLLOW_SUIT
+
+
+## Raises the line's evidence, then presents the line under the current
+## step ID. Callbacks are accepted only from the moment the line is handed
+## to the presenter, when [param phase_when_presented] takes effect. Returns
+## false when a port interrupted the step. A line that was interrupted
+## while its evidence was being raised is never presented.
+func _show_line(line: LessonLine, phase_when_presented: LessonObservation.Phase) -> bool:
+	var step_id: int = _step_id
 	_current_line = line
 	_highlights = line.cards
-	var step_id: int = _step_id
-	_table.raise_highlights(_highlights)
+	_table.raise_highlights(line.cards)
+	if not _is_current(step_id):
+		return false
+	_phase = phase_when_presented
 	_lines.present_line(step_id, line)
+	return _is_current(step_id)
 
 
 func _on_advanced(step_id: int) -> void:
@@ -255,6 +304,7 @@ func _on_card_chosen(step_id: int, card_id: StringName) -> void:
 	# It is dropped. Play does not advance and nothing is said.
 
 
+## The step stays the same, so the table's input is still valid afterward.
 func _refuse(verdict: RuleResult) -> void:
 	_refusal_count += 1
 	var refusal: LessonLine = LessonLine.new(
@@ -264,16 +314,20 @@ func _refuse(verdict: RuleResult) -> void:
 	refusal.rule_result = verdict
 	refusal.rule_text = HeartsRuleText.restriction_text(verdict)
 	refusal.about_seat(verdict.seat)
-	_show_line(refusal)
+	if verdict.has_led_suit:
+		refusal.with_led_suit(verdict.led_suit)
+	_show_line(refusal, LessonObservation.Phase.LEARNER_INPUT)
 
 
 ## The one place a card is played. The rules check it again before the
-## state changes.
+## state changes. The callback that led here is spent before any port is
+## called.
 func _commit(card: PlayingCard) -> void:
 	var seat: Hearts.Seat = _state.turn
 	var verdict: RuleResult = _rules.commit_play(_state, seat, card)
 	if not verdict.allowed:
 		return
+	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
 	var play: TrickPlay = TrickPlay.new(seat, card)
 	_table_trick.append(play)
 	_decision = null
@@ -282,19 +336,24 @@ func _commit(card: PlayingCard) -> void:
 	_highlights.clear()
 	var was_taking_input: bool = _input_enabled
 	_input_enabled = false
-	_step_id += 1
-	_phase = LessonObservation.Phase.ANIMATING
-	var step_id: int = _step_id
 	if was_taking_input:
 		_table.lock_input()
+		if not _is_current(step_id):
+			return
 	_lines.dismiss()
+	if not _is_current(step_id):
+		return
 	_table.clear_highlights()
+	if not _is_current(step_id):
+		return
+	_phase = LessonObservation.Phase.ANIMATING
 	_table.animate_play(step_id, play)
 
 
 func _on_play_animated(step_id: int) -> void:
 	if step_id != _step_id or _phase != LessonObservation.Phase.ANIMATING:
 		return
+	_take_step(LessonObservation.Phase.BUSY)
 	if _state.is_trick_complete():
 		_settle()
 	else:
@@ -321,10 +380,10 @@ func _settle() -> void:
 	line.trick_result = trick
 	line.rule_text = HeartsRuleText.trick_summary(trick)
 	line.about_seat(trick.winner)
+	line.with_led_suit(trick.led_suit)
 	_pending_result = LessonResult.new(_state.fixture_id, trick, _score_deltas(), _cues)
-	_step_id += 1
-	_phase = LessonObservation.Phase.RESULT_LINE
-	_show_line(line)
+	_take_step(LessonObservation.Phase.BUSY)
+	_show_line(line, LessonObservation.Phase.RESULT_LINE)
 
 
 ## The ledger admits each cue ID once.
@@ -343,16 +402,23 @@ func _score_deltas() -> Array[int]:
 
 
 func _finish() -> void:
-	_step_id += 1
-	_phase = LessonObservation.Phase.FINISHED
+	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	var finished_result: LessonResult = _pending_result
+	_pending_result = null
 	_table_trick.clear()
 	_current_line = null
 	_highlights.clear()
-	_result = _pending_result
-	_pending_result = null
 	_lines.dismiss()
+	if not _is_current(step_id):
+		return
 	_table.clear_highlights()
+	if not _is_current(step_id):
+		return
 	_table.clear_trick()
+	if not _is_current(step_id):
+		return
+	_phase = LessonObservation.Phase.FINISHED
+	_result = finished_result
 	finished.emit(_result)
 
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name RuleResult
 extends RefCounted
-## What the rules say about one card for one seat. Read-only.
+## What the rules say about one card for one seat. Immutable once built.
 ##
 ## The same result feeds the strategies, the table and the commit check.
 
@@ -56,7 +56,9 @@ func _init(
 	result_allowed: bool,
 	result_rule: Hearts.RuleId,
 	result_reason: Hearts.RuleReason,
-	result_relevant_cards: Array[PlayingCard]
+	result_relevant_cards: Array[PlayingCard],
+	result_has_led_suit: bool = false,
+	result_led_suit: PlayingCard.Suit = PlayingCard.Suit.CLUBS
 ) -> void:
 	_card = result_card
 	_seat = result_seat
@@ -64,9 +66,5 @@ func _init(
 	_rule = result_rule
 	_reason = result_reason
 	_relevant_cards = result_relevant_cards.duplicate()
-
-
-func with_led_suit(suit: PlayingCard.Suit) -> RuleResult:
-	_led_suit = suit
-	_has_led_suit = true
-	return self
+	_has_led_suit = result_has_led_suit
+	_led_suit = result_led_suit

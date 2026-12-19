@@ -255,7 +255,12 @@ func test_double_presses_and_stale_reports_commit_once() -> void:
 	var king: Card = _stage.board.card_node(&"KC")
 	king.card_clicked.emit(king)
 	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.ANIMATING)
-	await _driver.until(func() -> bool: return _stage.balloon.line_text() == JAMES_LINE)
+	var james_spoke: bool = await _driver.until(
+		func() -> bool: return _stage.balloon.line_text() == JAMES_LINE
+	)
+	assert_bool(james_spoke).is_true()
+	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.NPC_LINE)
+	assert_int(_stage.session.observe().active_seat).is_equal(Hearts.Seat.JAMES)
 	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C", "5C"])
 	assert_array(_ids(_stage.board.hand_card_ids(Hearts.Seat.LEARNER))).contains_exactly(
 		["KC", "4S", "8H"]

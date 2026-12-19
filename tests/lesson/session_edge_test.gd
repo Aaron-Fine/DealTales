@@ -136,3 +136,42 @@ func test_a_failed_second_start_leaves_the_running_lesson_alone() -> void:
 	harness.play("KC")
 	harness.run()
 	assert_int(harness.results.size()).is_equal(1)
+
+
+func test_a_learner_holding_only_clubs_is_told_to_follow_not_that_they_are_void() -> void:
+	var fixture: HeartsFixture = LessonTestSupport.fixture_with_hands(
+		["JC", "4D", "7D", "KH"],
+		["3C", "9C", "8D", "5H"],
+		["5C", "KC", "2C", "7C"],
+		["QS", "AD", "6D", "2H"]
+	)
+	var harness: LessonHarness = LessonHarness.started(fixture)
+	harness.run()
+	assert_str(String(harness.lines.current.key)).is_equal("prompt_follow_suit")
+	assert_bool(harness.lines.current.has_led_suit).is_true()
+	assert_int(harness.lines.current.led_suit).is_equal(PlayingCard.Suit.CLUBS)
+	assert_array(LessonTestSupport.allowed_ids(harness.table.options)).contains_exactly(
+		["5C", "KC", "2C", "7C"]
+	)
+	for option: RuleResult in harness.table.options:
+		assert_int(option.reason).is_equal(Hearts.RuleReason.FOLLOWS_SUIT)
+
+
+func test_prompts_carry_the_led_suit_when_there_is_one() -> void:
+	var void_fixture: HeartsFixture = LessonTestSupport.fixture_with_hands(
+		["JC", "4D", "7D", "KH"],
+		["3C", "9C", "8D", "5H"],
+		["5D", "KD", "4S", "8H"],
+		["QS", "AD", "6D", "2H"]
+	)
+	var void_learner: LessonHarness = LessonHarness.started(void_fixture)
+	void_learner.run()
+	assert_str(String(void_learner.lines.current.key)).is_equal("prompt_void")
+	assert_bool(void_learner.lines.current.has_led_suit).is_true()
+	assert_int(void_learner.lines.current.led_suit).is_equal(PlayingCard.Suit.CLUBS)
+
+	var lead_fixture: HeartsFixture = LessonTestSupport.copy_fixture()
+	lead_fixture.leader = Hearts.Seat.LEARNER
+	var leading: LessonHarness = LessonHarness.started(lead_fixture)
+	assert_str(String(leading.lines.current.key)).is_equal("prompt_lead")
+	assert_bool(leading.lines.current.has_led_suit).is_false()

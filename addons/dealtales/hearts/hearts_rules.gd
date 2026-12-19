@@ -23,24 +23,30 @@ func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
 	var results: Array[RuleResult] = []
 	var held: Array[PlayingCard] = state.hand(seat)
 	var no_evidence: Array[PlayingCard] = []
-	if not state.has_lead():
-		for card: PlayingCard in held:
-			results.append(_result(card, seat, true, Hearts.RuleReason.OPEN_LEAD, no_evidence))
-		return results
+	var has_lead: bool = state.has_lead()
 	var led: PlayingCard.Suit = state.led_suit()
 	var matches: Array[PlayingCard] = []
+	if has_lead:
+		for card: PlayingCard in held:
+			if card.suit == led:
+				matches.append(card)
 	for card: PlayingCard in held:
-		if card.suit == led:
-			matches.append(card)
-	for card: PlayingCard in held:
-		var result: RuleResult
-		if matches.is_empty():
-			result = _result(card, seat, true, Hearts.RuleReason.VOID_IN_LED_SUIT, no_evidence)
-		elif card.suit == led:
-			result = _result(card, seat, true, Hearts.RuleReason.FOLLOWS_SUIT, no_evidence)
-		else:
-			result = _result(card, seat, false, Hearts.RuleReason.MUST_FOLLOW, matches)
-		results.append(result.with_led_suit(led))
+		var allowed: bool = true
+		var reason: Hearts.RuleReason = Hearts.RuleReason.OPEN_LEAD
+		var evidence: Array[PlayingCard] = no_evidence
+		if has_lead and matches.is_empty():
+			reason = Hearts.RuleReason.VOID_IN_LED_SUIT
+		elif has_lead and card.suit == led:
+			reason = Hearts.RuleReason.FOLLOWS_SUIT
+		elif has_lead:
+			allowed = false
+			reason = Hearts.RuleReason.MUST_FOLLOW
+			evidence = matches
+		results.append(
+			RuleResult.new(
+				card, seat, allowed, Hearts.RuleId.FOLLOW_SUIT, reason, evidence, has_lead, led
+			)
+		)
 	return results
 
 
@@ -110,13 +116,3 @@ func capture_trick(state: HeartsState) -> TrickResult:
 	var result: TrickResult = settle_trick(state.trick())
 	state.capture(result)
 	return result
-
-
-func _result(
-	card: PlayingCard,
-	seat: Hearts.Seat,
-	allowed: bool,
-	reason: Hearts.RuleReason,
-	relevant: Array[PlayingCard]
-) -> RuleResult:
-	return RuleResult.new(card, seat, allowed, Hearts.RuleId.FOLLOW_SUIT, reason, relevant)
