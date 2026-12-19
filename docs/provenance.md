@@ -19,9 +19,26 @@ Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 | [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) | Can a balloon we own show one keyed line and return input cleanly? |
 | [Card3D](https://github.com/tdecker91/card3d) and [Dialogic](https://github.com/dialogic-godot/dialogic) | Passed over on 2026-12-19. See the [dependency decisions](plan.md#dependency-decisions--2026-12-19). Revisit Card3D if a 3D table is wanted. |
 
-Reviewed at Simple Cards 2.15, commit `d931fdc`, and Dialogue Manager 4.3.0, commit `48d7f71`. Both are MIT. The standard deck art and font sit in Simple Cards' `examples/` folder, outside the add-on. Confirm their license before shipping them or draw replacements.
+Reviewed at Simple Cards 2.15, commit `d931fdc`, and Dialogue Manager 4.3.0, commit `48d7f71`. Both are MIT. The standard deck art and font sit in Simple Cards' `examples/` folder, outside the add-on. Confirm the art's license before shipping it or draw replacements. See [Fonts](#fonts) for the font.
 
 The first two are spike and v0.1 integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+
+## Fonts
+
+Reviewed 2026-12-19 from each upstream repository. All three use the SIL Open Font License 1.1, which permits bundling with software under another license. No font files are in the repository yet. Add them with the first Godot project.
+
+| Role | Family | Upstream, revision reviewed | Reserved Font Name |
+|---|---|---|---|
+| Card indices, table and interface text | Atkinson Hyperlegible Next | [googlefonts/atkinson-hyperlegible-next](https://github.com/googlefonts/atkinson-hyperlegible-next), `7925f50` | None declared in `OFL.txt` |
+| Dialogue and rules reference | Source Serif 4 | [adobe-fonts/source-serif](https://github.com/adobe-fonts/source-serif), tag `4.005R` | Source |
+| Scores, debug overlays, developer views | Intel One Mono | [intel/intel-one-mono](https://github.com/intel/intel-one-mono), tag `V1.5.0` | Intel |
+
+- Keep each family in its own folder with the unmodified font files and the upstream license text. Record the exact release in the dependency manifest.
+- Ship original files under their original names. Do not subset, rename or convert them. That keeps the Reserved Font Name condition out of play.
+- Never offer the fonts for sale separately from the game.
+- The original Atkinson Hyperlegible is also OFL 1.1 and is an acceptable substitute. Next adds weights and wider language coverage.
+- Draw the four suit symbols as project-owned art. Do not rely on font glyphs for them.
+- Do not ship `KarenFat.ttf` from Simple Cards' `examples/` folder. Its metadata names an author and carries no license, and no source was found.
 
 ## Traditional rules
 
