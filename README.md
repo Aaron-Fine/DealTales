@@ -18,6 +18,7 @@ Design stage. Start with the [delivery plan](docs/plan.md). The first experiment
 
 - [Scope and acceptance](docs/requirements.md) defines what a player should experience.
 - [Architecture decisions](docs/architecture.md) outlines ownership of rules, knowledge and save data.
+- [Hearts rules](docs/rules.md) connects typed settings to legality, scoring and explanations.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.
 - [Verification and risks](docs/verification.md) lists experiments in implementation order.
