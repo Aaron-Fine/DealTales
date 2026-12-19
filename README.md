@@ -21,6 +21,7 @@ Design stage. Start with the [delivery plan](docs/plan.md). The first experiment
 - [Hearts rules](docs/rules.md) connects typed settings to legality, scoring and explanations.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.
+- [Development environment](docs/tooling.md) describes the planned CLI, CI and optional tools. See [AGENTS.md](AGENTS.md) for coding agent guidance.
 - [Verification and risks](docs/verification.md) lists experiments in implementation order.
 - [Sources and reuse](docs/provenance.md) records references, dependencies and release checks.
 
