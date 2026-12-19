@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name LessonLine
+extends RefCounted
+## One line for a [LinePresenter]: a speaker, a key and typed arguments.
+##
+## The add-on holds no character dialogue. A presenter maps [member key]
+## and [member speaker] to authored text. Every argument has already passed
+## the visibility check, so a presenter may show all of them.
+##
+## Arguments by key:
+## [br]- reason lines: [member decision], [member card] (the card to be
+## played), [member rule_result], [member cards] (the decision's evidence).
+## [br]- [constant REMARK_VOID_HOLDS_QUEEN]: [member seat] is the seat that
+## is void in the led suit and holds the queen, [member card] is the queen.
+## [br]- prompts: [member cards] are the legal cards.
+## [br]- [constant REFUSAL_MUST_FOLLOW]: [member card] is the refused card,
+## [member rule_result] says why, [member cards] are the cards to play.
+## [br]- results: [member trick_result], [member seat] is the winner. For
+## [constant RESULT_QUEEN_TAKEN] the winner is the queen's recipient and
+## [member card] is the queen.
+
+## An NPC explains a choice. The key is "reason_" plus the strategy reason.
+const REASON_CREATE_VOID: StringName = &"reason_create_void"
+const REASON_PRESERVE_LOW: StringName = &"reason_preserve_low"
+const REASON_DISCARD_QUEEN: StringName = &"reason_discard_queen"
+const REASON_FORCED_PLAY: StringName = &"reason_forced_play"
+const REASON_LOWEST_LEGAL: StringName = &"reason_lowest_legal"
+## A face-up remark by the leader after the plan line. Used only when the
+## whole table confirms both claims in it.
+const REMARK_VOID_HOLDS_QUEEN: StringName = &"remark_void_holds_queen"
+## The table tells the learner what they may play. Does not wait.
+const PROMPT_LEAD: StringName = &"prompt_lead"
+const PROMPT_FOLLOW_SUIT: StringName = &"prompt_follow_suit"
+const PROMPT_VOID: StringName = &"prompt_void"
+## The table refuses an off-suit card. Does not wait.
+const REFUSAL_MUST_FOLLOW: StringName = &"refusal_must_follow"
+## The trick is settled.
+const RESULT_QUEEN_TAKEN: StringName = &"result_queen_taken"
+const RESULT_TRICK_TAKEN: StringName = &"result_trick_taken"
+
+var key: StringName:
+	get:
+		return _key
+
+var speaker: Hearts.Speaker:
+	get:
+		return _speaker
+
+## True when the session waits for [signal LinePresenter.advanced].
+var awaits_advance: bool:
+	get:
+		return _awaits_advance
+
+## The cards the session raises while this line is up.
+var cards: Array[PlayingCard]:
+	get:
+		return _cards.duplicate()
+
+## The one card the line is about, or null.
+var card: PlayingCard
+
+## The seat the line is about. Valid when [member has_seat] is true.
+var seat: Hearts.Seat = Hearts.Seat.WILLIAM
+var has_seat: bool = false
+var decision: PlayDecision
+var rule_result: RuleResult
+var trick_result: TrickResult
+## Factual text from [HeartsRuleText] that fits this line. A presenter may
+## show it beside the authored text, or alone when no line is authored.
+var rule_text: String = ""
+
+var _key: StringName
+var _speaker: Hearts.Speaker
+var _awaits_advance: bool
+var _cards: Array[PlayingCard] = []
+
+
+func _init(
+	line_key: StringName,
+	line_speaker: Hearts.Speaker,
+	line_awaits_advance: bool,
+	line_cards: Array[PlayingCard]
+) -> void:
+	_key = line_key
+	_speaker = line_speaker
+	_awaits_advance = line_awaits_advance
+	_cards = line_cards.duplicate()
+
+
+func about_seat(line_seat: Hearts.Seat) -> LessonLine:
+	seat = line_seat
+	has_seat = true
+	return self
+
+
+static func reason_key(reason: Hearts.StrategyReason) -> StringName:
+	return StringName("reason_%s" % Hearts.strategy_reason_key(reason))

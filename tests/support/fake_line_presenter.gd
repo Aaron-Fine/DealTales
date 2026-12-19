@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name FakeLinePresenter
+extends LinePresenter
+## A presenter with no balloon. Records lines and advances on request.
+
+var calls: Array[String] = []
+var lines: Array[LessonLine] = []
+var step_ids: Array[int] = []
+var current: LessonLine
+var current_step_id: int = -1
+var dismiss_count: int = 0
+
+
+func present_line(step_id: int, line: LessonLine) -> void:
+	lines.append(line)
+	step_ids.append(step_id)
+	current = line
+	current_step_id = step_id
+	calls.append("line %s %s" % [Hearts.speaker_key(line.speaker), line.key])
+
+
+func dismiss() -> void:
+	current = null
+	dismiss_count += 1
+	calls.append("dismiss")
+
+
+func advance() -> void:
+	report_advanced(current_step_id)
+
+
+func keys() -> Array[String]:
+	var found: Array[String] = []
+	for line: LessonLine in lines:
+		found.append(String(line.key))
+	return found
+
+
+func find(key: StringName) -> LessonLine:
+	for line: LessonLine in lines:
+		if line.key == key:
+			return line
+	return null
+
+
+func count(key: StringName) -> int:
+	var total: int = 0
+	for line: LessonLine in lines:
+		if line.key == key:
+			total += 1
+	return total

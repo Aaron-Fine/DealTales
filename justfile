@@ -40,6 +40,7 @@ check:
     {{ dev }} check
 
 # Run the headless GdUnit4 tests and require a report with tests in it.
+# Then play the lesson in an empty project that holds only addons/dealtales.
 # The --remote-debug port is never bound. It keeps a parse error from
 # dropping the engine into its interactive debugger.
 test:
@@ -48,6 +49,7 @@ test:
         res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
         --ignoreHeadlessMode -c -a res://tests -rd res://{{ reports }}
     {{ dev }} test-report {{ reports }}
+    {{ dev }} isolation
 
 # Run doctor, lint, check and test. Changes no tracked file.
 verify: doctor lint check test

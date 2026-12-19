@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name FakeTableView
+extends TableView
+## A table with no scene. Records what the session asked for and lets a
+## test answer by hand.
+
+var calls: Array[String] = []
+var shown: Array[TableSnapshot] = []
+var highlights: Array[PlayingCard] = []
+var input_enabled: bool = false
+var input_step_id: int = -1
+var options: Array[RuleResult] = []
+var enable_count: int = 0
+var animations: Array[TrickPlay] = []
+var animation_step_id: int = -1
+var clear_trick_count: int = 0
+var trick_cards: Array[PlayingCard] = []
+
+
+func show_table(view: TableSnapshot) -> void:
+	shown.append(view)
+	trick_cards.clear()
+	highlights.clear()
+	calls.append("show_table")
+
+
+func raise_highlights(cards: Array[PlayingCard]) -> void:
+	highlights = cards.duplicate()
+	calls.append("raise %s" % " ".join(LessonTestSupport.ids(cards)))
+
+
+func clear_highlights() -> void:
+	highlights.clear()
+	calls.append("clear_highlights")
+
+
+func enable_input(step_id: int, card_options: Array[RuleResult]) -> void:
+	input_enabled = true
+	input_step_id = step_id
+	options = card_options.duplicate()
+	enable_count += 1
+	calls.append("enable_input")
+
+
+func lock_input() -> void:
+	input_enabled = false
+	calls.append("lock_input")
+
+
+func animate_play(step_id: int, play: TrickPlay) -> void:
+	animations.append(play)
+	animation_step_id = step_id
+	trick_cards.append(play.card)
+	calls.append("animate %s" % play)
+
+
+func clear_trick() -> void:
+	clear_trick_count += 1
+	trick_cards.clear()
+	calls.append("clear_trick")
+
+
+## The learner picks a card. Uses the step the table was last enabled for.
+func choose(card_id: String) -> void:
+	report_card_chosen(input_step_id, StringName(card_id))
+
+
+func finish_animation() -> void:
+	report_play_animated(animation_step_id)

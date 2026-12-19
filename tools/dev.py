@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -166,7 +167,7 @@ def install_python_tools(spec: dict) -> str:
 # appear on a clean import of the unmodified pinned add-ons and say nothing
 # about project code, so they are the only diagnostics that are not failures.
 EXIT_NOISE = re.compile(r"leaked at exit|still in use at exit|Pages in use exist at exit")
-DIAGNOSTIC = re.compile(r"ERROR|WARNING|CHECK FAILED|Parse Error|Compile Error")
+DIAGNOSTIC = re.compile(r"ERROR|WARNING|FAILED|Parse Error|Compile Error")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -184,13 +185,19 @@ def strip_exit_noise(lines: list[str]) -> list[str]:
     return kept
 
 
-def run_engine(engine: str, arguments: list[str], label: str, quiet: bool = False) -> str:
+def run_engine(
+    engine: str,
+    arguments: list[str],
+    label: str,
+    quiet: bool = False,
+    project: Path = ROOT,
+) -> str:
     """Run Godot headless on the project. Fail on a nonzero exit or any diagnostic.
 
     A script error can leave the engine waiting forever, so every run has a
     time limit and a timeout is a failure.
     """
-    command = [engine, "--headless", "--path", str(ROOT), *arguments]
+    command = [engine, "--headless", "--path", str(project), *arguments]
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=300)
     except subprocess.TimeoutExpired as error:
@@ -268,6 +275,45 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
     print("doctor: ok")
 
 
+def isolated_project_settings() -> str:
+    """The real project settings without the plug-in autoloads and plug-ins.
+
+    The warning rules stay, so the add-on is held to the same checks.
+    """
+    kept: list[str] = []
+    skipping = False
+    for line in (ROOT / "project.godot").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            skipping = line.strip() in ("[autoload]", "[editor_plugins]", "[internationalization]")
+        if not skipping:
+            kept.append(line)
+    return "\n".join(kept) + "\n"
+
+
+def cmd_isolation(_args: argparse.Namespace) -> None:
+    """Play the lesson in a project that holds only addons/dealtales."""
+    engine, _version = check_engine()
+    with tempfile.TemporaryDirectory(prefix="dealtales-isolation-") as scratch:
+        project = Path(scratch)
+        (project / "project.godot").write_text(isolated_project_settings(), encoding="utf-8")
+        shutil.copytree(
+            ROOT / "addons" / "dealtales",
+            project / "addons" / "dealtales",
+            ignore=shutil.ignore_patterns("*.uid", "*.import"),
+        )
+        shutil.copy(ROOT / "tools" / "isolation_smoke.gd", project / "isolation_smoke.gd")
+        present = sorted(path.name for path in (project / "addons").iterdir())
+        if present != ["dealtales"]:
+            raise DevError(f"isolation project is not isolated: {present}")
+        run_engine(engine, ["--import"], "isolation import", quiet=True, project=project)
+        run_engine(
+            engine,
+            ["--script", "res://isolation_smoke.gd"],
+            "add-on isolation smoke",
+            project=project,
+        )
+
+
 def cmd_fetch_godot(args: argparse.Namespace) -> None:
     spec = manifest()["godot"]
     directory = Path(args.directory).resolve()
@@ -330,6 +376,9 @@ def main() -> int:
     commands.add_parser("check", help="import and load every project file").set_defaults(
         handler=cmd_check
     )
+    commands.add_parser(
+        "isolation", help="play the lesson in a project with no plug-in installed"
+    ).set_defaults(handler=cmd_isolation)
     fetch = commands.add_parser("fetch-godot", help="download and verify the pinned engine")
     fetch.add_argument("directory")
     fetch.set_defaults(handler=cmd_fetch_godot)
