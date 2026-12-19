@@ -10,13 +10,17 @@ Use the [sixteen-card fixture](teaching.md) and [POC acceptance checks](requirem
 
 - [ ] Pin a compatible Godot release and exact Card3D and Dialogic revisions. Record install steps, licenses and desktop target. From a clean checkout, export a table that highlights one card during a spoken line. Test focus handoff before building more.
 - [ ] Implement the fixed mid-hand state, follow-suit validation, winner and penalties in typed GDScript. Exercise both learner choices and illegal input headlessly.
-- [ ] Have each NPC select its own legal play and reason. Render four open hands with Card3D. Connect the reasons to short authored Dialogic lines and card highlights.
+- [ ] Share one [teaching resource](teaching.md) between the example and tests. Use ordered rules that return the chosen card and reason together.
+- [ ] Synchronize Dialogic lines with Card3D highlights. Let the learner advance each explanation before the card moves.
+- [ ] Provide readable card names, playability and restriction text, with keyboard selection and visible focus.
 - [ ] Resolve one trick, show the score delta and play the appropriate reaction. Restart from the fixture. Test rapid clicks, skipped lines and stale animation callbacks in the export.
 - [ ] Observe a new learner. Can they explain why the king took points and why James could discard? Record confusion and revise the scene.
 
 **Exit** — P01–P09 pass. Record P10 separately if attempted. If either add-on needs a fork, document the failure and reassess that dependency before expanding scope.
 
 No deck generator, full match, persistent saves, branching, teacher queries, mid-hand reveal control, LLM or native build in this experiment.
+
+Use the [reference register](provenance.md#hearts-reference-register) for follow-up design work. Only the five POC techniques above enter the first demonstration.
 
 ## v0.2.0 • Playable Hearts
 
@@ -31,6 +35,7 @@ No deck generator, full match, persistent saves, branching, teacher queries, mid
 
 - [ ] Ship a concise rules reference with examples, timely explanations, legal highlights and optional commentary. Cover passing, following suit, trick winners, penalties, breaking hearts, moon scoring and match results.
 - [ ] Differentiate casual, positional and card-tracking strategies. Teach voids, preserving low cards and queen protection as opportunities arise. Suppress repetitive commentary.
+- [ ] Keep the initial deal and accepted plays locally. Show the previous trick with its winner and penalties without changing current play. Document the chosen variant and independent seat profiles.
 - [ ] Deliver factual reactions to the queen, a moon shot and a lead change. Gate stronger judgments on evidence. Save and resume at stable decisions without replaying rewards.
 - [ ] Verify the [MVP requirements](requirements.md) and watch a learner play a fresh deal without external instructions.
 
