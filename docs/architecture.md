@@ -25,3 +25,9 @@ At MVP save boundaries persist schema and ruleset versions, deal order, phase, s
 ## ADR 004 • Separate fact, assessment and dialogue
 
 Rules report facts and violations. A strategy returns a card, a reason ID and supporting card IDs. The teaching layer checks visibility and selects an authored line. Narrative events follow committed results. Writers control tone. Missing lines fall back to factual feedback or silence. See [narrative events](narrative-events.md).
+
+## ADR 005 • One interaction path
+
+Build card descriptions from the permitted view and rule validation. For example, “Four of spades. Cannot play. Follow clubs.” Concealed opponents expose only a card back. Keyboard focus, click and drag use the same action validator. Keep focus distinct from teaching highlights.
+
+A lesson step displays the relevant cards and line together. Wait for explicit advance, consume the input once, then release the highlights and animate. Do not let the same press select a card. The optional concealed run omits private steps. The MVP can reuse the accepted action log for a read-only last-trick view.
