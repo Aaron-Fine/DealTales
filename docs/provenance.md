@@ -1,6 +1,6 @@
 # Sources, names and reuse decisions
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
 ## Project identity
 
@@ -15,10 +15,13 @@ Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 | [Cribbage Pro](https://www.cribbagepro.net/help/hand-grade-analysis.html) | Which score components are measured and which are estimates? |
 | [AI Factory Gin Rummy](https://www.aifactory.co.uk/AIF_Games_GinRummy.htm) | Can two similarly skilled opponents prefer different lines? |
 | [TricksterBots](https://github.com/TricksterCards/TricksterBots) and [RLCard](https://github.com/datamllab/rlcard) | Would offline comparisons justify maintaining an adapter? |
-| [Card3D](https://github.com/tdecker91/card3d) | Can the table display four readable hands and restore rejected actions? |
-| [Dialogic](https://github.com/dialogic-godot/dialogic) | Can authored lines control highlights and return focus safely? |
+| [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) | Can four hands of `Card` buttons stay readable, keep keyboard focus sane and refuse a play without moving? |
+| [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) | Can a balloon we own show one keyed line and return input cleanly? |
+| [Card3D](https://github.com/tdecker91/card3d) and [Dialogic](https://github.com/dialogic-godot/dialogic) | Passed over on 2026-12-19. See the [dependency decisions](plan.md#dependency-decisions--2026-12-19). Revisit Card3D if a 3D table is wanted. |
 
-Both are POC integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+Reviewed at Simple Cards 2.15, commit `d931fdc`, and Dialogue Manager 4.3.0, commit `48d7f71`. Both are MIT. The standard deck art and font sit in Simple Cards' `examples/` folder, outside the add-on. Confirm their license before shipping them or draw replacements.
+
+The first two are spike and v0.1 integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
 
 ## Traditional rules
 

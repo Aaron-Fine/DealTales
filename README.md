@@ -1,12 +1,12 @@
 # DealTales
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
-DealTales is a proposed Godot add-on for learning traditional card games through play. In a face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
+DealTales is a proposed Godot add-on for learning traditional card games through play, built to run as a mini-game inside a host story. In a face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
 
 ## Project status
 
-Design stage. Start with the [delivery plan](docs/plan.md). The first experiment uses typed GDScript, Card3D and Dialogic. No executable build yet.
+Design stage. Start with the [delivery plan](docs/plan.md). A throwaway spike comes first, to find out whether one taught trick is worth playing. The rules are typed GDScript. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. No executable build yet.
 
 ## Three pillars
 
@@ -17,7 +17,7 @@ Design stage. Start with the [delivery plan](docs/plan.md). The first experiment
 ## Reading guide
 
 - [Scope and acceptance](docs/requirements.md) defines what a player should experience.
-- [Architecture decisions](docs/architecture.md) outlines ownership of rules, knowledge and save data.
+- [Architecture decisions](docs/architecture.md) outlines ownership of rules, knowledge and save data, and the two ports a host plugs into.
 - [Hearts rules](docs/rules.md) connects typed settings to legality, scoring and explanations.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.

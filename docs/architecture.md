@@ -1,8 +1,8 @@
 # Architecture decisions
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
-These decisions supersede the December 17 dual-host and Rust-first proposals. Integration feasibility remains unverified.
+These decisions supersede the December 17 dual-host and Rust-first proposals and the December 18 Card3D and Dialogic pairing. Integration feasibility remains unverified until the [spike](plan.md).
 
 ## ADR 001 • Godot only, typed GDScript first
 
@@ -16,11 +16,11 @@ Choose visibility at setup. Each agent sees its hand and permitted history, neve
 
 ## ADR 003 • One state owner
 
-The session owns turn order, cards, scoring and accepted actions. Card3D displays zones and highlights and reports intent. Dialogic delivers authored lines and signals completion. Neither plug-in decides legality or advances a trick independently.
+The session owns turn order, cards, scoring and accepted actions. The table view displays zones and highlights and reports intent. The line presenter delivers authored lines and signals completion. Neither decides legality or advances a trick independently. See ADR 007 for the two ports.
 
 For an NPC, select once, lock table input, highlight evidence, run the line, then commit the validated action once. For the learner, accept input only on their turn. Reject illegal input without mutation, restore any displaced visuals and explain the restriction. Animate accepted actions, settle the trick and trigger one result line. Re-enable input only when ready. Ignore duplicate callbacks by session and step ID. Restart invalidates outstanding callbacks and rebuilds the table.
 
-At MVP save boundaries persist the resolved rules snapshot, schema, ruleset and implementation versions, deal order, phase, scores, action history, agent memory, random state, visibility, taught concepts and consumed cue IDs. Restore independent values and rebuild visuals at a stable decision. Skip mid-animation saves.
+Save only between hands. After each completed hand, give the host a snapshot with the resolved rules, schema, ruleset and implementation versions, scores, hand number, random state, visibility, taught concepts and consumed cue IDs. Keep the current hand's deal order so that leaving mid-hand restarts the same hand. Mid-hand save and resume is deferred.
 
 ## ADR 004 • Separate fact, assessment and dialogue
 
@@ -36,4 +36,24 @@ A lesson step displays the relevant cards and line together. Wait for explicit a
 
 Adopt the [Hearts rules contract](rules.md) starting in the POC. Store selected conventions in a typed Godot Resource and execute them in typed GDScript. Every enforced rule has a stable ID linked to its source and checks. The session validates and snapshots the effective rules. One side-effect-free evaluation explains permitted and rejected moves to the AI and presentation. Only commit mutates play. The MVP displays the active convention and saves its resolved values.
 
-Keep the types concrete through domain code and project signals. Validate dynamic data at the edges. Avoid a generic rules language, global mutable settings and duplicate legality checks in Card3D or Dialogic.
+Keep the types concrete through domain code and project signals. Validate dynamic data at the edges. Avoid a generic rules language, global mutable settings and duplicate legality checks in either adapter.
+
+## ADR 007 • Two ports, no plug-in in the add-on
+
+The Rust-first proposal was too large, but its separation of game from presentation was right. Keep that separation inside Godot. Code under `addons/dealtales/` references no third-party plug-in. It talks to presentation through two small typed interfaces.
+
+| Port | The session asks it to | It reports back |
+|---|---|---|
+| `TableView` | Show a permitted view of the table. Raise or clear highlights on given cards. Enable or lock learner input. Animate one committed play. Clear the trick. | The card the learner wants to play, and completion of an animation, each tagged with the step ID it answers. |
+| `LinePresenter` | Present one line, given a speaker, a line key and typed arguments. Dismiss it. | That the learner advanced, tagged with the step ID. |
+
+The first adapters live under `examples/`.
+
+- **Table.** Simple Cards v2. One `CardHand` per seat and a container for the trick. `Card` is a `BaseButton`, so focus and activation need no custom input code. Concealed seats hold `CardBack` nodes. A real card is never instantiated for a hand the audience may not see.
+- **Lines.** A small balloon scene that resolves a line key through Dialogue Manager 4 and shows speaker and text. Start from the add-on's example balloon. Highlights come from the session's step, never from tags in the dialogue file, so a line cannot reveal a card the visibility check withheld.
+
+A host story supplies its own `LinePresenter` when it wants lessons to appear in its own text box. Nothing in the session changes.
+
+**Starting and finishing.** The host creates a session from a scenario or a deal, a ruleset, a visibility mode, a length and an optional hand-boundary snapshot. It receives one typed result when play ends. Seats, score deltas, cue IDs and the next snapshot. The session holds no global state. Two lessons in one host run share nothing unless the host passes a snapshot.
+
+Test the session against fakes of both ports. If a plug-in fails the spike or a later upgrade, replace its adapter and leave the session alone.
