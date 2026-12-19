@@ -72,3 +72,16 @@ static func button(text: String, font_size: int = 20) -> Button:
 	made.add_theme_stylebox_override("focus", focus)
 	made.add_theme_color_override("font_color", TEXT)
 	return made
+
+
+static func dress(surface: ColorRect) -> void:
+	var felt: ShaderMaterial = ShaderMaterial.new()
+	felt.shader = preload("res://examples/shared/fx/felt.gdshader")
+	surface.material = felt
+
+
+static func controls(muted: bool, reduced: bool) -> String:
+	return (
+		"M  %s     ·     V  %s"
+		% ["Unmute" if muted else "Mute", "Full motion" if reduced else "Reduce motion"]
+	)

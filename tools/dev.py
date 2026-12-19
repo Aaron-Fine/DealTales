@@ -720,7 +720,7 @@ def cmd_export_linux(args: argparse.Namespace) -> None:
     for key, spec in data["addons"].items():
         if spec["runtime"]:
             shutil.copy(ROOT / spec["license_file"], licenses / f"{key}-LICENSE.txt")
-    for key, spec in data["fonts"].items():
+    for key, spec in (data["fonts"] | data["audio"]).items():
         source = ROOT / spec["license_file"]
         shutil.copy(source, licenses / f"{key}-{source.name}")
     run_engine(

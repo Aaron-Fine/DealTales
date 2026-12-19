@@ -26,6 +26,21 @@ const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson
 ## When false the stage waits for [method begin] even if it is not hosted.
 @export var autostart: bool = true
 
+@export var reduced_motion: bool = false:
+	set(value):
+		reduced_motion = value
+		if _board != null:
+			_board.reduced_motion = value
+			_balloon.reduced_motion = value
+			_update_help()
+
+var muted: bool:
+	get:
+		return _board.sound.muted
+	set(value):
+		_board.sound.muted = value
+		_update_help()
+
 var board: TableBoard:
 	get:
 		return _board
@@ -38,6 +53,7 @@ var session: LessonSession:
 	get:
 		return _session
 
+var _help: Label
 var _board: TableBoard
 var _balloon: LessonBalloon
 var _table: SimpleCardsTable
@@ -59,9 +75,24 @@ func _ready() -> void:
 	_table = SimpleCardsTable.new(_board)
 	_lines = BalloonLinePresenter.new(_balloon)
 	_session = LessonSession.new(_table, _lines)
+	_lines.line_shown.connect(_board.react)
+	_lines.dismissed.connect(_on_dismissed)
+	_balloon.advance_requested.connect(_board.sound.click)
 	_session.finished.connect(_on_session_finished)
 	if autostart and not hosted:
 		begin()
+
+
+func _on_dismissed() -> void:
+	if _session.observe().phase == LessonObservation.Phase.CLOSED:
+		_board.cancel_motion()
+		_balloon.reset_transition()
+
+
+func _update_help() -> void:
+	_help.text = (
+		("" if hosted else "R  Restart     ·     ") + ExampleStyle.controls(muted, reduced_motion)
+	)
 
 
 func _exit_tree() -> void:
@@ -104,13 +135,21 @@ func is_result_shown() -> bool:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if hosted or key == null or not key.pressed or key.echo or key.keycode != KEY_R:
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_V:
+		reduced_motion = not reduced_motion
+	elif key.keycode == KEY_M:
+		muted = not muted
+	elif key.keycode == KEY_R and not hosted:
+		restart()
+	else:
 		return
 	get_viewport().set_input_as_handled()
-	restart()
 
 
 func _on_session_finished(result: LessonResult) -> void:
+	_balloon.reset_transition()
 	_result = result
 	_show_result(result)
 	run_finished.emit(result)
@@ -157,19 +196,23 @@ func _build() -> void:
 	felt.color = ExampleStyle.FELT
 	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ExampleStyle.dress(felt)
 	add_child(felt)
 	var title: Label = ExampleStyle.label("Hearts: one trick, every hand face up", 22, true)
 	title.position = Vector2(24.0, 16.0)
 	add_child(title)
-	var help: Label = ExampleStyle.label("" if hosted else "R starts the trick again", 16)
-	help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	help.position = Vector2(24.0, 46.0)
-	add_child(help)
+	_help = ExampleStyle.label("", 16)
+	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help.position = Vector2(24.0, 46.0)
+	add_child(_help)
 	_board = TableBoard.new()
 	_board.name = "TableBoard"
 	add_child(_board)
 	_balloon = BALLOON_SCENE.instantiate() as LessonBalloon
 	add_child(_balloon)
+	_board.reduced_motion = reduced_motion
+	_balloon.reduced_motion = reduced_motion
+	_update_help()
 	_build_result_panel()
 
 

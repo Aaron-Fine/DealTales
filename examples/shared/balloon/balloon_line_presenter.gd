@@ -14,6 +14,8 @@ extends LinePresenter
 ## Highlights come from the session. Nothing in the dialogue file can raise
 ## a card.
 
+signal dismissed
+
 ## Hook: a line is now on screen. A polish pass can react to the key here,
 ## for example to [constant LessonLine.RESULT_QUEEN_TAKEN].
 signal line_shown(step_id: int, line: LessonLine)
@@ -73,6 +75,7 @@ func dismiss() -> void:
 	_serial += 1
 	_step_id = -1
 	_balloon.clear()
+	dismissed.emit()
 
 
 ## The most specific cue that exists for this line, or an empty string.

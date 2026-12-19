@@ -41,13 +41,13 @@ const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
 	Hearts.Seat.JAMES: "James",
 }
 const CARD_SIZE: Vector2 = Vector2(96.0, 134.0)
-const RAISE: Vector2 = Vector2(0.0, -18.0)
+const RAISE: Vector2 = Vector2(0.0, -13.0)
 const WIDE_SPACING: float = 100.0
 const SIDE_SPACING: float = 98.0
 const HAND_ORIGINS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.WILLIAM: Vector2(442.0, 40.0),
 	Hearts.Seat.EMILY: Vector2(870.0, 240.0),
-	Hearts.Seat.LEARNER: Vector2(442.0, 412.0),
+	Hearts.Seat.LEARNER: Vector2(442.0, 417.0),
 	Hearts.Seat.JAMES: Vector2(20.0, 240.0),
 }
 const TRICK_ORIGIN: Vector2 = Vector2(442.0, 240.0)
@@ -62,11 +62,25 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 @export var settle_seconds: float = 0.18:
 	set(value):
 		settle_seconds = value
-		for seat: Hearts.Seat in _hands:
-			_hands[seat].card_move_duration = value
-		if _trick != null:
-			_trick.card_move_duration = value
+		_update_durations()
 
+var sound: TableSound = TableSound.new()
+var reduced_motion: bool = false:
+	set(value):
+		reduced_motion = value
+		if not is_node_ready():
+			return
+		_clear_effect()
+		for card: Card in _cards.values():
+			_reset_card(card)
+		_update_durations()
+		if value:
+			for hand: CardHand in _hands.values():
+				hand.arrange(0.0)
+			_trick.arrange(0.0)
+
+var _stopped: bool = false
+var _effect: TrickEffect
 var _hands: Dictionary[Hearts.Seat, CardHand] = {}
 var _trick: CardHand
 var _cards: Dictionary[StringName, Card] = {}
@@ -96,6 +110,7 @@ func _ready() -> void:
 				% LessonCardData.FACE_LAYOUT
 			)
 		)
+	add_child(sound)
 	_build_trick()
 	for seat: Hearts.Seat in Hearts.seats():
 		_build_seat(seat)
@@ -107,7 +122,8 @@ func _ready() -> void:
 
 ## Replaces everything on the table with the snapshot.
 func rebuild(view: TableSnapshot) -> void:
-	_generation += 1
+	cancel_motion()
+	_stopped = false
 	_input_enabled = false
 	_options.clear()
 	_highlighted.clear()
@@ -117,6 +133,7 @@ func rebuild(view: TableSnapshot) -> void:
 	_trick.clear_and_free()
 	for label: Label in _trick_labels:
 		label.text = ""
+		label.modulate = Color.WHITE
 	for seat_view: TableSeatView in view.seats:
 		var hand: CardHand = _hands[seat_view.seat]
 		hand.clear_and_free()
@@ -133,6 +150,7 @@ func rebuild(view: TableSnapshot) -> void:
 	show_scores(view.scores)
 	_show_caption("")
 	table_rebuilt.emit()
+	_fan()
 
 
 ## Raises exactly these cards and lowers every other card.
@@ -150,7 +168,9 @@ func set_highlights(card_ids: Array[StringName]) -> void:
 			if container != null and not changed.has(container):
 				changed.append(container)
 	for container: CardContainer in changed:
-		container.arrange(settle_seconds)
+		container.arrange(0.0 if _stopped or reduced_motion else settle_seconds)
+	if not raised.is_empty():
+		sound.play(TableSound.TICK, -17.0, 1.1)
 	highlights_changed.emit(raised)
 
 
@@ -200,14 +220,27 @@ func play_card(token: int, seat: Hearts.Seat, card_id: StringName) -> void:
 		return
 	_apply_highlight(card, false)
 	_trick_labels[mini(_trick.get_card_count(), _trick_labels.size() - 1)].text = SEAT_NAMES[seat]
+	var generation: int = _generation
 	play_started.emit(card, seat)
+	if generation != _generation:
+		return
+	_reset_card(card)
+	sound.play(TableSound.SLIDE)
+	var config: Card.MoveConfig = Card.MoveConfig.new(0.0 if reduced_motion else move_seconds)
+	config.position_callable = CardFlight.travel
 	card.move_completed.connect(_on_play_landed.bind(token, seat, _generation), CONNECT_ONE_SHOT)
-	card.move_to(_trick, Card.MoveConfig.new(move_seconds))
+	card.move_to(_trick, config)
 
 
 func clear_trick() -> void:
 	var leaving: Array[Card] = _trick.get_cards()
+	var generation: int = _generation
 	trick_clearing.emit(leaving)
+	if generation != _generation:
+		return
+	sound.play(TableSound.FAN, -8.0, 0.82)
+	if _effect != null:
+		_effect.sweep(leaving)
 	for card: Card in leaving:
 		var data: LessonCardData = card.card_data as LessonCardData
 		if data != null and data.playing_card != null:
@@ -216,6 +249,7 @@ func clear_trick() -> void:
 	_trick.clear_and_free()
 	for label: Label in _trick_labels:
 		label.text = ""
+		label.modulate = Color.WHITE
 
 
 ## Shows one total per seat, in [enum Hearts.Seat] order.
@@ -278,6 +312,92 @@ func trick_label_texts() -> Array[String]:
 #endregion
 
 
+func _exit_tree() -> void:
+	cancel_motion()
+
+
+func cancel_motion() -> void:
+	_stopped = true
+	_generation += 1
+	sound.stop()
+	_clear_effect()
+	for card: Card in _cards.values():
+		card.kill_all_tweens()
+		_reset_card(card)
+
+
+func _update_durations() -> void:
+	var seconds: float = 0.0 if reduced_motion else settle_seconds
+	for hand: CardHand in _hands.values():
+		hand.card_move_duration = seconds
+	if _trick != null:
+		_trick.card_move_duration = seconds
+
+
+func _clear_effect() -> void:
+	if is_instance_valid(_effect):
+		_effect.free()
+	_effect = null
+	position = Vector2.ZERO
+
+
+func _reset_card(card: Card) -> void:
+	card.scale = Vector2.ONE
+	card.rotation = 0.0
+	var face: LessonCardFace = card.get_layout() as LessonCardFace
+	if face != null:
+		face.reset_motion()
+		face.still = reduced_motion
+
+
+func _fan() -> void:
+	if reduced_motion or settle_seconds <= 0.0:
+		return
+	sound.play(TableSound.FAN, -12.0)
+	var index: int = 0
+	for seat: Hearts.Seat in _hands:
+		var hand: CardHand = _hands[seat]
+		hand.arrange(0.0)
+		for card: Card in hand.get_cards():
+			var face: LessonCardFace = card.get_layout() as LessonCardFace
+			if face != null:
+				face.deal_from = TRICK_ORIGIN + Vector2(150, 0) - hand.position - card.position
+				face.deal_time = -0.011 * index
+			index += 1
+
+
+func react(_step: int, line: LessonLine) -> void:
+	if line.key == LessonLine.REFUSAL_MUST_FOLLOW and line.card != null:
+		sound.play(TableSound.REFUSE, -9.0, 0.78)
+		var refused: Card = card_node(line.card.id)
+		if refused != null and not reduced_motion:
+			var face: LessonCardFace = refused.get_layout() as LessonCardFace
+			if face != null:
+				face.refusal = 0.25
+	if line.trick_result == null:
+		return
+	var winner: Card = card_node(line.trick_result.winning_card.id)
+	if winner != null:
+		var index: int = _trick.get_card_index(winner)
+		if index >= 0:
+			var seat: Hearts.Seat = line.trick_result.winner
+			var verb: String = "win" if Hearts.is_learner(seat) else "wins"
+			_trick_labels[index].text = "%s %s" % [SEAT_NAMES[seat], verb]
+			_trick_labels[index].modulate = ExampleStyle.ACCENT
+		var face: LessonCardFace = winner.get_layout() as LessonCardFace
+		if face != null:
+			face.winner = true
+			face.queue_redraw()
+	if line.key == LessonLine.RESULT_QUEEN_TAKEN:
+		sound.play(TableSound.QUEEN, -5.0, 0.68)
+		sound.play(TableSound.PLACE, -9.0, 0.55)
+	if not reduced_motion:
+		_effect = TrickEffect.new()
+		_effect.z_index = 100
+		add_child(_effect)
+		_effect.begin(self, line)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	# Simple Cards drops focus when the pointer leaves a card, which strands
 	# the keyboard. The first navigation key puts focus back.
@@ -316,8 +436,10 @@ func _on_card_focus_exited(card_id: StringName) -> void:
 func _on_play_landed(card: Card, token: int, seat: Hearts.Seat, generation: int) -> void:
 	if generation != _generation:
 		return
+	sound.play(TableSound.PLACE)
 	play_landed.emit(card, seat)
-	play_finished.emit(token)
+	if generation == _generation:
+		play_finished.emit(token)
 
 
 func _focus_learner_card() -> void:
@@ -376,6 +498,7 @@ func _make_back() -> Card:
 
 func _deal(card: Card, container: CardContainer) -> void:
 	card.move_to(container, Card.MoveConfig.new(0.0))
+	_reset_card(card)
 
 
 func _ids_in(container: CardContainer) -> Array[StringName]:
@@ -449,7 +572,7 @@ func _make_hand(origin: Vector2, spacing: float, alignment: LineShape.Alignment)
 	shape.alignment = alignment
 	hand.shape = shape
 	hand.enable_reordering = false
-	hand.card_move_duration = settle_seconds
+	hand.card_move_duration = 0.0 if reduced_motion else settle_seconds
 	hand.position = origin
 	_set_interactive(hand, false)
 	add_child(hand)

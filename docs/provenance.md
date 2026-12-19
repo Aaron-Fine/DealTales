@@ -76,3 +76,7 @@ Keep seat switching, replay sharing, statistics and variant menus outside the MV
 Before importing or porting code, record upstream revision, file license, notices, modifications and distribution obligations. Track art, fonts, sound and dialogue separately. Write original instructions and dialogue.
 
 The [US Copyright Office overview](https://www.copyright.gov/register/tx-games.html) is a starting point for distinguishing methods of play from authored expression. Earlier searches of coaching-related publications did not establish freedom to operate. Revisit applicable live claims for the actual shipping implementation through [USPTO search](https://www.uspto.gov/patents/search/patent-public-search), especially if introducing networked coaching or learned profiles. No legal clearance is claimed.
+
+## Example sounds
+
+Six unmodified Ogg clips from Kenney Vleugels’ Casino Audio 1.1 in Kenney Game Assets All-in-1 3.8.0 are [CC0](../examples/shared/casino/License.txt). The [manifest](../dependencies.toml) lists filenames and hashes. The Linux distribution includes the pack notice alongside the font notices. Pitch and volume changes happen at playback.

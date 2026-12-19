@@ -201,7 +201,7 @@ func test_keyboard_plays_the_five_and_william_takes_the_queen() -> void:
 	)
 	assert_array(_highlights()).contains_exactly(["JC", "QS"])
 	assert_array(_stage.board.trick_label_texts()).contains_exactly(
-		["William", "Emily", "You", "James"]
+		["William wins", "Emily", "You", "James"]
 	)
 	await _driver.press(KEY_SPACE)
 	_assert_result(Hearts.Seat.WILLIAM, "William takes the trick and the queen of spades")

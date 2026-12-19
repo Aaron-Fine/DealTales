@@ -23,15 +23,24 @@ const CONTINUE_HINT: String = "Enter, Space or click to continue"
 ## Presses this soon after a line appears are swallowed.
 @export var min_read_seconds: float = 0.25
 
+var reduced_motion: bool = false:
+	set(value):
+		reduced_motion = value
+		if value and is_node_ready():
+			reset_transition()
 var _speaker: Label
 var _text: RichTextLabel
 var _footer: Label
 var _hint: Label
+var _active: bool = false
+var _transition: Tween
+var _home: Vector2
 var _waiting: bool = false
 var _shown_seconds: float = 0.0
 
 
 func _ready() -> void:
+	_home = position
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
 	add_theme_stylebox_override("panel", ExampleStyle.panel_box())
@@ -66,6 +75,20 @@ func _ready() -> void:
 ## Shows one line, replacing the one on screen. With [param wait] the
 ## balloon emits [signal advance_requested] on the next advance press.
 func show_text(speaker: String, text: String, footer: String, hint: String, wait: bool) -> void:
+	var changed: bool = speaker != _speaker.text
+	reset_transition()
+	_active = true
+	if not reduced_motion:
+		modulate.a = 0.55
+		position.y += 9.0
+		_transition = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(
+			Tween.EASE_OUT
+		)
+		_transition.tween_property(self, "modulate:a", 1.0, 0.15)
+		_transition.tween_property(self, "position", _home, 0.17)
+		if changed:
+			_speaker.modulate = Color(1.0, 1.35, 2.0)
+			_transition.tween_property(_speaker, "modulate", Color.WHITE, 0.35)
 	_speaker.text = speaker
 	_text.text = text
 	_footer.text = footer
@@ -79,7 +102,30 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 
 func clear() -> void:
 	_waiting = false
-	hide()
+	reset_transition()
+	_active = false
+	if not visible or not is_inside_tree() or reduced_motion:
+		hide()
+		return
+	_transition = create_tween().set_parallel()
+	_transition.tween_property(self, "position:y", _home.y + 7.0, 0.1)
+	_transition.tween_property(self, "modulate:a", 0.0, 0.1)
+	_transition.chain().tween_callback(hide)
+
+
+func reset_transition() -> void:
+	if _transition != null:
+		_transition.kill()
+		_transition = null
+	position = _home
+	modulate = Color.WHITE
+	_speaker.modulate = Color.WHITE
+	if not _active:
+		hide()
+
+
+func _exit_tree() -> void:
+	reset_transition()
 
 
 func is_waiting() -> bool:
@@ -87,19 +133,19 @@ func is_waiting() -> bool:
 
 
 func speaker_text() -> String:
-	return _speaker.text if visible else ""
+	return _speaker.text if _active and visible else ""
 
 
 func line_text() -> String:
-	return _text.text if visible else ""
+	return _text.text if _active and visible else ""
 
 
 func footer_text() -> String:
-	return _footer.text if visible else ""
+	return _footer.text if _active and visible else ""
 
 
 func hint_text() -> String:
-	return _hint.text if visible else ""
+	return _hint.text if _active and visible else ""
 
 
 func _process(delta: float) -> void:

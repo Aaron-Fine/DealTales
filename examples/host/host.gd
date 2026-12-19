@@ -38,6 +38,9 @@ var balloon: LessonBalloon:
 		return _balloon
 
 var _balloon: LessonBalloon
+var _sound: TableSound = TableSound.new()
+var _help: Label
+var _window: RainWindow = RainWindow.new()
 var _story: DialogueResource
 var _line: DialogueLine
 var _state: Dictionary = {"queen_recipient": "", "queen_points": 0}
@@ -52,7 +55,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_story = load(STORY_PATH) as DialogueResource
+	add_child(_sound)
 	_build()
+	_balloon.advance_requested.connect(_sound.click)
 	_balloon.advance_requested.connect(_on_advance_requested)
 	_say("intro")
 
@@ -70,6 +75,7 @@ func is_choice_shown() -> bool:
 func start_lesson() -> void:
 	if stage != null:
 		return
+	_window.set_process(false)
 	beat = Beat.LESSON
 	_serial += 1
 	_balloon.clear()
@@ -77,7 +83,9 @@ func start_lesson() -> void:
 	lessons_started += 1
 	stage = LESSON_SCENE.instantiate() as LessonStage
 	stage.hosted = true
+	stage.reduced_motion = _balloon.reduced_motion
 	add_child(stage)
+	stage.muted = _sound.muted
 	stage.completed.connect(_on_lesson_completed, CONNECT_ONE_SHOT)
 	lesson_started.emit(stage)
 	stage.begin()
@@ -127,6 +135,11 @@ func _on_lesson_completed(result: LessonResult) -> void:
 		String(Hearts.seat_key(result.queen_recipient)) if result.queen_taken else ""
 	)
 	_state["queen_points"] = result.score_delta(result.queen_recipient)
+	_sound.muted = stage.muted
+	_balloon.reduced_motion = stage.reduced_motion
+	_window.set_process(not _balloon.reduced_motion)
+	_help.text = ExampleStyle.controls(_sound.muted, _balloon.reduced_motion)
+	_sound.click()
 	stage.hide()
 	stage.queue_free()
 	stage = null
@@ -140,12 +153,34 @@ func _on_lesson_completed(result: LessonResult) -> void:
 	_say("closing")
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if stage != null or key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_V:
+		_balloon.reduced_motion = not _balloon.reduced_motion
+	elif key.keycode == KEY_M:
+		_sound.muted = not _sound.muted
+	else:
+		return
+	_window.set_process(not _balloon.reduced_motion)
+	_help.text = ExampleStyle.controls(_sound.muted, _balloon.reduced_motion)
+	get_viewport().set_input_as_handled()
+
+
 func _build() -> void:
 	var room: ColorRect = ColorRect.new()
 	room.color = ROOM
 	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ExampleStyle.dress(room)
 	add_child(room)
+	_window.position = Vector2(997, 236)
+	add_child(_window)
+	_help = ExampleStyle.label(ExampleStyle.controls(false, false), 16)
+	_help.position = Vector2(140, 232)
+	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	add_child(_help)
 	var title: Label = ExampleStyle.label("A rainy afternoon", 30, true)
 	title.position = Vector2(140.0, 150.0)
 	add_child(title)
@@ -169,9 +204,11 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", 18)
 	_choice_panel.add_child(row)
 	_again_button = ExampleStyle.button("Play the trick again")
+	_again_button.pressed.connect(_sound.click)
 	_again_button.pressed.connect(start_lesson)
 	row.add_child(_again_button)
 	_leave_button = ExampleStyle.button("Leave the table")
+	_leave_button.pressed.connect(_sound.click)
 	_leave_button.pressed.connect(leave_table)
 	row.add_child(_leave_button)
 	_choice_panel.hide()

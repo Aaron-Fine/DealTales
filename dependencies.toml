@@ -116,3 +116,20 @@ reserved_font_name = "Source"
 
 [fonts.source_serif_4.sha256]
 "SourceSerif4-Regular.ttf" = "e5a4ee6a3d87bb9024796be390c6771e2a0eb1883dae25effaf57ca01668e24b"
+
+[audio.casino]
+name = "Kenney Casino Audio (1.1)"
+collection = "Kenney Game Assets All-in-1"
+version = "3.8.0"
+source = "Audio/Casino Audio/Audio"
+target = "examples/shared/casino"
+license = "CC0-1.0"
+license_file = "examples/shared/casino/License.txt"
+
+[audio.casino.sha256]
+"card-fan-1.ogg" = "7a9758ccad8899baef1b9f60b4064e4baa724a548293832fdaea07e6e07e638d"
+"card-place-1.ogg" = "d8f26c33a665dcbdcc6f632f6050bc9dd548feb0d4942d4547615926d3926810"
+"card-shove-2.ogg" = "8e95c1d3ae94b5b91bc663432ad7c3bf4e03a541c22ec10fa51c65fe0e29054b"
+"card-slide-2.ogg" = "e674a1679ec87b507047fe012d068ad2c412125f56186f0e732684705c2a6888"
+"chip-lay-1.ogg" = "4b2111252ccb64eed67f171e061053849cfbb29873536c03948646f244a3905c"
+"chips-collide-1.ogg" = "f41b3d106360fc68ebc061a211d4265b4cb5fa1fbe86e4d57d3673510e2c3784"

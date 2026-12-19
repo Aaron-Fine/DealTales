@@ -59,6 +59,8 @@ func _run() -> void:
 		await _drive_host(route, pointer)
 	else:
 		await _drive_lesson(route, pointer)
+	# Let the last sweep sound finish and the mixer release its playback.
+	await _pause(0.65)
 	for failure: String in _failures:
 		printerr("DRIVE CHECK FAILED: %s" % failure)
 	# A run that stopped early has few checks. That is a failure too.
@@ -89,7 +91,7 @@ func _drive_lesson(route: String, pointer: bool) -> void:
 	else:
 		await _key(KEY_R)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.NPC_LINE)
-	await _pause(0.4)
+	await _pause(0.65)
 	_check(not stage.is_result_shown(), "restart hides the result panel")
 	_check(stage.session.observe().cards_in_hands == 16, "restart restores sixteen cards")
 	_check(stage.session.observe().cue_ids.is_empty(), "restart empties the cue ledger")
@@ -109,8 +111,11 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 	var taker: Hearts.Seat = Hearts.Seat.LEARNER if route == "king" else Hearts.Seat.WILLIAM
 	var start_print: String = session.observe().state_fingerprint
 
+	if thorough:
+		await _pause(0.14)
+		await _shot("00-deal")
 	await _until(func() -> bool: return _line(stage) == &"reason_create_void")
-	await _pause(0.4)
+	await _pause(0.6)
 	_check(_ids(board.highlighted_ids()) == ["JC"], "William's plan marks J of clubs")
 	_check(stage.balloon.speaker_text() == "William", "William speaks first")
 	if thorough:
@@ -125,7 +130,12 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 	if thorough:
 		await _shot("02-william-remark")
 	await _advance(pointer)
+	if thorough:
+		await _shot("02b-flight")
 	await _until(func() -> bool: return _line(stage) == &"reason_preserve_low")
+	if thorough:
+		await _pause(0.13)
+		await _shot("02c-raised")
 	await _pause(0.5)
 	_check(_ids(board.trick_card_ids()) == ["JC"], "J of clubs is led")
 	_check(
@@ -188,6 +198,11 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 		await _shot("11-james-line")
 	await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"result_queen_taken")
+	if thorough:
+		await _pause(0.18)
+		await _shot("11b-queen-burst")
+		await _pause(0.19)
+		await _shot("11c-score-count")
 	await _pause(0.5)
 	_check(board.trick_card_ids().size() == 4, "four cards are in the trick")
 	_check(stage.balloon.speaker_text() == "William", "William voices the result")
@@ -202,7 +217,9 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 		await _shot("12-result-line")
 	await _advance(pointer)
 	await _until(func() -> bool: return stage.is_result_shown())
-	await _pause(0.4)
+	if thorough:
+		await _shot("12b-sweep")
+	await _pause(0.55)
 	var result: LessonResult = session.result()
 	_check(
 		result != null and result.queen_recipient == taker, "the queen goes to the expected seat"
