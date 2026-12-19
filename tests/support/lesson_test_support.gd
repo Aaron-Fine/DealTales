@@ -84,3 +84,18 @@ static func plays_from_william(card_ids: Array[String]) -> Array[TrickPlay]:
 		plays.append(TrickPlay.new(seat, card(card_id)))
 		seat = Hearts.next_seat(seat)
 	return plays
+
+
+## A valid fixture copy with the given hands, one per seat from William.
+static func fixture_with_hands(
+	william: Array[String], emily: Array[String], learner: Array[String], james: Array[String]
+) -> HeartsFixture:
+	var copy: HeartsFixture = copy_fixture()
+	var hands: Array[PackedStringArray] = [
+		PackedStringArray(william),
+		PackedStringArray(emily),
+		PackedStringArray(learner),
+		PackedStringArray(james),
+	]
+	copy.hands = hands
+	return copy
