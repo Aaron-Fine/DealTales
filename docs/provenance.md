@@ -25,14 +25,17 @@ The first two are spike and v0.1 integration candidates. Pin and test exact revi
 
 ## Fonts
 
-Reviewed 2026-12-19 from each upstream repository. All three use the SIL Open Font License 1.1, which permits bundling with software under another license. No font files are in the repository yet. Add them with the first Godot project.
+Reviewed 2026-12-19 from each upstream repository. All five use the SIL Open Font License 1.1, which permits bundling with software under another license. No font files are in the repository yet. Add them with the first Godot project.
 
 | Role | Family | Upstream, revision reviewed | Reserved Font Name |
 |---|---|---|---|
 | Card indices, table and interface text | Atkinson Hyperlegible Next | [googlefonts/atkinson-hyperlegible-next](https://github.com/googlefonts/atkinson-hyperlegible-next), `7925f50` | None declared in `OFL.txt` |
 | Dialogue and rules reference | Source Serif 4 | [adobe-fonts/source-serif](https://github.com/adobe-fonts/source-serif), tag `4.005R` | Source |
+| Dialogue candidate, sans | Source Sans 3 | [adobe-fonts/source-sans](https://github.com/adobe-fonts/source-sans), `6ff242b` | Source |
+| Dialogue candidate, sans | Lexend | [googlefonts/lexend](https://github.com/googlefonts/lexend), `7894f02` | RevReading Lexend |
 | Scores, debug overlays, developer views | Intel One Mono | [intel/intel-one-mono](https://github.com/intel/intel-one-mono), tag `V1.5.0` | Intel |
 
+- Dialogue has three candidates. Source Serif 4, Source Sans 3 and Lexend. Try each in the spike's balloon at the real box size and line length, then ship one.
 - Keep each family in its own folder with the unmodified font files and the upstream license text. Record the exact release in the dependency manifest.
 - Ship original files under their original names. Do not subset, rename or convert them. That keeps the Reserved Font Name condition out of play.
 - Never offer the fonts for sale separately from the game.
