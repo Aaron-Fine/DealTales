@@ -6,9 +6,12 @@ All checks are proposed. No engine tests have run.
 
 ## POC checks
 
-- Run the fixture headlessly. Assert J♣, 9♣, the learner’s choice and Q♠ in order. Reject 4♠ and 8♥ separately and compare complete state before and after.
+- Load `hearts.last_club` through the same resource as the table. Check 16 distinct cards, two diamonds for William and one non-penalty singleton in his hand. Reset twice and compare with the unmodified resource.
+- Run the fixture headlessly. Assert `create_void`, `preserve_low` and `discard_queen` for the three NPCs. Assert J♣, 9♣, the learner’s choice and Q♠ in order. Reject 4♠ and 8♥ separately and compare complete state before and after.
 - With 5♣ expect William +13. With K♣ expect learner +13. All other score deltas are zero. Assert one cue, four captured cards and twelve cards left in hands.
-- Give James a club instead of 6♦ in a negative test. He must follow suit. Suppress the queen line and cue. This catches dialogue tied to turn numbers.
+- Give James 2♣ instead of 6♦ in a negative test. He must follow suit. Assert a forced play. Suppress both of William’s exposed-hand claims, James’s queen line and the queen cue. This catches dialogue tied to turn numbers.
+- Pause on Emily’s line. J♣, 3♣ and 9♣ stay marked and the state stays unchanged until advance. Confirm one advance cannot also play a learner card.
+- Use keyboard alone to inspect all four learner cards and attempt an illegal play. Check names, focus and restriction text. Compare both valid selections with pointer runs. Hidden card labels must not disclose rank or suit.
 - In the export, skip dialogue, click twice, try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.
 - If testing concealed play, compare identical choices with the same starting hands. Inspect dialogue and highlights for private details.
 
@@ -23,6 +26,8 @@ All checks are proposed. No engine tests have run.
 | 5 | Narrative cues misattribute luck | Run the matrix below. Check both emitted events and forbidden reactions. |
 | 6 | Generalization costs exceed savings | Add Cassino captures, Cribbage cut enumeration and Gin meld fixtures. Record changes to the core API and effort per game before extracting shared abstractions. |
 | 7 | Explanations interrupt play | Observe a learner trying a new deal unaided. Record misunderstood rules and repeated interruptions. Trim automatic dialogue first. |
+
+At MVP, inspect the previous trick during a new turn and close it. Compare state, score, focus and event count before and after.
 
 ## Narrative regression matrix
 
