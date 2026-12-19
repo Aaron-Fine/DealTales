@@ -34,9 +34,9 @@ Restart the whole scene to compare choices. For the optional concealed run, hide
 
 ## How the lesson runs
 
-Use one read-only Godot scenario resource, `hearts.last_club`, for the table and the headless tests. Store the stable ID, four ordered hands, leader, broken-hearts flag and concept IDs. Start each run from a fresh copy. Expected plays and scores belong in test assertions. Keep the resource free of scripted moves.
+Use one read-only Godot scenario resource, `hearts.last_club`, for the table and the headless tests. Store the stable ID, four ordered hands, leader, broken-hearts flag, concept IDs and a typed [HeartsRuleset](rules.md) reference. Start each run from a fresh copy. Expected plays and scores belong in test assertions. Keep the resource free of scripted moves.
 
-Evaluate only legal cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the seat’s tactic, then fall back to the lowest legal card with a stable suit order for ties.
+The rules evaluator explains every held card. The strategy considers only allowed cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the seat’s tactic, then fall back to the lowest legal card with a stable suit order for ties.
 
 | Seat | Tactic | Reason ID |
 |---|---|---|
