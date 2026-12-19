@@ -1,0 +1,41 @@
+# Delivery plan
+
+Created 2026-12-18 · Proposed milestones · No implementation complete
+
+The first experiment tests whether watching characters play teaches a useful idea. The MVP tests whether someone can learn and play a full game of Hearts without an external rulebook. Version labels below are targets.
+
+## v0.1.0 • One teaching trick
+
+Use the [sixteen-card fixture](teaching.md) and [POC acceptance checks](requirements.md). Build in this order.
+
+- [ ] Pin a compatible Godot release and exact Card3D and Dialogic revisions. Record install steps, licenses and desktop target. From a clean checkout, export a table that highlights one card during a spoken line. Test focus handoff before building more.
+- [ ] Implement the fixed mid-hand state, follow-suit validation, winner and penalties in typed GDScript. Exercise both learner choices and illegal input headlessly.
+- [ ] Have each NPC select its own legal play and reason. Render four open hands with Card3D. Connect the reasons to short authored Dialogic lines and card highlights.
+- [ ] Resolve one trick, show the score delta and play the appropriate reaction. Restart from the fixture. Test rapid clicks, skipped lines and stale animation callbacks in the export.
+- [ ] Observe a new learner. Can they explain why the king took points and why James could discard? Record confusion and revise the scene.
+
+**Exit** — P01–P09 pass. Record P10 separately if attempted. If either add-on needs a fork, document the failure and reassess that dependency before expanding scope.
+
+No deck generator, full match, persistent saves, branching, teacher queries, mid-hand reveal control, LLM or native build in this experiment.
+
+## v0.2.0 • Playable Hearts
+
+- [ ] Specify a four-player variant with source links and original wording. Settle first-trick exceptions, moon scoring and ties before coding edge cases.
+- [ ] Add deterministic deals, passing left/right/across/hold, the opening 2♣, hearts breaking, thirteen tricks, scoring, moon adjustment and a match ending at 100 under the chosen tie rule.
+- [ ] Play complete matches against three legal bots. Select open or concealed play before dealing. Preserve ordinary decisions when changing presentation.
+- [ ] Run the full-deal checks in [verification](verification.md) and retain reproducible failing deals.
+
+**Exit** — A desktop player can complete a match in either mode. The UI and headless runner agree on scores.
+
+## v0.3.0 • Teaching MVP
+
+- [ ] Ship a concise rules reference with examples, timely explanations, legal highlights and optional commentary. Cover passing, following suit, trick winners, penalties, breaking hearts, moon scoring and match results.
+- [ ] Differentiate casual, positional and card-tracking strategies. Teach voids, preserving low cards and queen protection as opportunities arise. Suppress repetitive commentary.
+- [ ] Deliver factual reactions to the queen, a moon shot and a lead change. Gate stronger judgments on evidence. Save and resume at stable decisions without replaying rewards.
+- [ ] Verify the [MVP requirements](requirements.md) and watch a learner play a fresh deal without external instructions.
+
+**Exit** — All MVP checks pass in a packaged desktop build. Document remaining issues and whether learners can explain a legal restriction and apply a tactic on a new deal.
+
+## After the MVP
+
+Try Cassino first to challenge single-card actions. Use Cribbage and Gin Rummy to test scoring and meld abstractions later. Revisit branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
