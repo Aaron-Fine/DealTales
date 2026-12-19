@@ -139,7 +139,11 @@ func test_keyboard_reads_name_playability_and_restriction_of_every_card() -> voi
 		assert_str(String(_stage.board.focused_card_id())).is_equal(card_id)
 		assert_str(_stage.board.caption_text()).is_equal(DESCRIPTIONS[card_id])
 		var node: Card = _stage.board.card_node(StringName(card_id))
-		assert_str(node.tooltip_text).is_equal(DESCRIPTIONS[card_id])
+		# Name and description together are the caption, for assistive tools.
+		assert_str("%s. %s" % [node.accessibility_name, node.accessibility_description]).is_equal(
+			DESCRIPTIONS[card_id]
+		)
+		assert_str(node.tooltip_text).is_empty()
 		assert_str("%s. %s" % [node.accessibility_name, node.accessibility_description]).is_equal(
 			DESCRIPTIONS[card_id]
 		)
@@ -339,12 +343,12 @@ func test_the_result_button_restarts_by_keyboard() -> void:
 
 
 func test_restart_during_an_animation_leaves_no_stale_card_or_callback() -> void:
-	_start(0.25)
-	await _driver.press(KEY_SPACE)
-	await _driver.press(KEY_SPACE)
+	_start()
+	_stage.board.move_seconds = ExampleDriver.LONG_FLIGHT
+	assert_object(await _driver.launch(_stage, &"JC")).is_not_null()
 	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.ANIMATING)
 	await _driver.press(KEY_R)
-	await _driver.seconds(0.5)
+	await _driver.frames(4)
 	var later: LessonObservation = _stage.session.observe()
 	assert_int(later.phase).is_equal(LessonObservation.Phase.NPC_LINE)
 	assert_str(String(later.line_key)).is_equal("reason_create_void")

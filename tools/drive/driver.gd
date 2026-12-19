@@ -174,9 +174,13 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 			await _refuse_by_pointer(stage)
 		else:
 			await _refuse_by_keyboard(stage)
+		if pointer:
+			await _hover_edges_by_pointer(stage)
 	var before_play: String = session.observe().state_fingerprint
 	if pointer:
-		await _click(_card_point(board, learner_card))
+		# The first run plays by a click on the top strip of the raised,
+		# marked club, the run after the restart by one on its bottom strip.
+		await _click(_edge_point(board, learner_card, thorough))
 	else:
 		await _focus_by_keyboard(board, learner_card)
 		await _key(KEY_ENTER)
@@ -264,7 +268,11 @@ func _inspect_by_keyboard(stage: LessonStage) -> void:
 			"focus on %s reads '%s'" % [card_id, board.caption_text()]
 		)
 		var node: Card = board.card_node(StringName(card_id))
-		_check(node.tooltip_text == DESCRIPTIONS[card_id], "%s carries the same tooltip" % card_id)
+		var spoken: String = "%s. %s" % [node.accessibility_name, node.accessibility_description]
+		_check(
+			spoken == DESCRIPTIONS[card_id], "%s is named the same for assistive tools" % card_id
+		)
+		_check(node.tooltip_text.is_empty(), "%s opens no tooltip popup" % card_id)
 		_check(
 			not node.accessibility_description.is_empty(),
 			"%s has an accessibility description" % card_id
@@ -306,6 +314,34 @@ func _refuse_by_pointer(stage: LessonStage) -> void:
 	_check(String(board.focused_card_id()) == "", "focus is dropped when the pointer leaves")
 	await _key(KEY_LEFT)
 	_check(String(board.focused_card_id()) != "", "a navigation key recovers focus")
+
+
+## The visible top and bottom strips of both raised, marked clubs take the
+## pointer: focus stays, the caption reads the card, and what is drawn
+## under the pointer is the card's own border.
+func _hover_edges_by_pointer(stage: LessonStage) -> void:
+	var board: TableBoard = stage.board
+	for card_id: String in ["5C", "KC"]:
+		var face: LessonCardFace = board.card_node(StringName(card_id)).get_layout()
+		for top: bool in [true, false]:
+			var strip: String = "top" if top else "bottom"
+			var point: Vector2 = _edge_point(board, card_id, top)
+			await _move(point)
+			# Longer than a focus or highlight animation, and longer than the
+			# engine waits before it would open a tooltip.
+			await _pause(0.7)
+			var what: String = "the %s strip of %s" % [strip, card_id]
+			_check(String(board.focused_card_id()) == card_id, "%s keeps focus" % what)
+			_check(board.caption_text() == DESCRIPTIONS[card_id], "%s reads the card" % what)
+			_check(face.highlighted and face.focus_ring, "%s is marked and focused" % what)
+			_check(face.art_shift() == Vector2.ZERO, "%s is drawn where it is hit" % what)
+			await RenderingServer.frame_post_draw
+			var seen: Color = get_viewport().get_texture().get_image().get_pixelv(Vector2i(point))
+			var gold: Color = ExampleStyle.ACCENT
+			var off: float = absf(seen.r - gold.r) + absf(seen.g - gold.g) + absf(seen.b - gold.b)
+			_check(off < 0.2, "%s shows the card's gold border, saw %s" % [what, seen.to_html()])
+			await _shot("10b-edge-%s-%s" % [strip, card_id.to_lower()])
+	_check(board.trick_card_ids().size() == 2, "hovering the strips played no card")
 
 
 func _check_refusal(
@@ -453,6 +489,12 @@ func _ids(card_ids: Array[StringName]) -> Array[String]:
 func _card_point(board: TableBoard, card_id: String) -> Vector2:
 	var node: Card = board.card_node(StringName(card_id))
 	return node.global_position + Vector2(48.0, 90.0)
+
+
+## A point three pixels inside the top or bottom edge of a card's rectangle.
+func _edge_point(board: TableBoard, card_id: String, top: bool) -> Vector2:
+	var node: Card = board.card_node(StringName(card_id))
+	return node.global_position + Vector2(48.0, 3.0 if top else TableBoard.CARD_SIZE.y - 3.0)
 
 
 func _advance(pointer: bool) -> void:
