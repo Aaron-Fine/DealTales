@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://examples/shared/cards/card_face.gd" id="1"]
+
+[node name="LessonCardFace" type="Container"]
+custom_minimum_size = Vector2(96, 134)
+offset_right = 96.0
+offset_bottom = 134.0
+script = ExtResource("1")
+card_size = Vector2i(96, 134)
+metadata/is_layout = true
+metadata/layout_id = "dealtales_face"
+metadata/tags = ["front"]

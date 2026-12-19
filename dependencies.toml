@@ -1,5 +1,7 @@
 # DealTales dependency manifest. `just setup` and CI both read this file.
-# Nothing listed here is committed to the repository. See docs/tooling.md.
+# The engine, the add-ons and the tools are fetched, never committed. The
+# fonts at the end are the exception: they are assets of the examples and
+# are committed unmodified. See docs/tooling.md and docs/provenance.md.
 
 [godot]
 version = "4.7.2-stable"
@@ -16,7 +18,18 @@ license = "MIT"
 # falls back to 4.7.2. No tag lists 4.7.2 either. A smoke run of v6.2.3 passed
 # on 4.7.2 and on 4.8-stable (docs/spike-notes.md). Simple Cards showed no
 # difference between the two engines. Move to 4.8.x when GdUnit4 tags it.
-tested_on = "Linux x86_64, headless"
+tested_on = "Linux x86_64, headless and Xvfb with Mesa llvmpipe"
+
+# Only needed for `just export-linux`. `python3 tools/dev.py fetch-templates`
+# downloads the archive, checks it and installs the two Linux x86_64
+# templates into the user's Godot template folder. Nothing lands in the
+# repository.
+[godot.export_templates]
+archive = "Godot_v4.7.2-stable_export_templates.tpz"
+url = "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+sha512 = "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+folder = "4.7.2.stable"
+files = ["version.txt", "linux_release.x86_64", "linux_debug.x86_64"]
 
 [addons.simple_cards]
 name = "Simple Cards v2"
@@ -70,3 +83,36 @@ license = "MIT"
 
 [tools.just]
 minimum = "1.25"
+
+# Fonts used by the example scenes. Unmodified upstream files under their
+# original names, each in its own folder beside its license text. They are
+# committed and ship in an export. SIL Open Font License 1.1.
+
+[fonts.atkinson_hyperlegible_next]
+name = "Atkinson Hyperlegible Next"
+role = "Card indices, table and interface text"
+repository = "https://github.com/googlefonts/atkinson-hyperlegible-next"
+commit = "7925f50f649b3813257faf2f4c0b381011f434f1"
+source = "fonts/ttf"
+target = "examples/fonts/atkinson-hyperlegible-next"
+license = "OFL-1.1"
+license_file = "examples/fonts/atkinson-hyperlegible-next/OFL.txt"
+
+[fonts.atkinson_hyperlegible_next.sha256]
+"AtkinsonHyperlegibleNext-Regular.ttf" = "88ed5c31a71584c7772963b02d04bef1eb7e3d2e9c8b9cb204339b1f82cf432c"
+"AtkinsonHyperlegibleNext-Bold.ttf" = "994414047df66bb4998d01c1cb1eeb4a2ddc4622d1aa56bbb8adbeca7645b041"
+
+[fonts.source_serif_4]
+name = "Source Serif 4"
+role = "Dialogue. Provisional default, one of three candidates."
+repository = "https://github.com/adobe-fonts/source-serif"
+tag = "4.005R"
+commit = "2823e993c53fca27c5c8749f529b56a5a7c77b6b"
+source = "TTF"
+target = "examples/fonts/source-serif-4"
+license = "OFL-1.1"
+license_file = "examples/fonts/source-serif-4/LICENSE.md"
+reserved_font_name = "Source"
+
+[fonts.source_serif_4.sha256]
+"SourceSerif4-Regular.ttf" = "e5a4ee6a3d87bb9024796be390c6771e2a0eb1883dae25effaf57ca01668e24b"
