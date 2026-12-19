@@ -1,25 +1,33 @@
 # Scope and acceptance
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+
+The [v0.0 spike](plan.md) has no acceptance checks. It ends with four written answers.
 
 ## Teaching trick • v0.1.0
 
-Use the [fixed position](teaching.md). P01–P09 and R01–R04 are required. P10 is a stretch check.
+Use the [fixed position](teaching.md). P01–P09, R01–R04, I01 and F01 are required.
 
 | ID | Pass condition |
 |---|---|
-| P01 | Card3D shows all four hands from the start, each with four readable cards. |
+| P01 | The table shows all four hands from the start, each with four readable cards. |
 | P02 | William, Emily and James make deterministic legal choices from their own observations. The first matching rule supplies the card and reason ID. |
-| P03 | Each NPC explains their own action through authored Dialogic lines matching the recorded reason. |
+| P03 | Each NPC explains their own action through an authored line matching the recorded reason. |
 | P04 | Referenced visible cards are highlighted during the line and cleared afterward. Wait for the learner to advance before moving the card. |
 | P05 | Both clubs are playable. Selecting either off-suit card explains the restriction and changes no game state. |
 | P06 | The learner can choose either club by keyboard or pointer. Focus exposes a readable card name, playability and any restriction without relying on color. |
 | P07 | Show why the highest club wins, who took Q♠ and why the trick costs 13. |
 | P08 | The recipient determines the reaction. Skipping or double-clicking cannot duplicate a move or reaction. |
-| P09 | Scene and tests load the same scenario resource. Restart restores the same position and permits the other choice. Demonstrate both paths in a standalone desktop export with unmodified plug-ins and run core tests headlessly. |
-| P10 | Start a separate concealed run with identical choices and no opponent-hand leaks. |
+| P09 | Scene and tests load the same scenario resource. Restart restores the same position and permits the other choice. Core tests run headlessly against fake ports. Both routes play in a desktop export launched by hand, with unmodified plug-ins. |
 
-### Required POC rules checks
+### Host and learner checks
+
+| ID | Pass condition |
+|---|---|
+| I01 | A host scene outside `addons/dealtales/` starts the lesson, receives one typed result with the queen's recipient, score deltas and cue IDs, and continues its own story on a branch chosen from that result. The add-on references no card or dialogue plug-in. Swapping either adapter for a fake changes no session code. |
+| F01 | One person new to Hearts plays the export unaided. Record whether they can explain why the king took points and why James could discard, and whether they asked to continue. A no on the second question is a recorded failure that blocks v0.2 until the lesson changes. |
+
+### Required rules checks
 
 See the [typed contract](rules.md) and [test procedures](verification.md).
 
@@ -30,20 +38,31 @@ See the [typed contract](rules.md) and [test procedures](verification.md).
 | R03 | The same validated snapshot drives numeric penalties and displayed scoring feedback. |
 | R04 | The scene and tests use one typed resource through the fixture. Invalid settings fail before play. Domain types remain explicit and session data stays isolated. |
 
+## Playable hand • v0.2.0
+
+| ID | Pass condition |
+|---|---|
+| P10 | A concealed run with identical choices leaks no opponent-hand detail through cards, lines, highlights or focus text. Hidden cards are card backs, never real cards turned over. |
+| H03 | The host sets the length before dealing. One hand, a fixed count and play-to-score all end with one typed result. |
+
+V02, V04 and V05 from [verification](verification.md#toolchain-checks) become required here.
+
 ## Hearts MVP • v0.3.0
 
 | ID | Pass condition |
 |---|---|
-| G01 | Complete a documented four-player Hearts match with three bots. Reject illegal actions without state changes. |
-| G03 | Display the effective rules with examples. Saved sessions retain the exact resolved values and versions or report incompatibility explicitly. |
+| G01 | Complete a documented four-player Hearts hand with three bots, and a multi-hand session when the host asks for one. Reject illegal actions without state changes. |
+| G03 | Display the effective rules with examples. A hand-boundary snapshot retains the exact resolved values and versions or reports incompatibility explicitly. |
 | T01 | Three profiles demonstrate different tactics on fixtures and explain their own choices accurately. |
 | T02 | Changing visibility at setup changes authorized presentation only. Swapping undisclosed cards leaves the acting player's ordinary decision unchanged. |
 | T03 | Explain legal restrictions at the decision, highlight playable cards, and provide an illustrated or worked example for each core rule. Never invent a choice on a forced play. |
 | N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. |
 | N02 | No private information escapes through speech, highlights, history or delayed cues. |
-| S01 | Reload at a stable decision and reproduce subsequent actions, scores and cue IDs without repeated rewards. |
 | S02 | Review the previous trick’s plays, winner and penalties without advancing the session or exposing private hands. |
+| S03 | After each completed hand the host receives a snapshot of scores, hand number, seed state, taught concepts and consumed cue IDs. Resuming from it replays no reward. Leaving mid-hand restarts that hand from the same deal. |
 | H01 | Godot desktop export and headless rules agree on the same deal and actions. |
 | H02 | The learner can silence commentary without changing legality, scores or access to rules. |
+| I02 | The host example runs a hand between two story beats, reads the result and resumes. Starting a second lesson later in the same host session carries no state from the first beyond the snapshot the host passes in. |
+| F02 | A learner plays a fresh deal unaided. Record whether they explain one legal restriction, apply one tactic, and choose to play another hand. |
 
-Former multi-deck test G02 and hypothetical branch T04 are deferred. The [plan](plan.md) defines the intermediate playable milestone.
+Mid-hand save and resume, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.

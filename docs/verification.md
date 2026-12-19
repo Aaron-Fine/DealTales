@@ -1,12 +1,12 @@
 # Verification plan and risk register
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
 All checks are proposed. No engine tests have run.
 
 ## Toolchain checks
 
-Follow the [development guide](tooling.md). Run these checks without MCP. V01–V03 establish the baseline, V04–V05 exercise the finished POC. Recipes are planned until the implementation PR supplies them.
+Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. Recipes are planned until the implementation PR supplies them.
 
 | ID | Procedure | Required evidence |
 |---|---|---|
@@ -26,8 +26,10 @@ For failures, retain the smallest reproducible fixture, exact actions, tool vers
 - Give James 2♣ instead of 6♦ in a negative test. He must follow suit. Assert a forced play. Suppress both of William’s exposed-hand claims, James’s queen line and the queen cue. This catches dialogue tied to turn numbers.
 - Pause on Emily’s line. J♣, 3♣ and 9♣ stay marked and the state stays unchanged until advance. Confirm one advance cannot also play a learner card.
 - Use keyboard alone to inspect all four learner cards and attempt an illegal play. Check names, focus and restriction text. Compare both valid selections with pointer runs. Hidden card labels must not disclose rank or suit.
-- In the export, skip dialogue, click twice, try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.
-- If testing concealed play, compare identical choices with the same starting hands. Inspect dialogue and highlights for private details.
+- In v0.1, skip a line and double-click in the editor run and check for a single commit. At v0.2 repeat in the export, and also try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.
+- At v0.2, compare a concealed run with identical choices and the same starting hands. Inspect lines, highlights and focus text for private details. Confirm hidden seats hold card backs.
+- Run the session against fake ports with no plug-in loaded. Search `addons/dealtales/` for plug-in class names and fail on any match.
+- Run the host example. Assert one result, the queen's recipient, the matching closing line and no session node left in the tree. Start the lesson a second time and assert a fresh cue ledger.
 
 ### Required rules checks
 
@@ -42,7 +44,7 @@ At v0.2, exercise first-trick restrictions with and without a non-penalty altern
 
 | Order | Risk | Evidence required to proceed |
 |---|---|---|
-| 1 | Save drift | Restore the Godot session at a stable decision. Compare cards, next action, commentary memory and cue ledger. |
+| 1 | Snapshot drift | Resume from a hand-boundary snapshot. Compare scores, hand number, next deal, taught concepts and cue ledger. Leave mid-hand and confirm the same deal restarts. |
 | 2 | Rules permit impossible states | Full Hearts fixtures and 10,000 generated legal histories preserve 52 unique cards, suit obligations and 26 raw penalty points before adjustments. |
 | 3 | Ordinary strategy sees hidden cards | Change only undisclosed cards in reachable deals. With matching views, memory and RNG, require identical ordinary actions, reasons and public cues. Include delayed reactions. |
 | 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. |

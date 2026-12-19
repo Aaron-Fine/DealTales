@@ -1,6 +1,6 @@
 # Sources, names and reuse decisions
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
 ## Project identity
 
@@ -15,10 +15,33 @@ Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 | [Cribbage Pro](https://www.cribbagepro.net/help/hand-grade-analysis.html) | Which score components are measured and which are estimates? |
 | [AI Factory Gin Rummy](https://www.aifactory.co.uk/AIF_Games_GinRummy.htm) | Can two similarly skilled opponents prefer different lines? |
 | [TricksterBots](https://github.com/TricksterCards/TricksterBots) and [RLCard](https://github.com/datamllab/rlcard) | Would offline comparisons justify maintaining an adapter? |
-| [Card3D](https://github.com/tdecker91/card3d) | Can the table display four readable hands and restore rejected actions? |
-| [Dialogic](https://github.com/dialogic-godot/dialogic) | Can authored lines control highlights and return focus safely? |
+| [Simple Cards v2](https://github.com/twdoor/simple-cards-v-2) | Can four hands of `Card` buttons stay readable, keep keyboard focus sane and refuse a play without moving? |
+| [Dialogue Manager 4](https://github.com/nathanhoad/godot_dialogue_manager) | Can a balloon we own show one keyed line and return input cleanly? |
+| [Card3D](https://github.com/tdecker91/card3d) and [Dialogic](https://github.com/dialogic-godot/dialogic) | Passed over on 2026-12-19. See the [dependency decisions](plan.md#dependency-decisions--2026-12-19). Revisit Card3D if a 3D table is wanted. |
 
-Both are POC integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+Reviewed at Simple Cards 2.15, commit `d931fdc`, and Dialogue Manager 4.3.0, commit `48d7f71`. Both are MIT. The standard deck art and font sit in Simple Cards' `examples/` folder, outside the add-on. Confirm the art's license before shipping it or draw replacements. See [Fonts](#fonts) for the font.
+
+The first two are spike and v0.1 integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+
+## Fonts
+
+Reviewed 2026-12-19 from each upstream repository. All five use the SIL Open Font License 1.1, which permits bundling with software under another license. No font files are in the repository yet. Add them with the first Godot project.
+
+| Role | Family | Upstream, revision reviewed | Reserved Font Name |
+|---|---|---|---|
+| Card indices, table and interface text | Atkinson Hyperlegible Next | [googlefonts/atkinson-hyperlegible-next](https://github.com/googlefonts/atkinson-hyperlegible-next), `7925f50` | None declared in `OFL.txt` |
+| Dialogue and rules reference | Source Serif 4 | [adobe-fonts/source-serif](https://github.com/adobe-fonts/source-serif), tag `4.005R` | Source |
+| Dialogue candidate, sans | Source Sans 3 | [adobe-fonts/source-sans](https://github.com/adobe-fonts/source-sans), `6ff242b` | Source |
+| Dialogue candidate, sans | Lexend | [googlefonts/lexend](https://github.com/googlefonts/lexend), `7894f02` | RevReading Lexend |
+| Scores, debug overlays, developer views | Intel One Mono | [intel/intel-one-mono](https://github.com/intel/intel-one-mono), tag `V1.5.0` | Intel |
+
+- Dialogue has three candidates. Source Serif 4, Source Sans 3 and Lexend. Try each in the spike's balloon at the real box size and line length, then ship one.
+- Keep each family in its own folder with the unmodified font files and the upstream license text. Record the exact release in the dependency manifest.
+- Ship original files under their original names. Do not subset, rename or convert them. That keeps the Reserved Font Name condition out of play.
+- Never offer the fonts for sale separately from the game.
+- The original Atkinson Hyperlegible is also OFL 1.1 and is an acceptable substitute. Next adds weights and wider language coverage.
+- Draw the four suit symbols as project-owned art. Do not rely on font glyphs for them.
+- Do not ship `KarenFat.ttf` from Simple Cards' `examples/` folder. Its metadata names an author and carries no license, and no source was found.
 
 ## Traditional rules
 

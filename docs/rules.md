@@ -12,7 +12,7 @@ The lesson needs one ruleset and three rules. A player should be able to tell wh
 | `HeartsFixture` resource | Hold the starting position and a typed reference to the ruleset. No duplicated penalties, scripted moves or expected winners. |
 | Session | Validate configuration once and copy its scalar values into a session-owned snapshot. Keep turn, hands and scores separate. |
 | `HeartsRules` | Evaluate the actor’s candidates without mutation, validate commits and settle tricks in typed GDScript. |
-| Presentation | Render permitted evidence as card descriptions, rule text and highlights. Dialogic voices the strategy selected by the NPC. |
+| Presentation | Render permitted evidence as card descriptions, rule text and highlights. The line presenter voices the strategy selected by the NPC. |
 
 Proposed POC shape, included here as a design example only.
 
