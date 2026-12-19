@@ -9,6 +9,9 @@ var step_ids: Array[int] = []
 var current: LessonLine
 var current_step_id: int = -1
 var dismiss_count: int = 0
+## When true, every line is advanced before present_line returns, even a
+## prompt that does not wait.
+var answers_at_once: bool = false
 
 
 func present_line(step_id: int, line: LessonLine) -> void:
@@ -17,6 +20,8 @@ func present_line(step_id: int, line: LessonLine) -> void:
 	current = line
 	current_step_id = step_id
 	calls.append("line %s %s" % [Hearts.speaker_key(line.speaker), line.key])
+	if answers_at_once:
+		report_advanced(step_id)
 
 
 func dismiss() -> void:

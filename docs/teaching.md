@@ -1,6 +1,6 @@
 # Teaching profiles and game boundaries
 
-Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
+Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
 A player’s strategic knowledge, memory, calculation budget, risk preference and teaching style vary independently. Start with named presets and explicit capabilities. Add numeric sliders only when their behavioral effects are measurable.
 
@@ -24,7 +24,7 @@ Start mid-hand with hearts already broken, William leading and four cards per se
 
 Only the acting seat's hand and public state inform selection. The characters teach through their own actions. Face-up observations can explain the cost of a tactic without changing it.
 
-1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, show all four clubs held by William, Emily and the learner. “But count the clubs. We’ll play all four right now. My plan won’t help later, and James could drop the queen. Let’s see who takes it.” Highlight James’s Q♠ only after checking he holds it and has no clubs.
+1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
 2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Keep the led J♣ marked alongside 3♣ and 9♣ until the learner advances, then play 9♣.
 3. **Table** — “Clubs were led. You still have clubs, so you must play one.” Highlight 5♣ and K♣. Repeat the explanation if the learner tries 4♠ or 8♥. An illegal attempt never forfeits the turn.
 4. **James** — “No clubs here. I can discard any card, and I want to get rid of the queen.” Highlight the queen, then commit it.
@@ -44,7 +44,7 @@ The rules evaluator explains every held card. The strategy considers only allowe
 | Emily | When following, play the highest card below the current winner if possible. | `preserve_low` |
 | James | When void, discard the queen if legal and it cannot win. | `discard_queen` |
 
-Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s club-count line. If that premise fails, omit it. James can choose another legal discard. The queen is his preference.
+Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s remark about James. It makes two claims, that James is void in clubs and that he holds Q♠. If either fails, omit it. The remark never changes William’s lead. James can choose another legal discard. The queen is his preference.
 
 ## Scaling to a full hand
 

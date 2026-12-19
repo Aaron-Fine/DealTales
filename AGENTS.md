@@ -4,7 +4,7 @@ Read [the plan](docs/plan.md) and the relevant [acceptance criteria](docs/requir
 
 ## Current checkout
 
-This PR is documentation-only. The [tooling guide](docs/tooling.md) describes proposed recipes. Check for `project.godot` and `justfile` before using them. For documentation changes verify relative links, requirement IDs, fixture arithmetic and consistency with the plan. Report which checks actually ran.
+The Godot project, the pinned [manifest](dependencies.toml), the `justfile` and the headless v0.1 core are in place. Rules, strategies, the two ports and the session live under `addons/dealtales/` with GdUnit4 tests under `tests/`. The example adapters, scenes and export under `examples/` may not be present yet, so check before relying on `just play`. Third-party add-ons are not committed. `just setup` fetches them at the pinned commits. For documentation changes verify relative links, requirement IDs, fixture arithmetic and consistency with the plan. Report which checks actually ran.
 
 ## Implementation conventions
 

@@ -1,6 +1,6 @@
 # Delivery plan
 
-Created 2026-12-18 · Revised 2026-12-19 · Proposed milestones · Spike built, not yet shown to a learner
+Created 2026-12-18 · Revised 2026-12-19 · Proposed milestones · Spike built, not yet shown to a learner · v0.1 headless core built
 
 Three questions, in order of how likely each is to end the project.
 
@@ -34,15 +34,15 @@ If the answer to 2 is no, redesign the lesson before writing v0.1 code. Delete t
 
 Use the fixture and the [v0.1 acceptance checks](requirements.md). Build in this order.
 
-- [ ] Choose the engine. Pin Godot 4.8.x if GdUnit4 has a tagged release that lists it and the spike found no Simple Cards problem. Otherwise pin 4.7.2 and record what blocked 4.8.
-- [ ] Pin Godot, Simple Cards, Dialogue Manager and GdUnit4 by exact version or commit in a short manifest. Provide `just setup`, `just verify` and `just play` only. See [tooling](tooling.md).
-- [ ] Implement the [typed Hearts ruleset](rules.md), the fixed mid-hand state, follow-suit validation, winner and penalties in typed GDScript with no scene dependencies. Exercise both learner choices and illegal input headlessly.
-- [ ] Add ordered strategy rules that return the chosen card and reason together. Share one [teaching resource](teaching.md) between the example and the tests.
-- [ ] Define the two [presentation ports](architecture.md#adr-007--two-ports-no-plug-in-in-the-add-on), `TableView` and `LinePresenter`. Test the session against fakes of both.
+- [x] Choose the engine. Pin Godot 4.8.x if GdUnit4 has a tagged release that lists it and the spike found no Simple Cards problem. Otherwise pin 4.7.2 and record what blocked 4.8. Pinned 4.7.2 with GdUnit4 v6.2.3. The [manifest](../dependencies.toml) records why.
+- [ ] Pin Godot, Simple Cards, Dialogue Manager and GdUnit4 by exact version or commit in a short manifest. Provide `just setup`, `just verify` and `just play` only. See [tooling](tooling.md). The pins, `just setup` and `just verify` are done. `just play` waits for the example scene.
+- [x] Implement the [typed Hearts ruleset](rules.md), the fixed mid-hand state, follow-suit validation, winner and penalties in typed GDScript with no scene dependencies. Exercise both learner choices and illegal input headlessly.
+- [ ] Add ordered strategy rules that return the chosen card and reason together. Share one [teaching resource](teaching.md) between the example and the tests. The strategy rules are done and the tests load `hearts.last_club`. The example has to load the same resource.
+- [x] Define the two [presentation ports](architecture.md#adr-007--two-ports-no-plug-in-in-the-add-on), `TableView` and `LinePresenter`. Test the session against fakes of both.
 - [ ] Write the Simple Cards table adapter and the balloon presenter under `examples/`. The add-on itself imports neither plug-in.
-- [ ] Sequence each lesson step. Raise the evidence, present the line, wait for the learner to advance, then commit once. Ignore duplicate and stale callbacks by step ID.
-- [ ] Give each card a readable name, playability and restriction text. Keyboard focus comes from Simple Cards. Confirm it follows the same validator as the pointer.
-- [ ] Resolve the trick, show the score delta and emit one `queen_taken` cue. Restart from the fixture.
+- [x] Sequence each lesson step. Raise the evidence, present the line, wait for the learner to advance, then commit once. Ignore duplicate and stale callbacks by step ID.
+- [ ] Give each card a readable name, playability and restriction text. Keyboard focus comes from Simple Cards. Confirm it follows the same validator as the pointer. The text comes from `HeartsRuleText`. Focus waits for the table adapter.
+- [ ] Resolve the trick, show the score delta and emit one `queen_taken` cue. Restart from the fixture. The session resolves, emits the cue and restarts. Showing the score waits for the example scene.
 - [ ] **Host handshake.** A second example scene plays three host lines, starts the lesson, receives the typed result, and says a different closing line depending on who took the queen.
 - [ ] Launch one desktop export by hand and play both routes.
 - [ ] Observe a new learner. Record what they could explain and whether they wanted to continue.

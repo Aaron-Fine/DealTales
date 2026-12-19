@@ -15,6 +15,8 @@ var animations: Array[TrickPlay] = []
 var animation_step_id: int = -1
 var clear_trick_count: int = 0
 var trick_cards: Array[PlayingCard] = []
+## When true, every animation reports completion before animate_play returns.
+var answers_at_once: bool = false
 
 
 func show_table(view: TableSnapshot) -> void:
@@ -52,6 +54,8 @@ func animate_play(step_id: int, play: TrickPlay) -> void:
 	animation_step_id = step_id
 	trick_cards.append(play.card)
 	calls.append("animate %s" % play)
+	if answers_at_once:
+		report_play_animated(step_id)
 
 
 func clear_trick() -> void:

@@ -2,11 +2,11 @@
 
 Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
-All checks are proposed. No engine tests have run.
+The v0.1 headless checks run under `just verify`. Scene, export and learner checks are still proposed.
 
 ## Toolchain checks
 
-Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. Recipes are planned until the implementation PR supplies them.
+Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. `just setup`, `doctor`, `format`, `lint`, `check`, `test` and `verify` exist. The rendered and export recipes are planned.
 
 | ID | Procedure | Required evidence |
 |---|---|---|
@@ -23,7 +23,7 @@ For failures, retain the smallest reproducible fixture, exact actions, tool vers
 - Load `hearts.last_club` through the same resource as the table. Check 16 distinct cards, two diamonds for William and one non-penalty singleton in his hand. Reset twice and compare with the unmodified resource.
 - Run the fixture headlessly. Assert `create_void`, `preserve_low` and `discard_queen` for the three NPCs. Assert J♣, 9♣, the learner’s choice and Q♠ in order. Reject 4♠ and 8♥ separately and compare complete state before and after.
 - With 5♣ expect William +13. With K♣ expect learner +13. All other score deltas are zero. Assert one cue, four captured cards and twelve cards left in hands.
-- Give James 2♣ instead of 6♦ in a negative test. He must follow suit. Assert a forced play. Suppress both of William’s exposed-hand claims, James’s queen line and the queen cue. This catches dialogue tied to turn numbers.
+- Give James 2♣ instead of 6♦ in a negative test. He must follow suit. Assert a forced play. Suppress both of William’s exposed-hand claims, that James is void in clubs and that he holds Q♠, along with the line that carries them, James’s queen line and the queen cue. This catches dialogue tied to turn numbers.
 - Pause on Emily’s line. J♣, 3♣ and 9♣ stay marked and the state stays unchanged until advance. Confirm one advance cannot also play a learner card.
 - Use keyboard alone to inspect all four learner cards and attempt an illegal play. Check names, focus and restriction text. Compare both valid selections with pointer runs. Hidden card labels must not disclose rank or suit.
 - In v0.1, skip a line and double-click in the editor run and check for a single commit. At v0.2 repeat in the export, and also try a drag during speech and restart during an animation. Verify a single commit per turn and no stale highlights or cues.

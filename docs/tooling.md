@@ -1,10 +1,10 @@
 # Tooling and development environment
 
-Created 2026-12-18 · Revised 2026-12-19 · Proposed setup, staged by milestone
+Created 2026-12-18 · Revised 2026-12-19 · v0.1 setup built, later stages proposed
 
 **Staging** — The v0.0 spike uses none of this. v0.1 needs the pins, `just setup`, `just verify`, `just play` and the fast CI lane. Everything else on this page starts at v0.2.
 
-**Current status** — The repository contains the design. The Godot project, pinned dependencies, task recipes and CI jobs are implementation work. The commands below define the interface to build. A clean checkout must eventually support the full verification path without MCP, an AI account or an editor extension.
+**Current status** — The Godot project, the [dependency manifest](../dependencies.toml), the v0.1 recipes and the fast CI lane exist. See [what is installed](#what-is-installed-in-v01). The rendered and export recipes are still proposals. A clean checkout supports `just setup` and `just verify` without MCP, an AI account or an editor extension.
 
 ## Bootstrap from a clean checkout
 
@@ -12,6 +12,26 @@ Created 2026-12-18 · Revised 2026-12-19 · Proposed setup, staged by milestone
 2. Record exact tool versions, add-on commit IDs, download locations, integrity checks and licenses in a checked-in dependency manifest. Document the bootstrap prerequisites alongside it. Install [just](https://github.com/casey/just) as the task runner. Use an isolated Python environment for pinned [GDScript Toolkit](https://github.com/Scony/godot-gdscript-toolkit). Python is a development dependency only.
 3. Install the pinned components into their documented paths. Keep upstream code intact. Use the same manifest locally and in GitHub Actions. A repeated setup should leave a clean worktree. Never commit editor caches, local credentials, generated reports or build outputs.
 4. Verify the [toolchain checks](verification.md#toolchain-checks) with no MCP configuration. Export only the game, required assets and runtime add-ons. Exclude tests, diagnostic bridges and developer plugins. Launch the exported binary outside the editor.
+
+## What is installed in v0.1
+
+Prerequisites on the machine: `git`, `just` 1.25 or newer, Python 3.11 or newer, and the pinned Godot build on `PATH` as `godot-4.7.2`. Set `GODOT` to use a binary somewhere else. `python3 tools/dev.py fetch-godot DIR` downloads the build and checks its SHA-512. CI uses the same command.
+
+| Piece | Pin | Where it lands | Committed |
+|---|---|---|---|
+| Godot | 4.7.2-stable standard, `4.7.2.stable.official.ed1daf0bf`, SHA-512 in the manifest | Outside the repository | No |
+| Simple Cards v2 | 2.15, commit `d931fdc`, MIT | `addons/simple_cards/` | No, ignored |
+| Dialogue Manager 4 | 4.3.0, commit `48d7f71`, MIT | `addons/dialogue_manager/` | No, ignored |
+| GdUnit4 | v6.2.3, commit `f2e4f86`, MIT | `addons/gdUnit4/` | No, ignored |
+| GDScript Toolkit | 4.8.0, MIT, hash-locked in `tools/requirements-dev.txt` | `.venv/` | No, ignored |
+
+- **Why 4.7.2.** No tagged GdUnit4 release lists Godot 4.8. v6.2.3 lists 4.5 through 4.7.1. It does not list 4.7.2 either, but a smoke run passed on 4.7.2 and on 4.8. `just doctor` fails on any other engine build.
+- **Integrity.** `just setup` fetches each add-on by full commit ID and compares the Git tree hash of the add-on folder with the manifest before copying it. The engine archive is checked against its SHA-512. Python packages install with `--require-hashes`.
+- **Upstream stays intact.** Add-on folders are copied as they are. GdUnit4's own `test` folder is left out, as upstream leaves it out of its release archives.
+- **Generated files.** On every import Simple Cards rewrites `editor/layout_cache.json` and `layout_ids.gd` inside its own folder. The folder is ignored, so the worktree stays clean. Dialogue Manager adds each `.dialogue` file to `internationalization/locale/translations_pot_files` in `project.godot` on import. The entry is stable across imports, so commit it together with the `.dialogue` file. Godot writes a `.uid` file beside each new script. Commit those too.
+- **Autoloads.** `project.godot` declares `CardGlobal` and `DialogueManager` and enables both plug-ins by hand, because the plug-ins register them only from the editor. The project does not load before `just setup` has fetched them.
+- **Known noise.** A headless import of the unmodified plug-ins ends with engine messages about objects still in use at exit. The recipes ignore those lines and no others. Any other error or warning fails `just check`.
+- **Isolation.** `just test` also copies `addons/dealtales/` into an empty project and plays both routes there, with no plug-in installed.
 
 ## Proposed task interface
 
@@ -47,7 +67,7 @@ In [Godot warning settings](https://docs.godotengine.org/en/4.7/classes/class_pr
 
 Use GitHub Actions with [setup-godot](https://github.com/chickensoft-games/setup-godot) for the engine and templates. Evaluate [gdunit4-action](https://github.com/godot-gdunit-labs/gdunit4-action) for test execution and reporting. Pin actions by full commit. Avoid a second engine or test framework installation if the action already provisions them. Keep local recipes and CI on the same versions, test selection and failure criteria.
 
-1. **Fast lane** — From v0.1. Run `just verify` on code changes. Publish the GdUnit4 report, imported version information and failure logs. Require nonzero test discovery.
+1. **Fast lane** — From v0.1. Run `just verify` on code changes. Publish the GdUnit4 report, imported version information and failure logs. Require nonzero test discovery. Built as `.github/workflows/verify.yml`. It fetches the engine through the manifest instead of setup-godot, so local runs and CI read one set of pins.
 2. **Rendered lane** — From v0.2. Run scene checks and capture checkpoints using a real display or a virtual display with a compatible renderer. Record resolution, renderer and frame or event ID. Headless success cannot establish legibility or input focus.
 3. **Export lane** — From v0.2. Build and launch a desktop export. In v0.1 one export is launched by hand. Preserve the build and smoke-test evidence. At MVP add seeded runs and reviewed visual baselines. Consider [godot-ci](https://github.com/abarichello/godot-ci) only if reproducible packaging needs a container.
 

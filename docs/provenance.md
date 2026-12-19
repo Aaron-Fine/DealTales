@@ -21,7 +21,7 @@ Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
 
 Reviewed at Simple Cards 2.15, commit `d931fdc`, and Dialogue Manager 4.3.0, commit `48d7f71`. Both are MIT. The standard deck art and font sit in Simple Cards' `examples/` folder, outside the add-on. Confirm the art's license before shipping it or draw replacements. See [Fonts](#fonts) for the font.
 
-The first two are spike and v0.1 integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately.
+The first two are spike and v0.1 integration candidates. Pin and test exact revisions together, retain upstream notices and document asset licenses separately. The [dependency manifest](../dependencies.toml) records the pinned commits and licenses of both, and of GdUnit4 v6.2.3 and GDScript Toolkit 4.8.0, which are MIT development tools. None of them is committed to this repository. `just setup` copies each add-on with its upstream `LICENSE` file.
 
 ## Fonts
 

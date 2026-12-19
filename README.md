@@ -6,7 +6,7 @@ DealTales is a proposed Godot add-on for learning traditional card games through
 
 ## Project status
 
-Design stage. Start with the [delivery plan](docs/plan.md). A throwaway spike comes first, to find out whether one taught trick is worth playing. The rules are typed GDScript. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. No executable build yet.
+Building v0.1. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. Run `just setup`, then `just verify`. See the [development guide](docs/tooling.md). No packaged build yet.
 
 ## Three pillars
 

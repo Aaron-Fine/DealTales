@@ -57,3 +57,12 @@ A host story supplies its own `LinePresenter` when it wants lessons to appear in
 **Starting and finishing.** The host creates a session from a scenario or a deal, a ruleset, a visibility mode, a length and an optional hand-boundary snapshot. It receives one typed result when play ends. Seats, score deltas, cue IDs and the next snapshot. The session holds no global state. Two lessons in one host run share nothing unless the host passes a snapshot.
 
 Test the session against fakes of both ports. If a plug-in fails the spike or a later upgrade, replace its adapter and leave the session alone.
+
+**As built in v0.1.** The classes are under `addons/dealtales/lesson/`. Each file documents its own contract.
+
+- `TableView` and `LinePresenter` are abstract `RefCounted` classes. An adapter extends one and holds its own nodes, so the add-on stays free of scene types. A port reports back through `report_card_chosen`, `report_play_animated` and `report_advanced`.
+- `LessonSession.new(table, lines)`, then `start(fixture)`. It returns a `SetupReport` and touches no port when the fixture or ruleset is invalid. `finished(result: LessonResult)` fires once per run. `restart()` and `close()` complete the surface.
+- The one-trick lesson takes a `HeartsFixture`, which carries its ruleset. Visibility mode, length and the hand-boundary snapshot join `start` with the features that need them.
+- A learner prompt stays up while the table takes input, so `LessonLine.awaits_advance` tells the presenter whether an advance is expected.
+- The domain card type is `PlayingCard`. Simple Cards already owns the global class names `Card` and `CardPile`.
+- `LessonSession.observe()` returns the typed `LessonObservation` described in the [tooling guide](tooling.md#observing-the-lesson).
