@@ -1,0 +1,17 @@
+# Godot editor and import caches
+.godot/
+
+# Third-party add-ons are fetched by `just setup` at the commits pinned in
+# dependencies.toml. They are never committed. See docs/tooling.md.
+/addons/simple_cards/
+/addons/dialogue_manager/
+/addons/gdUnit4/
+
+# Development tools and generated output
+/.venv/
+/.cache/
+/reports/
+/build/
+GdUnitRunner.cfg
+__pycache__/
+*.pyc

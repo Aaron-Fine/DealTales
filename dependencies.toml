@@ -1,0 +1,72 @@
+# DealTales dependency manifest. `just setup` and CI both read this file.
+# Nothing listed here is committed to the repository. See docs/tooling.md.
+
+[godot]
+version = "4.7.2-stable"
+build = "4.7.2.stable.official.ed1daf0bf"
+flavor = "standard"
+renderer = "gl_compatibility"
+archive = "Godot_v4.7.2-stable_linux.x86_64.zip"
+binary = "Godot_v4.7.2-stable_linux.x86_64"
+url = "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+sha512 = "9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+license = "MIT"
+# Why not 4.8: the plan pins 4.8.x only if a tagged GdUnit4 release lists it.
+# GdUnit4 v6.2.3 lists Godot 4.5 through 4.7.1. No tag lists 4.8, so the plan
+# falls back to 4.7.2. No tag lists 4.7.2 either. A smoke run of v6.2.3 passed
+# on 4.7.2 and on 4.8-stable (docs/spike-notes.md). Simple Cards showed no
+# difference between the two engines. Move to 4.8.x when GdUnit4 tags it.
+tested_on = "Linux x86_64, headless"
+
+[addons.simple_cards]
+name = "Simple Cards v2"
+version = "2.15"
+repository = "https://github.com/twdoor/simple-cards-v-2"
+commit = "d931fdc1a3f04215333ede6ab14215e88f63ab6d"
+source = "addons/simple_cards"
+target = "addons/simple_cards"
+tree = "a164cc7561cb7a3d798b0d032da4bc53475b831d"
+license = "MIT"
+license_file = "addons/simple_cards/LICENSE"
+runtime = true
+# The editor regenerates editor/layout_cache.json and layout_ids.gd inside
+# this folder on every import. The folder is ignored, so the tree stays clean.
+generated = ["editor/layout_cache.json", "layout_ids.gd"]
+
+[addons.dialogue_manager]
+name = "Dialogue Manager 4"
+version = "4.3.0"
+repository = "https://github.com/nathanhoad/godot_dialogue_manager"
+commit = "48d7f71bb4607bbba5a04ec5303ccc2713d8f9cf"
+source = "addons/dialogue_manager"
+target = "addons/dialogue_manager"
+tree = "9a9407ab81983b7f79ba707bb65b0d1c9c1d0bd6"
+license = "MIT"
+license_file = "addons/dialogue_manager/LICENSE"
+runtime = true
+
+[addons.gdunit4]
+name = "GdUnit4"
+version = "6.2.3"
+repository = "https://github.com/godot-gdunit-labs/gdUnit4"
+commit = "f2e4f8679ebd28e27ef523a4fb7b09e8337bfce9"
+source = "addons/gdUnit4"
+target = "addons/gdUnit4"
+tree = "40c6102845fa1c3ea6aa8d4395bc84c775492d6f"
+license = "MIT"
+license_file = "addons/gdUnit4/LICENSE"
+runtime = false
+# Upstream marks its own test folder export-ignore, so release archives omit
+# it. Setup verifies the full tree first and then leaves the folder out.
+exclude = ["test"]
+
+[python]
+minimum = "3.11"
+requirements = "tools/requirements-dev.txt"
+
+[python.gdtoolkit]
+version = "4.8.0"
+license = "MIT"
+
+[tools.just]
+minimum = "1.25"
