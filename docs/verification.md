@@ -4,6 +4,20 @@ Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
 All checks are proposed. No engine tests have run.
 
+## Toolchain checks
+
+Follow the [development guide](tooling.md). Run these checks without MCP. V01–V03 establish the baseline, V04–V05 exercise the finished POC. Recipes are planned until the implementation PR supplies them.
+
+| ID | Procedure | Required evidence |
+|---|---|---|
+| V01 | Bootstrap a clean checkout twice. Check exact pins, imports, templates and selected target. | Version manifest, successful import, no tracked changes or dependence on editor caches. |
+| V02 | In a disposable checkout, load a temporary script under `addons/dealtales/` containing an untyped declaration. Run the same native validation as CI. Remove it and repeat. | The first run fails specifically on the type warning, the second passes. Confirm third-party add-ons remain excluded. |
+| V03 | Run formatting checks, gdlint, native project validation and headless GdUnit4 fixture tests. During setup prove a deliberately failing assertion fails the job, then remove it. | A passing clean run, positive test count and machine-readable report. Import errors, failed tests and missing reports fail the job. |
+| V04 | Use Scene Runner with rendering enabled. Capture Emily’s explanation, learner input, rejected 4♠ and each outcome. Compare the permitted observation before and after repeated reads. | Screenshots show legible cards, speaker and focus. Reading diagnostics leaves state unchanged. No input leaks through dialogue. |
+| V05 | Inspect export contents and launch outside the editor. Complete both routes from restart without developer services. | Record target and build, William +13 and learner +13 in separate runs, and absence of test or MCP bridges. |
+
+For failures, retain the smallest reproducible fixture, exact actions, tool versions, logs and relevant audience-safe captures. At MVP, run seeded full deals and compare fixed-resolution visual checkpoints with reviewed baselines. Investigate changed images before updating baselines.
+
 ## POC checks
 
 - Load `hearts.last_club` through the same resource as the table. Check 16 distinct cards, two diamonds for William and one non-penalty singleton in his hand. Reset twice and compare with the unmodified resource.
