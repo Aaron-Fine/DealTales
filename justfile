@@ -11,6 +11,8 @@ owned := "addons/dealtales examples tests tools"
 gdformat := ".venv/bin/gdformat"
 gdlint := ".venv/bin/gdlint"
 reports := "reports"
+screenshots := "build/screenshots"
+export := "build/linux"
 
 # List the recipes.
 default:
@@ -33,16 +35,16 @@ lint:
     find {{ owned }} -name '*.gd' -print0 | xargs -0 --no-run-if-empty {{ gdformat }} --check
     find {{ owned }} -name '*.gd' -print0 | xargs -0 --no-run-if-empty {{ gdlint }}
 
-# Import, then load every project script, resource and scene.
 # Underlying calls: `$GODOT --headless --path . --import` and
 # `$GODOT --headless --path . --script res://tools/check.gd`.
+# Import, then load every project script, resource and scene.
 check:
     {{ dev }} check
 
-# Run the headless GdUnit4 tests and require a report with tests in it.
-# Then play the lesson in an empty project that holds only addons/dealtales.
 # The --remote-debug port is never bound. It keeps a parse error from
-# dropping the engine into its interactive debugger.
+# dropping the engine into its interactive debugger. The isolation step
+# plays the lesson in an empty project that holds only addons/dealtales.
+# Run the headless GdUnit4 tests and require a report with tests in it.
 test:
     rm -rf {{ reports }}
     timeout 600 {{ godot }} --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 \
@@ -55,12 +57,28 @@ test:
 verify: doctor lint check test
     @echo "verify: ok"
 
-# Launch the lesson. The scene arrives with the example adapters.
+# Launch the lesson in a window: one face-up Hearts trick.
 play:
-    @if [ -f examples/lesson/lesson.tscn ]; then \
-        {{ godot }} --path . res://examples/lesson/lesson.tscn; \
-    else \
-        echo "just play: examples/lesson/lesson.tscn is not in this checkout yet."; \
-        echo "The headless lesson runs under 'just test'."; \
-        exit 1; \
-    fi
+    {{ godot }} --path . res://examples/lesson/lesson.tscn
+
+# Launch the host story, which starts the lesson and reads its result.
+play-host:
+    {{ godot }} --path . res://examples/host/host.tscn
+
+# Underlying call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path .
+# --script res://tools/drive/drive.gd -- --scene=lesson --route=king
+# --shots=DIR`. A failed check in the scripted run fails the recipe.
+# Play both examples on a private Xvfb display and save named checkpoints.
+screenshot:
+    {{ dev }} screenshot {{ screenshots }}
+
+# Needs the export templates: `python3 tools/dev.py fetch-templates`.
+# Underlying call: `$GODOT --headless --path . --export-release Linux PATH`.
+# Fails when the pack holds a test, tool or GdUnit4 file.
+# Build the Linux desktop export with the checked-in preset.
+export-linux:
+    {{ dev }} export-linux {{ export }}
+
+# Play both routes and the host story in the exported build under Xvfb.
+export-play:
+    {{ dev }} export-play {{ export }}

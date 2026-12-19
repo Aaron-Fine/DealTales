@@ -14,6 +14,8 @@ import hashlib
 import os
 import re
 import shutil
+import signal
+import struct
 import subprocess
 import sys
 import tempfile
@@ -262,13 +264,16 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
     print(f"just             {run([just, '--version']) if just else 'missing'}")
     print(f"python           {sys.version.split()[0]}  {sys.executable}")
 
-    templates = Path.home() / ".local/share/godot/export_templates" / data["godot"]["version"].replace("-", ".")
+    templates = templates_directory()
+    has_templates = (templates / "linux_release.x86_64").is_file()
     print(
-        f"export templates {'present' if templates.is_dir() else 'absent'}  {templates}"
-        "  (not needed for `just verify`)"
+        f"export templates {'present' if has_templates else 'absent'}  {templates}"
+        "  (needed for `just export-linux` only)"
     )
     display = os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")
-    print(f"display          {display or 'none'}  (not needed for `just verify`, needed for `just play`)")
+    print(f"display          {display or 'none'}  (needed for `just play` and `just play-host` only)")
+    xvfb = shutil.which("xvfb-run")
+    print(f"xvfb-run         {xvfb or 'missing'}  (needed for `just screenshot` and `just export-play` only)")
 
     if failures:
         raise DevError("\n".join(failures))
@@ -278,14 +283,15 @@ def cmd_doctor(_args: argparse.Namespace) -> None:
 def isolated_project_settings() -> str:
     """The real project settings without the plug-in autoloads and plug-ins.
 
-    The warning rules stay, so the add-on is held to the same checks.
+    The warning rules stay, so the add-on is held to the same checks. The
+    main scene goes too: it is an example, and examples are not copied.
     """
     kept: list[str] = []
     skipping = False
     for line in (ROOT / "project.godot").read_text(encoding="utf-8").splitlines():
         if line.startswith("["):
             skipping = line.strip() in ("[autoload]", "[editor_plugins]", "[internationalization]")
-        if not skipping:
+        if not skipping and not line.startswith("run/main_scene="):
             kept.append(line)
     return "\n".join(kept) + "\n"
 
@@ -339,6 +345,309 @@ def cmd_fetch_godot(args: argparse.Namespace) -> None:
     print(f"linked   {link}")
 
 
+# --- Rendered runs, screenshots and the Linux export -----------------------
+
+DRIVER = ROOT / "tools" / "drive" / "driver.gd"
+# One rendered run per entry: scene, the learner's first choice.
+DRIVES = [("lesson", "king"), ("lesson", "five"), ("host", "king")]
+# Mesa's software renderer cannot change V-Sync. That line is the only
+# rendered-run diagnostic that is not a failure.
+RENDER_NOISE = re.compile(r"Could not set V-Sync mode")
+EXPORT_FORBIDDEN = ("tests/", "tools/", "reports/", "build/", "docs/", "addons/gdUnit4/")
+EXPORT_FORBIDDEN_WORDS = ("gdunit", "drive.gd", "driver.gd", "isolation_smoke", "check.gd")
+EXPORT_REQUIRED = (
+    "examples/lesson/lesson.tscn",
+    "examples/host/host.tscn",
+    "addons/dealtales/lesson/lesson_session.gd",
+    "addons/dealtales/hearts/hearts_last_club.tres",
+    "addons/simple_cards/editor/layout_cache.json",
+    "addons/simple_cards/LICENSE",
+    "addons/dialogue_manager/LICENSE",
+    "examples/fonts/atkinson-hyperlegible-next/OFL.txt",
+    "examples/fonts/source-serif-4/LICENSE.md",
+    "LICENSE",
+)
+
+
+def run_rendered(command: list[str], label: str, timeout: int = 180) -> str:
+    """Run a program on a private virtual display and return its output.
+
+    Xvfb gives the run its own X server, so nothing opens on the desktop of
+    whoever is using the machine. The whole process group is stopped on a
+    timeout, so no engine or Xvfb is left behind.
+    """
+    if shutil.which("xvfb-run") is None:
+        raise DevError("xvfb-run is not installed. Rendered runs need Xvfb.")
+    environment = dict(os.environ)
+    environment.pop("WAYLAND_DISPLAY", None)
+    wrapped = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *command]
+    process = subprocess.Popen(
+        wrapped,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=environment,
+        start_new_session=True,
+    )
+    try:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        os.killpg(process.pid, signal.SIGTERM)
+        output, _ = process.communicate()
+        for line in output.splitlines()[:60]:
+            print(f"  {ANSI.sub('', line)}")
+        raise DevError(f"{label} timed out: {' '.join(command)}") from error
+    lines = strip_exit_noise([ANSI.sub("", line) for line in output.splitlines()])
+    lines = [line for line in lines if not RENDER_NOISE.search(line)]
+    problems = [line for line in lines if DIAGNOSTIC.search(line)]
+    passed = process.returncode == 0 and not problems and "DRIVE OK" in lines
+    for line in lines:
+        if line.startswith("drive:") or line.startswith("DRIVE") or not passed:
+            if line.strip():
+                print(f"  {line}")
+    if not passed:
+        raise DevError(f"{label} failed with exit code {process.returncode}: {' '.join(command)}")
+    return "\n".join(lines)
+
+
+def drive_arguments(scene: str, route: str, shots: Path) -> list[str]:
+    return ["--", f"--scene={scene}", f"--route={route}", f"--shots={shots}"]
+
+
+def prepare_output(directory: Path) -> Path:
+    """An empty output folder that the Godot importer leaves alone."""
+    directory = directory.resolve()
+    if directory.exists():
+        shutil.rmtree(directory)
+    directory.mkdir(parents=True)
+    (ROOT / "build").mkdir(exist_ok=True)
+    (ROOT / "build" / ".gdignore").touch()
+    return directory
+
+
+def cmd_screenshot(args: argparse.Namespace) -> None:
+    """Drive both examples on a virtual display and save named checkpoints."""
+    engine, _version = check_engine()
+    import_project(engine)
+    shots = prepare_output(Path(args.directory))
+    for scene, route in DRIVES:
+        print(f"{scene} {route}")
+        run_rendered(
+            [
+                engine,
+                "--path",
+                str(ROOT),
+                "--display-driver",
+                "x11",
+                "--audio-driver",
+                "Dummy",
+                "--script",
+                "res://tools/drive/drive.gd",
+                *drive_arguments(scene, route, shots),
+            ],
+            f"rendered run {scene} {route}",
+        )
+    saved = sorted(shots.glob("*.png"))
+    if not saved:
+        raise DevError(f"no screenshot was saved under {shots}.")
+    print(f"screenshot: {len(saved)} checkpoints in {shots}")
+
+
+def templates_directory() -> Path:
+    folder = manifest()["godot"]["export_templates"]["folder"]
+    return Path.home() / ".local/share/godot/export_templates" / folder
+
+
+def cmd_fetch_templates(_args: argparse.Namespace) -> None:
+    """Download, verify and install the pinned Linux x86_64 export templates."""
+    spec = manifest()["godot"]["export_templates"]
+    target = templates_directory()
+    if all((target / name).is_file() for name in spec["files"]):
+        print(f"export templates already installed in {target}")
+        return
+    CACHE.mkdir(parents=True, exist_ok=True)
+    archive = CACHE / spec["archive"]
+    if not archive.is_file():
+        print(f"downloading {spec['url']} (about 1.3 GB)")
+        with urllib.request.urlopen(spec["url"]) as response, archive.open("wb") as handle:
+            shutil.copyfileobj(response, handle)
+    digest = hashlib.sha512()
+    with archive.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() != spec["sha512"]:
+        archive.unlink()
+        raise DevError(f"SHA-512 mismatch for {spec['archive']}: got {digest.hexdigest()}.")
+    target.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as bundle:
+        for name in spec["files"]:
+            with bundle.open(f"templates/{name}") as source, (target / name).open("wb") as out:
+                shutil.copyfileobj(source, out)
+            (target / name).chmod(0o755 if name != "version.txt" else 0o644)
+    archive.unlink()
+    print(f"verified and installed {', '.join(spec['files'])} in {target}")
+
+
+def read_pack(path: Path) -> list[str]:
+    """List the files in a Godot 4 .pck without running the engine."""
+    with path.open("rb") as handle:
+        data = handle.read()
+    if data[:4] != b"GDPC":
+        raise DevError(f"{path} is not a Godot pack.")
+    version = struct.unpack_from("<I", data, 4)[0]
+    offset = 4 + 4 + 12 + 4 + 8  # magic, format, engine version, flags, file base
+    if version >= 3:
+        offset = struct.unpack_from("<Q", data, offset)[0]
+    else:
+        offset += 16 * 4
+    count = struct.unpack_from("<I", data, offset)[0]
+    offset += 4
+    names: list[str] = []
+    for _index in range(count):
+        length = struct.unpack_from("<I", data, offset)[0]
+        offset += 4
+        raw = data[offset : offset + length]
+        offset += length + 8 + 8 + 16 + 4  # path, offset, size, md5, flags
+        names.append(raw.rstrip(b"\x00").decode("utf-8").removeprefix("res://"))
+    if not names or len(names) > 100000:
+        raise DevError(f"could not read the file table of {path} (format {version}).")
+    return sorted(names)
+
+
+def inspect_pack(pack: Path) -> list[str]:
+    names = read_pack(pack)
+    forbidden = [
+        name
+        for name in names
+        if name.startswith(EXPORT_FORBIDDEN)
+        or any(word in name.lower() for word in EXPORT_FORBIDDEN_WORDS)
+    ]
+    # An exported resource is stored under its own path or as PATH.remap.
+    present = set(names) | {name.removesuffix(".remap") for name in names}
+    present |= {name.removesuffix(".gdc") + ".gd" for name in names if name.endswith(".gdc")}
+    missing = [name for name in EXPORT_REQUIRED if name not in present]
+    for name in forbidden:
+        print(f"  must not ship: {name}")
+    for name in missing:
+        print(f"  missing: {name}")
+    if forbidden or missing:
+        raise DevError(f"{pack.name} does not hold what the export should hold.")
+    return names
+
+
+def cmd_export_linux(args: argparse.Namespace) -> None:
+    """Build the Linux desktop export with the checked-in preset."""
+    engine, version = check_engine()
+    templates = templates_directory()
+    if not (templates / "linux_release.x86_64").is_file():
+        raise DevError(
+            f"export templates are missing from {templates}. "
+            "Run `python3 tools/dev.py fetch-templates`."
+        )
+    output = prepare_output(Path(args.directory))
+    binary = output / "DealTales.x86_64"
+    import_project(engine)
+    run_engine(engine, ["--export-release", "Linux", str(binary)], "Linux export", quiet=True)
+    pack = binary.with_suffix(".pck")
+    if not binary.is_file() or not pack.is_file():
+        raise DevError(f"the export did not write {binary} and {pack}.")
+    names = inspect_pack(pack)
+    (output / "pack-contents.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+    # License texts beside the binary, where a person can read them.
+    licenses = output / "licenses"
+    licenses.mkdir()
+    data = manifest()
+    shutil.copy(ROOT / "LICENSE", licenses / "DealTales-MPL-2.0.txt")
+    for key, spec in data["addons"].items():
+        if spec["runtime"]:
+            shutil.copy(ROOT / spec["license_file"], licenses / f"{key}-LICENSE.txt")
+    for key, spec in data["fonts"].items():
+        source = ROOT / spec["license_file"]
+        shutil.copy(source, licenses / f"{key}-{source.name}")
+    run_engine(
+        engine,
+        ["--script", "res://tools/engine_license.gd", "--", str(licenses / "Godot-Engine.txt")],
+        "engine license text",
+        quiet=True,
+    )
+    print(f"engine   {version}")
+    print(f"binary   {binary}  {binary.stat().st_size} bytes")
+    print(f"pack     {pack}  {pack.stat().st_size} bytes, {len(names)} files")
+    print(f"listing  {output / 'pack-contents.txt'}")
+    print("export-linux: ok, no test, tool or GdUnit4 file in the pack")
+
+
+DRIVE_OVERRIDE = """[application]
+
+run/main_scene="res://drive_main.tscn"
+"""
+DRIVE_SCENE = """[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://driver.gd" id="1"]
+
+[node name="Driver" type="Node"]
+script = ExtResource("1")
+"""
+
+
+def stage_export_drive(output: Path) -> Path:
+    """Put the exported binary and pack beside the driver, unchanged.
+
+    An export template has no --script option. It does read `override.cfg`
+    from its own folder and loads loose files under res:// that the pack
+    lacks. So the staging folder holds links to the same binary and pack,
+    an override that names a one-node scene as the main scene, and the
+    driver script. The pack that ships is not touched.
+    """
+    stage = output / "drive"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir()
+    for name in ("DealTales.x86_64", "DealTales.pck"):
+        try:
+            os.link(output / name, stage / name)
+        except OSError:
+            shutil.copy2(output / name, stage / name)
+    shutil.copy(DRIVER, stage / "driver.gd")
+    (stage / "override.cfg").write_text(DRIVE_OVERRIDE, encoding="utf-8")
+    (stage / "drive_main.tscn").write_text(DRIVE_SCENE, encoding="utf-8")
+    return stage
+
+
+def cmd_export_play(args: argparse.Namespace) -> None:
+    """Play both routes and the host story in the exported build."""
+    output = Path(args.directory).resolve()
+    binary = output / "DealTales.x86_64"
+    if not binary.is_file():
+        raise DevError(f"{binary} is missing. Run `just export-linux` first.")
+    inspect_pack(binary.with_suffix(".pck"))
+    stage = stage_export_drive(output)
+    shots = output / "shots"
+    if shots.exists():
+        shutil.rmtree(shots)
+    shots.mkdir()
+    log: list[str] = []
+    for scene, route in DRIVES:
+        print(f"{scene} {route}")
+        log.append(f"## {scene} {route}")
+        result = run_rendered(
+            [
+                str(stage / "DealTales.x86_64"),
+                "--display-driver",
+                "x11",
+                "--audio-driver",
+                "Dummy",
+                *drive_arguments(scene, route, shots),
+            ],
+            f"exported build {scene} {route}",
+        )
+        if "template=true" not in result:
+            raise DevError("the run did not report an export template build.")
+        log.append(result)
+    (output / "export-play.log").write_text("\n".join(log) + "\n", encoding="utf-8")
+    print(f"export-play: ok, log in {output / 'export-play.log'}")
+
+
 def cmd_test_report(args: argparse.Namespace) -> None:
     """Fail unless a JUnit report exists, has tests and has no failures."""
     # The report is written by our own test run a moment earlier, so the
@@ -382,6 +691,18 @@ def main() -> int:
     fetch = commands.add_parser("fetch-godot", help="download and verify the pinned engine")
     fetch.add_argument("directory")
     fetch.set_defaults(handler=cmd_fetch_godot)
+    shots = commands.add_parser("screenshot", help="rendered run of both examples under Xvfb")
+    shots.add_argument("directory")
+    shots.set_defaults(handler=cmd_screenshot)
+    commands.add_parser(
+        "fetch-templates", help="download and verify the pinned export templates"
+    ).set_defaults(handler=cmd_fetch_templates)
+    export = commands.add_parser("export-linux", help="build the Linux desktop export")
+    export.add_argument("directory")
+    export.set_defaults(handler=cmd_export_linux)
+    export_play = commands.add_parser("export-play", help="drive the exported build under Xvfb")
+    export_play.add_argument("directory")
+    export_play.set_defaults(handler=cmd_export_play)
     report = commands.add_parser("test-report", help="check the GdUnit4 JUnit report")
     report.add_argument("directory")
     report.set_defaults(handler=cmd_test_report)
