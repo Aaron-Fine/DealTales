@@ -1,25 +1,27 @@
 # Architecture decisions
 
-Created 2026-12-17 · Draft 0.1
+Created 2026-12-17 · Revised 2026-12-18 · Draft 0.2
 
-## ADR 001 • One Rust rules implementation
+These decisions supersede the December 17 dual-host and Rust-first proposals. Integration feasibility remains unverified.
 
-Proposed. Each game owns typed state, legal actions, phases, scoring and validation. Start with modules in a single core crate. Add independent binding crates only as needed. Extract shared mechanics after demonstrated reuse. The cost is tolerating some duplication while learning where the games differ.
+## ADR 001 • Godot only, typed GDScript first
 
-Expose start, observe, preview, apply, assess and restore operations. An accepted action returns a new snapshot and ordered facts. An invalid action returns a structured reason and preserves the original snapshot. A partial UI selection is a preview. Commit a Cassino capture with all its groups atomically.
+Keep Hearts state, rules and strategies in scene-independent RefCounted classes. Use explicit types, stable card IDs and isolated per-session collections. Keep authored definitions separate from mutable runtime state. Run rules headlessly. Start with one concrete game and extract shared code as reuse appears.
 
-## ADR 002 • Restrict information by construction
+**Rust escape hatch.** Keep expensive evaluators callable with plain inputs and results. Profile a representative exported build if a preview misses 2 ms or routine decisions exceed 50 ms repeatedly. These are investigation targets. Optimize the algorithm first. Only introduce a narrow optional GDExtension if a measured bottleneck remains and a benchmark demonstrates material improvement. Require result parity on fixtures and a functioning GDScript fallback. No Rust tooling or accelerator API in the POC.
 
-Proposed. The rules module owns the deal. Ordinary agents receive a player view, their own memory and an independent random stream. Never pass the full deal, future shuffle seed, omniscient evaluation or other players’ intentions. Derive ordinary recommendations before running exposed-hand comparisons. A face-up hand exposes current hands only. Future draws, starter and undealt stock stay hidden.
+## ADR 002 • One decision, two audiences
 
-For simultaneous Hearts passing, collect commitments against frozen observations. Reveal incoming cards only after all commitments. Filter facts, reasons and highlights for each audience before host delivery. Treat save files as trusted local data. This design does not prevent a user inspecting their own saves.
+Choose visibility at setup. Each agent sees its hand and permitted history, never the other hands. Select the action and record its reason first. Face-up commentary may then reference visible cards to explain a consequence. It cannot change the decision. Concealed mode suppresses private reasons, highlights and reactions. Never expose undealt cards or pending passes. Freeze all pass selections before distributing incoming cards.
 
-## ADR 003 • Persist values
+## ADR 003 • One state owner
 
-Proposed. Keep format, ruleset, agent and random algorithm versions with the snapshot. Record physical card locations, phase, pending actions, scores, memories and random states. Save accepted actions for historical replay, avoiding dependence on reproducing future bot versions. Migrate known formats explicitly and reject unsupported versions clearly.
+The session owns turn order, cards, scoring and accepted actions. Card3D displays zones and highlights and reports intent. Dialogic delivers authored lines and signals completion. Neither plug-in decides legality or advances a trick independently.
 
-Test immutable snapshot reassignment through a narrow C ABI for Ren’Py and godot-rust GDExtension for Godot. Verify native loading on packaged builds first. Specify buffer ownership, error codes and panic containment before publishing bindings. Keep Python research tools and .NET bots outside the shipping dependency graph.
+For an NPC, select once, lock table input, highlight evidence, run the line, then commit the validated action once. For the learner, accept input only on their turn. Reject illegal input without mutation, restore any displaced visuals and explain the restriction. Animate accepted actions, settle the trick and trigger one result line. Re-enable input only when ready. Ignore duplicate callbacks by session and step ID. Restart invalidates outstanding callbacks and rebuilds the table.
+
+At MVP save boundaries persist schema and ruleset versions, deal order, phase, scores, action history, agent memory, random state, visibility, taught concepts and consumed cue IDs. Restore independent values and rebuild visuals at a stable decision. Skip mid-animation saves.
 
 ## ADR 004 • Separate fact, assessment and dialogue
 
-Proposed. Rules emit committed facts. Assessors compare options using a named objective and frozen view. The story layer owns voice, pacing and lasting relationship changes. A failed assessment suppresses strategy praise while factual events remain usable. See [narrative events](narrative-events.md).
+Rules report facts and violations. A strategy returns a card, a reason ID and supporting card IDs. The teaching layer checks visibility and selects an authored line. Narrative events follow committed results. Writers control tone. Missing lines fall back to factual feedback or silence. See [narrative events](narrative-events.md).
