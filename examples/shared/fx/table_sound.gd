@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name TableSound
 extends Node
+## A few voices on a bus of their own for the table's clips.
+##
+## [method halt] stops every voice and refuses new ones until
+## [method resume]. The table halts when its session closes or its motion
+## is cancelled and resumes when it is dealt again, so a listener that runs
+## after the close in the same signal dispatch cannot start a sound.
 
 const SLIDE: AudioStream = preload("res://examples/shared/casino/card-slide-2.ogg")
 const PLACE: AudioStream = preload("res://examples/shared/casino/card-place-1.ogg")
@@ -14,6 +20,11 @@ var muted: bool = false:
 		muted = value
 		if is_inside_tree():
 			AudioServer.set_bus_mute(AudioServer.get_bus_index(_bus), muted)
+## How many clips were started since this node was made. Bookkeeping for
+## tests: it does not depend on the audio driver.
+var started: int = 0
+## True between [method halt] and [method resume].
+var halted: bool = false
 var _bus: StringName
 var _voices: Array[AudioStreamPlayer] = []
 
@@ -40,12 +51,30 @@ func stop() -> void:
 		voice.stop()
 
 
+func halt() -> void:
+	halted = true
+	stop()
+
+
+func resume() -> void:
+	halted = false
+
+
+## Voices that are sounding now.
+func active_voices() -> int:
+	var count: int = 0
+	for voice: AudioStreamPlayer in _voices:
+		if voice.playing:
+			count += 1
+	return count
+
+
 func click() -> void:
 	play(TICK, -20.0, 1.45)
 
 
 func play(clip: AudioStream, db: float = -10.0, pitch: float = 1.0) -> void:
-	if muted or not is_inside_tree():
+	if muted or halted or not is_inside_tree():
 		return
 	for voice: AudioStreamPlayer in _voices:
 		if not voice.playing:
@@ -53,4 +82,5 @@ func play(clip: AudioStream, db: float = -10.0, pitch: float = 1.0) -> void:
 			voice.volume_db = db
 			voice.pitch_scale = pitch
 			voice.play()
+			started += 1
 			return

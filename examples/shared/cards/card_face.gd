@@ -21,6 +21,15 @@ const BACK_LINE: Color = Color("9db7dc")
 const RANK_SIZE: int = 34
 const CORNER: int = 9
 
+# One set of boxes and one pointer outline serve every face. A face sets
+# what differs just before it draws, so a pulsing card allocates nothing.
+static var _paper: StyleBoxFlat
+static var _ghost: StyleBoxFlat
+static var _ring: StyleBoxFlat
+static var _inner: StyleBoxFlat
+static var _pointer_fill: PackedVector2Array
+static var _pointer_line: PackedVector2Array
+
 var highlighted: bool = false:
 	set(value):
 		if highlighted != value:
@@ -40,14 +49,15 @@ var deal_from: Vector2
 var deal_time: float = 1.0
 var refusal: float = 0.0
 var _pulse: float = 0.0
-var _lift: float = 0.0
+var _focus: float = 0.0
 var _bounce: float = 0.0
+var _pose_transform: Transform2D = Transform2D.IDENTITY
 
 
 func reset_motion() -> void:
 	deal_time = 1.0
 	refusal = 0.0
-	_lift = 0.0
+	_focus = 0.0
 	_bounce = 0.0
 	_pulse = 0.0
 	trail = Vector2.ZERO
@@ -68,10 +78,30 @@ func _process(delta: float) -> void:
 	if refusal > 0.0:
 		refusal = maxf(0.0, refusal - delta)
 		queue_redraw()
-	var target: float = 6.0 if focus_ring else 0.0
-	if _lift != target:
-		_lift = move_toward(_lift, target, delta * 62.0)
+	var target: float = 1.0 if focus_ring else 0.0
+	if _focus != target:
+		_focus = move_toward(_focus, target, delta * 10.0)
 		queue_redraw()
+
+
+## How far the artwork is drawn from the card's own rectangle, which is
+## what the pointer hits. Focus and highlight never move it: they animate
+## the ring and the pointer mark instead, so a click on any visible part
+## of a waiting card lands on that card. Only the deal and the short shake
+## of a refused card move the artwork, and both end by themselves.
+func art_shift() -> Vector2:
+	var remaining: float = pow(1.0 - clampf(deal_time / 0.3, 0.0, 1.0), 3.0)
+	var shift: Vector2 = remaining * deal_from
+	shift.x += sin(refusal * 55.0) * refusal * 24.0
+	return shift
+
+
+## How far the focus ring has grown, from 0 to 1. With reduced motion it
+## is there at once.
+func focus_amount() -> float:
+	if still:
+		return 1.0 if focus_ring else 0.0
+	return _focus
 
 
 func _pose(face: Rect2) -> void:
@@ -80,22 +110,16 @@ func _pose(face: Rect2) -> void:
 	var zoom: float = 1.0 - remaining * 0.38
 	if winner:
 		zoom += 0.055 * (1.0 if still else smoothstep(0.0, 0.72, _bounce))
-	var shift: Vector2 = remaining * deal_from
-	shift.x += sin(refusal * 55.0) * refusal * 24.0
-	shift.y -= _lift
-	if highlighted:
-		shift.y -= 4.0 * sin(_bounce * PI)
 	var center: Vector2 = face.get_center()
-	draw_set_transform(shift + center - center.rotated(angle) * zoom, angle, Vector2.ONE * zoom)
+	var origin: Vector2 = art_shift() + center - center.rotated(angle) * zoom
+	_pose_transform = Transform2D(angle, Vector2.ONE * zoom, 0.0, origin)
+	draw_set_transform_matrix(_pose_transform)
 	if trail.length_squared() > 1.0:
-		var ghost: StyleBoxFlat = StyleBoxFlat.new()
-		ghost.set_corner_radius_all(CORNER)
-		ghost.shadow_size = 9
 		for index: int in range(8, 0, -1):
 			var t: float = float(index) / 8.0
-			ghost.bg_color = Color(PAPER, 0.13 * (1.0 - t))
-			ghost.shadow_color = Color(ExampleStyle.ACCENT, 0.09 * (1.0 - t))
-			draw_style_box(ghost, Rect2(trail * t, size).grow(-6.0 * t))
+			_ghost.bg_color = Color(PAPER, 0.13 * (1.0 - t))
+			_ghost.shadow_color = Color(ExampleStyle.ACCENT, 0.09 * (1.0 - t))
+			draw_style_box(_ghost, Rect2(trail * t, size).grow(-6.0 * t))
 
 
 func _update_display() -> void:
@@ -114,33 +138,59 @@ func _focus_out() -> void:
 
 
 func _draw() -> void:
+	_ensure_styles()
 	var face: Rect2 = Rect2(Vector2.ZERO, size)
 	var data: LessonCardData = card_resource as LessonCardData
 	_pose(face)
-	var paper: StyleBoxFlat = StyleBoxFlat.new()
-	paper.bg_color = PAPER if data != null else BACK
-	paper.set_corner_radius_all(CORNER)
-	paper.set_border_width_all(2)
-	paper.border_color = EDGE
-	paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	paper.shadow_size = 9
-	paper.shadow_offset = Vector2(1, 4)
-	paper.anti_aliasing = true
+	_paper.bg_color = PAPER if data != null else BACK
 	if highlighted:
-		paper.shadow_size = 22 if winner else 15
-		paper.shadow_offset = Vector2.ZERO
-		paper.shadow_color = Color(ExampleStyle.ACCENT, 0.68 + 0.21 * sin(_pulse * 3.8))
-		paper.set_border_width_all(6)
-		paper.border_color = ExampleStyle.ACCENT
-	draw_style_box(paper, face)
+		_paper.shadow_size = 22 if winner else 15
+		_paper.shadow_offset = Vector2.ZERO
+		_paper.shadow_color = Color(ExampleStyle.ACCENT, 0.68 + 0.21 * sin(_pulse * 3.8))
+		_paper.set_border_width_all(6)
+		_paper.border_color = ExampleStyle.ACCENT
+	else:
+		_paper.shadow_size = 9
+		_paper.shadow_offset = Vector2(1, 4)
+		_paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+		_paper.set_border_width_all(2)
+		_paper.border_color = EDGE
+	draw_style_box(_paper, face)
 	if highlighted:
 		_draw_pointer()
-	if focus_ring:
+	if focus_ring or focus_amount() > 0.0:
 		_draw_focus_ring(face)
 	if data == null or data.playing_card == null:
 		_draw_back(face)
 		return
 	_draw_face(data.playing_card)
+
+
+static func _ensure_styles() -> void:
+	if _paper != null:
+		return
+	_paper = StyleBoxFlat.new()
+	_paper.set_corner_radius_all(CORNER)
+	_paper.anti_aliasing = true
+	_ghost = StyleBoxFlat.new()
+	_ghost.set_corner_radius_all(CORNER)
+	_ghost.shadow_size = 9
+	_ring = StyleBoxFlat.new()
+	_ring.draw_center = false
+	_ring.set_corner_radius_all(CORNER + 6)
+	_ring.set_border_width_all(4)
+	_ring.anti_aliasing = true
+	_inner = StyleBoxFlat.new()
+	_inner.draw_center = false
+	_inner.set_corner_radius_all(CORNER + 2)
+	_inner.set_border_width_all(2)
+	_inner.anti_aliasing = true
+	# The pointer mark, with its tip at the origin's x and above the card.
+	_pointer_fill = PackedVector2Array(
+		[Vector2(-11.0, -19.0), Vector2(11.0, -19.0), Vector2(0.0, -5.0)]
+	)
+	_pointer_line = _pointer_fill.duplicate()
+	_pointer_line.append(_pointer_fill[0])
 
 
 func _draw_face(card: PlayingCard) -> void:
@@ -175,28 +225,20 @@ func _draw_back(face: Rect2) -> void:
 
 
 ## A filled pointer above the card, so a highlight reads without color.
+## It hops once when the highlight arrives. The card itself stays put.
 func _draw_pointer() -> void:
-	var middle: float = size.x * 0.5
-	var pointer: PackedVector2Array = PackedVector2Array(
-		[Vector2(middle - 11.0, -19.0), Vector2(middle + 11.0, -19.0), Vector2(middle, -5.0)]
-	)
-	draw_colored_polygon(pointer, ExampleStyle.ACCENT)
-	pointer.append(pointer[0])
-	draw_polyline(pointer, EDGE, 1.5, true)
+	var hop: float = 0.0 if still else -6.0 * sin(_bounce * PI)
+	draw_set_transform_matrix(_pose_transform.translated_local(Vector2(size.x * 0.5, hop)))
+	draw_colored_polygon(_pointer_fill, ExampleStyle.ACCENT)
+	draw_polyline(_pointer_line, EDGE, 1.5, true)
+	draw_set_transform_matrix(_pose_transform)
 
 
+## The ring closes in from outside as focus arrives and fades as it goes.
 func _draw_focus_ring(face: Rect2) -> void:
-	var ring: StyleBoxFlat = StyleBoxFlat.new()
-	ring.draw_center = false
-	ring.set_corner_radius_all(CORNER + 6)
-	ring.set_border_width_all(4)
-	ring.border_color = ExampleStyle.FOCUS
-	ring.anti_aliasing = true
-	draw_style_box(ring, face.grow(8.0))
-	var inner: StyleBoxFlat = StyleBoxFlat.new()
-	inner.draw_center = false
-	inner.set_corner_radius_all(CORNER + 2)
-	inner.set_border_width_all(2)
-	inner.border_color = Color.WHITE
-	inner.anti_aliasing = true
-	draw_style_box(inner, face.grow(4.0))
+	var amount: float = focus_amount()
+	var spread: float = 6.0 * (1.0 - amount)
+	_ring.border_color = Color(ExampleStyle.FOCUS, amount)
+	draw_style_box(_ring, face.grow(8.0 + spread))
+	_inner.border_color = Color(Color.WHITE, amount)
+	draw_style_box(_inner, face.grow(4.0 + spread * 0.5))

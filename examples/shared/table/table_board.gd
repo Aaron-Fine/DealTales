@@ -17,6 +17,12 @@ extends Control
 ## back on the learner's hand.
 ## [br]- Dragging has no drop target, so cards are not draggable.
 ##
+## Cards carry no engine tooltip. The caption beside the learner's hand
+## shows the same sentence on hover and on focus, and the accessibility
+## name and description carry it for assistive tools. A tooltip popup also
+## covered the neighbouring card, and closing one makes the 4.7.2 release
+## export template log "Attempt to disconnect a nonexistent connection".
+##
 ## A polish pass can listen to the signals below and override nothing.
 
 ## The learner activated one of their cards while input was enabled.
@@ -122,8 +128,9 @@ func _ready() -> void:
 
 ## Replaces everything on the table with the snapshot.
 func rebuild(view: TableSnapshot) -> void:
-	cancel_motion()
+	_halt()
 	_stopped = false
+	sound.resume()
 	_input_enabled = false
 	_options.clear()
 	_highlighted.clear()
@@ -186,7 +193,6 @@ func enable_input(options: Array[RuleResult]) -> void:
 		card.accessibility_description = (
 			"%s. %s" % [HeartsRuleText.playability(option), HeartsRuleText.reason_text(option)]
 		)
-		card.tooltip_text = HeartsRuleText.card_description(option)
 	_input_enabled = true
 	_set_interactive(_hands[Hearts.Seat.LEARNER], true)
 	_show_caption(CAPTION_IDLE)
@@ -204,7 +210,6 @@ func lock_input() -> void:
 		if _cards.has(card_id):
 			var card: Card = _cards[card_id]
 			card.accessibility_description = ""
-			card.tooltip_text = card.accessibility_name
 	_options.clear()
 	_show_caption("")
 
@@ -313,13 +318,27 @@ func trick_label_texts() -> Array[String]:
 
 
 func _exit_tree() -> void:
-	cancel_motion()
+	_halt()
 
 
+## Stops every flight, effect and sound and puts each card down in its
+## place, as if all motion had ended. Nothing is reported for a flight cut
+## short: [signal play_landed] and [signal play_finished] stay silent. The
+## table is quiet until it is rebuilt.
 func cancel_motion() -> void:
+	_halt()
+	# A card cut off in the air is already a child of its new container.
+	# Arranging with no duration moves it to its slot and restores the
+	# order the container draws its cards in.
+	for hand: CardHand in _hands.values():
+		hand.arrange(0.0)
+	_trick.arrange(0.0)
+
+
+func _halt() -> void:
 	_stopped = true
 	_generation += 1
-	sound.stop()
+	sound.halt()
 	_clear_effect()
 	for card: Card in _cards.values():
 		card.kill_all_tweens()
@@ -478,7 +497,6 @@ func _make_card(card: PlayingCard, seat: Hearts.Seat) -> Card:
 	node.undraggable = true
 	node.card_id = card.id
 	node.accessibility_name = HeartsRuleText.card_name(card)
-	node.tooltip_text = node.accessibility_name
 	node.card_clicked.connect(_on_card_clicked)
 	node.focus_entered.connect(_on_card_focus_entered.bind(card.id))
 	node.focus_exited.connect(_on_card_focus_exited.bind(card.id))

@@ -3,6 +3,9 @@ class_name TrickEffect
 extends Node2D
 ## Only the public settlement supplied with a line can start this effect.
 
+const LIFETIME: float = 1.2
+const COUNT_SECONDS: float = 0.65
+
 var _age: float = 0.0
 var _queen: Vector2
 var _recipient: Vector2
@@ -24,29 +27,51 @@ func begin(board: TableBoard, line: LessonLine) -> void:
 			_queen = queen.global_position - board.global_position + TableBoard.CARD_SIZE * 0.5
 
 
+## True while the sparks, the shake or the count are still on screen.
+func is_burst_active() -> bool:
+	return _burst and _age < LIFETIME
+
+
+## The count the effect shows at this moment, or nothing once it has faded.
+func count_text() -> String:
+	if not is_burst_active():
+		return ""
+	return "+%d" % roundi(_points * (1.0 - pow(1.0 - minf(_age / COUNT_SECONDS, 1.0), 2.0)))
+
+
+## Sweep copies still on their way to the taker.
+func sweep_count() -> int:
+	return get_child_count()
+
+
 func _process(delta: float) -> void:
+	advance(delta)
+
+
+## Moves the effect on by [param delta] seconds. The engine calls this once
+## a frame. A test can stop processing and step the effect itself.
+func advance(delta: float) -> void:
 	_age += delta
 	if _burst and _age < 0.25:
 		_board.position = Vector2(sin(80.0 * _age), cos(63.0 * _age)) * (0.25 - _age) * 12.0
 	else:
 		_board.position = Vector2.ZERO
 	queue_redraw()
-	if _age >= 1.2:
+	if _age >= LIFETIME:
 		set_process(false)
 
 
 func _draw() -> void:
-	if not _burst or _age >= 1.2:
+	if not is_burst_active():
 		return
-	if _age < 0.65:
-		_sparks(_age / 0.65)
-	var count: int = roundi(_points * (1.0 - pow(1.0 - minf(_age / 0.65, 1.0), 2.0)))
+	if _age < COUNT_SECONDS:
+		_sparks(_age / COUNT_SECONDS)
 	var point: Vector2 = _recipient + Vector2(-389, 18.0 - 25.0 * _age)
 	var ink: Color = Color(ExampleStyle.ACCENT, 1.0 - smoothstep(0.87, 1.2, _age))
 	draw_string(
 		ExampleStyle.INTERFACE_BOLD_FONT,
 		point,
-		"+%d" % count,
+		count_text(),
 		HORIZONTAL_ALIGNMENT_CENTER,
 		80,
 		36,
