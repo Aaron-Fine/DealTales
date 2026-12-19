@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="HeartsRuleset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/dealtales/hearts/hearts_ruleset.gd" id="1_ruleset"]
+
+[resource]
+script = ExtResource("1_ruleset")
+ruleset_id = &"hearts.lesson"
+revision = 1
+heart_points = 1
+queen_of_spades_points = 13

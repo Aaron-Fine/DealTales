@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeartsFixture" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://addons/dealtales/hearts/hearts_fixture.gd" id="1_fixture"]
+[ext_resource type="Resource" path="res://addons/dealtales/hearts/hearts_lesson.tres" id="2_ruleset"]
+
+[resource]
+script = ExtResource("1_fixture")
+fixture_id = &"hearts.last_club"
+hands = Array[PackedStringArray]([PackedStringArray("JC", "4D", "7D", "KH"), PackedStringArray("3C", "9C", "8D", "5H"), PackedStringArray("5C", "KC", "4S", "8H"), PackedStringArray("QS", "AD", "6D", "2H")])
+leader = 0
+hearts_broken = true
+concept_ids = Array[StringName]([&"hearts.follow_suit", &"hearts.trick_winner", &"hearts.penalties"])
+ruleset = ExtResource("2_ruleset")

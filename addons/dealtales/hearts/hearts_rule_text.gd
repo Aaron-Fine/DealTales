@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HeartsRuleText
+extends RefCounted
+## Factual card names and rule text built from rule results.
+##
+## Adapters and tests share these strings, so focus text, restriction text
+## and scoring text cannot drift from the evaluation. Point values come from
+## the results, never from constants. Character dialogue is not here. A line
+## presenter resolves that from line keys.
+
+const RANK_NAMES: Dictionary[PlayingCard.Rank, String] = {
+	PlayingCard.Rank.TWO: "two",
+	PlayingCard.Rank.THREE: "three",
+	PlayingCard.Rank.FOUR: "four",
+	PlayingCard.Rank.FIVE: "five",
+	PlayingCard.Rank.SIX: "six",
+	PlayingCard.Rank.SEVEN: "seven",
+	PlayingCard.Rank.EIGHT: "eight",
+	PlayingCard.Rank.NINE: "nine",
+	PlayingCard.Rank.TEN: "ten",
+	PlayingCard.Rank.JACK: "jack",
+	PlayingCard.Rank.QUEEN: "queen",
+	PlayingCard.Rank.KING: "king",
+	PlayingCard.Rank.ACE: "ace",
+}
+
+const SUIT_NAMES: Dictionary[PlayingCard.Suit, String] = {
+	PlayingCard.Suit.CLUBS: "clubs",
+	PlayingCard.Suit.DIAMONDS: "diamonds",
+	PlayingCard.Suit.SPADES: "spades",
+	PlayingCard.Suit.HEARTS: "hearts",
+}
+
+const SUIT_SINGULAR: Dictionary[PlayingCard.Suit, String] = {
+	PlayingCard.Suit.CLUBS: "club",
+	PlayingCard.Suit.DIAMONDS: "diamond",
+	PlayingCard.Suit.SPADES: "spade",
+	PlayingCard.Suit.HEARTS: "heart",
+}
+
+const SUIT_SYMBOLS: Dictionary[PlayingCard.Suit, String] = {
+	PlayingCard.Suit.CLUBS: "♣",
+	PlayingCard.Suit.DIAMONDS: "♦",
+	PlayingCard.Suit.SPADES: "♠",
+	PlayingCard.Suit.HEARTS: "♥",
+}
+
+
+static func rank_name(rank: PlayingCard.Rank) -> String:
+	return RANK_NAMES[rank]
+
+
+static func suit_name(suit: PlayingCard.Suit) -> String:
+	return SUIT_NAMES[suit]
+
+
+## "Four of spades". The readable name a focused card exposes.
+static func card_name(card: PlayingCard) -> String:
+	return "%s of %s" % [rank_name(card.rank).capitalize(), suit_name(card.suit)]
+
+
+## "the four of spades", for use inside a sentence.
+static func card_phrase(card: PlayingCard) -> String:
+	return "the %s of %s" % [rank_name(card.rank), suit_name(card.suit)]
+
+
+## "4♠". A compact index label.
+static func card_label(card: PlayingCard) -> String:
+	var rank_text: String = PlayingCard.RANK_CODES[card.rank - PlayingCard.Rank.TWO]
+	if card.rank == PlayingCard.Rank.TEN:
+		rank_text = "10"
+	return rank_text + SUIT_SYMBOLS[card.suit]
+
+
+## "Can play" or "Cannot play".
+static func playability(result: RuleResult) -> String:
+	return "Can play" if result.allowed else "Cannot play"
+
+
+## The short reason attached to a card, for example "Follow clubs."
+static func reason_text(result: RuleResult) -> String:
+	match result.reason:
+		Hearts.RuleReason.OPEN_LEAD:
+			return "Any card may lead."
+		Hearts.RuleReason.FOLLOWS_SUIT:
+			return "Follows %s." % suit_name(result.led_suit)
+		Hearts.RuleReason.MUST_FOLLOW:
+			return "Follow %s." % suit_name(result.led_suit)
+		Hearts.RuleReason.VOID_IN_LED_SUIT:
+			return "No %s in hand." % suit_name(result.led_suit)
+		Hearts.RuleReason.NOT_YOUR_TURN:
+			return "Not this seat's turn."
+		_:
+			return "Not in this hand."
+
+
+## "Four of spades. Cannot play. Follow clubs." Name, playability and
+## restriction in words, so nothing depends on color.
+static func card_description(result: RuleResult) -> String:
+	return "%s. %s. %s" % [card_name(result.card), playability(result), reason_text(result)]
+
+
+## The explanation shown when a play is refused. Empty for an allowed play.
+static func restriction_text(result: RuleResult) -> String:
+	if result.allowed:
+		return ""
+	if result.reason == Hearts.RuleReason.MUST_FOLLOW:
+		var suit: String = suit_name(result.led_suit)
+		return "%s were led. Play one of your %s." % [suit.capitalize(), suit]
+	return reason_text(result)
+
+
+## "The king of clubs was the highest club."
+static func winner_text(result: TrickResult) -> String:
+	return (
+		"%s was the highest %s."
+		% [_sentence_start(card_phrase(result.winning_card)), SUIT_SINGULAR[result.led_suit]]
+	)
+
+
+## One sentence per penalty card, using the values the trick was scored with.
+static func penalty_text(result: TrickResult) -> String:
+	var cards: Array[PlayingCard] = result.penalty_cards
+	var values: Array[int] = result.penalty_values
+	if cards.is_empty():
+		return "No penalty cards were played."
+	var sentences: PackedStringArray = PackedStringArray()
+	for index: int in range(cards.size()):
+		sentences.append(
+			"%s adds %s." % [_sentence_start(card_phrase(cards[index])), points_text(values[index])]
+		)
+	if cards.size() > 1:
+		sentences.append("The trick costs %s." % points_text(result.points))
+	return " ".join(sentences)
+
+
+## Winner sentence followed by the penalty sentences.
+static func trick_summary(result: TrickResult) -> String:
+	return "%s %s" % [winner_text(result), penalty_text(result)]
+
+
+## "1 point" or "13 points".
+static func points_text(points: int) -> String:
+	return "1 point" if points == 1 else "%d points" % points
+
+
+static func _sentence_start(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
