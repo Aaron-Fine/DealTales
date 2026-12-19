@@ -17,20 +17,34 @@ Start mid-hand with hearts already broken, William leading and four cards per se
 
 | Seat | Hand | Decision and reason |
 |---|---|---|
-| William | J♣ 4♦ 7♠ K♥ | Lead the singleton club to create a void. Prefer clubs among tied singleton suits for this fixture. |
+| William | J♣ 4♦ 7♦ K♥ | Lead a non-penalty singleton to create a void. Only J♣ qualifies. K♥ costs a point and there are two diamonds. |
 | Emily | 3♣ 9♣ 8♦ 5♥ | Play the highest club below the winning jack, preserving the three. |
 | Learner | 5♣ K♣ 4♠ 8♥ | Choose either club. |
 | James | Q♠ A♦ 6♦ 2♥ | Void in clubs. Prefer discarding Q♠ when another seat will take it. |
 
 Only the acting seat's hand and public state inform selection. The characters teach through their own actions. Face-up observations can explain the cost of a tactic without changing it.
 
-1. **William** — “That’s my last club. Next time clubs come around I can unload a heart. But look at James’s hand. Leading clubs gives him a chance to unload something worse.” Highlight J♣ and then James’s Q♠ only in open play.
-2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Highlight 3♣ and 9♣, then play 9♣.
+1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, show all four clubs held by William, Emily and the learner. “But count the clubs. We’ll play all four right now. My plan won’t help later, and James could drop the queen. Let’s see who takes it.” Highlight James’s Q♠ only after checking he holds it and has no clubs.
+2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Keep the led J♣ marked alongside 3♣ and 9♣ until the learner advances, then play 9♣.
 3. **Table** — “Clubs were led. You still have clubs, so you must play one.” Highlight 5♣ and K♣. Repeat the explanation if the learner tries 4♠ or 8♥. An illegal attempt never forfeits the turn.
 4. **James** — “No clubs here. I can discard any card, and I want to get rid of the queen.” Highlight the queen, then commit it.
-5. **Resolution** — Identify the winning club and show the queen’s 13 penalty points. With 5♣, William takes them and says “That void cost me more than I bargained for.” With K♣, the learner takes them and William says “Your king beat my jack, so the queen landed with you.”
+5. **Resolution** — Identify the winning club and show the queen’s 13 penalty points. With 5♣, William takes them and says “There goes my jack, and I get the queen with it.” With K♣, the learner takes them and William says “Your king beat my jack, so the queen landed with you.”
 
 Restart the whole scene to compare choices. For the optional concealed run, hide opponents from the start and omit private commentary. Keep public rules and scoring feedback.
+
+## How the lesson runs
+
+Use one read-only Godot scenario resource, `hearts.last_club`, for the table and the headless tests. Store the stable ID, four ordered hands, leader, broken-hearts flag and concept IDs. Start each run from a fresh copy. Expected plays and scores belong in test assertions. Keep the resource free of scripted moves.
+
+Evaluate only legal cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the seat’s tactic, then fall back to the lowest legal card with a stable suit order for ties.
+
+| Seat | Tactic | Reason ID |
+|---|---|---|
+| William | On lead, shed a non-penalty singleton. | `create_void` |
+| Emily | When following, play the highest card below the current winner if possible. | `preserve_low` |
+| James | When void, discard the queen if legal and it cannot win. | `discard_queen` |
+
+Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s club-count line. If that premise fails, omit it. James can choose another legal discard. The queen is his preference.
 
 ## Scaling to a full hand
 
