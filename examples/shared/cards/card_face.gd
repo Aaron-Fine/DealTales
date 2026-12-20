@@ -18,6 +18,9 @@ const BLACK_INK: Color = Color("1b1b1b")
 const RED_INK: Color = Color("c4261d")
 const BACK: Color = Color("2f4f7a")
 const BACK_LINE: Color = Color("9db7dc")
+const VEIL: Color = Color(0.07, 0.1, 0.12, 0.5)
+const VEIL_LINE: Color = Color(0.07, 0.1, 0.12, 0.55)
+const FULL_WIDTH: float = 96.0
 const RANK_SIZE: int = 34
 const CORNER: int = 9
 
@@ -42,6 +45,21 @@ var focus_ring: bool = false:
 		focus_ring = value
 		queue_redraw()
 
+## A card the learner may not play now: a dark veil with hatching, so the
+## difference does not rest on color.
+var dimmed: bool = false:
+	set(value):
+		dimmed = value
+		queue_redraw()
+
+## A short word on a gold strip across the face, such as "PASS" or "NEW".
+var tag: String = "":
+	set(value):
+		tag = value
+		queue_redraw()
+
+## A highlight that does not pulse, for a hand where many cards are marked.
+var calm: bool = false
 var still: bool = false
 var winner: bool = false
 var trail: Vector2
@@ -142,18 +160,22 @@ func _draw() -> void:
 	var face: Rect2 = Rect2(Vector2.ZERO, size)
 	var data: LessonCardData = card_resource as LessonCardData
 	_pose(face)
+	# A small face, as in a compact seat, is the same drawing scaled down.
+	var k: float = size.x / FULL_WIDTH
+	_paper.set_corner_radius_all(roundi(CORNER * k))
 	_paper.bg_color = PAPER if data != null else BACK
 	if highlighted:
-		_paper.shadow_size = 22 if winner else 15
+		_paper.shadow_size = roundi((22.0 if winner else 15.0) * k)
 		_paper.shadow_offset = Vector2.ZERO
-		_paper.shadow_color = Color(ExampleStyle.ACCENT, 0.68 + 0.21 * sin(_pulse * 3.8))
-		_paper.set_border_width_all(6)
+		var glow: float = 0.5 if calm else 0.68 + 0.21 * sin(_pulse * 3.8)
+		_paper.shadow_color = Color(ExampleStyle.ACCENT, glow)
+		_paper.set_border_width_all(maxi(2, roundi(6.0 * k)))
 		_paper.border_color = ExampleStyle.ACCENT
 	else:
-		_paper.shadow_size = 9
-		_paper.shadow_offset = Vector2(1, 4)
+		_paper.shadow_size = roundi(9.0 * k)
+		_paper.shadow_offset = Vector2(1, 4) * k
 		_paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-		_paper.set_border_width_all(2)
+		_paper.set_border_width_all(2 if k >= 1.0 else 1)
 		_paper.border_color = EDGE
 	draw_style_box(_paper, face)
 	if highlighted:
@@ -161,9 +183,17 @@ func _draw() -> void:
 	if focus_ring or focus_amount() > 0.0:
 		_draw_focus_ring(face)
 	if data == null or data.playing_card == null:
-		_draw_back(face)
+		_hatch(face.grow(-10.0 * k), BACK_LINE, 14.0 * k, true)
 		return
-	_draw_face(data.playing_card)
+	_draw_face(data.playing_card, k)
+	if dimmed:
+		_paper.bg_color = VEIL
+		_paper.shadow_size = 0
+		_paper.set_border_width_all(0)
+		draw_style_box(_paper, face)
+		_hatch(face.grow(-4.0), VEIL_LINE, 12.0, false)
+	if not tag.is_empty():
+		_draw_tag(k)
 
 
 static func _ensure_styles() -> void:
@@ -193,25 +223,53 @@ static func _ensure_styles() -> void:
 	_pointer_line.append(_pointer_fill[0])
 
 
-func _draw_face(card: PlayingCard) -> void:
+func _draw_face(card: PlayingCard, k: float) -> void:
 	var ink: Color = RED_INK
 	if card.suit == PlayingCard.Suit.CLUBS or card.suit == PlayingCard.Suit.SPADES:
 		ink = BLACK_INK
 	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
 	var rank: String = HeartsRuleText.card_label(card)
 	rank = rank.left(rank.length() - 1)
-	var baseline: float = 9.0 + font.get_ascent(RANK_SIZE)
+	var rank_size: int = roundi(RANK_SIZE * k)
+	var left: float = 10.0 * k
+	if k < 1.0:
+		# In a fan only a narrow strip shows, so the index hugs the edge and
+		# the two-digit ten is set smaller.
+		rank_size = roundi(RANK_SIZE * k * (0.84 if rank.length() > 1 else 1.12))
+		left = 4.0
+	var baseline: float = 9.0 * k + font.get_ascent(rank_size)
 	draw_string(
-		font, Vector2(10.0, baseline), rank, HORIZONTAL_ALIGNMENT_LEFT, -1.0, RANK_SIZE, ink
+		font, Vector2(left, baseline), rank, HORIZONTAL_ALIGNMENT_LEFT, -1.0, rank_size, ink
 	)
+	if k < 1.0:
+		SuitArt.draw(self, card.suit, Vector2(left + 7.0, 9.0 * k + 30.0), 6.5, ink)
+		SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 9.0, size.y * 0.68), 11.0, ink)
+		return
 	SuitArt.draw(self, card.suit, Vector2(23.0, baseline + 20.0), 11.0, ink)
 	SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 8.0, size.y * 0.64), 27.0, ink)
 
 
-func _draw_back(face: Rect2) -> void:
-	var inner: Rect2 = face.grow(-10.0)
-	draw_rect(inner, BACK_LINE, false, 2.0)
-	var step: float = 14.0
+func _draw_tag(k: float) -> void:
+	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
+	var box: Rect2 = Rect2(5.0 * k, 82.0 * k, 54.0, 21.0)
+	draw_rect(box, ExampleStyle.ACCENT)
+	draw_rect(box, EDGE, false, 1.5)
+	draw_string(
+		font,
+		box.position + Vector2(0.0, 16.0),
+		tag,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		box.size.x,
+		15,
+		EDGE
+	)
+
+
+## Diagonal lines across [param inner], optionally inside a frame. A card
+## back and the veil over an unplayable card are both drawn this way.
+func _hatch(inner: Rect2, line: Color, step: float, framed: bool) -> void:
+	if framed:
+		draw_rect(inner, line, false, 2.0 if step > 10.0 else 1.0)
 	var offset: float = step
 	while offset < inner.size.x + inner.size.y:
 		var from: Vector2 = inner.position + Vector2(minf(offset, inner.size.x), 0.0)
@@ -220,7 +278,7 @@ func _draw_back(face: Rect2) -> void:
 		var to: Vector2 = inner.position + Vector2(0.0, minf(offset, inner.size.y))
 		if offset > inner.size.y:
 			to = inner.position + Vector2(offset - inner.size.y, inner.size.y)
-		draw_line(from, to, BACK_LINE, 1.0, true)
+		draw_line(from, to, line, 1.0, true)
 		offset += step
 
 

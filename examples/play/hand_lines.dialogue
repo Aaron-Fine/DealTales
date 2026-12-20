@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+# The table's lines for a full hand, one cue per line key. Only the table
+# speaks here: the bots play without a line. HandLinePresenter looks a cue
+# up by the line key alone. A line with no cue falls back to the session's
+# factual rule text. Suit names, counts and rule text come from the session.
+
+~ prompt_pass
+Table: {{rule_text}}
+=> END
+
+~ prompt_opening_lead
+Table: You hold the two of clubs. It starts the hand.
+=> END
+
+~ prompt_lead
+Table: You lead. Play any raised card.
+=> END
+
+~ prompt_follow_suit
+Table: {{led_suit_title}} were led. You have {{led_suit}}, so you must play one.
+=> END
+
+~ prompt_void
+Table: You have no {{led_suit}}. Play any raised card.
+=> END
+
+~ refusal_must_follow
+Table: {{refused_card}} cannot be played. {{rule_text}}
+=> END
+
+~ refusal_opening_lead
+Table: {{refused_card}} cannot be played. {{rule_text}}
+=> END
+
+~ refusal_first_trick
+Table: {{refused_card}} cannot be played. {{rule_text}}
+=> END
+
+~ refusal_hearts_not_broken
+Table: {{refused_card}} cannot be played. {{rule_text}}
+=> END

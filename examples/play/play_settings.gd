@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name PlaySettings
+extends RefCounted
+## What the example project lets a person choose before a hand: a value for
+## every setting of a catalog, and the options of the sitting that are not
+## rules. Held in memory for the run. Nothing is written to disk.
+##
+## The rules come from [method HeartsSettings.catalog] and nothing here
+## names one of them. Whether a combination may be played is asked of
+## [method HandSetup.validate], never decided here.
+
+const MAX_SEED: int = 999999
+const MIN_HANDS: int = 2
+const MAX_HANDS: int = 20
+
+## The settings on offer. A test may hand in another catalog.
+var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
+## The chosen value of each setting, by setting ID.
+var values: Dictionary[StringName, int] = {}
+var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var length_kind: MatchLength.Kind = MatchLength.Kind.ONE_HAND
+## How many hands a fixed-length match runs.
+var hand_count: int = 4
+## The seed as typed. Empty deals a new random hand every time.
+var seed_text: String = ""
+var fast: bool = false
+## The seed of the last setup made, so the table can show it.
+var last_seed: int = 0
+
+
+func _init(settings: Array[HeartsSetting] = []) -> void:
+	if not settings.is_empty():
+		catalog = settings
+	reset_rules()
+
+
+## Puts every rule back to the value the shipped convention uses.
+func reset_rules() -> void:
+	values.clear()
+	for setting: HeartsSetting in catalog:
+		values[setting.id] = setting.default_value
+
+
+func value(setting: HeartsSetting) -> int:
+	return values.get(setting.id, setting.default_value)
+
+
+func is_default(setting: HeartsSetting) -> bool:
+	return value(setting) == setting.default_value
+
+
+## A fresh ruleset holding the chosen values.
+func ruleset() -> HeartsRuleset:
+	var rules: HeartsRuleset = HeartsSettings.default_ruleset()
+	for setting: HeartsSetting in catalog:
+		setting.apply(rules, value(setting))
+	return rules
+
+
+func length() -> MatchLength:
+	match length_kind:
+		MatchLength.Kind.FIXED_HANDS:
+			return MatchLength.fixed_hands(hand_count)
+		MatchLength.Kind.TO_TARGET:
+			return MatchLength.to_target()
+	return MatchLength.one_hand()
+
+
+## True when the seed field holds a number to deal from.
+func has_fixed_seed() -> bool:
+	return seed_text.strip_edges().is_valid_int()
+
+
+## A setup for the next match. A typed seed is used as it is. Otherwise a
+## new one is drawn, and [member last_seed] remembers it either way.
+func make_setup() -> HandSetup:
+	last_seed = seed_text.strip_edges().to_int() if has_fixed_seed() else randi_range(1, MAX_SEED)
+	return HandSetup.seeded(ruleset(), last_seed, visibility, length())
+
+
+## What the session would say to these choices, without dealing.
+func validate() -> SetupReport:
+	return HandSetup.seeded(ruleset(), 0, visibility, length()).validate()
+
+
+## One sentence per problem, in the rules' own words.
+func issue_texts() -> PackedStringArray:
+	var texts: PackedStringArray = PackedStringArray()
+	for issue: SetupIssue in validate().issues:
+		var text: String = HeartsSettingsText.issue_text(issue)
+		if not texts.has(text):
+			texts.append(text)
+	return texts
+
+
+static func label_of(setting: HeartsSetting) -> String:
+	if HeartsSettingsText.LABELS.has(setting.id):
+		return HeartsSettingsText.label(setting)
+	return String(setting.id).capitalize()
+
+
+static func description_of(setting: HeartsSetting) -> String:
+	if HeartsSettingsText.DESCRIPTIONS.has(setting.id):
+		return HeartsSettingsText.description(setting)
+	return ""
+
+
+## An option's label, or its stable ID when nobody worded it.
+static func value_text_of(setting: HeartsSetting, setting_value: int) -> String:
+	var text: String = HeartsSettingsText.value_text(setting, setting_value)
+	if text.is_empty():
+		text = String(setting.option_id(setting_value)).capitalize()
+	return text
+
+
+## The rules that differ from the shipped convention, as one line.
+func rules_line() -> String:
+	var changed: PackedStringArray = PackedStringArray()
+	for setting: HeartsSetting in catalog:
+		if not is_default(setting):
+			changed.append("%s: %s" % [label_of(setting), value_text_of(setting, value(setting))])
+	if changed.is_empty():
+		return "Standard rules."
+	return "Changed rules. %s." % ". ".join(changed)
+
+
+## The sitting's options as one line.
+func session_line() -> String:
+	var shown: String = "open" if visibility == Hearts.Visibility.OPEN else "concealed"
+	var long: String = "one hand"
+	if length_kind == MatchLength.Kind.FIXED_HANDS:
+		long = "%d hands" % hand_count
+	elif length_kind == MatchLength.Kind.TO_TARGET:
+		long = "to the target score"
+	var deal: String = "seed %s" % seed_text.strip_edges() if has_fixed_seed() else "random deal"
+	return "Hands %s  ·  %s  ·  %s  ·  %s speed" % [shown, long, deal, "fast" if fast else "normal"]

@@ -1,0 +1,421 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HandHud
+extends Control
+## Everything on the full-hand table that is text: the seat plates, the
+## facts of the hand, the rules in play, the table's line, the sentence
+## about the focused card and the score panel.
+##
+## It shows what it is given. Points, totals and the moon come from the
+## [TableSnapshot] and the [ScoreBoard] the session sends, never from a sum
+## made here. Text about a concealed seat is its name, its points and how
+## many cards it holds.
+
+## The learner pressed the button that goes on from the score.
+signal advance_pressed
+## The learner asked for the menu from the score panel.
+signal menu_pressed
+## A snapshot showed hearts broken for the first time in this hand.
+signal hearts_broke
+
+const PLATES: Dictionary[Hearts.Seat, Rect2] = {
+	Hearts.Seat.WILLIAM: Rect2(306.0, 62.0, 172.0, 60.0),
+	Hearts.Seat.EMILY: Rect2(960.0, 190.0, 300.0, 60.0),
+	Hearts.Seat.LEARNER: Rect2(20.0, 628.0, 176.0, 60.0),
+	Hearts.Seat.JAMES: Rect2(20.0, 190.0, 300.0, 60.0),
+}
+const TURN_TEXTS: Dictionary[bool, String] = {true: "your turn", false: "playing"}
+const COLUMNS: Array[String] = ["", "Took", "This hand", "Total"]
+## Presses this soon after the score appears are swallowed.
+const MIN_READ_SECONDS: float = 0.25
+
+## Seconds the totals take to run up on the score panel.
+@export var count_seconds: float = 0.6
+@export var min_read_seconds: float = MIN_READ_SECONDS
+
+var reduced_motion: bool = false
+
+var _goal: Label
+var _rules: Label
+var _help: Label
+var _facts: Label
+var _line: Label
+var _caption: Label
+var _names: Dictionary[Hearts.Seat, Label] = {}
+var _points: Dictionary[Hearts.Seat, Label] = {}
+var _setup_text: String = ""
+var _length_text: String = ""
+var _pass_text: String = ""
+var _hand_number: int = 0
+var _hearts_broken: bool = false
+var _panel: PanelContainer
+var _panel_title: Label
+var _panel_note: Label
+var _panel_result: Label
+var _cells: Array[Label] = []
+var _advance: Button
+var _menu: Button
+var _board: ScoreBoard
+var _count: Tween
+var _guard: Tween
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_text("Hearts", 22, true, Rect2(20.0, 8.0, 280.0, 30.0))
+	_goal = _text("", 16, true, Rect2(20.0, 40.0, 282.0, 44.0))
+	_goal.name = "GoalReminder"
+	_goal.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_rules = _text("", 14, false, Rect2(20.0, 88.0, 282.0, 96.0))
+	_rules.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help = _text("", 14, false, Rect2(700.0, 8.0, 560.0, 40.0))
+	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_facts = _text("", 16, false, Rect2(960.0, 62.0, 300.0, 110.0))
+	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	for seat: Hearts.Seat in Hearts.seats():
+		var box: Rect2 = PLATES[seat]
+		var right: bool = seat == Hearts.Seat.WILLIAM or seat == Hearts.Seat.EMILY
+		_names[seat] = _text(HandText.seat_name(seat), 20, true, Rect2(box.position, box.size))
+		_points[seat] = _text("", 16, false, Rect2(box.position + Vector2(0.0, 27.0), box.size))
+		for label: Label in [_names[seat], _points[seat]]:
+			label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			if right:
+				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_build_strip()
+	_build_panel()
+
+
+#region What the adapter and the stage set
+
+
+## The facts that hold for the whole match: the deal's seed, what is shown,
+## how long the match runs and the rules in play.
+func show_setup(setup: HandSetup, rules: HeartsRulesSnapshot, changed_rules: String) -> void:
+	var shown: String = "open" if setup.visibility == Hearts.Visibility.OPEN else "concealed"
+	_setup_text = "Hands %s" % shown
+	if setup.source == HandSetup.Source.SEED:
+		_setup_text = "Seed %d  ·  hands %s" % [setup.seed_value, shown]
+	match setup.length.kind:
+		MatchLength.Kind.ONE_HAND:
+			_length_text = "One hand"
+		MatchLength.Kind.FIXED_HANDS:
+			_length_text = "of %d" % setup.length.hand_count
+		MatchLength.Kind.TO_TARGET:
+			_length_text = "to %d points" % rules.policies.target_score
+	_goal.text = HeartsRuleText.goal_reminder(rules.heart_points, rules.queen_of_spades_points)
+	_rules.text = changed_rules
+	_refresh_facts()
+
+
+## Points, totals, card counts and the state of hearts from a snapshot.
+func show_view(view: TableSnapshot) -> void:
+	if view.hand_number != _hand_number:
+		_hearts_broken = false
+	_hand_number = view.hand_number
+	var totals: Array[int] = view.totals
+	var scores: Array[int] = view.scores
+	for seat_view: TableSeatView in view.seats:
+		var seat: Hearts.Seat = seat_view.seat
+		var text: String = "Hand %d" % scores[seat]
+		if seat < totals.size():
+			text += "  ·  Total %d" % totals[seat]
+		if not seat_view.face_up and seat_view.card_count > 0:
+			# The top plate is narrow: its count goes on a line of its own.
+			var joint: String = "\n" if seat == Hearts.Seat.WILLIAM else "  ·  "
+			text += "%s%d cards" % [joint, seat_view.card_count]
+		_points[seat].text = text
+	var broke: bool = view.hearts_broken and not _hearts_broken
+	_hearts_broken = view.hearts_broken
+	_refresh_facts()
+	if broke:
+		hearts_broke.emit()
+
+
+## Marks the seat that is playing. Pass -1 for nobody.
+func show_turn(seat: int) -> void:
+	for each: Hearts.Seat in Hearts.seats():
+		var active: bool = each == seat
+		var name_text: String = HandText.seat_name(each)
+		if active:
+			name_text += "  ·  %s" % TURN_TEXTS[Hearts.is_learner(each)]
+		_names[each].text = name_text
+		_names[each].add_theme_color_override(
+			"font_color", ExampleStyle.ACCENT if active else ExampleStyle.TEXT
+		)
+
+
+func set_pass_text(text: String) -> void:
+	_pass_text = text
+	_refresh_facts()
+
+
+func set_line(text: String) -> void:
+	_line.text = text
+
+
+func set_caption(text: String) -> void:
+	_caption.text = text
+
+
+func set_help(muted: bool, reduced: bool, fast: bool) -> void:
+	_help.text = (
+		"R  Restart hand   ·   S  Skip to my turn   ·   F  Speed: %s   ·   Esc  Menu\n%s"
+		% ["fast" if fast else "normal", ExampleStyle.controls(muted, reduced)]
+	)
+
+
+## Shows the score of a finished hand. The buttons wake up with
+## [method ready_scores], once the session waits for the learner.
+func show_scores(board: ScoreBoard) -> void:
+	halt()
+	_board = board
+	_panel_title.text = "Match over" if board.match_over else "Hand %d" % board.hand_number
+	_panel_note.text = ""
+	if board.has_shooter:
+		_panel_note.text = (
+			"%s shot the moon: every heart and the queen of spades."
+			% HandText.seat_name(board.shooter)
+		)
+	_panel_note.visible = board.has_shooter
+	_panel_result.text = HandText.match_result(board) if board.match_over else ""
+	_panel_result.visible = board.match_over
+	_advance.text = "Play again (Enter)" if board.match_over else "Next hand (Enter)"
+	_advance.disabled = true
+	_menu.disabled = true
+	_fill_cells(0.0)
+	_panel.show()
+	if reduced_motion or count_seconds <= 0.0:
+		_fill_cells(1.0)
+		return
+	_count = create_tween()
+	_count.tween_interval(0.25)
+	_count.tween_method(_fill_cells, 0.0, 1.0, count_seconds)
+
+
+## The session now waits for the learner: wake the buttons, after a moment
+## so that a press meant for a card cannot answer the score.
+func ready_scores() -> void:
+	if not _panel.visible:
+		return
+	if min_read_seconds <= 0.0:
+		_wake()
+		return
+	_guard = create_tween()
+	_guard.tween_interval(min_read_seconds)
+	_guard.tween_callback(_wake)
+
+
+func hide_scores() -> void:
+	halt()
+	for button: Button in [_advance, _menu]:
+		if button.has_focus():
+			button.release_focus()
+	_panel.hide()
+	_board = null
+
+
+## Stops the running count and the read guard.
+func halt() -> void:
+	for tween: Tween in [_count, _guard]:
+		if tween != null:
+			tween.kill()
+	_count = null
+	_guard = null
+	if _board != null and _panel.visible:
+		_fill_cells(1.0)
+
+
+#endregion
+
+#region What tests and the scripted run read
+
+
+func line_text() -> String:
+	return _line.text
+
+
+func caption_text() -> String:
+	return _caption.text
+
+
+func facts_text() -> String:
+	return _facts.text
+
+
+func rules_text() -> String:
+	return "%s\n%s" % [_goal.text, _rules.text]
+
+
+func plate_text(seat: Hearts.Seat) -> String:
+	return "%s\n%s" % [_names[seat].text, _points[seat].text]
+
+
+func is_score_shown() -> bool:
+	return _panel.visible
+
+
+## True once the score panel takes a press.
+func is_score_ready() -> bool:
+	return _panel.visible and not _advance.disabled
+
+
+## The whole score panel as text, one row per line.
+func score_text() -> String:
+	if not _panel.visible:
+		return ""
+	var lines: PackedStringArray = PackedStringArray([_panel_title.text])
+	for row: int in range(Hearts.SEAT_COUNT):
+		var cells: PackedStringArray = PackedStringArray()
+		for column: int in range(COLUMNS.size()):
+			cells.append(_cells[row * COLUMNS.size() + column].text)
+		lines.append(" ".join(cells))
+	for label: Label in [_panel_note, _panel_result]:
+		if label.visible:
+			lines.append(label.text)
+	return "\n".join(lines)
+
+
+func press_advance() -> void:
+	if is_score_ready():
+		_advance.pressed.emit()
+
+
+#endregion
+
+
+func _exit_tree() -> void:
+	halt()
+
+
+func _wake() -> void:
+	_advance.disabled = false
+	_menu.disabled = false
+	_advance.grab_focus()
+
+
+func _refresh_facts() -> void:
+	var lines: PackedStringArray = PackedStringArray()
+	if _hand_number > 0:
+		var hand: String = "Hand %d" % _hand_number
+		if _length_text.begins_with("One"):
+			hand = _length_text
+		elif not _length_text.is_empty():
+			hand += " %s" % _length_text
+		lines.append(hand)
+	if not _pass_text.is_empty():
+		lines.append(_pass_text)
+	lines.append("Hearts are broken" if _hearts_broken else "Hearts not broken yet")
+	lines.append(_setup_text)
+	_facts.text = "\n".join(lines)
+
+
+## The score table with the totals [param progress] of the way from where
+## they stood to where the board puts them.
+func _fill_cells(progress: float) -> void:
+	if _board == null:
+		return
+	var width: int = COLUMNS.size()
+	for seat: Hearts.Seat in Hearts.seats():
+		var before: int = _board.totals_before[seat]
+		var after: int = _board.totals_after[seat]
+		var row: int = seat * width
+		_cells[row].text = HandText.seat_name(seat)
+		_cells[row + 1].text = str(_board.taken[seat])
+		_cells[row + 2].text = "%+d" % _board.points[seat] if _board.points[seat] != 0 else "0"
+		_cells[row + 3].text = str(before + roundi((after - before) * progress))
+		var leads: bool = progress >= 1.0 and _board.leaders.has(seat)
+		for column: int in range(width):
+			_cells[row + column].add_theme_color_override(
+				"font_color", ExampleStyle.ACCENT if leads else ExampleStyle.TEXT
+			)
+		if leads:
+			_cells[row].text += "  ·  lowest"
+
+
+func _text(text: String, font_size: int, bold: bool, box: Rect2) -> Label:
+	var label: Label = ExampleStyle.label(text, font_size, bold)
+	label.position = box.position
+	label.size = box.size
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(label)
+	return label
+
+
+func _build_strip() -> void:
+	var strip: PanelContainer = PanelContainer.new()
+	strip.name = "StatusStrip"
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
+	box.bg_color = Color(0.05, 0.07, 0.09, 0.72)
+	box.set_content_margin_all(6)
+	strip.add_theme_stylebox_override("panel", box)
+	strip.position = Vector2(170.0, 500.0)
+	strip.custom_minimum_size = Vector2(940.0, 62.0)
+	strip.size = Vector2(940.0, 62.0)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 0)
+	strip.add_child(column)
+	_line = ExampleStyle.label("", 19, true)
+	_caption = ExampleStyle.label("", 17)
+	for label: Label in [_line, _caption]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		label.clip_text = true
+		label.custom_minimum_size = Vector2(920.0, 24.0)
+		column.add_child(label)
+	add_child(strip)
+
+
+func _build_panel() -> void:
+	_panel = PanelContainer.new()
+	_panel.name = "ScorePanel"
+	_panel.add_theme_stylebox_override("panel", ExampleStyle.panel_box())
+	_panel.position = Vector2(350.0, 132.0)
+	_panel.custom_minimum_size = Vector2(580.0, 350.0)
+	_panel.size = Vector2(580.0, 350.0)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_panel.add_child(column)
+	_panel_title = ExampleStyle.label("", 26, true)
+	_panel_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	column.add_child(_panel_title)
+	_panel_note = ExampleStyle.label("", 18, true)
+	_panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_panel_note)
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = COLUMNS.size()
+	grid.add_theme_constant_override("h_separation", 26)
+	grid.add_theme_constant_override("v_separation", 4)
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(grid)
+	for heading: String in COLUMNS:
+		var head: Label = ExampleStyle.label(heading, 17)
+		head.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(head)
+	for index: int in range(Hearts.SEAT_COUNT * COLUMNS.size()):
+		var cell: Label = ExampleStyle.label("", 22, index % COLUMNS.size() == 0)
+		if index % COLUMNS.size() == 0:
+			cell.custom_minimum_size = Vector2(220.0, 0.0)
+		else:
+			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			cell.custom_minimum_size = Vector2(84.0, 0.0)
+		grid.add_child(cell)
+		_cells.append(cell)
+	_panel_result = ExampleStyle.label("", 20, true)
+	_panel_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(_panel_result)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(row)
+	_menu = ExampleStyle.button("Menu (Esc)", 18)
+	_menu.pressed.connect(menu_pressed.emit)
+	row.add_child(_menu)
+	_advance = ExampleStyle.button("Next hand (Enter)", 18)
+	_advance.pressed.connect(advance_pressed.emit)
+	row.add_child(_advance)
+	_panel.hide()
+	add_child(_panel)

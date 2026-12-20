@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://8tw5i581gc7n"
+path="res://.godot/imported/hand_lines.dialogue-fdfd446b604164ca5f1166787930969a.tres"
+
+[deps]
+
+source_file="res://examples/play/hand_lines.dialogue"
+dest_files=["res://.godot/imported/hand_lines.dialogue-fdfd446b604164ca5f1166787930969a.tres"]
+
+[params]
+
+defaults=true
