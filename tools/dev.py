@@ -562,7 +562,7 @@ EXPORT_FORBIDDEN_WORDS = (
 EXPORT_REQUIRED = (
     "examples/menu/menu.tscn",
     "examples/play/play.tscn",
-    "examples/play/hand_lines.dialogue",
+    "examples/play/hand_lines.dialogue.import",
     "examples/shared/cards/card_face_mini.tscn",
     "examples/lesson/lesson.tscn",
     "examples/host/host.tscn",
@@ -839,9 +839,16 @@ def cmd_fetch_templates(_args: argparse.Namespace) -> None:
     """Download, verify and install the pinned Linux x86_64 export templates."""
     spec = manifest()["godot"]["export_templates"]
     target = templates_directory()
+    marker = target / PIN_MARKER
     if all((target / name).is_file() for name in spec["files"]):
-        print(f"export templates already installed in {target}")
-        return
+        # A restored cache carries the digest of the archive it came from.
+        # A folder without a record was installed by an earlier version.
+        recorded = marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
+        if recorded in ("", spec["sha512"]):
+            checked = "from the pinned archive" if recorded else "pin not recorded"
+            print(f"export templates already installed in {target} ({checked})")
+            return
+        print(f"export templates in {target} are from another archive. Installing again.")
     CACHE.mkdir(parents=True, exist_ok=True)
     archive = CACHE / spec["archive"]
     if not archive.is_file():
@@ -862,6 +869,7 @@ def cmd_fetch_templates(_args: argparse.Namespace) -> None:
                 shutil.copyfileobj(source, out)
             (target / name).chmod(0o755 if name != "version.txt" else 0o644)
     archive.unlink()
+    marker.write_text(spec["sha512"] + "\n", encoding="utf-8")
     print(f"verified and installed {', '.join(spec['files'])} in {target}")
 
 

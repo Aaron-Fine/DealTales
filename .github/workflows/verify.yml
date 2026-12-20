@@ -1,12 +1,17 @@
-# Fast lane. Runs the same `just verify` a developer runs, on the engine and
-# add-ons pinned in dependencies.toml. Actions are pinned by full commit.
+# Three lanes on the engine and add-ons pinned in dependencies.toml.
+#   fast      the same `just verify` a developer runs, headless
+#   rendered  scene tests and scripted runs on a virtual display, with
+#             named screenshots kept as an artifact
+#   export    the Linux export, built from the checked-in preset and
+#             played by the same scripted runs
+# Actions are pinned by full commit.
 name: verify
 
 on:
   push:
     branches: [main]
   pull_request:
-  # Lets a maintainer run the lane on any branch by hand.
+  # Lets a maintainer run the lanes on any branch by hand.
   workflow_dispatch:
 
 permissions:
@@ -22,6 +27,11 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The folder `tools/dev.py fetch-godot` fills. Cached by the manifest's
+  # hash. The archive's SHA-512 is checked on every run, cached or not.
+  ENGINE_DIR: /home/runner/.cache/dealtales/godot
+
 jobs:
   fast:
     name: just verify (headless)
@@ -36,10 +46,16 @@ jobs:
         with:
           just-version: "1.59.0"
 
+      - name: Restore the pinned engine archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.ENGINE_DIR }}
+          key: godot-engine-${{ hashFiles('dependencies.toml') }}
+
       - name: Fetch the pinned engine and check its SHA-512
         run: |
-          python3 tools/dev.py fetch-godot "$RUNNER_TEMP/godot"
-          echo "GODOT=$RUNNER_TEMP/godot/godot-4.7.2" >> "$GITHUB_ENV"
+          python3 tools/dev.py fetch-godot "$ENGINE_DIR"
+          echo "GODOT=$ENGINE_DIR/godot-4.7.2" >> "$GITHUB_ENV"
 
       - name: Set up
         run: just setup
@@ -65,4 +81,141 @@ jobs:
             reports/
             ${{ runner.temp }}/verify.log
             ${{ runner.temp }}/versions.txt
+          if-no-files-found: error
+
+  rendered:
+    name: scene tests and screenshots (Xvfb)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: "1.59.0"
+
+      - name: Install a virtual display and the software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+
+      - name: Restore the pinned engine archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.ENGINE_DIR }}
+          key: godot-engine-${{ hashFiles('dependencies.toml') }}
+
+      - name: Fetch the pinned engine and check its SHA-512
+        run: |
+          python3 tools/dev.py fetch-godot "$ENGINE_DIR"
+          echo "GODOT=$ENGINE_DIR/godot-4.7.2" >> "$GITHUB_ENV"
+
+      - name: Set up
+        run: just setup
+
+      - name: Scene tests on a display
+        run: just test-scenes 2>&1 | tee "$RUNNER_TEMP/test-scenes.log"
+
+      - name: Scripted runs and screenshots
+        run: just screenshot 2>&1 | tee "$RUNNER_TEMP/screenshot.log"
+
+      # One line per run: the resolution, the renderer and the adapter the
+      # engine reported. A run that did not report them fails the lane.
+      - name: Record the display and the renderer
+        if: always()
+        run: |
+          {
+            grep -h "^display " "$RUNNER_TEMP/test-scenes.log" || true
+            grep -h "drive: \(scene=\|display \)" "$RUNNER_TEMP/screenshot.log" || true
+          } > "$RUNNER_TEMP/display.txt"
+          cat "$RUNNER_TEMP/display.txt"
+          grep -q "1280x720 renderer=" "$RUNNER_TEMP/display.txt"
+
+      - name: Require a clean tree
+        run: |
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
+
+      - name: Publish the screenshots, the scene report and the logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rendered-evidence
+          path: |
+            build/screenshots/
+            build/reports-scenes/
+            ${{ runner.temp }}/test-scenes.log
+            ${{ runner.temp }}/screenshot.log
+            ${{ runner.temp }}/display.txt
+          if-no-files-found: error
+
+  export:
+    name: Linux export, built and played (Xvfb)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4
+        with:
+          just-version: "1.59.0"
+
+      - name: Install a virtual display and the software renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+
+      - name: Restore the pinned engine archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.ENGINE_DIR }}
+          key: godot-engine-${{ hashFiles('dependencies.toml') }}
+
+      # The installed templates carry the digest of the archive they came
+      # from. The download is about 1.3 GB and is checked against the
+      # manifest's SHA-512 before anything is installed.
+      - name: Restore the pinned export templates
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/.local/share/godot/export_templates
+          key: godot-templates-${{ hashFiles('dependencies.toml') }}
+
+      - name: Fetch the pinned engine and check its SHA-512
+        run: |
+          python3 tools/dev.py fetch-godot "$ENGINE_DIR"
+          echo "GODOT=$ENGINE_DIR/godot-4.7.2" >> "$GITHUB_ENV"
+
+      - name: Fetch the pinned export templates and check their SHA-512
+        run: python3 tools/dev.py fetch-templates
+
+      - name: Set up
+        run: just setup
+
+      - name: Build the Linux export
+        run: just export-linux 2>&1 | tee "$RUNNER_TEMP/export-linux.log"
+
+      - name: Play the scripted runs in the export
+        run: just export-play 2>&1 | tee "$RUNNER_TEMP/export-play-recipe.log"
+
+      - name: Require a clean tree
+        run: |
+          git status --porcelain --untracked-files=all
+          test -z "$(git status --porcelain --untracked-files=all)"
+
+      - name: Publish the build log and the evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: export-evidence
+          path: |
+            build/linux/pack-contents.txt
+            build/linux/export-play.log
+            build/linux/shots/
+            build/linux/licenses/
+            ${{ runner.temp }}/export-linux.log
+            ${{ runner.temp }}/export-play-recipe.log
           if-no-files-found: error
