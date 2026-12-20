@@ -200,7 +200,7 @@ func test_keyboard_plays_the_five_and_william_takes_the_queen() -> void:
 	assert_str(_stage.balloon.footer_text()).is_equal(
 		(
 			"William takes the trick. The jack of clubs was the highest club. "
-			+ "The queen of spades adds 13 points."
+			+ "The queen of spades adds 13 points. Points count against whoever takes them."
 		)
 	)
 	assert_array(_highlights()).contains_exactly(["JC", "QS"])
@@ -221,7 +221,7 @@ func test_keyboard_plays_the_king_and_the_learner_takes_the_queen() -> void:
 	assert_str(_stage.balloon.footer_text()).is_equal(
 		(
 			"You take the trick. The king of clubs was the highest club. "
-			+ "The queen of spades adds 13 points."
+			+ "The queen of spades adds 13 points. Points count against whoever takes them."
 		)
 	)
 	assert_array(_highlights()).contains_exactly(["KC", "QS"])
@@ -435,6 +435,7 @@ func _start(
 	add_child(_stage)
 	var report: SetupReport = _stage.begin(fixture)
 	assert_bool(report.is_ok()).is_true()
+	assert_bool(ExampleDriver.read_objective(_stage)).is_true()
 
 
 func _assert_result(taker: Hearts.Seat, title: String) -> void:

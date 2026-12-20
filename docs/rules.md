@@ -66,6 +66,9 @@ Reference H1 is [Pagat Hearts, Play and Scoring](https://www.pagat.com/reverse/h
 | `hearts.follow_suit` | Follow the led suit when possible | H1, Play | R01 |
 | `hearts.trick_winner` | Highest rank in the led suit wins | H1, Play | R02 |
 | `hearts.penalties` | One per heart and thirteen for Q♠ | H1, Scoring | R03 |
+| `hearts.objective` | Penalty points count against the player who takes them and the lowest score wins | H1, Scoring | P07 and the [POC checks](verification.md#poc-checks) |
+
+`hearts.objective` is a concept ID and has no `RuleId` or `RuleReason`. Those types describe whether a card may be played and how a trick settles, and the objective decides neither. The fixture lists the concept, the session states it once through the line key `intro_objective` with the two point values as typed arguments, and `HeartsRuleText` supplies the factual wording.
 
 ## Growth by milestone
 

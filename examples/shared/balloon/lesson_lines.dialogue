@@ -6,7 +6,11 @@
 #   <key>_<speaker>_to_<seat>, then <key>_<speaker>, then <key>.
 # A line with no cue falls back to the session's factual rule text.
 # The character lines are the authored lines of docs/teaching.md. The table
-# lines take their suit names and rule text from the evaluation.
+# lines take their suit names, point values and rule text from the session.
+
+~ intro_objective
+Table: In Hearts, points are bad. Every heart you take costs {{heart}} and the queen of spades costs {{queen}}. Lowest score wins, so try not to win a trick that holds them.
+=> END
 
 ~ reason_create_void_william
 William: I’d normally lead my last club so I could throw a heart away next time clubs come around.

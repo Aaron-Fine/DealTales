@@ -16,7 +16,7 @@ Use the [fixed position](teaching.md). P01–P09, R01–R04, I01 and F01 are req
 | P04 | Referenced visible cards are highlighted during the line and cleared afterward. Wait for the learner to advance before moving the card. |
 | P05 | Both clubs are playable. Selecting either off-suit card explains the restriction and changes no game state. |
 | P06 | The learner can choose either club by keyboard or pointer. Focus exposes a readable card name, playability and any restriction without relying on color. |
-| P07 | Show why the highest club wins, who took Q♠ and why the trick costs 13. |
+| P07 | State the objective before the first play: points are bad and the lowest score wins, with the cost of a heart and of Q♠ taken from the rules in play. Keep it in view while the learner decides. Show why the highest club wins, who took Q♠, why the trick costs 13 and that points count against whoever takes them. |
 | P08 | The recipient determines the reaction. Skipping or double-clicking cannot duplicate a move or reaction. |
 | P09 | Scene and tests load the same scenario resource. Restart restores the same position and permits the other choice. Core tests run headlessly against fake ports. Both routes play in a desktop export launched by hand, with unmodified plug-ins. |
 

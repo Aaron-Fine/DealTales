@@ -24,13 +24,14 @@ Start mid-hand with hearts already broken, William leading and four cards per se
 
 Only the acting seat's hand and public state inform selection. The characters teach through their own actions. Face-up observations can explain the cost of a tactic without changing it.
 
+0. **Table** — “In Hearts, points are bad. Every heart you take costs 1 and the queen of spades costs 13. Lowest score wins, so try not to win a trick that holds them.” Highlight every penalty card the audience may see, here K♥, 5♥, 8♥, 2♥ and Q♠, until the learner advances. The two costs come from the ruleset in play. Nobody has played yet. The table keeps a one-line reminder in view for the rest of the lesson: “Lowest score wins. Hearts cost 1, the queen of spades costs 13.”
 1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
 2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Keep the led J♣ marked alongside 3♣ and 9♣ until the learner advances, then play 9♣.
 3. **Table** — “Clubs were led. You still have clubs, so you must play one.” Highlight 5♣ and K♣. Repeat the explanation if the learner tries 4♠ or 8♥. An illegal attempt never forfeits the turn.
 4. **James** — “No clubs here. I can discard any card, and I want to get rid of the queen.” Highlight the queen, then commit it.
-5. **Resolution** — Identify the winning club and show the queen’s 13 penalty points. With 5♣, William takes them and says “There goes my jack, and I get the queen with it.” With K♣, the learner takes them and William says “Your king beat my jack, so the queen landed with you.”
+5. **Resolution** — Identify the winning club and show the queen’s 13 penalty points. State that points count against whoever takes them. This is the scoring rule and passes no judgment on the learner’s choice. With 5♣, William takes them and says “There goes my jack, and I get the queen with it.” With K♣, the learner takes them and William says “Your king beat my jack, so the queen landed with you.”
 
-Restart the whole scene to compare choices. For the optional concealed run, hide opponents from the start and omit private commentary. Keep public rules and scoring feedback.
+Restart the whole scene to compare choices. The objective is a concept explained once. After the learner has advanced past it, a restart in the same session opens on William and the reminder stays in view. A new session, such as a host starting the lesson again, states it again. For the optional concealed run, hide opponents from the start and omit private commentary. Keep public rules and scoring feedback.
 
 ## How the lesson runs
 
@@ -48,7 +49,7 @@ Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire 
 
 ## Scaling to a full hand
 
-Use authored reason templates and card references. Explain new concepts once, repeat violations on demand through play, and reserve repeated dialogue for meaningful changes. Keep a set of introduced concepts per session. No free-form questions, reveal switch or generated dialogue. The tactical specialists below are future examples.
+Use authored reason templates and card references. Explain new concepts once, repeat violations on demand through play, and reserve repeated dialogue for meaningful changes. Keep a set of introduced concepts per session. The first lesson already does this for `hearts.objective`, which its fixture lists among its concept IDs. No free-form questions, reveal switch or generated dialogue. The tactical specialists below are future examples.
 
 ## Four small fixtures
 

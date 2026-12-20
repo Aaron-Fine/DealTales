@@ -19,6 +19,9 @@ extends PanelContainer
 signal advance_requested
 
 const CONTINUE_HINT: String = "Enter, Space or click to continue"
+## A line taller than the balloon's set height may use this much room under
+## it before the balloon starts to grow upward.
+const FLOOR_SLACK: float = 6.0
 
 ## Presses this soon after a line appears are swallowed.
 @export var min_read_seconds: float = 0.25
@@ -35,12 +38,23 @@ var _hint: Label
 var _active: bool = false
 var _transition: Tween
 var _home: Vector2
+## The balloon's lower edge. A tall line grows upward from here, so nothing
+## runs off the bottom of the screen.
+var _floor: float = 0.0
+## How far the balloon sits below its place during a transition.
+var _slide: float = 0.0:
+	set(value):
+		_slide = value
+		position.y = _home.y + value
 var _waiting: bool = false
 var _shown_seconds: float = 0.0
 
 
 func _ready() -> void:
 	_home = position
+	_floor = position.y + size.y + FLOOR_SLACK
+	resized.connect(_keep_floor)
+	minimum_size_changed.connect(_fit_height)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
 	add_theme_stylebox_override("panel", ExampleStyle.panel_box())
@@ -80,12 +94,12 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 	_active = true
 	if not reduced_motion:
 		modulate.a = 0.55
-		position.y += 9.0
+		_slide = 9.0
 		_transition = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(
 			Tween.EASE_OUT
 		)
 		_transition.tween_property(self, "modulate:a", 1.0, 0.15)
-		_transition.tween_property(self, "position", _home, 0.17)
+		_transition.tween_property(self, "_slide", 0.0, 0.17)
 		if changed:
 			_speaker.modulate = Color(1.0, 1.35, 2.0)
 			_transition.tween_property(_speaker, "modulate", Color.WHITE, 0.35)
@@ -108,7 +122,7 @@ func clear() -> void:
 		hide()
 		return
 	_transition = create_tween().set_parallel()
-	_transition.tween_property(self, "position:y", _home.y + 7.0, 0.1)
+	_transition.tween_property(self, "_slide", 7.0, 0.1)
 	_transition.tween_property(self, "modulate:a", 0.0, 0.1)
 	_transition.chain().tween_callback(hide)
 
@@ -117,11 +131,23 @@ func reset_transition() -> void:
 	if _transition != null:
 		_transition.kill()
 		_transition = null
-	position = _home
+	_slide = 0.0
 	modulate = Color.WHITE
 	_speaker.modulate = Color.WHITE
 	if not _active:
 		hide()
+
+
+## Keeps the panel exactly as tall as its line needs. A panel on its own
+## grows with its content and never shrinks back.
+func _fit_height() -> void:
+	size.y = get_combined_minimum_size().y
+	_keep_floor()
+
+
+func _keep_floor() -> void:
+	_home.y = _floor - size.y
+	position.y = _home.y + _slide
 
 
 func _exit_tree() -> void:

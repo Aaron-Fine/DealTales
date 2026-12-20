@@ -65,6 +65,7 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - The one-trick lesson takes a `HeartsFixture`, which carries its ruleset. Visibility mode, length and the hand-boundary snapshot join `start` with the features that need them.
 - Step IDs are unique across every session that shares a port. Each port remembers the highest ID it has seen and a session starts above it, so a callback meant for a closed session cannot match a later one. The session holds no global state for this.
 - A port may call back, restart or close the session from inside any request. The session takes a new step ID before calling out and stops the interrupted work if the step is no longer current. `LessonObservation.Phase.BUSY` is the phase between steps.
+- The session states the objective before the first turn when the fixture lists `hearts.objective`. The line key is `intro_objective`, the phase is `LessonObservation.Phase.INTRO_LINE` and the point values travel as `LessonLine.heart_points` and `queen_points`. `TableSnapshot.penalty_cards()` picks the cards to raise from the permitted view. The session remembers the concepts the learner has advanced past, so a restart does not repeat them.
 - `RuleResult` is immutable. Prompts, refusals and results carry the led suit as `LessonLine.led_suit`.
 - A learner prompt stays up while the table takes input, so `LessonLine.awaits_advance` tells the presenter whether an advance is expected.
 - The domain card type is `PlayingCard`. Simple Cards already owns the global class names `Card` and `CardPile`.

@@ -15,6 +15,8 @@ const LESSON_PATH: String = "res://examples/lesson/lesson.tscn"
 const HOST_PATH: String = "res://examples/host/host.tscn"
 const TIMEOUT_SECONDS: float = 8.0
 const MINIMUM_CHECKS: int = 60
+## The learner's cards end at y 550. A balloon may not rise above this.
+const BALLOON_TOP_LIMIT: float = 540.0
 const DESCRIPTIONS: Dictionary[String, String] = {
 	"5C": "Five of clubs. Can play. Follows clubs.",
 	"KC": "King of clubs. Can play. Follows clubs.",
@@ -76,7 +78,7 @@ func _run() -> void:
 func _drive_lesson(route: String, pointer: bool) -> void:
 	var stage: LessonStage = _open(LESSON_PATH) as LessonStage
 	var other: String = "five" if route == "king" else "king"
-	await _play_lesson(stage, route, pointer, true)
+	await _play_lesson(stage, route, pointer, true, true)
 	if pointer:
 		# Pointer: press the button on the result panel.
 		var button: Button = (
@@ -99,12 +101,16 @@ func _drive_lesson(route: String, pointer: bool) -> void:
 	_check(stage.board.score_text(Hearts.Seat.WILLIAM) == "0 points", "restart resets the score")
 	await _shot("14-restarted")
 	_prefix = "%s-then-%s" % [_prefix, other]
-	await _play_lesson(stage, other, pointer, false)
+	await _play_lesson(stage, other, pointer, false, false)
 
 
 ## Plays one run by one input method. With [param thorough] it stops at
 ## every checkpoint.
-func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bool) -> void:
+## [param fresh] is true for the first run of a session, which opens on the
+## objective. A restart does not repeat it.
+func _play_lesson(
+	stage: LessonStage, route: String, pointer: bool, thorough: bool, fresh: bool
+) -> void:
 	var session: LessonSession = stage.session
 	var board: TableBoard = stage.board
 	var learner_card: String = "KC" if route == "king" else "5C"
@@ -114,8 +120,14 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 	if thorough:
 		await _pause(0.14)
 		await _shot("00-deal")
+	if fresh:
+		await _read_objective(stage, pointer)
 	await _until(func() -> bool: return _line(stage) == &"reason_create_void")
 	await _pause(0.6)
+	_check(
+		session.observe().phase == LessonObservation.Phase.NPC_LINE,
+		"a run that already stated the objective opens on William"
+	)
 	_check(_ids(board.highlighted_ids()) == ["JC"], "William's plan marks J of clubs")
 	_check(stage.balloon.speaker_text() == "William", "William speaks first")
 	if thorough:
@@ -167,6 +179,10 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 	)
 	_check(_ids(board.highlighted_ids()) == ["5C", "KC"], "the prompt marks both clubs")
 	_check(board.is_input_enabled(), "the table takes input on the learner's turn")
+	_check(
+		stage.goal_text() == "Lowest score wins. Hearts cost 1, the queen of spades costs 13.",
+		"the goal reminder is up on the learner's turn: %s" % stage.goal_text()
+	)
 	if thorough:
 		await _shot("04-learner-prompt")
 		await _inspect_by_keyboard(stage)
@@ -217,6 +233,10 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 	_check(
 		footer.contains("The queen of spades adds 13 points."), "the result says why it costs 13"
 	)
+	_check(
+		footer.ends_with("Points count against whoever takes them."),
+		"the result says who bears the points"
+	)
 	if thorough:
 		await _shot("12-result-line")
 	await _advance(pointer)
@@ -255,6 +275,29 @@ func _play_lesson(stage: LessonStage, route: String, pointer: bool, thorough: bo
 
 
 ## Keyboard alone: focus every learner card and read its caption.
+## The table states the objective first and marks every penalty card.
+func _read_objective(stage: LessonStage, pointer: bool) -> void:
+	await _until(func() -> bool: return _line(stage) == &"intro_objective")
+	await _pause(0.6)
+	var text: String = stage.balloon.line_text()
+	_check(stage.balloon.speaker_text() == "Table", "the table states the objective")
+	_check(
+		(
+			text.contains("Every heart you take costs 1 and the queen of spades costs 13.")
+			and text.contains("Lowest score wins")
+		),
+		"the objective names the costs and the aim: %s" % text
+	)
+	_check(
+		_ids(stage.board.highlighted_ids()) == ["KH", "5H", "8H", "QS", "2H"],
+		"the objective marks every heart and the queen of spades"
+	)
+	_check(stage.board.trick_card_ids().is_empty(), "no card moves during the objective")
+	_check(not stage.board.is_input_enabled(), "the table takes no card during the objective")
+	await _shot("00-objective")
+	await _advance(pointer)
+
+
 func _inspect_by_keyboard(stage: LessonStage) -> void:
 	var board: TableBoard = stage.board
 	var order: Array[String] = ["5C", "KC", "4S", "8H"]
@@ -418,7 +461,7 @@ func _host_lesson(host: HostStory, route: String, pointer: bool, number: int) ->
 	var suffix: String = "%d-%s" % [number, route]
 	var saved_prefix: String = _prefix
 	_prefix = "%s-lesson%s" % [saved_prefix, suffix]
-	await _play_lesson(stage, route, pointer, false)
+	await _play_lesson(stage, route, pointer, false, true)
 	_prefix = saved_prefix
 	var result: LessonResult = stage.session.result()
 	await _key(KEY_ENTER)
@@ -565,6 +608,14 @@ func _shot(checkpoint: String) -> void:
 	if directory.is_empty():
 		return
 	await RenderingServer.frame_post_draw
+	for found: Node in get_tree().root.find_children("*", "LessonBalloon", true, false):
+		var balloon: LessonBalloon = found as LessonBalloon
+		if balloon.is_visible_in_tree():
+			var box: Rect2 = balloon.get_global_rect()
+			_check(
+				box.position.y >= BALLOON_TOP_LIMIT and box.end.y <= 720.0,
+				"the balloon stays under the table at %s: %s" % [checkpoint, box]
+			)
 	DirAccess.make_dir_recursive_absolute(directory)
 	var path: String = directory.path_join("%s-%s.png" % [_prefix, checkpoint])
 	var error: Error = get_viewport().get_texture().get_image().save_png(path)

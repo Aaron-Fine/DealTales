@@ -84,6 +84,7 @@ func _start(
 	add_child(_stage)
 	var report: SetupReport = _stage.begin(fixture)
 	assert_bool(report.is_ok()).is_true()
+	assert_bool(ExampleDriver.read_objective(_stage)).is_true()
 
 
 func _restart_stage(_cards: Array[Card]) -> void:

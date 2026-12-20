@@ -18,6 +18,10 @@ signal run_finished(result: LessonResult)
 signal completed(result: LessonResult)
 
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
+## The goal reminder sits in the top right corner, clear of the title, the
+## key hints and William's hand.
+const GOAL_LEFT: float = 836.0
+const GOAL_WIDTH: float = 420.0
 
 ## True when a host story runs the lesson. The stage then waits for
 ## [method begin], offers "Continue" instead of "Play again" and does not
@@ -61,6 +65,7 @@ var _lines: BalloonLinePresenter
 var _session: LessonSession
 var _result: LessonResult
 var _start_scores: Array[int] = []
+var _goal: Label
 var _result_panel: PanelContainer
 var _result_title: Label
 var _result_body: Label
@@ -110,6 +115,11 @@ func begin(fixture: HeartsFixture = null) -> SetupReport:
 	var report: SetupReport = _session.start(chosen)
 	if report.is_ok():
 		_start_scores = report.initial_state.scores()
+		# The goal stays in view for the whole lesson, in the rules' words
+		# and with the values of the rules in play.
+		_goal.text = HeartsRuleText.goal_reminder(
+			report.rules.heart_points, report.rules.queen_of_spades_points
+		)
 	else:
 		push_error("LessonStage: the fixture is not valid: %s" % str(report.errors))
 	return report
@@ -121,6 +131,11 @@ func restart() -> void:
 		return
 	_hide_result()
 	_session.restart()
+
+
+## The reminder of the objective that stays on the table.
+func goal_text() -> String:
+	return _goal.text if _goal.visible else ""
 
 
 func result_text() -> String:
@@ -205,6 +220,14 @@ func _build() -> void:
 	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	_help.position = Vector2(24.0, 46.0)
 	add_child(_help)
+	_goal = ExampleStyle.label("", 18, true)
+	_goal.name = "GoalReminder"
+	_goal.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_goal.position = Vector2(GOAL_LEFT, 14.0)
+	_goal.size = Vector2(GOAL_WIDTH, 0.0)
+	add_child(_goal)
 	_board = TableBoard.new()
 	_board.name = "TableBoard"
 	add_child(_board)

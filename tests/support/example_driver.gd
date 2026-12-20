@@ -40,6 +40,21 @@ static func tune_stage(stage: LessonStage, move_seconds: float, read_seconds: fl
 	stage.balloon.min_read_seconds = read_seconds
 
 
+## Answers the opening objective line the way one advance press would, in
+## the same frame. Returns false unless that line was up and is now gone.
+## Tests about the objective itself press a real key instead.
+static func read_objective(stage: LessonStage) -> bool:
+	var observation: LessonObservation = stage.session.observe()
+	if (
+		observation.phase != LessonObservation.Phase.INTRO_LINE
+		or observation.line_key != LessonLine.INTRO_OBJECTIVE
+		or not stage.balloon.is_waiting()
+	):
+		return false
+	stage.balloon.advance_requested.emit()
+	return stage.session.observe().phase != LessonObservation.Phase.INTRO_LINE
+
+
 func frames(count: int = 2) -> void:
 	for _index: int in range(count):
 		await tree.process_frame

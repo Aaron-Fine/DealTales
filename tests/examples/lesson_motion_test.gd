@@ -54,9 +54,11 @@ func test_restart_during_flight_cancels_the_report_and_restores_the_table() -> v
 	assert_float(face.trail.length()).is_greater(0.0)
 	var pending: Array[Tween] = _driver.tweens_since(_baseline)
 	assert_bool(pending.is_empty()).is_false()
+	# The lambda holds the ID, because the card is freed while it waits.
+	var jack_id: int = jack.get_instance_id()
 	_stage.restart()
 	var all_ended: bool = await _driver.until(
-		func() -> bool: return not is_instance_valid(jack) and not pending.any(_is_running)
+		func() -> bool: return not is_instance_id_valid(jack_id) and not pending.any(_is_running)
 	)
 	assert_bool(all_ended).is_true()
 	assert_bool(is_instance_valid(jack)).is_false()
@@ -333,6 +335,7 @@ func _start(
 	add_child(_stage)
 	var report: SetupReport = _stage.begin(fixture)
 	assert_bool(report.is_ok()).is_true()
+	assert_bool(ExampleDriver.read_objective(_stage)).is_true()
 	_stage.board.play_finished.connect(_note_report)
 
 

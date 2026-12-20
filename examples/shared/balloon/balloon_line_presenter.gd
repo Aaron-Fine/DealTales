@@ -119,6 +119,8 @@ func _arguments(line: LessonLine) -> Dictionary:
 		"refused_card": refused,
 		"rule_text": line.rule_text,
 		"points": line.trick_result.points if line.trick_result != null else 0,
+		"heart": line.heart_points,
+		"queen": line.queen_points,
 	}
 
 
