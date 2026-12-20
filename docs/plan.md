@@ -55,12 +55,13 @@ No deck generator, full hand, saves, branching, concealed play, teacher queries,
 
 Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitting, F01, has not happened and stays open. The [convention](rules.md#the-complete-convention--v02) was settled and written down before any full-hand code.
 
-- [ ] Extend the typed resource to one complete four-player variant with source links and original wording. Settle first-trick exceptions, moon scoring and ties before coding edge cases.
-- [ ] Add deterministic deals, passing left/right/across/hold, the opening 2♣, hearts breaking, thirteen tricks, hand scoring and moon adjustment.
-- [ ] Play a complete hand against three legal bots. The host chooses the length before dealing, either one hand, a fixed number of hands or play to a score. One hand is the default and the unit everything else is tested on.
-- [ ] Select open or concealed play before dealing. Preserve ordinary decisions when changing presentation. P10 moves here.
-- [ ] Add the checks deferred from v0.1. V02 warning coverage, V04 rendered scene checks, V05 export in CI, plus rapid-click, skip and restart-during-animation tests in the export.
-- [ ] Run the full-deal checks in [verification](verification.md) and retain reproducible failing deals.
+- [x] Extend the typed resource to one complete four-player variant with source links and original wording. Settle first-trick exceptions, moon scoring and ties before coding edge cases. By the owner's direction every policy is an independent, validated value and several have more than one from the start. See [toggling policies](rules.md#toggling-policies).
+- [x] Add deterministic deals, passing left/right/across/hold, the opening 2♣, hearts breaking, thirteen tricks, hand scoring and moon adjustment.
+- [ ] Play a complete hand against three legal bots. The host chooses the length before dealing, either one hand, a fixed number of hands or play to a score. One hand is the default and the unit everything else is tested on. Headless half done: `HandSession` plays hands and matches through the two ports against fakes, and `HeartsRunner` plays them with no port. The table a person can play at is not built.
+- [ ] Give the example project a main menu and a settings chooser built from `HeartsSettings.catalog()`, so the owner can try each variant. Added 2026-12-20.
+- [ ] Select open or concealed play before dealing. Preserve ordinary decisions when changing presentation. P10 moves here. Headless half done: visibility is chosen at setup, bots decide from a seat view only and a concealed run sends no hidden card to a port. The concealed table is not built.
+- [ ] Add the checks deferred from v0.1. V02 warning coverage, V04 rendered scene checks, V05 export in CI, plus rapid-click, skip and restart-during-animation tests in the export. V02 is done as `just check-typing`, in `just verify` and the fast lane. The rest is open.
+- [x] Run the full-deal checks in [verification](verification.md) and retain reproducible failing deals. `just test-random` runs 10,000 generated hands and `just verify` runs 300. None has failed, so there is no retained deal yet. A failure prints its run number, ruleset, deal and actions.
 
 **Exit** — A desktop player can complete a hand in either mode. The UI and headless runner agree on scores. V01–V05 pass in CI.
 
@@ -79,7 +80,7 @@ Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitti
 
 ## After the MVP
 
-Defer alternative presets, house-rule comparisons and variant menus. Try Cassino first to challenge single-card actions. Use Cribbage and Gin Rummy to test scoring and meld abstractions later. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
+Defer named presets and house-rule comparisons. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Try Cassino first to challenge single-card actions. Use Cribbage and Gin Rummy to test scoring and meld abstractions later. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
 
 ## Dependency decisions • 2026-12-19
 
@@ -91,4 +92,4 @@ Defer alternative presets, house-rule comparisons and variant menus. Try Cassino
 
 Neither plug-in was run during this review. The spike is the test.
 
-**Engine.** Godot 4.8 reached stable on 2026-12-10 and has no patch release yet. Dialogue Manager's project is already on 4.8. GdUnit4's tagged 6.2.x line lists Godot 4.5 through 4.7.1, and its unreleased 7.0.0 lists a 4.8 dev snapshot only. The spike needs no test framework, so it runs on 4.8. The v0.1 pin waits on GdUnit4.
+**Engine.** Godot 4.8 reached stable on 2026-12-10 and has no patch release yet. Dialogue Manager's project is already on 4.8. GdUnit4's tagged 6.2.x line lists Godot 4.5 through 4.7.1, and its unreleased 7.0.0 lists a 4.8 dev snapshot only. The spike needs no test framework, so it runs on 4.8. The v0.1 pin waits on GdUnit4. As it turned out the rule could not choose, since no tagged GdUnit4 lists 4.7.2 either. A [smoke run on both engines](spike-notes.md#engine-pin-for-v01) decided it: 4.7.2 with GdUnit4 v6.2.3.

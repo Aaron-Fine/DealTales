@@ -79,25 +79,59 @@ The shipped asset is `hearts_standard.tres`, ruleset ID `hearts.standard`, revis
 | Rule ID | Policy on the ruleset | What we play | H1 | Check |
 |---|---|---|---|---|
 | `hearts.deal` | Fixed | Four players and all 52 cards. Each seat gets 13. The order comes from a seed, so the same seed gives the same hands. | Main, Deal and Passing | K01 |
-| `hearts.passing` | `pass_cycle = LEFT_RIGHT_ACROSS_HOLD`, `pass_count = 3` | Before play each seat chooses three cards for another seat. Hand 1 passes to the left, hand 2 to the right, hand 3 across, and on hand 4 nobody passes. Hand 5 starts the cycle again. Left is the next seat clockwise. Every seat's choice is fixed before any seat receives a card. | Main, Deal and Passing. H1 lists other cycles as variations. | K02 |
+| `hearts.passing` | `pass_cycle = LEFT_RIGHT_ACROSS_HOLD`, `pass_count = 3` | Before play each seat chooses three cards for another seat. Hand 1 passes to the left, hand 2 to the right, hand 3 across, and on hand 4 nobody passes. Hand 5 starts the cycle again. Left is the next seat clockwise. Every seat's choice is fixed before any seat receives a card. | Main, Deal and Passing. `ALWAYS_LEFT` and `NONE` are among the variations H1 lists. | K02 |
 | `hearts.opening_lead` | `opening_lead = TWO_OF_CLUBS` | The seat holding 2♣ after the pass leads it to the first trick. No other card may open the hand. | Main, Play of the Hand. The older rule, lead from the dealer's left, is a variation. | K03 |
 | `hearts.first_trick` | `first_trick = NO_PENALTY_CARDS` | Nobody may play a heart or Q♠ on the first trick. A seat with no club and nothing but hearts and Q♠ may play any of them. The check runs on the cards left after following suit, so it can never leave a seat without a legal card. | **Variation**, Play of the Hand: “some play” that points are illegal on the first trick. H1's main text has no such restriction. The other value, `ANY_CARD`, is the main text. | K04 |
-| `hearts.breaking_hearts` | `hearts_breaking = HEART_PLAYED` | A heart may not be led until a heart has been played to an earlier trick. A leader holding only hearts may lead one. Q♠ does not break hearts. A leader holding only hearts and Q♠ must lead Q♠. | Main, Play of the Hand. The other value, `HEART_OR_QUEEN_PLAYED`, is the variation in which Q♠ also breaks hearts. Letting a hearts-and-queen leader choose a heart is a variation we do not play. | K05 |
+| `hearts.breaking_hearts` | `hearts_breaking = HEART_PLAYED` | A heart may not be led until a heart has been played to an earlier trick. A leader holding only hearts may lead one. Q♠ does not break hearts. A leader holding only hearts and Q♠ must lead Q♠. | Main, Play of the Hand. `HEART_OR_QUEEN_PLAYED` is the variation in which Q♠ also breaks hearts. `ANY_TIME` is the older rule H1 lists as a variation: hearts may be led from the start. | K05 |
 | `hearts.follow_suit` | Fixed | Follow the led suit when possible. A seat with no card of it may play any card, subject to the first-trick policy. | Main, Play of the Hand | K06, R01 |
 | `hearts.trick_winner` | Fixed | The highest card of the led suit wins and its seat leads next. | Main, Play of the Hand | K06, R02 |
-| `hearts.penalties` | `heart_points = 1`, `queen_of_spades_points = 13` | A seat scores the penalty cards in the tricks it took. A hand holds 26 points before any adjustment. | Main, Scoring | K07, R03 |
-| `hearts.shooting_the_moon` | `moon = ADD_TO_OTHERS` | A seat that takes all thirteen hearts and Q♠ scores nothing for the hand and every other seat scores the hand's full total, 26. The test is the fourteen cards, never a point count. | **Variation**, Scoring. H1's main text lets the shooter choose between this and taking 26 off their own score. “All the other players always have 26 points added” is one of the listed fixed forms. It matches the [worked fixture](narrative-events.md#worked-hearts-fixture). | K08 |
-| `hearts.match_end` | `MatchLength` chosen by the host | The host picks the length before the deal: one hand, a fixed number of hands, or play until a seat has reached or passed a target at the end of a hand. The target defaults to nothing. A host that wants the usual game names 100. The lowest total wins. | Target play to 100 is Main, Object of the Game and Scoring. One hand and a fixed count are DealTales session lengths with no H1 counterpart. | K09 |
+| `hearts.penalties` | `heart_points = 1`, `queen_of_spades_points = 13` | A seat scores the penalty cards in the tricks it took. A hand holds thirteen hearts and one queen, 26 points with the shipped values. Each value may be 0 to 100. | Main, Scoring | K07, R03 |
+| `hearts.shooting_the_moon` | `moon = ADD_TO_OTHERS` | A seat that takes all thirteen hearts and Q♠ scores nothing for the hand and every other seat scores the hand's full total, 26. The test is the fourteen cards, never a point count. | **Variation**, Scoring. H1's main text lets the shooter choose between the two fixed forms. `ADD_TO_OTHERS` is one, and it matches the [worked fixture](narrative-events.md#worked-hearts-fixture). `SUBTRACT_FROM_SHOOTER` is the other: the shooter's total drops by the hand's total and nobody else scores. | K08 |
+| `hearts.match_end` | `MatchLength` chosen by the host, `target_score = 100` | The host picks the length before the deal: one hand, a fixed number of hands, or play until a seat has reached or passed the ruleset's target at the end of a hand. One hand is the default. The target may be 1 to 1000. The lowest total wins. | Target play to 100 is Main, Object of the Game and Scoring. One hand and a fixed count are DealTales session lengths with no H1 counterpart. | K09 |
 | `hearts.ties` | `ties = SHARED` | Seats level on the lowest total share the result. The result lists every such seat and carries a separate tie fact. No extra hand is dealt. | H1's main text is silent. Extra hands until one seat leads is a variation we do not play. | K10 |
 
 Named policies are enums on the ruleset with explicit numbers. Each enum's zero is `UNSET`, so a field left out of an asset fails validation and never falls back to a default. Setup rejects, before any card is dealt:
 
-- a ruleset whose ID or revision is unknown, or whose points are negative, as in v0.1
-- `hearts.standard` with any policy unset or outside its enum, or a pass count other than three
+- a ruleset whose ID or revision is unknown, or whose points are negative or above 100
+- `hearts.standard` with any policy unset or outside its enum, or a target outside 1 to 1000
+- a pass count that disagrees with the pass cycle: three with a cycle that passes, nothing with `NONE`
 - `hearts.lesson` with any policy set, because that ruleset describes one trick
 - a seeded or dealt hand under `hearts.lesson`
-- a length with a hand count below one or a target below one
+- a length with a hand count below one, or more than one hand from a scenario
 - play to a target when a heart and Q♠ both cost nothing, since no total could ever reach it (K11)
+
+Nothing is corrected in silence. Each refusal is a typed `SetupIssue` with the error, the setting it concerns and, for a conflict, the setting it conflicts with. `HeartsSettingsText.issue_text` words it for a person.
+
+### Toggling policies
+
+The owner wants to try how each variant feels, so every policy above is an independent value on `HeartsRuleset` and several have more than one value from v0.2. Evaluation, scoring and the bots read only the validated `HeartsRulesSnapshot`. A host builds a ruleset by choosing values, starting from `HeartsSettings.default_ruleset()`, a fresh copy of the shipped convention.
+
+| Setting ID | Values, default first | Rule |
+|---|---|---|
+| `pass_cycle` | `left_right_across_hold`, `always_left`, `none` | `hearts.passing` |
+| `pass_count` | 3, or 0 with `none` | `hearts.passing` |
+| `opening_lead` | `two_of_clubs` | `hearts.opening_lead` |
+| `first_trick` | `no_penalty_cards`, `any_card` | `hearts.first_trick` |
+| `hearts_breaking` | `heart_played`, `heart_or_queen_played`, `any_time` | `hearts.breaking_hearts` |
+| `heart_points` | 1, range 0 to 100 | `hearts.penalties` |
+| `queen_of_spades_points` | 13, range 0 to 100 | `hearts.penalties` |
+| `moon` | `add_to_others`, `subtract_from_shooter` | `hearts.shooting_the_moon` |
+| `target_score` | 100, range 1 to 1000 | `hearts.match_end` |
+| `ties` | `shared` | `hearts.ties` |
+
+`HeartsSettings.catalog()` returns these as typed `HeartsSetting` records in this order: stable ID, rule ID, kind (choice or number), default, the allowed values with their stable IDs or the range, and `value_in` and `apply` for a ruleset. `HeartsSettingsText` holds the label, description and option labels beside the other rule text, and `summary(snapshot)` gives one line per setting for the active ruleset. `summary_keys` is the same list as stable `id=value` keys, and a match result's boundary carries it. A chooser can be built from the catalog alone. The chooser and a main menu belong to the example project. The rules reference of v0.3 is not built.
+
+Left for later, each for a reason:
+
+| Candidate in H1 | Why not yet |
+|---|---|
+| J♦ takes ten points off | A hand's total stops being a sum of penalties, so the scoring invariant and the moon test need restating. |
+| Shooter chooses the moon form | Needs a decision from the shooter after the last trick: a new learner input and a new bot choice. |
+| Opening lead from the dealer's left | Needs a dealer seat on the deal and makes the first trick's leader free to choose. |
+| Leader with hearts and Q♠ may lead a heart | Small, but it changes a forced exception. Wanted with a fixture of its own. |
+| Other pass cycles, scatter passes, a different count | Scatter needs three targets a seat. A count other than three changes the pass prompt. |
+| Extra hands on a tie | Changes when a match ends. Better decided with the hand-boundary snapshot in v0.3. |
+| Three, five or more players, kitty, partnerships | Another game shape. |
 
 ### Order of evaluation
 
@@ -106,7 +140,7 @@ One evaluation still answers every question about a card. It runs in this order 
 1. No card led and this is the hand's first trick: if the seat holds 2♣, only 2♣ is a candidate. Other cards are refused with `MUST_LEAD_TWO_OF_CLUBS` and 2♣ as evidence.
 2. A card is led: the candidates are the seat's cards of that suit. Others are refused with `MUST_FOLLOW`. With none, every card is a candidate and the seat is void.
 3. First trick, void: under `NO_PENALTY_CARDS`, hearts and Q♠ are refused with `NO_PENALTY_ON_FIRST_TRICK` while another candidate exists. When none exists every card is allowed with `ONLY_PENALTY_CARDS`.
-4. No card led, later trick, hearts not broken: hearts are refused with `HEARTS_NOT_BROKEN` while another candidate exists. When none exists every heart is allowed with `ONLY_HEARTS_TO_LEAD`.
+4. No card led, later trick, hearts not broken, any policy but `ANY_TIME`: hearts are refused with `HEARTS_NOT_BROKEN` while another candidate exists. When none exists every heart is allowed with `ONLY_HEARTS_TO_LEAD`.
 
 A refusal names the cards that may be played instead as its evidence, taken from the acting seat's own hand. Steps 3 and 4 never remove the last candidate, so the legal set is never empty (K06).
 
@@ -116,10 +150,16 @@ A refusal names the cards that may be played instead as its evidence, taken from
 
 `RuleReason`: `MUST_LEAD_TWO_OF_CLUBS = 9`, `LEADS_TWO_OF_CLUBS = 10`, `NO_PENALTY_ON_FIRST_TRICK = 11`, `ONLY_PENALTY_CARDS = 12`, `HEARTS_NOT_BROKEN = 13`, `ONLY_HEARTS_TO_LEAD = 14`, `PASS_ACCEPTED = 15`, `PASS_WRONG_COUNT = 16`, `PASS_REPEATS_CARD = 17`, `PASS_NOT_OPEN = 18`.
 
+`StrategyReason`: `DISCARD_HEART = 6`, `DISCARD_HIGH = 7`, `DUCK_UNDER = 8`, `TAKE_SAFE_TRICK = 9`, `KEEP_QUEEN = 10`, `PASS_DANGER = 11`. These are preferences. They never appear in a `RuleResult`.
+
+`SetupError`: `POLICY_UNSET = 14`, `POLICY_UNKNOWN = 15`, `POLICY_NOT_ALLOWED = 16`, `INVALID_PASS_COUNT = 17`, `INCOMPLETE_RULESET = 18`, `INVALID_LENGTH = 19`, `ENDLESS_MATCH = 20`, `MISSING_SETUP = 21`, `INVALID_DEAL = 22`, `SCENARIO_NEEDS_ONE_HAND = 23`, `INVALID_VISIBILITY = 24`, `INVALID_HAND_NUMBER = 25`, `SETTING_OUT_OF_RANGE = 26`.
+
+The policy enums are in `HeartsPolicies`: `FirstTrick { NO_PENALTY_CARDS = 1, ANY_CARD = 2 }`, `HeartsBreaking { HEART_PLAYED = 1, HEART_OR_QUEEN_PLAYED = 2, ANY_TIME = 3 }`, `Moon { ADD_TO_OTHERS = 1, SUBTRACT_FROM_SHOOTER = 2 }`, `PassCycle { LEFT_RIGHT_ACROSS_HOLD = 1, ALWAYS_LEFT = 2, NONE = 3 }`, `OpeningLead { TWO_OF_CLUBS = 1 }`, `Ties { SHARED = 1 }`.
+
 ## Growth by milestone
 
-- **v0.2 playable match** — Extend the same typed resource to one complete four-player convention. Add named policies where choices interact, including opening restrictions, breaking hearts, moon awards and ties. Validate combinations. Apply opening restrictions to the remaining candidates after following suit, preserving forced exceptions. Document chosen values, sources and tests before implementing each policy.
+- **v0.2 playable match** — Extend the same typed resource to one complete four-player convention. Add named policies where choices interact, including opening restrictions, breaking hearts, moon awards and ties. Validate combinations. Apply opening restrictions to the remaining candidates after following suit, preserving forced exceptions. Document chosen values, sources and tests before implementing each policy. Done as [the complete convention](#the-complete-convention--v02). By the owner's direction of 2026-12-20 the policies are also [toggleable](#toggling-policies) now, with a typed catalog for a chooser. That part of “Later” moved here.
 - **v0.3 teaching MVP** — Generate the active rules summary from the resolved values and rule IDs with original descriptions and examples. Persist those values, ruleset ID, revision and compatible implementation version. Restore that snapshot even if the asset changes. Migrate explicitly or reject incompatible saves with an explanation.
-- **Later** — Add named variants, household presets and differences from the familiar ruleset when a second convention warrants them. Consider a detailed restriction trace for debugging. No general rule interpreter, per-card scripting or user-loaded executable resources are planned.
+- **Later** — Add named presets, household presets and differences from the familiar ruleset when a second convention warrants them. Add the [policies left for later](#toggling-policies). Consider a detailed restriction trace for debugging. No general rule interpreter, per-card scripting or user-loaded executable resources are planned.
 
 [Godot Card Game Framework](https://github.com/db0/godot-card-game-framework) inspired the separation of definitions from execution and preflight checks. DealTales uses its own typed Hearts functions. No framework code or runtime dependency is introduced.

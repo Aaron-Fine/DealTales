@@ -28,7 +28,7 @@ Rules report facts and violations. A strategy returns a card, a reason ID and su
 
 ## ADR 005 • One interaction path
 
-Build card descriptions from the permitted view and rule validation. For example, “Four of spades. Cannot play. Follow clubs.” Concealed opponents expose only a card back. Keyboard focus, click and drag use the same action validator. Keep focus distinct from teaching highlights.
+Build card descriptions from the permitted view and rule validation. For example, “Four of spades. Cannot play. Follow clubs.” Concealed opponents expose only a card back. Keyboard focus and click use the same action validator. Keep focus distinct from teaching highlights. Drag is not an input path: the pinned Simple Cards can start a drag but only a one-card `CardSlot` detects a drop, so the table adapter turns dragging off ([spike notes](spike-notes.md#simple-cards)). A later drag gesture must report through the same port call as a click.
 
 A lesson step displays the relevant cards and line together. Wait for explicit advance, consume the input once, then release the highlights and animate. Do not let the same press select a card. The optional concealed run omits private steps. The MVP can reuse the accepted action log for a read-only last-trick view.
 
@@ -50,7 +50,7 @@ The Rust-first proposal was too large, but its separation of game from presentat
 The first adapters live under `examples/`.
 
 - **Table.** Simple Cards v2. One `CardHand` per seat and a container for the trick. `Card` is a `BaseButton`, so focus and activation need no custom input code. Concealed seats hold `CardBack` nodes. A real card is never instantiated for a hand the audience may not see.
-- **Lines.** A small balloon scene that resolves a line key through Dialogue Manager 4 and shows speaker and text. Start from the add-on's example balloon. Highlights come from the session's step, never from tags in the dialogue file, so a line cannot reveal a card the visibility check withheld.
+- **Lines.** A small balloon scene that resolves a line key through Dialogue Manager 4 and shows speaker and text. The plan was to start from the add-on's example balloon. That did not hold. The example balloon takes focus, swallows unhandled input and runs the whole conversation itself, while the presenter needs one line at a time on the session's step ([spike notes](spike-notes.md#dialogue-manager)). `examples/shared/balloon/` is our own small scene. Highlights come from the session's step, never from tags in the dialogue file, so a line cannot reveal a card the visibility check withheld.
 
 A host story supplies its own `LinePresenter` when it wants lessons to appear in its own text box. Nothing in the session changes.
 
@@ -70,3 +70,25 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - A learner prompt stays up while the table takes input, so `LessonLine.awaits_advance` tells the presenter whether an advance is expected.
 - The domain card type is `PlayingCard`. Simple Cards already owns the global class names `Card` and `CardPile`.
 - `LessonSession.observe()` returns the typed `LessonObservation` described in the [tooling guide](tooling.md#observing-the-lesson).
+
+**The callback contract.** v0.1 taught these rules and v0.2 keeps them. Every adapter and every session follows them.
+
+- A step ID is opaque to a port. The port stores the ID a request came with and hands the same ID back in the report that answers it. It never invents, compares or reuses one.
+- Step IDs are unique per port across every session that has used it. A session starts above the highest ID either of its ports has seen.
+- Any port call may re-enter. From inside any request a port may report, restart the session or close it. The session takes its new step ID before it calls out, and after every call it checks that the step is still current before it does anything else.
+- Restart and close are legal at any moment: before start, during input, during an animation or a line, at the result and after it. Restart replays the current hand from its recorded deal. Close locks input, clears highlights, dismisses the line, disconnects from both ports and leaves nothing behind.
+- A report for a step that is no longer current, a duplicate report and a report in the wrong phase are ignored. They change nothing.
+- A port that answers before its request returns is allowed. The hand session queues its own follow-up work, so synchronous ports play a whole match without nesting one turn inside another.
+
+**As built in v0.2, the headless half.** Rules and deals stay under `addons/dealtales/hearts/`, bots under `strategy/`, and everything about playing a hand under `play/`.
+
+- `HandSession` is a sibling of `LessonSession`, not a generalisation of it. The lesson is one authored trick with a line for every seat's turn, and 44 tests pin its exact port calls. A hand has a pass, thirteen tricks, quiet bots, scoring and more hands to follow. The two share the ports, `LessonLine`, `TableSnapshot`, `NarrativeCue`, the rules and the step discipline. The lesson stays a shipped example.
+- All game logic sits in the port-free `HeartsGame`. `HandSession` drives it through the ports and `HeartsRunner` drives it with none, so the table and the headless run cannot disagree on a score. H01 will compare an export with the runner.
+- **Starting.** `HandSetup.seeded(ruleset, seed, visibility, length)`, `HandSetup.from_deal(ruleset, deal, visibility)` or `HandSetup.from_fixture(fixture, visibility)`. `HandSession.new(table, lines).start(setup)` returns a `SetupReport` and touches no port when anything is invalid. A scenario is one hand.
+- **Finishing.** `finished(result: MatchResult)` fires once per run: seats, a `HandRecord` per hand (deal, ordered accepted actions, tricks, score, cues), totals, score deltas, winners, the tie fact, cue IDs and a `HandBoundary`. The boundary is a placeholder for v0.3's snapshot: next hand number, totals, the deal sequence's state, ruleset ID and revision, setting keys, visibility and consumed cue IDs. Nothing saves or resumes from it yet.
+- **Table port.** `HandTableView` extends `TableView`, so v0.1 adapters compile unchanged. It adds `enable_pass_input(step_id, request: PassRequest)`, `animate_pass(step_id, view: PassView)`, `collect_trick(step_id, trick: TrickResult, view: TableSnapshot)` and `show_scores(board: ScoreBoard)`, and reports through `report_pass_chosen(step_id, card_ids)`, `report_pass_animated(step_id)` and `report_trick_collected(step_id)`. `LinePresenter` is unchanged. New line keys carry `pass_request`, `pass_result` or `score_board`.
+- **Visibility.** `Hearts.Visibility.OPEN` or `CONCEALED` is chosen at setup and changes presentation only. Every view the ports receive is built by `TableSnapshot.audience_view`. A concealed seat is a `TableSeatView` with `face_up` false, a `card_count` and no cards. `PassView` shows the learner's side of the exchange and, concealed, nothing of the others'.
+- **Seat views.** A bot receives a `SeatObservation`: its own hand, the public trick and history, its own side of the pass and its legal results. The type has no field for another hand. Changing only cards a seat cannot see leaves its decision and reason identical.
+- **Pass flow.** The bots' passes are fixed first. The learner is prompted and offers cards. A refused offer changes nothing and input stays open on the same step. An accepted one completes the exchange, which is then animated. On a hold hand, or under `pass_cycle = NONE`, play starts at once.
+- **Lines.** A full hand speaks only as the table: prompts, refusals, a short line per trick, and the score. Bots play without a line. Commentary, cues beyond `queen_taken` and the rules reference are v0.3.
+- **Measured** on 2026-12-20, headless, one desktop core: a legal preview of a 13-card hand takes 0.05 ms on average and 0.74 ms at worst, a bot's play 0.10 ms and 1.4 ms, a bot's pass 0.16 ms and 0.66 ms, over 100 hands. ADR 001's thresholds for investigation are 2 ms and 50 ms. Nothing was optimised.
