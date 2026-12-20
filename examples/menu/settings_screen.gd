@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name SettingsScreen
+extends Control
+## The chooser of the example project: one row per setting of the catalog
+## in [PlaySettings], and the options of the sitting that are not rules.
+##
+## The rules column is built from the catalog alone. No setting is named in
+## this file, so a setting added to the catalog appears here by itself.
+## Whether the chosen values may be played together is asked of the setup's
+## own validation. Its typed issues are shown in the rules' words and block
+## the start.
+
+## The learner asked to play with the chosen values.
+signal start_requested
+## The learner asked to go back to the menu.
+signal back_requested
+
+const LEFT: float = 20.0
+const RIGHT: float = 830.0
+const LEFT_WIDTH: float = 790.0
+const RIGHT_WIDTH: float = 430.0
+const TOP: float = 58.0
+const ROW_HEIGHT: float = 59.0
+const SHOWN_TEXTS: Dictionary[Hearts.Visibility, String] = {
+	Hearts.Visibility.OPEN: "Open",
+	Hearts.Visibility.CONCEALED: "Concealed",
+}
+const LENGTH_TEXTS: Dictionary[MatchLength.Kind, String] = {
+	MatchLength.Kind.ONE_HAND: "One hand",
+	MatchLength.Kind.FIXED_HANDS: "A number of hands",
+	MatchLength.Kind.TO_TARGET: "To the target score",
+}
+
+## The choices this screen edits. Set it before the screen enters the tree.
+var settings: PlaySettings = PlaySettings.new()
+
+var _rule_rows: Dictionary[StringName, SettingRow] = {}
+var _session_rows: Array[SettingRow] = []
+var _seed: LineEdit
+var _issues: Label
+var _start: Button
+var _reset: Button
+var _back: Button
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var felt: ColorRect = ColorRect.new()
+	felt.color = ExampleStyle.FELT_DARK
+	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ExampleStyle.dress(felt)
+	add_child(felt)
+	_heading("Rules", LEFT, "Left and Right change a value. Shift steps by ten.")
+	_heading("This sitting", RIGHT, "")
+	var y: float = TOP
+	for setting: HeartsSetting in settings.catalog:
+		_rule_rows[setting.id] = _place(_rule_row(setting), LEFT, y, LEFT_WIDTH)
+		y += ROW_HEIGHT
+	_reset = ExampleStyle.button("Reset all rules to default", 17)
+	_reset.name = "ResetRules"
+	_reset.position = Vector2(LEFT, y + 8.0)
+	_reset.pressed.connect(reset_rules)
+	add_child(_reset)
+	_build_session()
+	refresh()
+	for row: SettingRow in _rule_rows.values():
+		row.grab_focus()
+		break
+
+
+#region What tests and the scripted run read
+
+
+func rule_ids() -> Array[StringName]:
+	return _rule_rows.keys()
+
+
+func rule_row(setting_id: StringName) -> SettingRow:
+	return _rule_rows.get(setting_id)
+
+
+func session_row(index: int) -> SettingRow:
+	return _session_rows[index]
+
+
+func seed_field() -> LineEdit:
+	return _seed
+
+
+func issues_text() -> String:
+	return _issues.text
+
+
+func can_start() -> bool:
+	return not _start.disabled
+
+
+func start_button() -> Button:
+	return _start
+
+
+#endregion
+
+
+## Puts every rule back to its default.
+func reset_rules() -> void:
+	settings.reset_rules()
+	refresh()
+
+
+## Reads every value again, asks the setup whether it may be played and
+## shows what it answered.
+func refresh() -> void:
+	for row: SettingRow in _rule_rows.values():
+		row.refresh()
+	for row: SettingRow in _session_rows:
+		row.refresh()
+	var problems: PackedStringArray = settings.issue_texts()
+	_start.disabled = not problems.is_empty()
+	if problems.is_empty():
+		_issues.text = "These rules can be played.\n%s" % settings.rules_line()
+		_issues.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	else:
+		_issues.text = "Cannot start:\n%s" % "\n".join(problems)
+		_issues.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+
+
+func _rule_row(setting: HeartsSetting) -> SettingRow:
+	var row: SettingRow = SettingRow.new()
+	row.name = "Rule_%s" % setting.id
+	row.title = PlaySettings.label_of(setting)
+	row.description = PlaySettings.description_of(setting)
+	row.fixed = setting.is_choice() and setting.option_values().size() < 2
+	row.value_text = func() -> String:
+		return PlaySettings.value_text_of(setting, settings.value(setting))
+	row.is_default = settings.is_default.bind(setting)
+	row.step = _step_rule.bind(setting)
+	return row
+
+
+func _step_rule(steps: int, setting: HeartsSetting) -> void:
+	var current: int = settings.value(setting)
+	if setting.is_choice():
+		var options: Array[int] = setting.option_values()
+		var index: int = posmod(options.find(current) + signi(steps), options.size())
+		settings.values[setting.id] = options[index]
+	else:
+		settings.values[setting.id] = clampi(current + steps, setting.minimum, setting.maximum)
+
+
+func _build_session() -> void:
+	var shown: SettingRow = _session_row(
+		"Hands shown", "Open shows every hand. Concealed shows only yours."
+	)
+	shown.value_text = func() -> String: return SHOWN_TEXTS[settings.visibility]
+	shown.is_default = func() -> bool: return settings.visibility == Hearts.Visibility.OPEN
+	shown.step = func(_steps: int) -> void:
+		var open: bool = settings.visibility == Hearts.Visibility.OPEN
+		settings.visibility = Hearts.Visibility.CONCEALED if open else Hearts.Visibility.OPEN
+	var length: SettingRow = _session_row("Match length", "Chosen before the first deal.")
+	length.value_text = func() -> String: return LENGTH_TEXTS[settings.length_kind]
+	length.is_default = func() -> bool: return settings.length_kind == MatchLength.Kind.ONE_HAND
+	length.step = func(steps: int) -> void:
+		var kinds: Array = MatchLength.Kind.values()
+		var index: int = posmod(kinds.find(settings.length_kind) + signi(steps), kinds.size())
+		settings.length_kind = kinds[index]
+	var hands: SettingRow = _session_row(
+		"Number of hands", "Used when the match is a number of hands."
+	)
+	hands.value_text = func() -> String: return str(settings.hand_count)
+	hands.is_default = func() -> bool: return settings.hand_count == 4
+	hands.step = func(steps: int) -> void:
+		settings.hand_count = clampi(
+			settings.hand_count + steps, PlaySettings.MIN_HANDS, PlaySettings.MAX_HANDS
+		)
+	var speed: SettingRow = _session_row("Speed", "How briskly the other seats play. F changes it.")
+	speed.value_text = func() -> String: return "Fast" if settings.fast else "Normal"
+	speed.is_default = func() -> bool: return not settings.fast
+	speed.step = func(_steps: int) -> void: settings.fast = not settings.fast
+	var y: float = TOP
+	for row: SettingRow in _session_rows:
+		_place(row, RIGHT, y, RIGHT_WIDTH)
+		y += ROW_HEIGHT
+	_build_seed(y)
+	_issues = ExampleStyle.label("", 16)
+	_issues.name = "Issues"
+	_issues.position = Vector2(RIGHT, y + ROW_HEIGHT + 10.0)
+	_issues.size = Vector2(RIGHT_WIDTH, 250.0)
+	_issues.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_issues)
+	_back = ExampleStyle.button("Back to menu (Esc)", 18)
+	_back.position = Vector2(RIGHT, 656.0)
+	_back.pressed.connect(back_requested.emit)
+	add_child(_back)
+	_start = ExampleStyle.button("Play with these", 18)
+	_start.name = "Start"
+	_start.position = Vector2(RIGHT + 230.0, 656.0)
+	_start.custom_minimum_size = Vector2(200.0, 0.0)
+	_start.pressed.connect(start_requested.emit)
+	add_child(_start)
+
+
+func _session_row(title: String, description: String) -> SettingRow:
+	var row: SettingRow = SettingRow.new()
+	row.title = title
+	row.description = description
+	row.value_width = 176.0
+	row.show_note = false
+	row.changed.connect(refresh)
+	_session_rows.append(row)
+	return row
+
+
+## The seed is typed. Empty means a new random deal each time.
+func _build_seed(y: float) -> void:
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "SeedRow"
+	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
+	box.bg_color = Color(0.05, 0.07, 0.09, 0.6)
+	box.set_content_margin_all(4)
+	box.content_margin_left = 12
+	box.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
+	panel.add_theme_stylebox_override("panel", box)
+	panel.position = Vector2(RIGHT, y)
+	panel.custom_minimum_size = Vector2(RIGHT_WIDTH, ROW_HEIGHT - 5.0)
+	panel.size = panel.custom_minimum_size
+	var row: HBoxContainer = HBoxContainer.new()
+	panel.add_child(row)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", -2)
+	row.add_child(words)
+	words.add_child(ExampleStyle.label("Seed of the deal", 17, true))
+	var about: Label = ExampleStyle.label("Empty deals at random. The table shows the seed.", 13)
+	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	words.add_child(about)
+	_seed = LineEdit.new()
+	_seed.name = "Seed"
+	_seed.placeholder_text = "random"
+	_seed.max_length = 6
+	_seed.text = settings.seed_text
+	_seed.custom_minimum_size = Vector2(120.0, 0.0)
+	_seed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_seed.add_theme_font_override("font", ExampleStyle.INTERFACE_BOLD_FONT)
+	_seed.add_theme_font_size_override("font_size", 18)
+	var field: StyleBoxFlat = ExampleStyle.panel_box(1)
+	field.bg_color = Color(0.17, 0.22, 0.28)
+	field.set_content_margin_all(4)
+	_seed.add_theme_stylebox_override("normal", field)
+	var lit: StyleBoxFlat = field.duplicate()
+	lit.border_color = ExampleStyle.FOCUS
+	lit.set_border_width_all(3)
+	_seed.add_theme_stylebox_override("focus", lit)
+	_seed.accessibility_name = "Seed of the deal"
+	_seed.text_changed.connect(_on_seed_changed)
+	row.add_child(_seed)
+	add_child(panel)
+
+
+func _on_seed_changed(text: String) -> void:
+	var digits: String = ""
+	for character: String in text:
+		if character.is_valid_int():
+			digits += character
+	if digits != text:
+		var caret: int = _seed.caret_column
+		_seed.text = digits
+		_seed.caret_column = mini(caret, digits.length())
+	settings.seed_text = digits
+	refresh()
+
+
+func _place(row: SettingRow, x: float, y: float, width: float) -> SettingRow:
+	row.position = Vector2(x, y)
+	row.custom_minimum_size = Vector2(width, ROW_HEIGHT - 5.0)
+	row.size = row.custom_minimum_size
+	if not row.changed.is_connected(refresh):
+		row.changed.connect(refresh)
+	add_child(row)
+	return row
+
+
+func _heading(text: String, x: float, note: String) -> void:
+	var title: Label = ExampleStyle.label(text, 26, true)
+	title.position = Vector2(x, 12.0)
+	add_child(title)
+	var hint: Label = ExampleStyle.label(note, 15)
+	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.position = Vector2(x + 110.0, 22.0)
+	add_child(hint)

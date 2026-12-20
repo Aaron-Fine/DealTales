@@ -1,0 +1,222 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name MainMenu
+extends Control
+## The front door of the example project: play a hand under the chosen
+## rules, run the teaching trick or the host story, or change the rules.
+##
+## The menu owns one [PlaySettings] for the run and hands it to the table
+## and to the chooser. A scene it opens is its child. Esc, or the scene's
+## own request, frees that child and brings the menu back, so nothing of a
+## table outlives its visit.
+
+## A scene was opened as a child of the menu.
+signal opened(scene: Node)
+## The open scene was freed and the menu is back.
+signal returned
+
+const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
+const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
+const HOST_SCENE: PackedScene = preload("res://examples/host/host.tscn")
+const FAN: Array[String] = ["TH", "JH", "QS", "KH", "AH"]
+
+var settings: PlaySettings = PlaySettings.new()
+## The scene that is open, or null while the menu itself is up.
+var current: Node
+
+var _panel: Control
+var _buttons: Dictionary[StringName, Button] = {}
+var _summary: Label
+var _hint: Label
+var _muted: bool = false
+var _reduced: bool = false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build()
+	_refresh()
+	_buttons[&"play"].grab_focus()
+
+
+#region Opening and closing
+
+
+func open_play() -> void:
+	if not settings.issue_texts().is_empty():
+		return
+	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
+	stage.settings = settings
+	stage.reduced_motion = _reduced
+	stage.exit_requested.connect(close_current)
+	_open(stage)
+	stage.muted = _muted
+
+
+func open_lesson() -> void:
+	var stage: LessonStage = LESSON_SCENE.instantiate() as LessonStage
+	stage.reduced_motion = _reduced
+	_open(stage)
+	stage.muted = _muted
+
+
+func open_host() -> void:
+	_open(HOST_SCENE.instantiate())
+
+
+func open_settings() -> void:
+	var screen: SettingsScreen = SettingsScreen.new()
+	screen.name = "Settings"
+	screen.settings = settings
+	screen.back_requested.connect(close_current)
+	screen.start_requested.connect(_on_start_requested)
+	_open(screen)
+
+
+## Frees the open scene and shows the menu again.
+func close_current() -> void:
+	if current == null:
+		return
+	var stage: HandStage = current as HandStage
+	var lesson: LessonStage = current as LessonStage
+	if stage != null:
+		_muted = stage.muted
+		_reduced = stage.reduced_motion
+	elif lesson != null:
+		_muted = lesson.muted
+		_reduced = lesson.reduced_motion
+	remove_child(current)
+	current.queue_free()
+	current = null
+	_hint.hide()
+	_panel.show()
+	_refresh()
+	_buttons[&"play"].grab_focus()
+	returned.emit()
+
+
+#endregion
+
+
+func button(key: StringName) -> Button:
+	return _buttons.get(key)
+
+
+func summary_text() -> String:
+	return _summary.text
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+		return
+	if current != null:
+		get_viewport().set_input_as_handled()
+		close_current()
+
+
+func _open(scene: Node) -> void:
+	if current != null:
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused != null:
+		focused.release_focus()
+	_panel.hide()
+	current = scene
+	add_child(scene)
+	# The lesson and the host story are shown as they are. The way back is
+	# written in a corner they leave empty.
+	_hint.visible = scene is LessonStage or scene is HostStory
+	move_child(_hint, -1)
+	opened.emit(scene)
+
+
+func _on_start_requested() -> void:
+	close_current()
+	open_play()
+
+
+func _refresh() -> void:
+	var problems: PackedStringArray = settings.issue_texts()
+	_buttons[&"play"].disabled = not problems.is_empty()
+	if problems.is_empty():
+		_summary.text = "%s\n%s" % [settings.rules_line(), settings.session_line()]
+	else:
+		_summary.text = "Cannot play these rules:\n%s" % "\n".join(problems)
+
+
+func _build() -> void:
+	_panel = Control.new()
+	_panel.name = "MenuPanel"
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_panel)
+	var felt: ColorRect = ColorRect.new()
+	felt.color = ExampleStyle.FELT
+	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ExampleStyle.dress(felt)
+	_panel.add_child(felt)
+	var title: Label = ExampleStyle.label("DealTales", 56, true)
+	title.position = Vector2(120.0, 70.0)
+	_panel.add_child(title)
+	var about: Label = ExampleStyle.label("Hearts, taught at the table. An example project.", 20)
+	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	about.position = Vector2(124.0, 142.0)
+	_panel.add_child(about)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.position = Vector2(120.0, 200.0)
+	column.custom_minimum_size = Vector2(380.0, 0.0)
+	column.add_theme_constant_override("separation", 14)
+	_panel.add_child(column)
+	_add_button(column, &"play", "Play a hand", open_play)
+	_add_button(column, &"lesson", "Teaching trick", open_lesson)
+	_add_button(column, &"host", "Host story", open_host)
+	_add_button(column, &"settings", "Rules settings", open_settings)
+	_add_button(column, &"quit", "Quit", _quit)
+	_summary = ExampleStyle.label("", 17)
+	_summary.name = "Summary"
+	_summary.position = Vector2(120.0, 556.0)
+	_summary.size = Vector2(1040.0, 120.0)
+	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panel.add_child(_summary)
+	var keys: Label = ExampleStyle.label(
+		"Up and Down choose. Enter opens. Esc comes back here.", 15
+	)
+	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.position = Vector2(120.0, 686.0)
+	_panel.add_child(keys)
+	_build_fan()
+	_hint = ExampleStyle.label("Esc  Menu", 14)
+	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_hint.position = Vector2(14.0, 694.0)
+	_hint.hide()
+	add_child(_hint)
+
+
+func _add_button(column: VBoxContainer, key: StringName, text: String, action: Callable) -> void:
+	var made: Button = ExampleStyle.button(text, 24)
+	made.name = "Menu_%s" % key
+	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	made.pressed.connect(action)
+	column.add_child(made)
+	_buttons[key] = made
+
+
+## Five face-up cards fanned beside the buttons. Decoration only.
+func _build_fan() -> void:
+	for index: int in range(FAN.size()):
+		var face: LessonCardFace = LessonCardFace.new()
+		face.card_resource = LessonCardData.new().show_card(
+			PlayingCard.from_id(StringName(FAN[index]))
+		)
+		face.card_size = Vector2i(96, 134)
+		face.still = true
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		face.pivot_offset = Vector2(48.0, 300.0)
+		face.scale = Vector2.ONE * 1.5
+		face.position = Vector2(820.0, 250.0)
+		face.rotation = deg_to_rad(-28.0 + 14.0 * index)
+		_panel.add_child(face)
+
+
+func _quit() -> void:
+	get_tree().quit()
