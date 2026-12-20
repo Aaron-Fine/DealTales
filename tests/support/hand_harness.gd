@@ -10,11 +10,15 @@ var table: FakeHandTableView = FakeHandTableView.new()
 var lines: FakeLinePresenter = FakeLinePresenter.new()
 var session: HandSession
 var results: Array[MatchResult] = []
+## Everything the session sent to either port, in order.
+var audience: AudienceLog = AudienceLog.new()
 var setup: SetupReport
 
 
 func _init() -> void:
 	lines.play_clock = table
+	table.audience_log = audience
+	lines.audience_log = audience
 	session = HandSession.new(table, lines)
 	session.finished.connect(_on_finished)
 
@@ -30,7 +34,7 @@ func phase() -> HandObservation.Phase:
 
 
 func digest() -> String:
-	return session.observe().state_digest
+	return session.state_digest()
 
 
 ## Answers one pending animation or line. Returns false when the session
@@ -70,6 +74,7 @@ func run_until(wanted: HandObservation.Phase) -> bool:
 ## The learner's simplest action: pass the first three cards offered, or
 ## play the first legal card.
 func act() -> bool:
+	audience.note("observe", [session.observe()])
 	match phase():
 		HandObservation.Phase.PASS_INPUT:
 			var offered: Array[PlayingCard] = table.pass_request.cards.slice(

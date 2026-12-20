@@ -18,9 +18,13 @@ var hooks: Dictionary[String, Callable] = {}
 ## plays the table had animated when each line arrived.
 var play_clock: FakeHandTableView
 var plays_before: Array[int] = []
+## Set by a full-hand harness: every line and its whole payload goes here.
+var audience_log: AudienceLog
 
 
 func present_line(step_id: int, line: LessonLine) -> void:
+	if audience_log != null:
+		audience_log.note("lines.present_line", [step_id, line])
 	lines.append(line)
 	plays_before.append(play_clock.animations.size() if play_clock != null else 0)
 	step_ids.append(step_id)

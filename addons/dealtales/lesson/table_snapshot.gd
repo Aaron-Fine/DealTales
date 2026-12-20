@@ -3,6 +3,10 @@ class_name TableSnapshot
 extends RefCounted
 ## The permitted view of the table that a [TableView] is asked to show.
 ## Read-only. It holds only what the audience may see.
+##
+## [member fixture_id] is the public name of the hand: a scenario's ID, or
+## the match ID and hand number of a dealt hand. It is never a deal's
+## private ID, which with a seed would rebuild every hand.
 
 var fixture_id: StringName:
 	get:
@@ -17,9 +21,16 @@ var trick: Array[TrickPlay]:
 	get:
 		return _trick.duplicate()
 
+## The seat that leads the trick. Meaningful only when [member has_leader].
 var leader: Hearts.Seat:
 	get:
 		return _leader
+
+## False while a full hand is still passing. Who leads depends on who will
+## hold the two of clubs, which no seat may know before the exchange.
+var has_leader: bool:
+	get:
+		return _has_leader
 
 var scores: Array[int]:
 	get:
@@ -43,6 +54,7 @@ var hearts_broken: bool:
 var _hand_number: int = 0
 var _totals: Array[int] = []
 var _hearts_broken: bool = false
+var _has_leader: bool = true
 var _fixture_id: StringName
 var _seats: Array[TableSeatView] = []
 var _trick: Array[TrickPlay] = []
@@ -92,17 +104,25 @@ static func open_view(state: HeartsState) -> TableSnapshot:
 ## What the audience may see of a hand. The learner's cards are always face
 ## up. Every other seat is face up only in open play. A concealed seat is a
 ## count of card backs and carries no card.
+## [param leader_known] is false while a full hand is passing.
 static func audience_view(
-	state: HeartsState, visibility: Hearts.Visibility, number: int, match_totals: Array[int]
+	state: HeartsState,
+	visibility: Hearts.Visibility,
+	number: int,
+	match_totals: Array[int],
+	leader_known: bool = true
 ) -> TableSnapshot:
 	var seat_views: Array[TableSeatView] = []
 	for seat: Hearts.Seat in Hearts.seats():
 		var face_up: bool = Hearts.is_learner(seat) or visibility == Hearts.Visibility.OPEN
 		seat_views.append(TableSeatView.new(seat, face_up, state.hand(seat)))
+	# An unknown leader is never copied in, whatever the position holds.
+	var leader_shown: Hearts.Seat = state.leader if leader_known else Hearts.Seat.WILLIAM
 	var view: TableSnapshot = TableSnapshot.new(
-		state.fixture_id, seat_views, state.trick(), state.leader, state.scores()
+		state.fixture_id, seat_views, state.trick(), leader_shown, state.scores()
 	)
 	view._hand_number = number
 	view._totals = match_totals.duplicate()
 	view._hearts_broken = state.hearts_broken
+	view._has_leader = leader_known
 	return view

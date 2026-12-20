@@ -12,7 +12,8 @@ var hand_number: int:
 	get:
 		return _hand_number
 
-## The round's stable ID: the deal ID, or the fixture ID of a scenario.
+## The hand's public ID, the one the audience saw and the one its cue IDs
+## start with. The private replay identity is [member deal].
 var hand_id: StringName:
 	get:
 		return _hand_id

@@ -9,7 +9,9 @@ extends RefCounted
 
 const HAND_SIZE: int = 13
 
-## Stable ID, for example [code]hearts.seed.42/hand1[/code].
+## The private replay ID, for example [code]hearts.seed.42/hand1[/code].
+## With the seed it rebuilds every hand, so it belongs to the host's record
+## and never to anything shown to an audience.
 var deal_id: StringName:
 	get:
 		return _deal_id
@@ -94,9 +96,12 @@ func hands() -> Array[CardList]:
 	return copies
 
 
-## True when four seats hold thirteen cards each and all 52 are distinct.
+## True when four seats hold thirteen cards each, all 52 are distinct and
+## the hand number is at least 1.
 func is_complete() -> bool:
 	if _unknown_cards > 0 or _hands.size() != Hearts.SEAT_COUNT or _deal_id == &"":
+		return false
+	if _hand_number < 1:
 		return false
 	var seen: Array[PlayingCard] = []
 	for pile: CardList in _hands:

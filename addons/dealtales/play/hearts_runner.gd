@@ -7,7 +7,8 @@ extends RefCounted
 ## The three bots play their seats. The learner's seat follows a script of
 ## actions, taken in order each time the learner must pass or play. When
 ## the script runs out, the learner's seat is played by the same bot
-## strategy. A scripted action the rules refuse stops the run.
+## strategy. A scripted action that is not the learner's, is not of the kind
+## now due, or that the rules refuse stops the run.
 
 ## Why the last run returned null. Empty after a completed run.
 var failure: String = ""
@@ -42,6 +43,8 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 		var passed: Array[PlayingCard] = game.bot_pass(Hearts.Seat.LEARNER).cards
 		if not script.is_empty():
 			var scripted_pass: HandAction = script.pop_front()
+			if not _fits(game, scripted_pass, HandAction.Kind.PASS):
+				return
 			passed = scripted_pass.cards
 		var verdict: PassResult = hand.submit_pass(Hearts.Seat.LEARNER, passed)
 		if not verdict.allowed:
@@ -53,8 +56,9 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 		var card: PlayingCard = null
 		if Hearts.is_learner(seat) and not script.is_empty():
 			var scripted_play: HandAction = script.pop_front()
-			var cards: Array[PlayingCard] = scripted_play.cards
-			card = cards[0] if cards.size() == 1 else null
+			if not _fits(game, scripted_play, HandAction.Kind.PLAY):
+				return
+			card = scripted_play.cards[0]
 		else:
 			card = game.bot_play(seat).card
 		var result: RuleResult = hand.play(seat, card)
@@ -63,6 +67,24 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 			return
 		if hand.is_trick_complete():
 			game.settle_trick()
+
+
+## A scripted action must be the learner's, of the kind now due, and a play
+## must name exactly one card. Anything else stops the run and says why.
+func _fits(game: HeartsGame, action: HandAction, due: HandAction.Kind) -> bool:
+	var due_name: String = "pass" if due == HandAction.Kind.PASS else "play"
+	if action == null:
+		failure = "%s: a %s is due but the script holds no action" % [game.hand_id, due_name]
+	elif action.seat != Hearts.Seat.LEARNER:
+		failure = (
+			"%s: a learner %s is due but the script names %s"
+			% [game.hand_id, due_name, Hearts.seat_key(action.seat)]
+		)
+	elif action.kind != due:
+		failure = "%s: a %s is due but the script holds '%s'" % [game.hand_id, due_name, action]
+	elif due == HandAction.Kind.PLAY and action.cards.size() != 1:
+		failure = "%s: a play names one card, the script holds '%s'" % [game.hand_id, action]
+	return failure == ""
 
 
 func _reason(reason: Hearts.RuleReason) -> String:

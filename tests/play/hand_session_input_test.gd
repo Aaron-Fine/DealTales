@@ -55,8 +55,16 @@ func test_a_bots_card_offered_in_a_pass_is_refused_without_naming_it() -> void:
 	var foreign: PlayingCard = harness.table.shown[0].seats[Hearts.Seat.WILLIAM].cards[0]
 	var untouched: String = harness.digest()
 	harness.table.choose_pass("%s %s %s" % [own[0], own[1], foreign])
-	assert_int(harness.lines.current.pass_result.reason).is_equal(Hearts.RuleReason.NOT_IN_HAND)
+	var shown: PassResult = harness.lines.current.pass_result
+	assert_int(shown.reason).is_equal(Hearts.RuleReason.NOT_IN_HAND)
+	assert_int(shown.required_count).is_equal(3)
+	assert_array(shown.cards).contains_exactly([own[0], own[1]])
 	assert_str(harness.digest()).is_equal(untouched)
+	var payload: String = AudienceLog.new().describe(harness.lines.current, 0)
+	assert_str(payload).not_contains(String(foreign.id))
+	assert_str(payload).contains(String(own[0].id))
+	harness.table.choose_pass("%s ZZ %s" % [own[0], own[0]])
+	assert_array(harness.lines.current.pass_result.cards).contains_exactly([own[0]])
 
 
 func test_every_illegal_card_is_refused_with_its_reason_and_changes_nothing() -> void:
@@ -231,8 +239,10 @@ func test_reading_the_observation_changes_nothing() -> void:
 	first.options.clear()
 	first.highlights.clear()
 	first.totals.clear()
+	var digest: String = harness.digest()
 	var second: HandObservation = harness.session.observe()
-	assert_str(second.state_digest).is_equal(first.state_digest)
+	assert_str(harness.digest()).is_equal(digest)
+	assert_int(digest.length()).is_equal(64)
 	assert_int(second.step_id).is_equal(first.step_id)
 	assert_int(second.legal_cards.size()).is_greater(0)
 	assert_int(second.totals.size()).is_equal(4)

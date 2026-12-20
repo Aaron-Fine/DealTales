@@ -26,7 +26,7 @@ func test_start_shows_the_table_then_asks_for_a_pass() -> void:
 	assert_object(prompt.pass_request).is_same(request)
 	assert_str(prompt.rule_text).is_equal("Choose 3 cards to pass to the left, to James.")
 	var observation: HandObservation = harness.session.observe()
-	assert_str(String(observation.hand_id)).is_equal("hearts.seed.7/hand1")
+	assert_str(String(observation.hand_id)).is_equal("hearts.match/hand1")
 	assert_int(observation.hand_number).is_equal(1)
 	assert_bool(observation.input_enabled).is_true()
 	assert_str(String(observation.phase_key())).is_equal("pass_input")
@@ -124,7 +124,7 @@ func test_exactly_one_queen_cue_per_hand_names_who_took_her() -> void:
 		assert_int(result.cues.size()).is_equal(1)
 		var cue: NarrativeCue = result.cues[0]
 		assert_str(String(cue.kind)).is_equal("queen_taken")
-		assert_str(String(cue.id)).starts_with("hearts.seed.%d/hand1/trick" % seed_value)
+		assert_str(String(cue.id)).starts_with("hearts.match/hand1/trick")
 		assert_str(String(cue.id)).ends_with("/queen_taken")
 		var queen: PlayingCard = PlayingCard.from_id(&"QS")
 		var taken_by: Array[Hearts.Seat] = []

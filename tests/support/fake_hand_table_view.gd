@@ -27,12 +27,15 @@ var answers_at_once: bool = false
 var hooks: Dictionary[String, Callable] = {}
 ## Every card the session sent, with the number of plays animated before
 ## it. A leak test reads this.
+## Set by the harness: every call and its whole payload is written here.
+var audience_log: AudienceLog
 var sent_cards: Array[PlayingCard] = []
 var sent_after_plays: Array[int] = []
 var sent_by: Array[String] = []
 
 
 func show_table(view: TableSnapshot) -> void:
+	_log("show_table", [view])
 	shown.append(view)
 	highlights.clear()
 	_note_view("show_table", view)
@@ -40,17 +43,20 @@ func show_table(view: TableSnapshot) -> void:
 
 
 func raise_highlights(cards: Array[PlayingCard]) -> void:
+	_log("raise_highlights", [cards])
 	highlights = cards.duplicate()
 	_note("raise_highlights", cards)
 	_call("raise_highlights")
 
 
 func clear_highlights() -> void:
+	_log("clear_highlights", [])
 	highlights.clear()
 	_call("clear_highlights")
 
 
 func enable_input(step_id: int, card_options: Array[RuleResult]) -> void:
+	_log("enable_input", [step_id, card_options])
 	input_enabled = true
 	input_step_id = step_id
 	options = card_options.duplicate()
@@ -63,11 +69,13 @@ func enable_input(step_id: int, card_options: Array[RuleResult]) -> void:
 
 
 func lock_input() -> void:
+	_log("lock_input", [])
 	input_enabled = false
 	_call("lock_input")
 
 
 func animate_play(step_id: int, play: TrickPlay) -> void:
+	_log("animate_play", [step_id, play])
 	animations.append(play)
 	animation_step_id = step_id
 	_call("animate_play")
@@ -76,10 +84,12 @@ func animate_play(step_id: int, play: TrickPlay) -> void:
 
 
 func clear_trick() -> void:
+	_log("clear_trick", [])
 	_call("clear_trick")
 
 
 func enable_pass_input(step_id: int, request: PassRequest) -> void:
+	_log("enable_pass_input", [step_id, request])
 	input_enabled = true
 	pass_step_id = step_id
 	pass_request = request
@@ -88,6 +98,7 @@ func enable_pass_input(step_id: int, request: PassRequest) -> void:
 
 
 func animate_pass(step_id: int, view: PassView) -> void:
+	_log("animate_pass", [step_id, view])
 	pass_views.append(view)
 	pass_animation_step_id = step_id
 	for seat: Hearts.Seat in Hearts.seats():
@@ -100,6 +111,7 @@ func animate_pass(step_id: int, view: PassView) -> void:
 
 
 func collect_trick(step_id: int, trick: TrickResult, view: TableSnapshot) -> void:
+	_log("collect_trick", [step_id, trick, view])
 	collected.append(trick)
 	collect_step_id = step_id
 	_note_view("collect_trick", view)
@@ -109,6 +121,7 @@ func collect_trick(step_id: int, trick: TrickResult, view: TableSnapshot) -> voi
 
 
 func show_scores(board: ScoreBoard) -> void:
+	_log("show_scores", [board])
 	boards.append(board)
 	_call("show_scores")
 
@@ -148,6 +161,11 @@ func legal_ids() -> Array[String]:
 
 func count(method_name: String) -> int:
 	return calls.count(method_name)
+
+
+func _log(method_name: String, payload: Array[Variant]) -> void:
+	if audience_log != null:
+		audience_log.note("table." + method_name, payload)
 
 
 func _call(method_name: String) -> void:

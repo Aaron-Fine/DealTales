@@ -37,6 +37,16 @@ signal finished(result: MatchResult)
 
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 
+## The one phase in which each kind of report is an answer.
+const AWAITED_IN: Dictionary[PortEvent.Kind, HandObservation.Phase] = {
+	PortEvent.Kind.CARD_CHOSEN: HandObservation.Phase.LEARNER_INPUT,
+	PortEvent.Kind.PASS_CHOSEN: HandObservation.Phase.PASS_INPUT,
+	PortEvent.Kind.PLAY_ANIMATED: HandObservation.Phase.ANIMATING,
+	PortEvent.Kind.PASS_ANIMATED: HandObservation.Phase.PASS_ANIMATING,
+	PortEvent.Kind.TRICK_COLLECTED: HandObservation.Phase.COLLECTING,
+	PortEvent.Kind.ADVANCED: HandObservation.Phase.HAND_RESULT_LINE,
+}
+
 var _table: HandTableView
 var _lines: LinePresenter
 var _game: HeartsGame
@@ -152,8 +162,15 @@ func observe() -> HandObservation:
 	for cue: NarrativeCue in _game.hand_cues():
 		observation.cue_ids.append(cue.id)
 	observation.refusal_count = _refusal_count
-	observation.state_digest = _game.fingerprint().sha256_text()
 	return observation
+
+
+## A hash of the complete private state, hidden cards and the deal sequence
+## included. For a host or a test to tell whether anything changed. It is
+## not part of [method observe], because nothing derived from hidden cards
+## belongs in what an audience may be shown. Empty before start.
+func state_digest() -> String:
+	return _game.fingerprint().sha256_text() if _game != null else ""
 
 
 ## Takes a step ID no session has used on either port, makes it current
@@ -184,10 +201,16 @@ func _run_hand(release_first: bool) -> void:
 		_draining = false
 
 
-## Queues a report. Handles it now unless the session is already handling
-## one, in which case the handler in progress picks it up when it is done.
+## Queues a report that answers the request now open. Handles it at once
+## unless the session is already handling one, in which case the handler in
+## progress picks it up when it is done.
+##
+## A report is judged twice: here, when it arrives, and again when its turn
+## comes. A report that arrives before its request is open is dropped, even
+## when it guesses the step ID the request will carry. Otherwise a port
+## could answer a question it has not been asked yet.
 func _post(event: PortEvent) -> void:
-	if _phase == HandObservation.Phase.CLOSED:
+	if not _is_awaited(event):
 		return
 	_events.append(event)
 	if _draining:
@@ -200,31 +223,32 @@ func _post(event: PortEvent) -> void:
 func _drain() -> void:
 	while not _events.is_empty():
 		var event: PortEvent = _events.pop_front()
-		if event.step_id == _step_id:
+		if _is_awaited(event):
 			_handle(event)
 
 
+## True when the report carries the current step and the session is in the
+## phase that asked for this kind of report.
+func _is_awaited(event: PortEvent) -> bool:
+	return event.step_id == _step_id and _phase == AWAITED_IN[event.kind]
+
+
+## Called only for a report [method _is_awaited] accepted.
 func _handle(event: PortEvent) -> void:
 	match event.kind:
 		PortEvent.Kind.CARD_CHOSEN:
-			if _phase == HandObservation.Phase.LEARNER_INPUT:
-				_choose_card(event.card_ids[0])
+			_choose_card(event.card_ids[0])
 		PortEvent.Kind.PASS_CHOSEN:
-			if _phase == HandObservation.Phase.PASS_INPUT:
-				_choose_pass(event.card_ids)
+			_choose_pass(event.card_ids)
 		PortEvent.Kind.PLAY_ANIMATED:
-			if _phase == HandObservation.Phase.ANIMATING:
-				_after_play()
+			_after_play()
 		PortEvent.Kind.PASS_ANIMATED:
-			if _phase == HandObservation.Phase.PASS_ANIMATING:
-				_take_step(HandObservation.Phase.BUSY)
-				_begin_turn()
+			_take_step(HandObservation.Phase.BUSY)
+			_begin_turn()
 		PortEvent.Kind.TRICK_COLLECTED:
-			if _phase == HandObservation.Phase.COLLECTING:
-				_after_trick()
+			_after_trick()
 		PortEvent.Kind.ADVANCED:
-			if _phase == HandObservation.Phase.HAND_RESULT_LINE:
-				_leave_score()
+			_leave_score()
 
 
 func _on_card_chosen(step_id: int, card_id: StringName) -> void:
@@ -335,7 +359,8 @@ func _refuse_pass(verdict: PassResult) -> void:
 	var refusal: LessonLine = LessonLine.new(
 		LessonLine.REFUSAL_PASS, Hearts.Speaker.TABLE, false, none
 	)
-	refusal.pass_result = verdict
+	# The line repeats only the offered cards the learner really holds.
+	refusal.pass_result = verdict.limited_to(_game.current_round.hand(verdict.seat))
 	refusal.rule_text = HandText.pass_refusal(verdict)
 	refusal.about_seat(verdict.seat)
 	_show_line(refusal, HandObservation.Phase.PASS_INPUT)
@@ -375,6 +400,8 @@ func _prompt_key(options: Array[RuleResult]) -> StringName:
 			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
 				return LessonLine.PROMPT_OPENING_LEAD
 			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS:
 				return LessonLine.PROMPT_LEAD
 			Hearts.RuleReason.VOID_IN_LED_SUIT, Hearts.RuleReason.ONLY_PENALTY_CARDS:
 				return LessonLine.PROMPT_VOID
@@ -541,5 +568,6 @@ func _audience_view() -> TableSnapshot:
 		_game.current_round.position(),
 		_game.visibility,
 		_game.current_round.hand_number,
-		_game.totals()
+		_game.totals(),
+		_game.current_round.has_leader
 	)

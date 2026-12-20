@@ -5,8 +5,9 @@ extends RefCounted
 ##
 ## It is filtered exactly as the table is. In a concealed match it holds
 ## the learner's cards, the public trick and counts for the other seats,
-## and nothing else about them. [member state_digest] lets a test compare
-## the whole state before and after an action without reading any of it.
+## and nothing else about them. Nothing in it is derived from a hidden
+## card. [method HandSession.state_digest] is the private way to tell
+## whether anything changed.
 
 enum Phase {
 	IDLE = 0,
@@ -63,9 +64,6 @@ var totals: Array[int] = []
 var cue_ids: Array[StringName] = []
 ## Refused learner picks in this hand.
 var refusal_count: int = 0
-## A hash of the complete state, hidden cards included. Equal digests mean
-## nothing changed. The digest reveals no card.
-var state_digest: String = ""
 
 
 func phase_key() -> StringName:

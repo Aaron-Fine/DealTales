@@ -3,6 +3,14 @@ class_name HandTestSupport
 extends RefCounted
 ## Shared helpers for the full-hand tests. Expected results never live here.
 
+## William holds the top of every suit. Emily holds 2♣.
+const MOON_HANDS: Array[String] = [
+	"AC AD AS KS QS AH KH QH JH TH 9H 8H 7H",
+	"2C 3C 4C 5C 6C 7C 8C 9C TC JC QC KC 2D",
+	"4S 5S 6S 7S 8S 9S TS JS 2H 3H 4H 5H 6H",
+	"3D 4D 5D 6D 7D 8D 9D TD JD QD KD 2S 3S",
+]
+
 
 ## An independent copy of the shipped standard ruleset that a test may edit.
 static func standard_ruleset() -> HeartsRuleset:
@@ -91,15 +99,7 @@ static func deal(hands: Array[String], hand_number: int = 1) -> HeartsDeal:
 ## William holds the top of every suit and wins every trick he plays his
 ## highest card to. Emily holds 2♣.
 static func moon_deal(hand_number: int = 4) -> HeartsDeal:
-	return deal(
-		[
-			"AC AD AS KS QS AH KH QH JH TH 9H 8H 7H",
-			"2C 3C 4C 5C 6C 7C 8C 9C TC JC QC KC 2D",
-			"4S 5S 6S 7S 8S 9S TS JS 2H 3H 4H 5H 6H",
-			"3D 4D 5D 6D 7D 8D 9D TD JD QD KD 2S 3S",
-		],
-		hand_number
-	)
+	return deal(MOON_HANDS, hand_number)
 
 
 ## The same shape, but William holds 2♦ in place of Q♠ and the learner

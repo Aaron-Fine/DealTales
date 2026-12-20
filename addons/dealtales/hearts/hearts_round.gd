@@ -32,6 +32,13 @@ var turn: Hearts.Seat:
 	get:
 		return _state.turn
 
+## False while seats are still passing. The opening leader is the seat
+## that holds the two of clubs after the exchange, and until then nobody
+## may know who that is, so nothing is worked out.
+var has_leader: bool:
+	get:
+		return _phase != Phase.PASSING
+
 ## The completed pass, or null before it and on a hand without one.
 var pass_exchange: PassExchange:
 	get:
@@ -56,15 +63,22 @@ var _score: HandScore
 
 
 ## A complete deal. Starts in PASSING unless nobody passes on this hand.
-static func from_deal(rules: HeartsRules, dealt: HeartsDeal) -> HeartsRound:
+## The hand number is the deal's own. [param public_id] names the hand to
+## an audience and is the ID of its position. It must not be the deal's
+## private ID.
+static func from_deal(
+	rules: HeartsRules, dealt: HeartsDeal, public_id: StringName = &"hearts.hand"
+) -> HeartsRound:
 	var hand_round: HeartsRound = HeartsRound.new()
 	hand_round._rules = rules
 	hand_round._deal = dealt
 	hand_round._hand_number = dealt.hand_number
 	hand_round._direction = rules.pass_direction(dealt.hand_number)
-	hand_round._state = _opening_state(dealt.deal_id, dealt.hands())
-	if hand_round._direction != Hearts.PassDirection.HOLD:
+	if hand_round._direction == Hearts.PassDirection.HOLD:
+		hand_round._state = _opening_state(public_id, dealt.hands())
+	else:
 		hand_round._phase = Phase.PASSING
+		hand_round._state = _passing_state(public_id, dealt.hands())
 	return hand_round
 
 
@@ -214,6 +228,12 @@ func fingerprint() -> String:
 		accepted.append(str(action))
 	parts.append("actions=[%s]" % "; ".join(accepted))
 	return " | ".join(parts)
+
+
+## The position while seats pass. It names no real leader: the first seat
+## stands in, and [member has_leader] is false.
+static func _passing_state(id: StringName, piles: Array[CardList]) -> HeartsState:
+	return HeartsState.new(id, piles, Hearts.Seat.WILLIAM, false, true)
 
 
 static func _opening_state(id: StringName, piles: Array[CardList]) -> HeartsState:

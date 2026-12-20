@@ -58,7 +58,7 @@ func test_h03_k09_a_fixed_count_plays_exactly_that_many_hands() -> void:
 	for view: PassView in harness.table.pass_views:
 		directions.append(view.direction)
 	assert_array(ids).contains_exactly(
-		["hearts.seed.5/hand1", "hearts.seed.5/hand2", "hearts.seed.5/hand3"]
+		["hearts.match/hand1", "hearts.match/hand2", "hearts.match/hand3"]
 	)
 	assert_array(directions).contains_exactly(
 		[Hearts.PassDirection.LEFT, Hearts.PassDirection.RIGHT, Hearts.PassDirection.ACROSS]
@@ -220,7 +220,7 @@ func test_first_hand_number_chooses_the_first_pass() -> void:
 	var harness: HandHarness = HandHarness.started(setup)
 	assert_int(harness.table.pass_request.direction).is_equal(Hearts.PassDirection.ACROSS)
 	assert_int(harness.table.pass_request.target).is_equal(Hearts.Seat.WILLIAM)
-	assert_str(String(harness.session.observe().hand_id)).is_equal("hearts.seed.5/hand3")
+	assert_str(String(harness.session.observe().hand_id)).is_equal("hearts.match/hand3")
 	assert_int(harness.play_out().boundary.next_hand_number).is_equal(4)
 
 
@@ -228,7 +228,6 @@ func test_every_pass_cycle_plays_through_the_session() -> void:
 	var never: HeartsRuleset = HandTestSupport.ruleset_with(
 		&"pass_cycle", HeartsPolicies.PassCycle.NONE
 	)
-	never.pass_count = 0
 	var quiet: HandHarness = HandHarness.started(
 		HandSetup.seeded(never, 5, OPEN, MatchLength.fixed_hands(2))
 	)

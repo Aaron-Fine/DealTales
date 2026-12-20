@@ -11,6 +11,8 @@ extends RefCounted
 
 enum Source { SEED = 1, DEAL = 2, FIXTURE = 3 }
 
+const DEFAULT_MATCH_ID: StringName = &"hearts.match"
+
 var source: Source = Source.SEED
 var ruleset: HeartsRuleset
 var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
@@ -21,8 +23,14 @@ var seed_value: int = 0
 var deal: HeartsDeal
 ## A mid-hand position, played to its end as one hand with no pass.
 var fixture: HeartsFixture
-## The number of the first hand, from 1. It decides the first pass.
+## The number of the first hand, from 1. It decides the first pass. A
+## written-out deal carries its own number and the two must agree.
 var first_hand_number: int = 1
+## The public name of this match. Hand IDs and cue IDs are built from it
+## and the hand number, for example [code]hearts.match/hand2[/code]. It is
+## shown to the audience, so it must say nothing about the cards. A host
+## that runs several matches gives each its own, so their cue IDs differ.
+var match_id: StringName = DEFAULT_MATCH_ID
 ## The totals the match starts from, one per seat. All zero unless a host
 ## carries scores in.
 var starting_totals: Array[int] = [0, 0, 0, 0]
@@ -60,6 +68,8 @@ static func from_deal(
 
 
 ## One hand from a mid-hand scenario, under the ruleset the fixture names.
+## The fixture's ruleset is the only one. [member ruleset] is set to it for
+## reading, and a setup whose two references differ is refused.
 static func from_fixture(scenario: HeartsFixture, shown: Hearts.Visibility) -> HandSetup:
 	var setup: HandSetup = HandSetup.new()
 	setup.source = Source.FIXTURE
@@ -70,12 +80,16 @@ static func from_fixture(scenario: HeartsFixture, shown: Hearts.Visibility) -> H
 	return setup
 
 
-## Reports every problem. For a valid fixture setup the report also carries
-## the rules snapshot and the starting position, as in the lesson.
+## Reports every problem. A valid report carries the session-owned rules
+## snapshot, taken here once. The game plays under that snapshot and never
+## reads the ruleset again. For a fixture it also carries the starting
+## position, as in the lesson.
 func validate() -> SetupReport:
 	var report: SetupReport = SetupReport.new()
 	if source == Source.FIXTURE:
 		report = HeartsSetup.validate(fixture)
+		if fixture != null and ruleset != fixture.ruleset:
+			report.add_error(Hearts.SetupError.RULESET_MISMATCH)
 	else:
 		HeartsSetup.check_ruleset(ruleset, report)
 		if ruleset != null and ruleset.ruleset_id == HeartsRuleset.KNOWN_ID:
@@ -86,9 +100,16 @@ func validate() -> SetupReport:
 		report.add_error(Hearts.SetupError.INVALID_HAND_NUMBER)
 	if starting_totals.size() != Hearts.SEAT_COUNT:
 		report.add_error(Hearts.SetupError.WRONG_SEAT_COUNT)
-	if source == Source.DEAL and (deal == null or not deal.is_complete()):
-		report.add_error(Hearts.SetupError.INVALID_DEAL)
+	if match_id == &"":
+		report.add_error(Hearts.SetupError.MISSING_MATCH_ID)
+	if source == Source.DEAL:
+		if deal == null or not deal.is_complete():
+			report.add_error(Hearts.SetupError.INVALID_DEAL)
+		elif deal.hand_number != first_hand_number:
+			report.add_error(Hearts.SetupError.INVALID_HAND_NUMBER)
 	_check_length(report)
+	if report.is_ok() and source != Source.FIXTURE:
+		report.accept_rules(HeartsSetup.snapshot_of(ruleset))
 	return report
 
 

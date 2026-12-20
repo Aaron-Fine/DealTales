@@ -33,7 +33,6 @@ func test_a_different_ruleset_on_the_same_seed_is_a_different_game() -> void:
 	var no_pass: HeartsRuleset = HandTestSupport.ruleset_with(
 		&"pass_cycle", HeartsPolicies.PassCycle.NONE
 	)
-	no_pass.pass_count = 0
 	var setup: HandSetup = HandSetup.seeded(no_pass, 4, Hearts.Visibility.CONCEALED)
 	var first: MatchResult = runner.run(setup)
 	var second: MatchResult = runner.run(setup)
@@ -83,7 +82,7 @@ func test_a_refused_scripted_action_stops_the_run_and_says_why() -> void:
 		HandAction.new(HandAction.Kind.PASS, Hearts.Seat.LEARNER, two)
 	]
 	assert_object(runner.run(HandTestSupport.seeded(12), bad_pass)).is_null()
-	assert_str(runner.failure).is_equal("hearts.seed.12/hand1: pass refused, pass_wrong_count")
+	assert_str(runner.failure).is_equal("hearts.match/hand1: pass refused, pass_wrong_count")
 	var free: MatchResult = runner.run(HandTestSupport.seeded(12))
 	var script: Array[HandAction] = _learner_actions(free)
 	var wrong: Array[PlayingCard] = [script[2].cards[0]]
@@ -92,6 +91,45 @@ func test_a_refused_scripted_action_stops_the_run_and_says_why() -> void:
 	assert_str(runner.failure).contains("refused")
 	assert_object(runner.run(HandTestSupport.seeded(12))).is_not_null()
 	assert_str(runner.failure).is_empty()
+
+
+func test_l3_a_scripted_action_must_be_the_learners_and_of_the_kind_due() -> void:
+	var runner: HeartsRunner = HeartsRunner.new()
+	var free: MatchResult = runner.run(HandTestSupport.seeded(12))
+	var script: Array[HandAction] = _learner_actions(free)
+	var as_william: Array[HandAction] = [
+		HandAction.new(HandAction.Kind.PASS, Hearts.Seat.WILLIAM, script[0].cards)
+	]
+	assert_object(runner.run(HandTestSupport.seeded(12), as_william)).is_null()
+	assert_str(runner.failure).is_equal(
+		"hearts.match/hand1: a learner pass is due but the script names william"
+	)
+	var play_first: Array[HandAction] = [script[1]]
+	assert_object(runner.run(HandTestSupport.seeded(12), play_first)).is_null()
+	assert_str(runner.failure).is_equal(
+		"hearts.match/hand1: a pass is due but the script holds '%s'" % script[1]
+	)
+	var pass_twice: Array[HandAction] = [script[0], script[0]]
+	assert_object(runner.run(HandTestSupport.seeded(12), pass_twice)).is_null()
+	assert_str(runner.failure).starts_with("hearts.match/hand1: a play is due but the script holds")
+	var two_cards: Array[HandAction] = [
+		script[0], HandAction.new(HandAction.Kind.PLAY, Hearts.Seat.LEARNER, script[0].cards)
+	]
+	assert_object(runner.run(HandTestSupport.seeded(12), two_cards)).is_null()
+	assert_str(runner.failure).starts_with("hearts.match/hand1: a play names one card")
+	var as_emily: Array[HandAction] = [
+		script[0], HandAction.new(HandAction.Kind.PLAY, Hearts.Seat.EMILY, script[1].cards)
+	]
+	assert_object(runner.run(HandTestSupport.seeded(12), as_emily)).is_null()
+	assert_str(runner.failure).is_equal(
+		"hearts.match/hand1: a learner play is due but the script names emily"
+	)
+	var holes: Array[HandAction] = [null]
+	assert_object(runner.run(HandTestSupport.seeded(12), holes)).is_null()
+	assert_str(runner.failure).contains("the script holds no action")
+	assert_str(runner.run(HandTestSupport.seeded(12), script).fingerprint()).is_equal(
+		free.fingerprint()
+	)
 
 
 func test_an_invalid_setup_returns_no_result_and_a_report() -> void:

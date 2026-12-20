@@ -45,3 +45,14 @@ func _init(
 	_reason = result_reason
 	_cards = result_cards.duplicate()
 	_required_count = result_required_count
+
+
+## The same verdict with only those offered cards that are in
+## [param held]. A line shown to the seat is built from this, so a refusal
+## cannot repeat a card the seat does not hold.
+func limited_to(held: Array[PlayingCard]) -> PassResult:
+	var own: Array[PlayingCard] = []
+	for card: PlayingCard in _cards:
+		if card != null and held.has(card) and not own.has(card):
+			own.append(card)
+	return PassResult.new(_seat, _reason, own, _required_count)

@@ -11,7 +11,11 @@ extends RefCounted
 ## The current hand is not part of the totals until [method advance], so
 ## [method restart_hand] can always deal it again from its recorded deal.
 
+## The private name of a seeded deal. It is recorded on the deal for the
+## host and reaches no audience.
 const SEED_PREFIX: String = "hearts.seed.%d"
+## The public name of a dealt hand: the match ID and the hand number.
+const HAND_ID: String = "%s/hand%d"
 
 ## The current hand, or null before [method begin_hand].
 var current_round: HeartsRound:
@@ -31,7 +35,9 @@ var scored: HandRecord:
 	get:
 		return _scored
 
-## The stable ID of the current hand.
+## The public ID of the current hand, as the audience may see it: a
+## scenario's ID, or the match ID and the hand number. It never holds a
+## seed or a deal's private ID. Cue IDs are built from it.
 var hand_id: StringName:
 	get:
 		return _hand_id
@@ -40,6 +46,7 @@ var _rules: HeartsRules
 var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var _length: MatchLength
 var _prefix: StringName
+var _match_id: StringName
 var _strategy: HeartsStrategy = HeartsStrategy.for_full_hand()
 var _start_totals: Array[int] = [0, 0, 0, 0]
 var _totals: Array[int] = [0, 0, 0, 0]
@@ -55,7 +62,9 @@ var _scored: HandRecord
 
 
 ## Validates the setup and takes session-owned copies. Deals nothing. When
-## the report is not ok the game is unchanged.
+## the report is not ok the game is unchanged. A valid setup replaces
+## everything, including a finished match, so [method result] is null
+## again until the new match ends.
 func prepare(setup: HandSetup) -> SetupReport:
 	if setup == null:
 		var missing: SetupReport = SetupReport.new()
@@ -64,7 +73,13 @@ func prepare(setup: HandSetup) -> SetupReport:
 	var report: SetupReport = setup.validate()
 	if not report.is_ok():
 		return report
-	_rules = HeartsRules.new(HeartsSetup.snapshot_of(setup.ruleset))
+	# The snapshot the report validated is the only source of rules.
+	_rules = HeartsRules.new(report.rules)
+	_match_id = setup.match_id
+	_round = null
+	_scored = null
+	_hand_id = &""
+	_hand_cues.clear()
 	_visibility = setup.visibility
 	_length = setup.length
 	_hand_number = setup.first_hand_number
@@ -94,8 +109,8 @@ func begin_hand() -> void:
 	else:
 		if _deal == null:
 			_deal = HeartsDeal.from_random(_prefix, _hand_number, _random_state)
-		_hand_id = _deal.deal_id
-		_round = HeartsRound.from_deal(_rules, _deal)
+		_hand_id = StringName(HAND_ID % [_match_id, _hand_number])
+		_round = HeartsRound.from_deal(_rules, _deal, _hand_id)
 	_hand_cues.clear()
 	_scored = null
 
@@ -160,7 +175,7 @@ func hand_cues() -> Array[NarrativeCue]:
 
 ## True when the scored hand is the last of the match.
 func is_match_over() -> bool:
-	if _scored == null:
+	if _scored == null or _length == null:
 		return false
 	match _length.kind:
 		MatchLength.Kind.ONE_HAND:

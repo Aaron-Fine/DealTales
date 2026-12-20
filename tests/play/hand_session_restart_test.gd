@@ -291,7 +291,7 @@ func test_a_second_session_on_the_same_ports_starts_above_every_old_step() -> vo
 	first.table.report_card_chosen(old_input, &"2C")
 	first.table.report_play_animated(old_input)
 	assert_int(second.observe().phase).is_equal(HandObservation.Phase.PASS_INPUT)
-	assert_str(String(second.observe().hand_id)).is_equal("hearts.seed.8/hand1")
+	assert_str(String(second.observe().hand_id)).is_equal("hearts.match/hand1")
 	second.close()
 	assert_array(finished).is_empty()
 
