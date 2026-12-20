@@ -1,0 +1,545 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HandSession
+extends RefCounted
+## Runs a match of complete hands for one learner and three bots. The
+## single owner of the game: it holds a [HeartsGame] and shows it through
+## the two ports.
+##
+## A host creates a session with a [HandTableView] and a [LinePresenter],
+## calls [method start] with a [HandSetup] and waits for [signal finished],
+## which fires once with one [MatchResult] whatever the length. The session
+## holds no global state. Two sessions share nothing.
+##
+## The callback contract is the lesson's. Every request that expects an
+## answer carries a step ID. Step IDs only grow, also across
+## [method restart] and across sessions on the same ports. An answer is
+## accepted once, and only when it carries the current step ID in the phase
+## that asked for it. A port may answer, restart or close from inside any
+## request. Answers are queued and handled one at a time, so a port that
+## answers at once cannot nest a whole match on the call stack.
+##
+## One hand: show the table, fix the bots' passes, ask the learner for a
+## pass, exchange all four at once, then play. A bot's turn is select and
+## commit. The learner's turn is prompt, input, refuse or commit. After
+## four plays the trick is settled, at most one cue is recorded and the
+## table collects it. After the last trick the score is shown and one line
+## waits for the learner. Then the next hand is dealt or the match ends.
+##
+## [method restart] plays the current hand again from its recorded deal.
+## Earlier hands, their totals and their cues stay.
+##
+## What reaches the ports is filtered by the visibility chosen at setup. A
+## concealed seat is sent as a count. The bots decide from their own
+## observations in both modes, so the mode cannot change a decision.
+
+## The match ended. Emitted once per run of its last hand.
+signal finished(result: MatchResult)
+
+const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
+
+var _table: HandTableView
+var _lines: LinePresenter
+var _game: HeartsGame
+var _phase: HandObservation.Phase = HandObservation.Phase.IDLE
+var _step_id: int = 0
+var _events: Array[PortEvent] = []
+var _draining: bool = false
+var _options: Array[RuleResult] = []
+var _current_line: LessonLine
+var _highlights: Array[PlayingCard] = []
+var _input_enabled: bool = false
+var _table_trick: Array[TrickPlay] = []
+var _refusal_count: int = 0
+var _result: MatchResult
+
+
+func _init(table: HandTableView, lines: LinePresenter) -> void:
+	_table = table
+	_lines = lines
+	_step_id = maxi(_table.highest_step_id(), _lines.highest_step_id())
+	_table.card_chosen.connect(_on_card_chosen)
+	_table.play_animated.connect(_on_play_animated)
+	_table.pass_chosen.connect(_on_pass_chosen)
+	_table.pass_animated.connect(_on_pass_animated)
+	_table.trick_collected.connect(_on_trick_collected)
+	_lines.advanced.connect(_on_advanced)
+
+
+## Validates the setup, then deals and begins. When the report is not ok,
+## nothing was dealt or shown and no port was called.
+func start(setup: HandSetup) -> SetupReport:
+	var game: HeartsGame = HeartsGame.new()
+	var report: SetupReport = game.prepare(setup)
+	if _phase == HandObservation.Phase.CLOSED or not report.is_ok():
+		return report
+	var had_run: bool = _game != null
+	_game = game
+	_game.begin_hand()
+	_run_hand(had_run)
+	return report
+
+
+## Plays the current hand again from its recorded deal. Outstanding
+## callbacks become stale. After the match has finished this replays its
+## last hand, and [signal finished] fires again at the end.
+func restart() -> void:
+	if _game == null or _phase == HandObservation.Phase.CLOSED:
+		return
+	_game.restart_hand()
+	_run_hand(true)
+
+
+## Ends the session and lets go of the ports. Nothing is emitted. A closed
+## session ignores every later call and callback.
+func close() -> void:
+	if _phase == HandObservation.Phase.CLOSED:
+		return
+	var was_started: bool = _game != null
+	var step_id: int = _take_step(HandObservation.Phase.CLOSED)
+	_events.clear()
+	_table.card_chosen.disconnect(_on_card_chosen)
+	_table.play_animated.disconnect(_on_play_animated)
+	_table.pass_chosen.disconnect(_on_pass_chosen)
+	_table.pass_animated.disconnect(_on_pass_animated)
+	_table.trick_collected.disconnect(_on_trick_collected)
+	_lines.advanced.disconnect(_on_advanced)
+	_current_line = null
+	_highlights.clear()
+	_input_enabled = false
+	if was_started:
+		_release_presentation(step_id)
+
+
+## The result of the finished match, or null while play is in progress.
+func result() -> MatchResult:
+	return _result
+
+
+## A fresh read-only picture, filtered as the table is. Reading it changes
+## nothing.
+func observe() -> HandObservation:
+	var observation: HandObservation = HandObservation.new()
+	observation.phase = _phase
+	observation.step_id = _step_id
+	if _game == null:
+		return observation
+	var hand: HeartsRound = _game.current_round
+	observation.hand_id = _game.hand_id
+	observation.hand_number = hand.hand_number
+	observation.visibility = _game.visibility
+	observation.table = _audience_view()
+	observation.has_active_seat = (
+		_phase == HandObservation.Phase.LEARNER_INPUT or _phase == HandObservation.Phase.ANIMATING
+	)
+	if _phase == HandObservation.Phase.LEARNER_INPUT:
+		observation.active_seat = hand.turn
+		observation.options = _options.duplicate()
+		for option: RuleResult in _options:
+			if option.allowed:
+				observation.legal_cards.append(option.card)
+	elif _phase == HandObservation.Phase.ANIMATING:
+		observation.active_seat = _table_trick[_table_trick.size() - 1].seat
+	observation.trick = _table_trick.duplicate()
+	if _current_line != null:
+		observation.has_line = true
+		observation.speaker = _current_line.speaker
+		observation.line_key = _current_line.key
+	observation.highlights = _highlights.duplicate()
+	observation.input_enabled = _input_enabled
+	observation.tricks_settled = hand.tricks().size()
+	observation.points_taken = observation.table.scores
+	observation.totals = _game.totals()
+	for cue: NarrativeCue in _game.hand_cues():
+		observation.cue_ids.append(cue.id)
+	observation.refusal_count = _refusal_count
+	observation.state_digest = _game.fingerprint().sha256_text()
+	return observation
+
+
+## Takes a step ID no session has used on either port, makes it current
+## and enters the given phase. Whatever was waiting on the old step is now
+## stale.
+func _take_step(phase: HandObservation.Phase) -> int:
+	_step_id = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
+	_table.note_step_id(_step_id)
+	_lines.note_step_id(_step_id)
+	_phase = phase
+	return _step_id
+
+
+## False once a port call has restarted, closed or advanced the session.
+func _is_current(step_id: int) -> bool:
+	return _step_id == step_id
+
+
+## Begins the current hand and then handles whatever the ports answered
+## meanwhile. Reports queued before this point belong to an older step.
+func _run_hand(release_first: bool) -> void:
+	var nested: bool = _draining
+	_draining = true
+	_events.clear()
+	_begin_hand(release_first)
+	if not nested:
+		_drain()
+		_draining = false
+
+
+## Queues a report. Handles it now unless the session is already handling
+## one, in which case the handler in progress picks it up when it is done.
+func _post(event: PortEvent) -> void:
+	if _phase == HandObservation.Phase.CLOSED:
+		return
+	_events.append(event)
+	if _draining:
+		return
+	_draining = true
+	_drain()
+	_draining = false
+
+
+func _drain() -> void:
+	while not _events.is_empty():
+		var event: PortEvent = _events.pop_front()
+		if event.step_id == _step_id:
+			_handle(event)
+
+
+func _handle(event: PortEvent) -> void:
+	match event.kind:
+		PortEvent.Kind.CARD_CHOSEN:
+			if _phase == HandObservation.Phase.LEARNER_INPUT:
+				_choose_card(event.card_ids[0])
+		PortEvent.Kind.PASS_CHOSEN:
+			if _phase == HandObservation.Phase.PASS_INPUT:
+				_choose_pass(event.card_ids)
+		PortEvent.Kind.PLAY_ANIMATED:
+			if _phase == HandObservation.Phase.ANIMATING:
+				_after_play()
+		PortEvent.Kind.PASS_ANIMATED:
+			if _phase == HandObservation.Phase.PASS_ANIMATING:
+				_take_step(HandObservation.Phase.BUSY)
+				_begin_turn()
+		PortEvent.Kind.TRICK_COLLECTED:
+			if _phase == HandObservation.Phase.COLLECTING:
+				_after_trick()
+		PortEvent.Kind.ADVANCED:
+			if _phase == HandObservation.Phase.HAND_RESULT_LINE:
+				_leave_score()
+
+
+func _on_card_chosen(step_id: int, card_id: StringName) -> void:
+	var ids: Array[StringName] = [card_id]
+	_post(PortEvent.new(PortEvent.Kind.CARD_CHOSEN, step_id, ids))
+
+
+func _on_pass_chosen(step_id: int, card_ids: Array[StringName]) -> void:
+	_post(PortEvent.new(PortEvent.Kind.PASS_CHOSEN, step_id, card_ids))
+
+
+func _on_play_animated(step_id: int) -> void:
+	_post(PortEvent.new(PortEvent.Kind.PLAY_ANIMATED, step_id))
+
+
+func _on_pass_animated(step_id: int) -> void:
+	_post(PortEvent.new(PortEvent.Kind.PASS_ANIMATED, step_id))
+
+
+func _on_trick_collected(step_id: int) -> void:
+	_post(PortEvent.new(PortEvent.Kind.TRICK_COLLECTED, step_id))
+
+
+func _on_advanced(step_id: int) -> void:
+	_post(PortEvent.new(PortEvent.Kind.ADVANCED, step_id))
+
+
+func _begin_hand(release_first: bool) -> void:
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_options.clear()
+	_table_trick.clear()
+	_refusal_count = 0
+	_result = null
+	_current_line = null
+	_highlights.clear()
+	_input_enabled = false
+	if release_first and not _release_presentation(step_id):
+		return
+	_table.show_table(_audience_view())
+	if not _is_current(step_id):
+		return
+	if _game.current_round.phase == HeartsRound.Phase.PASSING:
+		_begin_pass()
+	else:
+		_begin_turn()
+
+
+## Clears the line, the input and the highlights. Returns false when a port
+## interrupted the step, and stops calling out at that point.
+func _release_presentation(step_id: int) -> bool:
+	_lines.dismiss()
+	if not _is_current(step_id):
+		return false
+	_table.lock_input()
+	if not _is_current(step_id):
+		return false
+	_table.clear_highlights()
+	return _is_current(step_id)
+
+
+## The bots' passes are fixed first, each from its own cards, so nothing
+## the learner does can reach them.
+func _begin_pass() -> void:
+	_game.submit_bot_passes(BOTS)
+	var hand: HeartsRound = _game.current_round
+	var request: PassRequest = PassRequest.new(
+		Hearts.Seat.LEARNER,
+		hand.pass_direction,
+		_game.rules.snapshot.policies.pass_count,
+		hand.hand(Hearts.Seat.LEARNER)
+	)
+	var none: Array[PlayingCard] = []
+	var prompt: LessonLine = LessonLine.new(
+		LessonLine.PROMPT_PASS, Hearts.Speaker.TABLE, false, none
+	)
+	prompt.pass_request = request
+	prompt.rule_text = HandText.pass_prompt(request)
+	prompt.about_seat(Hearts.Seat.LEARNER)
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _show_line(prompt, HandObservation.Phase.BUSY):
+		return
+	_phase = HandObservation.Phase.PASS_INPUT
+	_input_enabled = true
+	_table.enable_pass_input(step_id, request)
+
+
+func _choose_pass(card_ids: Array[StringName]) -> void:
+	var cards: Array[PlayingCard] = []
+	for card_id: StringName in card_ids:
+		cards.append(PlayingCard.from_id(card_id))
+	var hand: HeartsRound = _game.current_round
+	var verdict: PassResult = hand.submit_pass(Hearts.Seat.LEARNER, cards)
+	if not verdict.allowed:
+		_refuse_pass(verdict)
+		return
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	var exchange: PassExchange = hand.exchange()
+	if not _leave_input(step_id):
+		return
+	_phase = HandObservation.Phase.PASS_ANIMATING
+	_table.animate_pass(step_id, PassView.new(exchange, _game.visibility, _audience_view()))
+
+
+## The step stays the same, so the table's input is still valid afterward.
+func _refuse_pass(verdict: PassResult) -> void:
+	_refusal_count += 1
+	var none: Array[PlayingCard] = []
+	var refusal: LessonLine = LessonLine.new(
+		LessonLine.REFUSAL_PASS, Hearts.Speaker.TABLE, false, none
+	)
+	refusal.pass_result = verdict
+	refusal.rule_text = HandText.pass_refusal(verdict)
+	refusal.about_seat(verdict.seat)
+	_show_line(refusal, HandObservation.Phase.PASS_INPUT)
+
+
+## Called with the phase BUSY and a step no port has been given.
+func _begin_turn() -> void:
+	var hand: HeartsRound = _game.current_round
+	var seat: Hearts.Seat = hand.turn
+	if not Hearts.is_learner(seat):
+		_commit(seat, _game.bot_play(seat).card)
+		return
+	_options = hand.evaluate(seat)
+	var legal: Array[PlayingCard] = []
+	for option: RuleResult in _options:
+		if option.allowed:
+			legal.append(option.card)
+	var prompt: LessonLine = LessonLine.new(
+		_prompt_key(_options), Hearts.Speaker.TABLE, false, legal
+	)
+	prompt.about_seat(seat)
+	if not _table_trick.is_empty():
+		prompt.with_led_suit(_table_trick[0].card.suit)
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _show_line(prompt, HandObservation.Phase.BUSY):
+		return
+	_phase = HandObservation.Phase.LEARNER_INPUT
+	_input_enabled = true
+	# The table gets its own array. The results in it cannot be changed.
+	_table.enable_input(step_id, _options.duplicate())
+
+
+## The prompt follows the reasons the evaluation gave, never a count.
+func _prompt_key(options: Array[RuleResult]) -> StringName:
+	for option: RuleResult in options:
+		match option.reason:
+			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
+				return LessonLine.PROMPT_OPENING_LEAD
+			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.VOID_IN_LED_SUIT, Hearts.RuleReason.ONLY_PENALTY_CARDS:
+				return LessonLine.PROMPT_VOID
+	return LessonLine.PROMPT_FOLLOW_SUIT
+
+
+func _choose_card(card_id: StringName) -> void:
+	var hand: HeartsRound = _game.current_round
+	var seat: Hearts.Seat = hand.turn
+	var card: PlayingCard = PlayingCard.from_id(card_id)
+	var verdict: RuleResult = hand.validate_play(seat, card)
+	if verdict.allowed:
+		_commit(seat, card)
+	elif LessonLine.refusal_key(verdict.reason) != &"":
+		_refuse(verdict)
+	# Anything else is an adapter naming a card the learner does not hold.
+	# It is dropped. Play does not advance and nothing is said.
+
+
+## The step stays the same, so the table's input is still valid afterward.
+func _refuse(verdict: RuleResult) -> void:
+	_refusal_count += 1
+	var refusal: LessonLine = LessonLine.new(
+		LessonLine.refusal_key(verdict.reason), Hearts.Speaker.TABLE, false, verdict.relevant_cards
+	)
+	refusal.card = verdict.card
+	refusal.rule_result = verdict
+	refusal.rule_text = HeartsRuleText.restriction_text(verdict)
+	refusal.about_seat(verdict.seat)
+	if verdict.has_led_suit:
+		refusal.with_led_suit(verdict.led_suit)
+	_show_line(refusal, HandObservation.Phase.LEARNER_INPUT)
+
+
+## The one place a card is played. The rules check it again before the
+## state changes.
+func _commit(seat: Hearts.Seat, card: PlayingCard) -> void:
+	if not _game.current_round.play(seat, card).allowed:
+		return
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	var play: TrickPlay = TrickPlay.new(seat, card)
+	_table_trick.append(play)
+	_options.clear()
+	if not _leave_input(step_id):
+		return
+	_phase = HandObservation.Phase.ANIMATING
+	_table.animate_play(step_id, play)
+
+
+## Locks input if it was open and takes down the line and its highlights
+## if one is up. Returns false when a port interrupted the step.
+func _leave_input(step_id: int) -> bool:
+	var was_taking_input: bool = _input_enabled
+	var had_line: bool = _current_line != null
+	_input_enabled = false
+	_current_line = null
+	_highlights.clear()
+	if was_taking_input:
+		_table.lock_input()
+		if not _is_current(step_id):
+			return false
+	if had_line:
+		_lines.dismiss()
+		if not _is_current(step_id):
+			return false
+		_table.clear_highlights()
+	return _is_current(step_id)
+
+
+func _after_play() -> void:
+	_take_step(HandObservation.Phase.BUSY)
+	if not _game.current_round.is_trick_complete():
+		_begin_turn()
+		return
+	var trick: TrickResult = _game.settle_trick()
+	var evidence: Array[PlayingCard] = [trick.winning_card]
+	for card: PlayingCard in trick.penalty_cards:
+		if not evidence.has(card):
+			evidence.append(card)
+	var line: LessonLine = LessonLine.new(
+		LessonLine.RESULT_TRICK_TAKEN, Hearts.Speaker.TABLE, false, evidence
+	)
+	line.trick_result = trick
+	line.rule_text = HeartsRuleText.trick_summary(trick)
+	line.about_seat(trick.winner)
+	line.with_led_suit(trick.led_suit)
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _show_line(line, HandObservation.Phase.BUSY):
+		return
+	_table_trick.clear()
+	_phase = HandObservation.Phase.COLLECTING
+	_table.collect_trick(step_id, trick, _audience_view())
+
+
+func _after_trick() -> void:
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_current_line = null
+	_highlights.clear()
+	_lines.dismiss()
+	if not _is_current(step_id):
+		return
+	_table.clear_highlights()
+	if not _is_current(step_id):
+		return
+	if _game.scored == null:
+		_begin_turn()
+	else:
+		_present_score()
+
+
+func _present_score() -> void:
+	var over: bool = _game.is_match_over()
+	var board: ScoreBoard = ScoreBoard.new(_game.scored, _game.totals(), over)
+	var none: Array[PlayingCard] = []
+	var line: LessonLine = LessonLine.new(
+		LessonLine.RESULT_MATCH_OVER if over else LessonLine.RESULT_HAND_SCORED,
+		Hearts.Speaker.TABLE,
+		true,
+		none
+	)
+	line.score_board = board
+	line.rule_text = HandText.hand_score(board)
+	if over:
+		line.rule_text += " " + HandText.match_result(board)
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_table.show_scores(board)
+	if _is_current(step_id):
+		_show_line(line, HandObservation.Phase.HAND_RESULT_LINE)
+
+
+## The learner advanced past the score. Deal the next hand or finish.
+func _leave_score() -> void:
+	if not _game.is_match_over():
+		_game.advance()
+		_begin_hand(true)
+		return
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_current_line = null
+	_highlights.clear()
+	if not _release_presentation(step_id):
+		return
+	_phase = HandObservation.Phase.FINISHED
+	_result = _game.result()
+	finished.emit(_result)
+
+
+## Raises the line's evidence, then presents the line under the current
+## step ID. Callbacks are accepted only once [param phase_when_presented]
+## takes effect. Returns false when a port interrupted the step.
+func _show_line(line: LessonLine, phase_when_presented: HandObservation.Phase) -> bool:
+	var step_id: int = _step_id
+	_current_line = line
+	_highlights = line.cards
+	_table.raise_highlights(line.cards)
+	if not _is_current(step_id):
+		return false
+	_phase = phase_when_presented
+	_lines.present_line(step_id, line)
+	return _is_current(step_id)
+
+
+func _audience_view() -> TableSnapshot:
+	return TableSnapshot.audience_view(
+		_game.current_round.position(),
+		_game.visibility,
+		_game.current_round.hand_number,
+		_game.totals()
+	)

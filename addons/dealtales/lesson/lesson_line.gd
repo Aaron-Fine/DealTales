@@ -48,6 +48,24 @@ const REFUSAL_MUST_FOLLOW: StringName = &"refusal_must_follow"
 const RESULT_QUEEN_TAKEN: StringName = &"result_queen_taken"
 const RESULT_TRICK_TAKEN: StringName = &"result_trick_taken"
 
+## A full hand, from [HandSession]. The table asks for a pass, refuses one,
+## reports a scored hand and reports the end of the match. See each field.
+const PROMPT_PASS: StringName = &"prompt_pass"
+const PROMPT_OPENING_LEAD: StringName = &"prompt_opening_lead"
+const REFUSAL_PASS: StringName = &"refusal_pass"
+const REFUSAL_OPENING_LEAD: StringName = &"refusal_opening_lead"
+const REFUSAL_FIRST_TRICK: StringName = &"refusal_first_trick"
+const REFUSAL_HEARTS_NOT_BROKEN: StringName = &"refusal_hearts_not_broken"
+const RESULT_HAND_SCORED: StringName = &"result_hand_scored"
+const RESULT_MATCH_OVER: StringName = &"result_match_over"
+
+const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
+	Hearts.RuleReason.MUST_FOLLOW: REFUSAL_MUST_FOLLOW,
+	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: REFUSAL_OPENING_LEAD,
+	Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK: REFUSAL_FIRST_TRICK,
+	Hearts.RuleReason.HEARTS_NOT_BROKEN: REFUSAL_HEARTS_NOT_BROKEN,
+}
+
 var key: StringName:
 	get:
 		return _key
@@ -84,6 +102,12 @@ var has_points: bool = false
 var decision: PlayDecision
 var rule_result: RuleResult
 var trick_result: TrickResult
+## Set on [constant PROMPT_PASS]: who passes how many cards to whom.
+var pass_request: PassRequest
+## Set on [constant REFUSAL_PASS]: why the pass was refused.
+var pass_result: PassResult
+## Set on [constant RESULT_HAND_SCORED] and [constant RESULT_MATCH_OVER].
+var score_board: ScoreBoard
 ## Factual text from [HeartsRuleText] that fits this line. A presenter may
 ## show it beside the authored text, or alone when no line is authored.
 var rule_text: String = ""
@@ -127,3 +151,9 @@ func about_seat(line_seat: Hearts.Seat) -> LessonLine:
 
 static func reason_key(reason: Hearts.StrategyReason) -> StringName:
 	return StringName("reason_%s" % Hearts.strategy_reason_key(reason))
+
+
+## The refusal line for a rejected card, or empty when the reason has none,
+## as for a card the seat does not hold.
+static func refusal_key(reason: Hearts.RuleReason) -> StringName:
+	return REFUSAL_KEYS[reason] if REFUSAL_KEYS.has(reason) else &""

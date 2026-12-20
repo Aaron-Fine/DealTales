@@ -23,6 +23,13 @@ var options: Array[RuleResult]:
 	get:
 		return _options.duplicate()
 
+## The public course of the hand and this seat's side of the pass. Null in
+## the one-trick lesson, which has no history.
+var knowledge: HandKnowledge:
+	get:
+		return _knowledge
+
+var _knowledge: HandKnowledge
 var _seat: Hearts.Seat
 var _hand: Array[PlayingCard] = []
 var _trick: Array[TrickPlay] = []
@@ -49,6 +56,32 @@ static func from_state(
 		state.hand(observed_seat),
 		state.trick(),
 		rules.evaluate(state, observed_seat)
+	)
+
+
+func with_knowledge(seat_knowledge: HandKnowledge) -> SeatObservation:
+	_knowledge = seat_knowledge
+	return self
+
+
+## Everything this seat may know, as one line. Two observations with equal
+## fingerprints must lead to the same decision.
+func fingerprint() -> String:
+	var plays: PackedStringArray = PackedStringArray()
+	for play: TrickPlay in _trick:
+		plays.append(str(play))
+	var verdicts: PackedStringArray = PackedStringArray()
+	for option: RuleResult in _options:
+		verdicts.append("%s:%s:%d" % [option.card.id, option.allowed, option.reason])
+	return (
+		"seat=%d hand=[%s] trick=[%s] options=[%s] %s"
+		% [
+			_seat,
+			CardList.new(_hand).ids(),
+			" ".join(plays),
+			" ".join(verdicts),
+			_knowledge.fingerprint() if _knowledge != null else "",
+		]
 	)
 
 

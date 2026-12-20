@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HeartsGame
+extends RefCounted
+## A match of Hearts with no presentation: the deals, the hands, the three
+## bots, the cue ledger and the running totals.
+##
+## [HandSession] shows one of these through the two ports and
+## [HeartsRunner] plays one in a loop. Both get their result from here, so
+## they cannot disagree about a score. It holds no global state.
+##
+## The current hand is not part of the totals until [method advance], so
+## [method restart_hand] can always deal it again from its recorded deal.
+
+const SEED_PREFIX: String = "hearts.seed.%d"
+
+## The current hand, or null before [method begin_hand].
+var current_round: HeartsRound:
+	get:
+		return _round
+
+var rules: HeartsRules:
+	get:
+		return _rules
+
+var visibility: Hearts.Visibility = Hearts.Visibility.OPEN:
+	get:
+		return _visibility
+
+## The record of the current hand once its last trick is settled.
+var scored: HandRecord:
+	get:
+		return _scored
+
+## The stable ID of the current hand.
+var hand_id: StringName:
+	get:
+		return _hand_id
+
+var _rules: HeartsRules
+var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var _length: MatchLength
+var _prefix: StringName
+var _strategy: HeartsStrategy = HeartsStrategy.for_full_hand()
+var _start_totals: Array[int] = [0, 0, 0, 0]
+var _totals: Array[int] = [0, 0, 0, 0]
+var _hand_number: int = 1
+var _random_state: int = 0
+var _records: Array[HandRecord] = []
+var _deal: HeartsDeal
+var _position: HeartsState
+var _hand_id: StringName
+var _round: HeartsRound
+var _hand_cues: Array[NarrativeCue] = []
+var _scored: HandRecord
+
+
+## Validates the setup and takes session-owned copies. Deals nothing. When
+## the report is not ok the game is unchanged.
+func prepare(setup: HandSetup) -> SetupReport:
+	if setup == null:
+		var missing: SetupReport = SetupReport.new()
+		missing.add_error(Hearts.SetupError.MISSING_SETUP)
+		return missing
+	var report: SetupReport = setup.validate()
+	if not report.is_ok():
+		return report
+	_rules = HeartsRules.new(HeartsSetup.snapshot_of(setup.ruleset))
+	_visibility = setup.visibility
+	_length = setup.length
+	_hand_number = setup.first_hand_number
+	_records.clear()
+	_start_totals = setup.starting_totals.duplicate()
+	_totals = _start_totals.duplicate()
+	_deal = null
+	_position = null
+	_random_state = 0
+	match setup.source:
+		HandSetup.Source.SEED:
+			_prefix = StringName(SEED_PREFIX % setup.seed_value)
+			_random_state = DealRandom.from_seed(setup.seed_value).state
+		HandSetup.Source.DEAL:
+			_deal = setup.deal
+		HandSetup.Source.FIXTURE:
+			_position = report.initial_state.duplicate_state()
+	return report
+
+
+## Starts the current hand from its deal. The first call of a seeded hand
+## draws the deal and records it. Every later call uses the record.
+func begin_hand() -> void:
+	if _position != null:
+		_hand_id = _position.fixture_id
+		_round = HeartsRound.from_position(_rules, _position, _hand_number)
+	else:
+		if _deal == null:
+			_deal = HeartsDeal.from_random(_prefix, _hand_number, _random_state)
+		_hand_id = _deal.deal_id
+		_round = HeartsRound.from_deal(_rules, _deal)
+	_hand_cues.clear()
+	_scored = null
+
+
+## Plays the same hand again from the same deal. Totals and the cues of
+## earlier hands stay. The cues of this hand are dropped.
+func restart_hand() -> void:
+	begin_hand()
+
+
+## Match totals before the current hand, indexed by [enum Hearts.Seat].
+func totals() -> Array[int]:
+	return _totals.duplicate()
+
+
+## Totals with the current hand added, once it is scored.
+func projected_totals() -> Array[int]:
+	return _scored.totals_after if _scored != null else totals()
+
+
+## What a bot would pass, decided from its own observation alone.
+func bot_pass(seat: Hearts.Seat) -> PassDecision:
+	return PassStrategy.choose(_round.observation(seat), _rules.snapshot.policies.pass_count)
+
+
+## Fixes the pass of every given seat that has not passed yet.
+func submit_bot_passes(seats: Array[Hearts.Seat]) -> void:
+	var decisions: Array[PassDecision] = []
+	for seat: Hearts.Seat in seats:
+		if not _round.has_passed(seat):
+			decisions.append(bot_pass(seat))
+	for decision: PassDecision in decisions:
+		_round.submit_pass(decision.seat, decision.cards)
+
+
+## What a bot would play, decided from its own observation alone.
+func bot_play(seat: Hearts.Seat) -> PlayDecision:
+	return _strategy.choose(_round.observation(seat))
+
+
+## Settles the complete trick and records a queen_taken cue when the queen
+## of spades was in it. After the last trick the hand is scored.
+func settle_trick() -> TrickResult:
+	var number: int = _round.tricks().size() + 1
+	var trick: TrickResult = _round.capture()
+	if trick == null:
+		return null
+	if trick.queen_of_spades_taken():
+		var trick_id: StringName = StringName("%s/trick%d" % [_hand_id, number])
+		_hand_cues.append(
+			NarrativeCue.new(NarrativeCue.QUEEN_TAKEN, trick_id, trick.winner, trick.points)
+		)
+	if _round.phase == HeartsRound.Phase.SCORED:
+		_scored = HandRecord.new(_hand_id, _round, _hand_cues, _totals)
+	return trick
+
+
+## The cues of the current hand so far.
+func hand_cues() -> Array[NarrativeCue]:
+	return _hand_cues.duplicate()
+
+
+## True when the scored hand is the last of the match.
+func is_match_over() -> bool:
+	if _scored == null:
+		return false
+	match _length.kind:
+		MatchLength.Kind.ONE_HAND:
+			return true
+		MatchLength.Kind.FIXED_HANDS:
+			return _records.size() + 1 >= _length.hand_count
+	var highest: int = _scored.totals_after.max()
+	return highest >= _rules.snapshot.policies.target_score
+
+
+## Adds the scored hand to the match and moves to the next deal. Does
+## nothing while the hand is unscored or the match is over.
+func advance() -> void:
+	if _scored == null or is_match_over():
+		return
+	_records.append(_scored)
+	_totals = _scored.totals_after
+	_random_state = _deal.random_after
+	_hand_number += 1
+	_deal = null
+	begin_hand()
+
+
+## The result of the match, or null until its last hand is scored.
+func result() -> MatchResult:
+	if not is_match_over():
+		return null
+	var played: Array[HandRecord] = _records.duplicate()
+	played.append(_scored)
+	var boundary: HandBoundary = HandBoundary.new()
+	boundary.next_hand_number = _hand_number + 1
+	boundary.hands_played = played.size()
+	boundary.totals = _scored.totals_after
+	boundary.random_state = _deal.random_after if _deal != null else 0
+	boundary.ruleset_id = _rules.snapshot.ruleset_id
+	boundary.rules_revision = _rules.snapshot.revision
+	boundary.settings = HeartsSettingsText.summary_keys(_rules.snapshot)
+	boundary.visibility = _visibility
+	for record: HandRecord in played:
+		for cue: NarrativeCue in record.cues:
+			boundary.consumed_cue_ids.append(cue.id)
+	return MatchResult.new(played, _length, _start_totals, boundary)
+
+
+## The whole match as one line, for comparing state before and after.
+func fingerprint() -> String:
+	return (
+		"hand=%d totals=%s random=%d records=%d cues=%d scored=%s | %s"
+		% [
+			_hand_number,
+			_totals,
+			_random_state,
+			_records.size(),
+			_hand_cues.size(),
+			_scored != null,
+			_round.fingerprint() if _round != null else "",
+		]
+	)

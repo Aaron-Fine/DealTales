@@ -12,3 +12,10 @@ static func lowest(cards: Array[PlayingCard]) -> PlayingCard:
 	var sorted: Array[PlayingCard] = cards.duplicate()
 	sorted.sort_custom(PlayingCard.sorts_before)
 	return sorted[0]
+
+
+## The highest rank. Ties fall to the last suit of the stable order.
+static func highest(cards: Array[PlayingCard]) -> PlayingCard:
+	var sorted: Array[PlayingCard] = cards.duplicate()
+	sorted.sort_custom(PlayingCard.sorts_before)
+	return sorted[sorted.size() - 1]

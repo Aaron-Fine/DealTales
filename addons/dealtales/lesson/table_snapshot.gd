@@ -25,6 +25,24 @@ var scores: Array[int]:
 	get:
 		return _scores.duplicate()
 
+## The number of the hand on the table, from 1. Zero in the lesson.
+var hand_number: int:
+	get:
+		return _hand_number
+
+## Match totals before this hand, indexed by [enum Hearts.Seat]. Empty in
+## the lesson. [member scores] holds the points taken in this hand.
+var totals: Array[int]:
+	get:
+		return _totals.duplicate()
+
+var hearts_broken: bool:
+	get:
+		return _hearts_broken
+
+var _hand_number: int = 0
+var _totals: Array[int] = []
+var _hearts_broken: bool = false
 var _fixture_id: StringName
 var _seats: Array[TableSeatView] = []
 var _trick: Array[TrickPlay] = []
@@ -69,3 +87,22 @@ static func open_view(state: HeartsState) -> TableSnapshot:
 	return TableSnapshot.new(
 		state.fixture_id, seat_views, state.trick(), state.leader, state.scores()
 	)
+
+
+## What the audience may see of a hand. The learner's cards are always face
+## up. Every other seat is face up only in open play. A concealed seat is a
+## count of card backs and carries no card.
+static func audience_view(
+	state: HeartsState, visibility: Hearts.Visibility, number: int, match_totals: Array[int]
+) -> TableSnapshot:
+	var seat_views: Array[TableSeatView] = []
+	for seat: Hearts.Seat in Hearts.seats():
+		var face_up: bool = Hearts.is_learner(seat) or visibility == Hearts.Visibility.OPEN
+		seat_views.append(TableSeatView.new(seat, face_up, state.hand(seat)))
+	var view: TableSnapshot = TableSnapshot.new(
+		state.fixture_id, seat_views, state.trick(), state.leader, state.scores()
+	)
+	view._hand_number = number
+	view._totals = match_totals.duplicate()
+	view._hearts_broken = state.hearts_broken
+	return view

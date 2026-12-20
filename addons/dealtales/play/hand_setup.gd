@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HandSetup
+extends RefCounted
+## Everything a host chooses before the deal: where the cards come from,
+## the ruleset, what the audience may see and how long the match runs.
+##
+## Build one with [method seeded], [method from_deal] or
+## [method from_fixture]. [method validate] reports every problem and
+## repairs none. Nothing is dealt and no port is called for a setup that is
+## not valid.
+
+enum Source { SEED = 1, DEAL = 2, FIXTURE = 3 }
+
+var source: Source = Source.SEED
+var ruleset: HeartsRuleset
+var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var length: MatchLength
+## The seed of the first deal. Later hands follow from it.
+var seed_value: int = 0
+## A written-out first deal. The match is one hand long.
+var deal: HeartsDeal
+## A mid-hand position, played to its end as one hand with no pass.
+var fixture: HeartsFixture
+## The number of the first hand, from 1. It decides the first pass.
+var first_hand_number: int = 1
+## The totals the match starts from, one per seat. All zero unless a host
+## carries scores in.
+var starting_totals: Array[int] = [0, 0, 0, 0]
+
+
+## A match dealt from a seed under a complete ruleset.
+static func seeded(
+	rules: HeartsRuleset,
+	first_seed: int,
+	shown: Hearts.Visibility,
+	match_length: MatchLength = MatchLength.one_hand()
+) -> HandSetup:
+	var setup: HandSetup = HandSetup.new()
+	setup.source = Source.SEED
+	setup.ruleset = rules
+	setup.seed_value = first_seed
+	setup.visibility = shown
+	setup.length = match_length
+	return setup
+
+
+## One hand from a deal written out card by card.
+static func from_deal(
+	rules: HeartsRuleset, dealt: HeartsDeal, shown: Hearts.Visibility
+) -> HandSetup:
+	var setup: HandSetup = HandSetup.new()
+	setup.source = Source.DEAL
+	setup.ruleset = rules
+	setup.deal = dealt
+	setup.visibility = shown
+	setup.length = MatchLength.one_hand()
+	if dealt != null:
+		setup.first_hand_number = dealt.hand_number
+	return setup
+
+
+## One hand from a mid-hand scenario, under the ruleset the fixture names.
+static func from_fixture(scenario: HeartsFixture, shown: Hearts.Visibility) -> HandSetup:
+	var setup: HandSetup = HandSetup.new()
+	setup.source = Source.FIXTURE
+	setup.fixture = scenario
+	setup.ruleset = scenario.ruleset if scenario != null else null
+	setup.visibility = shown
+	setup.length = MatchLength.one_hand()
+	return setup
+
+
+## Reports every problem. For a valid fixture setup the report also carries
+## the rules snapshot and the starting position, as in the lesson.
+func validate() -> SetupReport:
+	var report: SetupReport = SetupReport.new()
+	if source == Source.FIXTURE:
+		report = HeartsSetup.validate(fixture)
+	else:
+		HeartsSetup.check_ruleset(ruleset, report)
+		if ruleset != null and ruleset.ruleset_id == HeartsRuleset.KNOWN_ID:
+			report.add_error(Hearts.SetupError.INCOMPLETE_RULESET)
+	if not Hearts.Visibility.values().has(visibility):
+		report.add_error(Hearts.SetupError.INVALID_VISIBILITY)
+	if first_hand_number < 1:
+		report.add_error(Hearts.SetupError.INVALID_HAND_NUMBER)
+	if starting_totals.size() != Hearts.SEAT_COUNT:
+		report.add_error(Hearts.SetupError.WRONG_SEAT_COUNT)
+	if source == Source.DEAL and (deal == null or not deal.is_complete()):
+		report.add_error(Hearts.SetupError.INVALID_DEAL)
+	_check_length(report)
+	return report
+
+
+func _check_length(report: SetupReport) -> void:
+	if length == null or not length.is_valid():
+		report.add_error(Hearts.SetupError.INVALID_LENGTH)
+		return
+	if source != Source.SEED and length.kind != MatchLength.Kind.ONE_HAND:
+		report.add_error(Hearts.SetupError.SCENARIO_NEEDS_ONE_HAND)
+	var pointless: bool = (
+		ruleset != null and ruleset.heart_points == 0 and ruleset.queen_of_spades_points == 0
+	)
+	if length.kind == MatchLength.Kind.TO_TARGET and pointless:
+		report.add_issue(
+			Hearts.SetupError.ENDLESS_MATCH,
+			HeartsSettings.TARGET_SCORE,
+			HeartsSettings.HEART_POINTS
+		)

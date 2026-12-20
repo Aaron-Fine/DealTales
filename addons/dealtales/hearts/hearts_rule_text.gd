@@ -45,6 +45,27 @@ const SUIT_SYMBOLS: Dictionary[PlayingCard.Suit, String] = {
 	PlayingCard.Suit.HEARTS: "♥",
 }
 
+## Reasons whose short text needs no suit.
+const REASON_TEXTS: Dictionary[Hearts.RuleReason, String] = {
+	Hearts.RuleReason.OPEN_LEAD: "Any card may lead.",
+	Hearts.RuleReason.NOT_YOUR_TURN: "Not this seat's turn.",
+	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: "The two of clubs leads first.",
+	Hearts.RuleReason.LEADS_TWO_OF_CLUBS: "Leads the first trick.",
+	Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK: "No points on the first trick.",
+	Hearts.RuleReason.ONLY_PENALTY_CARDS: "Only hearts and the queen of spades in hand.",
+	Hearts.RuleReason.HEARTS_NOT_BROKEN: "No heart has been played yet.",
+	Hearts.RuleReason.ONLY_HEARTS_TO_LEAD: "Only hearts in hand.",
+}
+
+## What to do instead, for refusals that need no suit.
+const RESTRICTION_TEXTS: Dictionary[Hearts.RuleReason, String] = {
+	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: "The two of clubs starts the hand. Play it.",
+	Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK:
+	"Hearts and the queen of spades stay out of the first trick. Play another card.",
+	Hearts.RuleReason.HEARTS_NOT_BROKEN:
+	"A heart may not lead until a heart has been played. Lead another suit.",
+}
+
 const POINTS_COUNT_AGAINST: String = "Points count against whoever takes them."
 
 
@@ -81,19 +102,16 @@ static func playability(result: RuleResult) -> String:
 
 ## The short reason attached to a card, for example "Follow clubs."
 static func reason_text(result: RuleResult) -> String:
+	if REASON_TEXTS.has(result.reason):
+		return REASON_TEXTS[result.reason]
 	match result.reason:
-		Hearts.RuleReason.OPEN_LEAD:
-			return "Any card may lead."
 		Hearts.RuleReason.FOLLOWS_SUIT:
 			return "Follows %s." % suit_name(result.led_suit)
 		Hearts.RuleReason.MUST_FOLLOW:
 			return "Follow %s." % suit_name(result.led_suit)
 		Hearts.RuleReason.VOID_IN_LED_SUIT:
 			return "No %s in hand." % suit_name(result.led_suit)
-		Hearts.RuleReason.NOT_YOUR_TURN:
-			return "Not this seat's turn."
-		_:
-			return "Not in this hand."
+	return "Not in this hand."
 
 
 ## "Four of spades. Cannot play. Follow clubs." Name, playability and
@@ -109,6 +127,8 @@ static func restriction_text(result: RuleResult) -> String:
 	if result.reason == Hearts.RuleReason.MUST_FOLLOW:
 		var suit: String = suit_name(result.led_suit)
 		return "%s were led. Play one of your %s." % [suit.capitalize(), suit]
+	if RESTRICTION_TEXTS.has(result.reason):
+		return RESTRICTION_TEXTS[result.reason]
 	return reason_text(result)
 
 
