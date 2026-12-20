@@ -22,7 +22,14 @@ var concept_ids: Array[StringName]:
 	get:
 		return _concept_ids.duplicate()
 
+## One entry per problem, naming the setting at fault and, for a conflict,
+## the setting it conflicts with.
+var issues: Array[SetupIssue]:
+	get:
+		return _issues.duplicate()
+
 var _errors: Array[Hearts.SetupError] = []
+var _issues: Array[SetupIssue] = []
 var _rules: HeartsRulesSnapshot
 var _initial_state: HeartsState
 var _concept_ids: Array[StringName] = []
@@ -37,6 +44,13 @@ func has_error(error: Hearts.SetupError) -> bool:
 
 
 func add_error(error: Hearts.SetupError) -> void:
+	add_issue(error, &"", &"")
+
+
+## Records a problem with the setting it concerns. [param conflicts_with]
+## names the other setting when two valid values cannot be combined.
+func add_issue(error: Hearts.SetupError, setting: StringName, conflicts_with: StringName) -> void:
+	_issues.append(SetupIssue.new(error, setting, conflicts_with))
 	if not _errors.has(error):
 		_errors.append(error)
 

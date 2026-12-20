@@ -19,32 +19,52 @@ func _init(rules_snapshot: HeartsRulesSnapshot) -> void:
 
 
 ## One result per card the seat holds, in hand order.
+##
+## The order is the one docs/rules.md gives: the opening lead, then
+## following suit, then the first-trick policy, then unbroken hearts. Each
+## step works on the candidates the step before left, and the last two never
+## remove the final candidate.
 func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
-	var results: Array[RuleResult] = []
 	var held: Array[PlayingCard] = state.hand(seat)
-	var no_evidence: Array[PlayingCard] = []
 	var has_lead: bool = state.has_lead()
 	var led: PlayingCard.Suit = state.led_suit()
-	var matches: Array[PlayingCard] = []
-	if has_lead:
-		for card: PlayingCard in held:
-			if card.suit == led:
-				matches.append(card)
+	var candidates: Array[PlayingCard] = _obliged_cards(state, held)
+	var is_void: bool = has_lead and candidates.size() == held.size() and not _holds(held, led)
+	var spared: Array[PlayingCard] = _restricted_cards(state, candidates, is_void)
+	var legal: Array[PlayingCard] = []
+	for card: PlayingCard in candidates:
+		if not spared.has(card):
+			legal.append(card)
+	var forced: bool = spared.is_empty() and _restriction_applies(state, is_void)
+	var no_evidence: Array[PlayingCard] = []
+	var results: Array[RuleResult] = []
 	for card: PlayingCard in held:
-		var allowed: bool = true
-		var reason: Hearts.RuleReason = Hearts.RuleReason.OPEN_LEAD
-		var evidence: Array[PlayingCard] = no_evidence
-		if has_lead and matches.is_empty():
-			reason = Hearts.RuleReason.VOID_IN_LED_SUIT
-		elif has_lead and card.suit == led:
-			reason = Hearts.RuleReason.FOLLOWS_SUIT
-		elif has_lead:
-			allowed = false
-			reason = Hearts.RuleReason.MUST_FOLLOW
-			evidence = matches
+		var allowed: bool = legal.has(card)
+		var reason: Hearts.RuleReason = Hearts.RuleReason.MUST_FOLLOW
+		if allowed:
+			reason = _allowed_reason(state, card, candidates.size() < held.size(), forced)
+		elif candidates.has(card):
+			reason = (
+				Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK
+				if has_lead
+				else Hearts.RuleReason.HEARTS_NOT_BROKEN
+			)
+		else:
+			reason = (
+				Hearts.RuleReason.MUST_FOLLOW
+				if has_lead
+				else Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS
+			)
 		results.append(
 			RuleResult.new(
-				card, seat, allowed, Hearts.RuleId.FOLLOW_SUIT, reason, evidence, has_lead, led
+				card,
+				seat,
+				allowed,
+				Hearts.rule_for_reason(reason),
+				reason,
+				no_evidence if allowed else legal,
+				has_lead,
+				led
 			)
 		)
 	return results
@@ -86,7 +106,7 @@ func validate_play(state: HeartsState, seat: Hearts.Seat, card: PlayingCard) -> 
 func commit_play(state: HeartsState, seat: Hearts.Seat, card: PlayingCard) -> RuleResult:
 	var result: RuleResult = validate_play(state, seat, card)
 	if result.allowed:
-		state.place(seat, card)
+		state.place(seat, card, _breaks_hearts(card))
 	return result
 
 
@@ -116,3 +136,166 @@ func capture_trick(state: HeartsState) -> TrickResult:
 	var result: TrickResult = settle_trick(state.trick())
 	state.capture(result)
 	return result
+
+
+## The direction of the pass before the given hand, counted from 1. HOLD
+## when nobody passes.
+func pass_direction(hand_number: int) -> Hearts.PassDirection:
+	match _snapshot.policies.pass_cycle:
+		HeartsPolicies.PassCycle.ALWAYS_LEFT:
+			return Hearts.PassDirection.LEFT
+		HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS_HOLD:
+			var cycle: Array[Hearts.PassDirection] = [
+				Hearts.PassDirection.LEFT,
+				Hearts.PassDirection.RIGHT,
+				Hearts.PassDirection.ACROSS,
+				Hearts.PassDirection.HOLD,
+			]
+			return cycle[posmod(hand_number - 1, cycle.size())]
+	return Hearts.PassDirection.HOLD
+
+
+## Judges one seat's pass against the hand it holds. Changes nothing.
+## [param is_open] is false when the seat may not pass now.
+func validate_pass(
+	held: Array[PlayingCard], seat: Hearts.Seat, cards: Array[PlayingCard], is_open: bool
+) -> PassResult:
+	var reason: Hearts.RuleReason = Hearts.RuleReason.PASS_ACCEPTED
+	var seen: Array[PlayingCard] = []
+	if not is_open:
+		reason = Hearts.RuleReason.PASS_NOT_OPEN
+	elif cards.size() != _snapshot.policies.pass_count:
+		reason = Hearts.RuleReason.PASS_WRONG_COUNT
+	else:
+		for card: PlayingCard in cards:
+			if card == null or not held.has(card):
+				reason = Hearts.RuleReason.NOT_IN_HAND
+				break
+			if seen.has(card):
+				reason = Hearts.RuleReason.PASS_REPEATS_CARD
+				break
+			seen.append(card)
+	return PassResult.new(seat, reason, cards, _snapshot.policies.pass_count)
+
+
+## Scores a finished hand from the tricks each seat took. A seat that took
+## all fourteen penalty cards shot the moon. The test is the cards, never a
+## point count.
+func score_hand(state: HeartsState) -> HandScore:
+	var raw: Array[int] = state.scores()
+	var adjusted: Array[int] = raw.duplicate()
+	var has_shooter: bool = false
+	var shooter: Hearts.Seat = Hearts.Seat.WILLIAM
+	var moon: HeartsPolicies.Moon = _snapshot.policies.moon
+	for seat: Hearts.Seat in Hearts.seats():
+		if state.penalty_cards_taken(seat) == PlayingCard.PENALTY_CARD_COUNT:
+			has_shooter = moon != HeartsPolicies.Moon.UNSET
+			shooter = seat
+	if has_shooter:
+		for seat: Hearts.Seat in Hearts.seats():
+			if moon == HeartsPolicies.Moon.ADD_TO_OTHERS:
+				adjusted[seat] = 0 if seat == shooter else _snapshot.hand_total()
+			else:
+				adjusted[seat] = -_snapshot.hand_total() if seat == shooter else 0
+	return HandScore.new(raw, adjusted, has_shooter, shooter)
+
+
+## Step 1 and 2: the cards an obligation leaves. The whole hand when none
+## applies.
+func _obliged_cards(state: HeartsState, held: Array[PlayingCard]) -> Array[PlayingCard]:
+	var obliged: Array[PlayingCard] = []
+	if state.has_lead():
+		for card: PlayingCard in held:
+			if card.suit == state.led_suit():
+				obliged.append(card)
+	elif _opens_with_two_of_clubs(state):
+		for card: PlayingCard in held:
+			if card.is_two_of_clubs():
+				obliged.append(card)
+	return held if obliged.is_empty() else obliged
+
+
+## Step 3 and 4: the candidates a restriction removes. Empty when no
+## restriction applies or when it would remove every candidate.
+func _restricted_cards(
+	state: HeartsState, candidates: Array[PlayingCard], is_void: bool
+) -> Array[PlayingCard]:
+	var restricted: Array[PlayingCard] = []
+	if not _restriction_applies(state, is_void):
+		return restricted
+	for card: PlayingCard in candidates:
+		if card.is_heart() or (state.has_lead() and card.is_queen_of_spades()):
+			restricted.append(card)
+	if restricted.size() == candidates.size():
+		restricted.clear()
+	return restricted
+
+
+## True for a void seat on a first trick that bars penalty cards, and for a
+## leader after the opening while hearts are unbroken.
+func _restriction_applies(state: HeartsState, is_void: bool) -> bool:
+	var policies: HeartsPolicies = _snapshot.policies
+	if state.has_lead():
+		return (
+			is_void
+			and state.opening_trick
+			and policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
+		)
+	return (
+		not state.hearts_broken
+		and policies.hearts_breaking != HeartsPolicies.HeartsBreaking.UNSET
+		and policies.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
+		and not _two_of_clubs_is_due(state)
+	)
+
+
+func _opens_with_two_of_clubs(state: HeartsState) -> bool:
+	return (
+		state.opening_trick
+		and _snapshot.policies.opening_lead == HeartsPolicies.OpeningLead.TWO_OF_CLUBS
+	)
+
+
+## True when the seat to lead holds the card the opening lead demands.
+func _two_of_clubs_is_due(state: HeartsState) -> bool:
+	if not _opens_with_two_of_clubs(state):
+		return false
+	for card: PlayingCard in state.hand(state.turn):
+		if card.is_two_of_clubs():
+			return true
+	return false
+
+
+func _allowed_reason(
+	state: HeartsState, card: PlayingCard, obliged: bool, forced: bool
+) -> Hearts.RuleReason:
+	if not state.has_lead():
+		if obliged:
+			return Hearts.RuleReason.LEADS_TWO_OF_CLUBS
+		if forced:
+			return Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
+		return Hearts.RuleReason.OPEN_LEAD
+	if card.suit == state.led_suit():
+		return Hearts.RuleReason.FOLLOWS_SUIT
+	if forced:
+		return Hearts.RuleReason.ONLY_PENALTY_CARDS
+	return Hearts.RuleReason.VOID_IN_LED_SUIT
+
+
+func _breaks_hearts(card: PlayingCard) -> bool:
+	if card.is_heart():
+		return true
+	return (
+		card.is_queen_of_spades()
+		and (
+			_snapshot.policies.hearts_breaking
+			== HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED
+		)
+	)
+
+
+func _holds(held: Array[PlayingCard], suit: PlayingCard.Suit) -> bool:
+	for card: PlayingCard in held:
+		if card.suit == suit:
+			return true
+	return false

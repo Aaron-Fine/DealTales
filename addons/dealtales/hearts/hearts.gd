@@ -12,7 +12,20 @@ enum Seat { WILLIAM = 0, EMILY = 1, LEARNER = 2, JAMES = 3 }
 ## Who voices a line. TABLE is the neutral rules voice.
 enum Speaker { TABLE = 0, WILLIAM = 1, EMILY = 2, LEARNER = 3, JAMES = 4 }
 
-enum RuleId { FOLLOW_SUIT = 1, TRICK_WINNER = 2, PENALTIES = 3, TURN_ORDER = 4 }
+enum RuleId {
+	FOLLOW_SUIT = 1,
+	TRICK_WINNER = 2,
+	PENALTIES = 3,
+	TURN_ORDER = 4,
+	OPENING_LEAD = 5,
+	FIRST_TRICK = 6,
+	BREAKING_HEARTS = 7,
+	PASSING = 8,
+	SHOOTING_THE_MOON = 9,
+	MATCH_END = 10,
+	DEAL = 11,
+	TIES = 12,
+}
 
 enum RuleReason {
 	OPEN_LEAD = 1,
@@ -23,6 +36,16 @@ enum RuleReason {
 	PENALTY_TOTAL = 6,
 	NOT_YOUR_TURN = 7,
 	NOT_IN_HAND = 8,
+	MUST_LEAD_TWO_OF_CLUBS = 9,
+	LEADS_TWO_OF_CLUBS = 10,
+	NO_PENALTY_ON_FIRST_TRICK = 11,
+	ONLY_PENALTY_CARDS = 12,
+	HEARTS_NOT_BROKEN = 13,
+	ONLY_HEARTS_TO_LEAD = 14,
+	PASS_ACCEPTED = 15,
+	PASS_WRONG_COUNT = 16,
+	PASS_REPEATS_CARD = 17,
+	PASS_NOT_OPEN = 18,
 }
 
 enum StrategyReason {
@@ -31,6 +54,12 @@ enum StrategyReason {
 	PRESERVE_LOW = 3,
 	DISCARD_QUEEN = 4,
 	LOWEST_LEGAL = 5,
+	DISCARD_HEART = 6,
+	DISCARD_HIGH = 7,
+	DUCK_UNDER = 8,
+	TAKE_SAFE_TRICK = 9,
+	KEEP_QUEEN = 10,
+	PASS_DANGER = 11,
 }
 
 enum SetupError {
@@ -47,7 +76,26 @@ enum SetupError {
 	DUPLICATE_CARD = 11,
 	INVALID_LEADER = 12,
 	UNSUPPORTED_POSITION = 13,
+	POLICY_UNSET = 14,
+	POLICY_UNKNOWN = 15,
+	POLICY_NOT_ALLOWED = 16,
+	INVALID_PASS_COUNT = 17,
+	INCOMPLETE_RULESET = 18,
+	INVALID_LENGTH = 19,
+	ENDLESS_MATCH = 20,
+	MISSING_SETUP = 21,
+	INVALID_DEAL = 22,
+	SCENARIO_NEEDS_ONE_HAND = 23,
+	INVALID_VISIBILITY = 24,
+	INVALID_HAND_NUMBER = 25,
+	SETTING_OUT_OF_RANGE = 26,
 }
+
+## Where a seat's pass goes. LEFT is the next seat clockwise.
+enum PassDirection { LEFT = 1, RIGHT = 2, ACROSS = 3, HOLD = 4 }
+
+## What the audience may see. Chosen at setup, never changed during play.
+enum Visibility { OPEN = 1, CONCEALED = 2 }
 
 const SEAT_COUNT: int = 4
 
@@ -72,6 +120,14 @@ const RULE_KEYS: Dictionary[RuleId, StringName] = {
 	RuleId.TRICK_WINNER: &"hearts.trick_winner",
 	RuleId.PENALTIES: &"hearts.penalties",
 	RuleId.TURN_ORDER: &"hearts.turn_order",
+	RuleId.OPENING_LEAD: &"hearts.opening_lead",
+	RuleId.FIRST_TRICK: &"hearts.first_trick",
+	RuleId.BREAKING_HEARTS: &"hearts.breaking_hearts",
+	RuleId.PASSING: &"hearts.passing",
+	RuleId.SHOOTING_THE_MOON: &"hearts.shooting_the_moon",
+	RuleId.MATCH_END: &"hearts.match_end",
+	RuleId.DEAL: &"hearts.deal",
+	RuleId.TIES: &"hearts.ties",
 }
 
 const RULE_REASON_KEYS: Dictionary[RuleReason, StringName] = {
@@ -83,6 +139,50 @@ const RULE_REASON_KEYS: Dictionary[RuleReason, StringName] = {
 	RuleReason.PENALTY_TOTAL: &"penalty_total",
 	RuleReason.NOT_YOUR_TURN: &"not_your_turn",
 	RuleReason.NOT_IN_HAND: &"not_in_hand",
+	RuleReason.MUST_LEAD_TWO_OF_CLUBS: &"must_lead_two_of_clubs",
+	RuleReason.LEADS_TWO_OF_CLUBS: &"leads_two_of_clubs",
+	RuleReason.NO_PENALTY_ON_FIRST_TRICK: &"no_penalty_on_first_trick",
+	RuleReason.ONLY_PENALTY_CARDS: &"only_penalty_cards",
+	RuleReason.HEARTS_NOT_BROKEN: &"hearts_not_broken",
+	RuleReason.ONLY_HEARTS_TO_LEAD: &"only_hearts_to_lead",
+	RuleReason.PASS_ACCEPTED: &"pass_accepted",
+	RuleReason.PASS_WRONG_COUNT: &"pass_wrong_count",
+	RuleReason.PASS_REPEATS_CARD: &"pass_repeats_card",
+	RuleReason.PASS_NOT_OPEN: &"pass_not_open",
+}
+
+## The rule each reason belongs to.
+const REASON_RULES: Dictionary[RuleReason, RuleId] = {
+	RuleReason.OPEN_LEAD: RuleId.FOLLOW_SUIT,
+	RuleReason.FOLLOWS_SUIT: RuleId.FOLLOW_SUIT,
+	RuleReason.MUST_FOLLOW: RuleId.FOLLOW_SUIT,
+	RuleReason.VOID_IN_LED_SUIT: RuleId.FOLLOW_SUIT,
+	RuleReason.HIGHEST_LED: RuleId.TRICK_WINNER,
+	RuleReason.PENALTY_TOTAL: RuleId.PENALTIES,
+	RuleReason.NOT_YOUR_TURN: RuleId.TURN_ORDER,
+	RuleReason.NOT_IN_HAND: RuleId.TURN_ORDER,
+	RuleReason.MUST_LEAD_TWO_OF_CLUBS: RuleId.OPENING_LEAD,
+	RuleReason.LEADS_TWO_OF_CLUBS: RuleId.OPENING_LEAD,
+	RuleReason.NO_PENALTY_ON_FIRST_TRICK: RuleId.FIRST_TRICK,
+	RuleReason.ONLY_PENALTY_CARDS: RuleId.FIRST_TRICK,
+	RuleReason.HEARTS_NOT_BROKEN: RuleId.BREAKING_HEARTS,
+	RuleReason.ONLY_HEARTS_TO_LEAD: RuleId.BREAKING_HEARTS,
+	RuleReason.PASS_ACCEPTED: RuleId.PASSING,
+	RuleReason.PASS_WRONG_COUNT: RuleId.PASSING,
+	RuleReason.PASS_REPEATS_CARD: RuleId.PASSING,
+	RuleReason.PASS_NOT_OPEN: RuleId.PASSING,
+}
+
+const PASS_DIRECTION_KEYS: Dictionary[PassDirection, StringName] = {
+	PassDirection.LEFT: &"left",
+	PassDirection.RIGHT: &"right",
+	PassDirection.ACROSS: &"across",
+	PassDirection.HOLD: &"hold",
+}
+
+const VISIBILITY_KEYS: Dictionary[Visibility, StringName] = {
+	Visibility.OPEN: &"open",
+	Visibility.CONCEALED: &"concealed",
 }
 
 const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
@@ -91,6 +191,12 @@ const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
 	StrategyReason.PRESERVE_LOW: &"preserve_low",
 	StrategyReason.DISCARD_QUEEN: &"discard_queen",
 	StrategyReason.LOWEST_LEGAL: &"lowest_legal",
+	StrategyReason.DISCARD_HEART: &"discard_heart",
+	StrategyReason.DISCARD_HIGH: &"discard_high",
+	StrategyReason.DUCK_UNDER: &"duck_under",
+	StrategyReason.TAKE_SAFE_TRICK: &"take_safe_trick",
+	StrategyReason.KEEP_QUEEN: &"keep_queen",
+	StrategyReason.PASS_DANGER: &"pass_danger",
 }
 
 
@@ -132,3 +238,27 @@ static func rule_reason_key(reason: RuleReason) -> StringName:
 
 static func strategy_reason_key(reason: StrategyReason) -> StringName:
 	return STRATEGY_REASON_KEYS[reason]
+
+
+static func rule_for_reason(reason: RuleReason) -> RuleId:
+	return REASON_RULES[reason]
+
+
+static func pass_direction_key(direction: PassDirection) -> StringName:
+	return PASS_DIRECTION_KEYS[direction]
+
+
+static func visibility_key(visibility: Visibility) -> StringName:
+	return VISIBILITY_KEYS[visibility]
+
+
+## The seat a pass from [param seat] reaches. The same seat for HOLD.
+static func pass_target(seat: Seat, direction: PassDirection) -> Seat:
+	match direction:
+		PassDirection.LEFT:
+			return ((seat + 1) % SEAT_COUNT) as Seat
+		PassDirection.RIGHT:
+			return ((seat + 3) % SEAT_COUNT) as Seat
+		PassDirection.ACROSS:
+			return ((seat + 2) % SEAT_COUNT) as Seat
+	return seat

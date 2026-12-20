@@ -28,6 +28,8 @@ enum Rank {
 
 const SUIT_CODES: String = "CDSH"
 const RANK_CODES: String = "23456789TJQKA"
+## Thirteen hearts and the queen of spades.
+const PENALTY_CARD_COUNT: int = 14
 
 static var _cards: Dictionary[StringName, PlayingCard] = {}
 
@@ -91,6 +93,27 @@ static func sorts_before(left: PlayingCard, right: PlayingCard) -> bool:
 	if left.rank != right.rank:
 		return left.rank < right.rank
 	return left.suit < right.suit
+
+
+## Suit first in the stable suit order, then rank. The order of a held hand.
+static func hand_order(left: PlayingCard, right: PlayingCard) -> bool:
+	if left.suit != right.suit:
+		return left.suit < right.suit
+	return left.rank < right.rank
+
+
+## All 52 cards in [method hand_order]. A fresh array each call.
+static func deck() -> Array[PlayingCard]:
+	_ensure_cards()
+	var cards: Array[PlayingCard] = []
+	for card_suit: Suit in all_suits():
+		for rank_value: int in range(Rank.TWO, Rank.ACE + 1):
+			cards.append(of(card_suit, rank_value as Rank))
+	return cards
+
+
+func is_two_of_clubs() -> bool:
+	return _suit == Suit.CLUBS and _rank == Rank.TWO
 
 
 func _to_string() -> String:

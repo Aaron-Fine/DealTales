@@ -26,11 +26,18 @@ var tricks_settled: int:
 	get:
 		return _tricks_settled
 
+## True until the hand's first trick is captured. Always false for a
+## mid-hand fixture.
+var opening_trick: bool:
+	get:
+		return _opening_trick
+
 var _fixture_id: StringName
 var _leader: Hearts.Seat
 var _turn: Hearts.Seat
 var _hearts_broken: bool
 var _tricks_settled: int = 0
+var _opening_trick: bool = false
 var _hands: Array[CardList] = []
 var _captured: Array[CardList] = []
 var _trick: Array[TrickPlay] = []
@@ -41,8 +48,10 @@ func _init(
 	state_fixture_id: StringName,
 	state_hands: Array[CardList],
 	state_leader: Hearts.Seat,
-	state_hearts_broken: bool
+	state_hearts_broken: bool,
+	state_opening_trick: bool = false
 ) -> void:
+	_opening_trick = state_opening_trick
 	_fixture_id = state_fixture_id
 	_leader = state_leader
 	_turn = state_leader
@@ -92,6 +101,15 @@ func is_trick_complete() -> bool:
 	return _trick.size() == Hearts.SEAT_COUNT
 
 
+## How many of the fourteen penalty cards the seat has taken.
+func penalty_cards_taken(seat: Hearts.Seat) -> int:
+	var count: int = 0
+	for card: PlayingCard in _captured[seat].cards():
+		if card.is_penalty_card():
+			count += 1
+	return count
+
+
 func cards_in_hands() -> int:
 	var total: int = 0
 	for pile: CardList in _hands:
@@ -107,7 +125,9 @@ func cards_captured() -> int:
 
 
 func duplicate_state() -> HeartsState:
-	var copy: HeartsState = HeartsState.new(_fixture_id, _hands, _leader, _hearts_broken)
+	var copy: HeartsState = HeartsState.new(
+		_fixture_id, _hands, _leader, _hearts_broken, _opening_trick
+	)
 	copy._turn = _turn
 	copy._tricks_settled = _tricks_settled
 	copy._trick = _trick.duplicate()
@@ -124,7 +144,10 @@ func fingerprint() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append("fixture=%s" % _fixture_id)
 	parts.append(
-		"leader=%d turn=%d broken=%s settled=%d" % [_leader, _turn, _hearts_broken, _tricks_settled]
+		(
+			"leader=%d turn=%d broken=%s settled=%d opening=%s"
+			% [_leader, _turn, _hearts_broken, _tricks_settled, _opening_trick]
+		)
 	)
 	for seat: Hearts.Seat in Hearts.seats():
 		parts.append(
@@ -140,8 +163,11 @@ func fingerprint() -> String:
 	return " | ".join(parts)
 
 
-## Moves a validated card from a hand to the trick. Rules call this.
-func place(seat: Hearts.Seat, card: PlayingCard) -> void:
+## Moves a validated card from a hand to the trick. Rules call this and say
+## whether the card breaks hearts under the policy in play.
+func place(seat: Hearts.Seat, card: PlayingCard, breaks_hearts: bool = false) -> void:
+	if breaks_hearts:
+		_hearts_broken = true
 	_hands[seat].remove(card)
 	_trick.append(TrickPlay.new(seat, card))
 	_turn = Hearts.next_seat(seat)
@@ -156,3 +182,4 @@ func capture(result: TrickResult) -> void:
 	_leader = result.winner
 	_turn = result.winner
 	_tricks_settled += 1
+	_opening_trick = false

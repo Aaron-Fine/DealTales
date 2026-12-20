@@ -82,14 +82,9 @@ func allowed_cards() -> Array[PlayingCard]:
 	return allowed
 
 
-## True when the seat holds no card of the led suit.
+## True when a card was led and the seat holds no card of that suit.
 func is_void_in_led_suit() -> bool:
-	if _options.is_empty():
-		return false
-	for option: RuleResult in _options:
-		if option.reason != Hearts.RuleReason.VOID_IN_LED_SUIT:
-			return false
-	return true
+	return has_lead() and not _hand.is_empty() and count_in_suit(led_suit()) == 0
 
 
 func count_in_suit(suit: PlayingCard.Suit) -> int:
