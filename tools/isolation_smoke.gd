@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-# Plays both routes of the lesson in a project that contains nothing but
-# addons/dealtales. `just test` copies the add-on into an empty project and
+# Plays both routes of the lesson and one headless match in a project that
+# contains nothing but addons/dealtales. `just test` copies the add-on into an empty project and
 # runs this script there, so a hidden dependency on any plug-in fails here.
 extends SceneTree
 
@@ -64,9 +64,25 @@ func _initialize() -> void:
 		or king.score_delta(Hearts.Seat.LEARNER) != 13
 	):
 		failures.append("KC route did not give the learner 13")
+	var runner: HeartsRunner = HeartsRunner.new()
+	var played: MatchResult = runner.run(
+		HandSetup.seeded(
+			HeartsSettings.default_ruleset(),
+			7,
+			Hearts.Visibility.CONCEALED,
+			MatchLength.fixed_hands(2)
+		)
+	)
+	if played == null or played.hands_played != 2 or played.cues.size() != 2:
+		failures.append("the headless match did not play two hands: %s" % runner.failure)
 	for failure: String in failures:
 		printerr("ISOLATION FAILED: %s" % failure)
-	print("isolation: played %d routes with no plug-in present" % _results.size())
+	print(
+		(
+			"isolation: played %d routes and a %d-hand match with no plug-in present"
+			% [_results.size(), played.hands_played if played != null else 0]
+		)
+	)
 	quit(1 if not failures.is_empty() or _results.size() != 2 else 0)
 
 

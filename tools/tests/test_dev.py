@@ -351,5 +351,74 @@ class DriveOutcomeTest(unittest.TestCase):
         self.assertEqual(methods, {"pointer", "keyboard"})
 
 
+class TypingProbeTest(unittest.TestCase):
+    """V02: the three probe runs, judged from output the pinned engine printed."""
+
+    LOADED_THIRD = (0, [f"typing probe: loaded {dev.THIRD_PARTY_PROBE}"])
+    LOADED_OWNED = (0, [f"typing probe: loaded {dev.OWNED_PROBE}"])
+    REJECTED_OWNED = (
+        1,
+        [
+            f"typing probe: rejected {dev.OWNED_PROBE}",
+            'SCRIPT ERROR: Parse Error: Parameter "value" has no static type. '
+            "(Warning treated as error.)",
+            f'ERROR: Failed to load script "{dev.OWNED_PROBE}" with error "Parse error".',
+        ],
+    )
+
+    def test_the_expected_three_runs_pass(self) -> None:
+        problems = dev.typing_probe_problems(
+            self.LOADED_THIRD, self.REJECTED_OWNED, self.LOADED_OWNED
+        )
+        self.assertEqual(problems, [])
+
+    def test_an_accepted_untyped_declaration_fails(self) -> None:
+        problems = dev.typing_probe_problems(
+            self.LOADED_THIRD, self.LOADED_OWNED, self.LOADED_OWNED
+        )
+        self.assertEqual(
+            problems, ["an untyped declaration under addons/dealtales was accepted"]
+        )
+
+    def test_a_rejection_for_another_reason_fails(self) -> None:
+        other = (1, [f"typing probe: rejected {dev.OWNED_PROBE}", "SCRIPT ERROR: Parse Error: x"])
+        problems = dev.typing_probe_problems(self.LOADED_THIRD, other, self.LOADED_OWNED)
+        self.assertEqual(problems, ["the untyped declaration failed for some other reason"])
+
+    def test_a_checked_third_party_add_on_fails(self) -> None:
+        rejected = (
+            1,
+            [
+                f"typing probe: rejected {dev.THIRD_PARTY_PROBE}",
+                'SCRIPT ERROR: Parse Error: Parameter "value" has no static type. '
+                "(Warning treated as error.)",
+            ],
+        )
+        problems = dev.typing_probe_problems(rejected, self.REJECTED_OWNED, self.LOADED_OWNED)
+        self.assertEqual(
+            problems, ["an untyped third-party add-on script was not left alone"]
+        )
+
+    def test_a_third_party_warning_without_a_failure_still_fails(self) -> None:
+        warned = (0, [*self.LOADED_THIRD[1], "WARNING: something about the add-on"])
+        problems = dev.typing_probe_problems(warned, self.REJECTED_OWNED, self.LOADED_OWNED)
+        self.assertEqual(len(problems), 1)
+
+    def test_a_rejected_typed_declaration_fails(self) -> None:
+        problems = dev.typing_probe_problems(
+            self.LOADED_THIRD, self.REJECTED_OWNED, self.REJECTED_OWNED
+        )
+        self.assertEqual(
+            problems, ["the typed declaration under addons/dealtales was rejected"]
+        )
+
+    def test_the_probe_sources_differ_only_in_their_types(self) -> None:
+        self.assertIn("func twice(value):", dev.UNTYPED_SOURCE)
+        self.assertIn("func twice(value: int) -> int:", dev.TYPED_SOURCE)
+        self.assertEqual(
+            dev.UNTYPED_SOURCE.replace("(value)", "(value: int) -> int"), dev.TYPED_SOURCE
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

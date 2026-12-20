@@ -57,8 +57,22 @@ test:
 test-tools:
     {{ python }} -m unittest discover -s tools/tests
 
-# Run doctor, lint, check and both test suites. Changes no tracked file.
-verify: doctor lint check test-tools test
+# Underlying call: `$GODOT --headless --path . --script
+# res://tools/random_runs.gd -- --count=N --start=N`. A run is named by its
+# number: it picks the ruleset, the deal and how the seats play. A failure
+# prints the run, its ruleset, its deal and its accepted actions.
+# Play COUNT generated legal hands and check the invariants at every step.
+test-random count="10000" start="0":
+    timeout 1800 {{ godot }} --headless --path . --script res://tools/random_runs.gd \
+        -- --count={{ count }} --start={{ start }}
+
+# Prove an untyped declaration fails the check and add-ons are left alone.
+check-typing:
+    {{ dev }} check-typing
+
+# Run doctor, lint, check, the typing probe and both test suites. Changes
+# no tracked file. A bounded 300-run invariant sweep is part of `test`.
+verify: doctor lint check check-typing test-tools test
     @echo "verify: ok"
 
 # Launch the lesson in a window: one face-up Hearts trick.

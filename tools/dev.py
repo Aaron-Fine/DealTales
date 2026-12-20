@@ -378,6 +378,100 @@ def isolated_project_settings() -> str:
     return "\n".join(kept) + "\n"
 
 
+TYPING_LOADER = """extends SceneTree
+
+
+func _initialize() -> void:
+\tvar failed: int = 0
+\tfor path: String in OS.get_cmdline_user_args():
+\t\tvar script: GDScript = ResourceLoader.load(path) as GDScript
+\t\tif script == null or not script.can_instantiate():
+\t\t\tfailed += 1
+\t\t\tprint("typing probe: rejected %s" % path)
+\t\telse:
+\t\t\tprint("typing probe: loaded %s" % path)
+\tquit(1 if failed > 0 else 0)
+"""
+UNTYPED_SOURCE = "extends RefCounted\n\n\nfunc twice(value):\n\treturn value * 2\n"
+TYPED_SOURCE = "extends RefCounted\n\n\nfunc twice(value: int) -> int:\n\treturn value * 2\n"
+OWNED_PROBE = "res://addons/dealtales/typing_probe.gd"
+THIRD_PARTY_PROBE = "res://addons/third_party/typing_probe.gd"
+UNTYPED_MESSAGE = "has no static type"
+
+
+def typing_probe_problems(
+    third_party: tuple[int, list[str]],
+    untyped: tuple[int, list[str]],
+    typed: tuple[int, list[str]],
+) -> list[str]:
+    """Judge the three probe runs. Each is an exit code and its output lines.
+
+    The untyped script under a third-party add-on must load with nothing
+    reported. The same text under addons/dealtales must be rejected for its
+    missing type and nothing else. Typed, it must load.
+    """
+    problems: list[str] = []
+    code, lines = third_party
+    if code != 0 or diagnostics(lines) or f"typing probe: loaded {THIRD_PARTY_PROBE}" not in lines:
+        problems.append("an untyped third-party add-on script was not left alone")
+    code, lines = untyped
+    if code == 0 or f"typing probe: rejected {OWNED_PROBE}" not in lines:
+        problems.append("an untyped declaration under addons/dealtales was accepted")
+    elif not any(UNTYPED_MESSAGE in line and "Warning treated as error" in line for line in lines):
+        problems.append("the untyped declaration failed for some other reason")
+    code, lines = typed
+    if code != 0 or diagnostics(lines) or f"typing probe: loaded {OWNED_PROBE}" not in lines:
+        problems.append("the typed declaration under addons/dealtales was rejected")
+    return problems
+
+
+def engine_output(engine: str, project: Path, arguments: list[str]) -> tuple[int, list[str]]:
+    """Run Godot headless and return its exit code and clean output lines."""
+    command = [engine, "--headless", "--path", str(project), *arguments]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+    except subprocess.TimeoutExpired as error:
+        raise DevError(f"typing probe timed out: {' '.join(command)}") from error
+    raw = (result.stdout + result.stderr).splitlines()
+    return result.returncode, [ANSI.sub("", line).strip() for line in raw]
+
+
+def cmd_check_typing(_args: argparse.Namespace) -> None:
+    """V02: the project's warning rules reject an untyped project declaration.
+
+    Runs in a scratch project that carries the real warning settings. No
+    file of the checkout is written.
+    """
+    engine, _version = check_engine()
+    with tempfile.TemporaryDirectory(prefix="dealtales-typing-") as scratch:
+        project = Path(scratch)
+        (project / "project.godot").write_text(isolated_project_settings(), encoding="utf-8")
+        (project / "loader.gd").write_text(TYPING_LOADER, encoding="utf-8")
+        owned = project / "addons" / "dealtales" / "typing_probe.gd"
+        third_party = project / "addons" / "third_party" / "typing_probe.gd"
+        owned.parent.mkdir(parents=True)
+        third_party.parent.mkdir(parents=True)
+        third_party.write_text(UNTYPED_SOURCE, encoding="utf-8")
+        loader = ["--script", "res://loader.gd", "--"]
+        first = engine_output(engine, project, [*loader, THIRD_PARTY_PROBE])
+        owned.write_text(UNTYPED_SOURCE, encoding="utf-8")
+        second = engine_output(engine, project, [*loader, OWNED_PROBE])
+        owned.write_text(TYPED_SOURCE, encoding="utf-8")
+        third = engine_output(engine, project, [*loader, OWNED_PROBE])
+    problems = typing_probe_problems(first, second, third)
+    if problems:
+        for label, (code, lines) in (("third party", first), ("untyped", second), ("typed", third)):
+            print(f"-- {label}: exit {code}")
+            for line in lines:
+                if line:
+                    print(f"   {line}")
+        raise DevError("typing probe failed: " + "; ".join(problems))
+    print(
+        "check-typing: an untyped declaration under addons/dealtales is rejected, "
+        "typed it loads, and a third-party add-on is left alone"
+    )
+
+
 def cmd_isolation(_args: argparse.Namespace) -> None:
     """Play the lesson in a project that holds only addons/dealtales."""
     engine, _version = check_engine()
@@ -876,6 +970,9 @@ def main() -> int:
     commands.add_parser("check", help="import and load every project file").set_defaults(
         handler=cmd_check
     )
+    commands.add_parser(
+        "check-typing", help="prove an untyped project declaration fails the check"
+    ).set_defaults(handler=cmd_check_typing)
     commands.add_parser(
         "isolation", help="play the lesson in a project with no plug-in installed"
     ).set_defaults(handler=cmd_isolation)
