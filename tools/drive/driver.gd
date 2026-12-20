@@ -84,6 +84,36 @@ func _drive_lesson(route: String, pointer: bool) -> void:
 	await _shot("14-restarted")
 	_prefix = "%s-then-%s" % [_prefix, other]
 	await _play_lesson(stage, other, pointer, false, false)
+	await _restart_in_flight(stage, pointer)
+
+
+## R while the led card is in the air: the lesson starts over and nothing
+## of the interrupted run is left, neither a card, a mark nor a cue.
+func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
+	await _key(KEY_R)
+	await _until(func() -> bool: return _line(stage) == &"reason_create_void")
+	await _pause(0.6)
+	await _advance(pointer)
+	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
+	await _pause(0.4)
+	await _advance(pointer)
+	await _until(func() -> bool: return stage.board.trick_card_ids().size() == 1)
+	_check(_phase(stage) == LessonObservation.Phase.ANIMATING, "the led card is in the air")
+	await _key(KEY_R)
+	var observation: LessonObservation = stage.session.observe()
+	_check(observation.cards_in_hands == 16, "restart in flight restores sixteen cards")
+	_check(observation.cue_ids.is_empty(), "restart in flight leaves no cue")
+	_check(stage.board.trick_card_ids().is_empty(), "restart in flight clears the trick")
+	_check(not stage.is_result_shown(), "restart in flight shows no result")
+	await _until(func() -> bool: return _line(stage) == &"reason_create_void")
+	await _pause(0.6)
+	_check(_ids(stage.board.highlighted_ids()) == ["JC"], "only the new line's mark is up")
+	_check(
+		_ids(stage.board.hand_card_ids(Hearts.Seat.WILLIAM)).has("JC"),
+		"the led card is back in William's hand"
+	)
+	_check(stage.session.observe().refusal_count == 0, "the restarted run starts clean")
+	await _shot("15-restarted-in-flight")
 
 
 ## Plays one run by one input method. With [param thorough] it stops at
@@ -198,7 +228,10 @@ func _play_lesson(
 	_check(_ids(board.highlighted_ids()) == ["QS"], "James's line marks the queen of spades")
 	if thorough:
 		await _shot("11-james-line")
-	await _advance(pointer)
+	if thorough and pointer:
+		await _drag_during_speech(stage, learner_card)
+	else:
+		await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"result_queen_taken")
 	if thorough:
 		await _pause(0.18)
@@ -254,6 +287,30 @@ func _play_lesson(
 			)
 		)
 	await _shot("13-score")
+
+
+## A drag while James speaks. Dragging is not supported: the press counts
+## as the one click that answers the line, and no card follows the pointer
+## or is played.
+func _drag_during_speech(stage: LessonStage, learner_card: String) -> void:
+	var board: TableBoard = stage.board
+	var held: Array[String] = _ids(board.hand_card_ids(Hearts.Seat.LEARNER))
+	var card_id: String = held[0]
+	var home: Vector2 = board.card_node(StringName(card_id)).global_position
+	var refusals: int = stage.session.observe().refusal_count
+	await _drag(_card_point(board, card_id), Vector2(640.0, 290.0))
+	await _until(func() -> bool: return _line(stage) == &"result_queen_taken")
+	await _pause(0.3)
+	_check(_ids(board.hand_card_ids(Hearts.Seat.LEARNER)) == held, "a drag moves no learner card")
+	_check(
+		board.card_node(StringName(card_id)).global_position.distance_to(home) < 1.0,
+		"the dragged card is where it was"
+	)
+	_check(
+		_ids(board.trick_card_ids()).slice(0, 3) == ["JC", "9C", learner_card],
+		"a drag adds no learner card to the trick"
+	)
+	_check(stage.session.observe().refusal_count == refusals, "a drag is not a card choice")
 
 
 ## Keyboard alone: focus every learner card and read its caption.

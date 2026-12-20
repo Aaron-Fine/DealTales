@@ -86,6 +86,26 @@ func test_the_pass_is_chosen_put_back_and_confirmed_by_keyboard() -> void:
 	assert_array(board.selected_ids()).is_empty()
 
 
+func test_every_card_of_the_hand_is_reached_by_keyboard() -> void:
+	_start(_settings(7, Hearts.Visibility.OPEN))
+	await _driver.to_input()
+	var board: HandBoard = _stage.board
+	var order: Array[StringName] = board.hand_card_ids(LEARNER)
+	await _driver.press(KEY_HOME)
+	for index: int in range(order.size()):
+		assert_str(String(board.focused_card_id())).is_equal(String(order[index]))
+		var node: Card = board.card_node(order[index])
+		# The focused card stands highest and is whole on the 720-line screen.
+		assert_float(node.position_offset.y).is_equal(HandBoard.RAISE_FOCUS)
+		assert_bool((node.get_layout() as LessonCardFace).focus_ring).is_true()
+		await _driver.press(KEY_RIGHT)
+	await _driver.press(KEY_HOME)
+	assert_str(String(board.focused_card_id())).is_equal(String(order[0]))
+	await _driver.press(KEY_END)
+	assert_str(String(board.focused_card_id())).is_equal(String(order[12]))
+	assert_array(board.selected_ids()).is_empty()
+
+
 func test_an_illegal_pass_changes_nothing_and_says_why() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()

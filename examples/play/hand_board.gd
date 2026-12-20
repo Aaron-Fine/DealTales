@@ -382,6 +382,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_offer_pass()
 			return
+	# Home and End jump to the ends of a hand of thirteen.
+	if key != null and key.pressed and (key.keycode == KEY_HOME or key.keycode == KEY_END):
+		var cards: Array[Card] = _hands[Hearts.Seat.LEARNER].get_cards()
+		if not cards.is_empty():
+			get_viewport().set_input_as_handled()
+			cards[0 if key.keycode == KEY_HOME else cards.size() - 1].grab_focus()
+		return
 	# Simple Cards drops focus when the pointer leaves a card, which strands
 	# the keyboard. The first navigation key puts focus back.
 	if get_viewport().gui_get_focus_owner() != null:
