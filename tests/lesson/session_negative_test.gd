@@ -4,13 +4,16 @@ extends GdUnitTestSuite
 
 
 func test_james_with_a_club_is_forced_and_the_queen_material_is_suppressed() -> void:
-	var harness: LessonHarness = LessonHarness.started(LessonTestSupport.fixture_with_james_club())
+	var harness: LessonHarness = LessonHarness.at_first_turn(
+		LessonTestSupport.fixture_with_james_club()
+	)
 	var result: LessonResult = harness.play_through("KC")
 	assert_array(harness.played_ids()).contains_exactly(["JC", "9C", "KC", "2C"])
 	(
 		assert_array(harness.lines.keys())
 		. contains_exactly(
 			[
+				"intro_objective",
 				"reason_create_void",
 				"reason_preserve_low",
 				"prompt_follow_suit",
@@ -37,7 +40,9 @@ func test_james_with_a_club_is_forced_and_the_queen_material_is_suppressed() -> 
 
 
 func test_no_card_james_holds_is_highlighted_before_his_turn_when_he_has_a_club() -> void:
-	var harness: LessonHarness = LessonHarness.started(LessonTestSupport.fixture_with_james_club())
+	var harness: LessonHarness = LessonHarness.at_first_turn(
+		LessonTestSupport.fixture_with_james_club()
+	)
 	var james_cards: Array[String] = ["QS", "AD", "2C", "2H"]
 	var guard: int = 0
 	while harness.session.observe().active_seat != Hearts.Seat.JAMES and guard < 50:
@@ -52,7 +57,9 @@ func test_no_card_james_holds_is_highlighted_before_his_turn_when_he_has_a_club(
 
 
 func test_forced_result_line_is_neutral_and_factual() -> void:
-	var harness: LessonHarness = LessonHarness.started(LessonTestSupport.fixture_with_james_club())
+	var harness: LessonHarness = LessonHarness.at_first_turn(
+		LessonTestSupport.fixture_with_james_club()
+	)
 	harness.play_through("5C")
 	var line: LessonLine = harness.lines.find(&"result_trick_taken")
 	assert_int(line.speaker).is_equal(Hearts.Speaker.TABLE)
@@ -69,7 +76,7 @@ func test_remark_is_omitted_when_the_void_seat_lacks_the_queen() -> void:
 		["5C", "KC", "4S", "8H"],
 		["3S", "AD", "6D", "2H"]
 	)
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	var result: LessonResult = harness.play_through("KC")
 	assert_int(harness.lines.count(&"remark_void_holds_queen")).is_equal(0)
 	assert_int(harness.lines.count(&"reason_lowest_legal")).is_equal(1)
@@ -87,14 +94,14 @@ func test_remark_is_omitted_when_the_queen_holder_is_not_void() -> void:
 		["5C", "KC", "4S", "8H"],
 		["8D", "AD", "6D", "2H"]
 	)
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	harness.play_through("KC")
 	assert_int(harness.lines.count(&"remark_void_holds_queen")).is_equal(0)
 	assert_int(harness.lines.count(&"reason_create_void")).is_equal(1)
 
 
 func test_remark_names_the_verified_seat_and_card() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"remark_void_holds_queen")
 	var remark: LessonLine = harness.lines.current
 	assert_int(remark.speaker).is_equal(Hearts.Speaker.WILLIAM)
@@ -135,8 +142,10 @@ func test_exposed_hand_claims_are_checked_one_by_one() -> void:
 
 
 func test_the_remark_never_changes_the_decision() -> void:
-	var shipped: LessonHarness = LessonHarness.started()
-	var negative: LessonHarness = LessonHarness.started(LessonTestSupport.fixture_with_james_club())
+	var shipped: LessonHarness = LessonHarness.at_first_turn()
+	var negative: LessonHarness = LessonHarness.at_first_turn(
+		LessonTestSupport.fixture_with_james_club()
+	)
 	var with_remark: LessonLine = shipped.lines.find(&"reason_create_void")
 	var without_remark: LessonLine = negative.lines.find(&"reason_create_void")
 	assert_object(without_remark.decision.card).is_same(with_remark.decision.card)

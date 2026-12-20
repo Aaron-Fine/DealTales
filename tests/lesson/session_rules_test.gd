@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 
 func test_r01_james_may_play_any_card_before_strategy_picks_the_queen() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("KC")
 	harness.run_until_line(&"reason_discard_queen")
@@ -20,7 +20,7 @@ func test_r01_james_may_play_any_card_before_strategy_picks_the_queen() -> void:
 
 
 func test_r01_bot_table_and_commit_paths_share_one_legal_set() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var report: SetupReport = HeartsSetup.validate(LessonTestSupport.load_fixture())
 	var rules: HeartsRules = HeartsRules.new(report.rules)
@@ -37,7 +37,7 @@ func test_r01_bot_table_and_commit_paths_share_one_legal_set() -> void:
 	var table_view: Array[String] = LessonTestSupport.allowed_ids(harness.table.options)
 	var committed: Array[String] = []
 	for card_id: String in ["5C", "KC", "4S", "8H"]:
-		var trial: LessonHarness = LessonHarness.started()
+		var trial: LessonHarness = LessonHarness.at_first_turn()
 		trial.run()
 		trial.play(card_id)
 		if trial.played_ids().size() == 3:
@@ -48,10 +48,10 @@ func test_r01_bot_table_and_commit_paths_share_one_legal_set() -> void:
 
 
 func test_r02_session_names_winner_and_card_for_both_routes() -> void:
-	var five: LessonResult = LessonHarness.started().play_through("5C")
+	var five: LessonResult = LessonHarness.at_first_turn().play_through("5C")
 	assert_int(five.trick.winner).is_equal(Hearts.Seat.WILLIAM)
 	assert_str(String(five.trick.winning_card.id)).is_equal("JC")
-	var king: LessonResult = LessonHarness.started().play_through("KC")
+	var king: LessonResult = LessonHarness.at_first_turn().play_through("KC")
 	assert_int(king.trick.winner).is_equal(Hearts.Seat.LEARNER)
 	assert_str(String(king.trick.winning_card.id)).is_equal("KC")
 
@@ -59,8 +59,8 @@ func test_r02_session_names_winner_and_card_for_both_routes() -> void:
 func test_r03_queen_worth_seven_scores_and_explains_seven_while_original_stays_thirteen() -> void:
 	var changed_fixture: HeartsFixture = LessonTestSupport.copy_fixture()
 	changed_fixture.ruleset.queen_of_spades_points = 7
-	var changed: LessonHarness = LessonHarness.started(changed_fixture)
-	var original: LessonHarness = LessonHarness.started()
+	var changed: LessonHarness = LessonHarness.at_first_turn(changed_fixture)
+	var original: LessonHarness = LessonHarness.at_first_turn()
 	original.run()
 	var changed_result: LessonResult = changed.play_through("KC")
 	original.play("KC")
@@ -72,14 +72,20 @@ func test_r03_queen_worth_seven_scores_and_explains_seven_while_original_stays_t
 	var changed_line: LessonLine = changed.lines.find(&"result_queen_taken")
 	assert_int(changed_line.trick_result.points).is_equal(7)
 	assert_str(changed_line.rule_text).is_equal(
-		"The king of clubs was the highest club. The queen of spades adds 7 points."
+		(
+			"The king of clubs was the highest club. The queen of spades adds 7 points."
+			+ " Points count against whoever takes them."
+		)
 	)
 	assert_int(changed.session.observe().queen_of_spades_points).is_equal(7)
 
 	assert_array(original_result.score_deltas).contains_exactly([0, 0, 13, 0])
 	assert_int(original_result.cues[0].penalty).is_equal(13)
 	assert_str(original.lines.find(&"result_queen_taken").rule_text).is_equal(
-		"The king of clubs was the highest club. The queen of spades adds 13 points."
+		(
+			"The king of clubs was the highest club. The queen of spades adds 13 points."
+			+ " Points count against whoever takes them."
+		)
 	)
 	assert_int(original.session.observe().queen_of_spades_points).is_equal(13)
 
@@ -119,7 +125,7 @@ func test_r04_invalid_settings_fail_before_any_port_is_touched() -> void:
 
 func test_r04_editing_the_source_after_start_leaves_the_session_unchanged() -> void:
 	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	fixture.ruleset.queen_of_spades_points = 99
 	fixture.ruleset.heart_points = 50
 	fixture.ruleset.revision = 4
@@ -139,7 +145,7 @@ func test_r04_editing_the_source_after_start_leaves_the_session_unchanged() -> v
 
 
 func test_r04_result_signal_carries_one_typed_result() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.play_through("KC")
 	assert_int(harness.results.size()).is_equal(1)
 	var result: LessonResult = harness.results[0]

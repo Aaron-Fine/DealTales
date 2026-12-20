@@ -3,6 +3,7 @@ extends GdUnitTestSuite
 ## The lesson from William's lead to the result, against fake ports.
 
 const FIVE_ROUTE_KEYS: Array[String] = [
+	"intro_objective",
 	"reason_create_void",
 	"remark_void_holds_queen",
 	"reason_preserve_low",
@@ -13,7 +14,7 @@ const FIVE_ROUTE_KEYS: Array[String] = [
 
 
 func test_start_shows_four_face_up_hands_of_four() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	assert_bool(harness.setup.is_ok()).is_true()
 	assert_int(harness.table.shown.size()).is_equal(1)
 	var view: TableSnapshot = harness.table.shown[0]
@@ -32,7 +33,7 @@ func test_start_shows_four_face_up_hands_of_four() -> void:
 
 
 func test_five_of_clubs_route_plays_in_order_and_william_takes_thirteen() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var result: LessonResult = harness.play_through("5C")
 	assert_array(harness.played_ids()).contains_exactly(["JC", "9C", "5C", "QS"])
 	assert_array(harness.lines.keys()).contains_exactly(FIVE_ROUTE_KEYS)
@@ -46,7 +47,7 @@ func test_five_of_clubs_route_plays_in_order_and_william_takes_thirteen() -> voi
 
 
 func test_king_of_clubs_route_gives_the_learner_thirteen() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var result: LessonResult = harness.play_through("KC")
 	assert_array(harness.played_ids()).contains_exactly(["JC", "9C", "KC", "QS"])
 	assert_bool(result.queen_taken).is_true()
@@ -58,7 +59,7 @@ func test_king_of_clubs_route_gives_the_learner_thirteen() -> void:
 
 
 func test_npc_lines_match_the_recorded_reasons() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.play_through("KC")
 	var william: LessonLine = harness.lines.find(&"reason_create_void")
 	assert_int(william.speaker).is_equal(Hearts.Speaker.WILLIAM)
@@ -77,7 +78,7 @@ func test_npc_lines_match_the_recorded_reasons() -> void:
 
 
 func test_one_cue_four_captured_cards_and_twelve_left_in_hands() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var result: LessonResult = harness.play_through("5C")
 	var observation: LessonObservation = harness.session.observe()
 	assert_int(observation.phase).is_equal(LessonObservation.Phase.FINISHED)
@@ -95,7 +96,7 @@ func test_one_cue_four_captured_cards_and_twelve_left_in_hands() -> void:
 
 
 func test_result_line_depends_on_the_recipient() -> void:
-	var five: LessonHarness = LessonHarness.started()
+	var five: LessonHarness = LessonHarness.at_first_turn()
 	five.play_through("5C")
 	var william_took_it: LessonLine = five.lines.find(&"result_queen_taken")
 	assert_int(william_took_it.speaker).is_equal(Hearts.Speaker.WILLIAM)
@@ -103,39 +104,49 @@ func test_result_line_depends_on_the_recipient() -> void:
 	assert_int(william_took_it.seat).is_equal(Hearts.Seat.WILLIAM)
 	assert_int(william_took_it.trick_result.points).is_equal(13)
 	assert_str(william_took_it.rule_text).is_equal(
-		"The jack of clubs was the highest club. The queen of spades adds 13 points."
+		(
+			"The jack of clubs was the highest club. The queen of spades adds 13 points."
+			+ " Points count against whoever takes them."
+		)
 	)
 
-	var king: LessonHarness = LessonHarness.started()
+	var king: LessonHarness = LessonHarness.at_first_turn()
 	king.play_through("KC")
 	var learner_took_it: LessonLine = king.lines.find(&"result_queen_taken")
 	assert_int(learner_took_it.speaker).is_equal(Hearts.Speaker.WILLIAM)
 	assert_int(learner_took_it.seat).is_equal(Hearts.Seat.LEARNER)
 	assert_str(learner_took_it.rule_text).is_equal(
-		"The king of clubs was the highest club. The queen of spades adds 13 points."
+		(
+			"The king of clubs was the highest club. The queen of spades adds 13 points."
+			+ " Points count against whoever takes them."
+		)
 	)
 	assert_int(king.lines.count(&"result_queen_taken")).is_equal(1)
 
 
 func test_each_npc_step_locks_input_raises_evidence_then_waits() -> void:
-	var harness: LessonHarness = LessonHarness.started()
-	assert_array(harness.table.calls).contains_exactly(["show_table", "lock_input", "raise JC"])
-	assert_array(harness.lines.calls).contains_exactly(["line william reason_create_void"])
+	var harness: LessonHarness = LessonHarness.at_first_turn()
+	assert_array(harness.table.calls).contains_exactly(
+		["show_table", "raise KH 5H 8H QS 2H", "clear_highlights", "lock_input", "raise JC"]
+	)
+	assert_array(harness.lines.calls).contains_exactly(
+		["line table intro_objective", "line william reason_create_void"]
+	)
 	assert_array(harness.table.animations).is_empty()
 	harness.lines.advance()
-	assert_array(harness.table.calls.slice(3)).contains_exactly(["raise JC QS"])
+	assert_array(harness.table.calls.slice(5)).contains_exactly(["raise JC QS"])
 	assert_array(harness.table.animations).is_empty()
 	harness.lines.advance()
-	assert_array(harness.table.calls.slice(4)).contains_exactly(
+	assert_array(harness.table.calls.slice(6)).contains_exactly(
 		["clear_highlights", "animate william:JC"]
 	)
-	assert_array(harness.lines.calls.slice(1)).contains_exactly(
+	assert_array(harness.lines.calls.slice(2)).contains_exactly(
 		["line william remark_void_holds_queen", "dismiss"]
 	)
 
 
 func test_highlights_follow_each_line_and_clear_before_the_card_moves() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	assert_array(LessonTestSupport.ids(harness.table.highlights)).contains_exactly(["JC"])
 	harness.lines.advance()
 	assert_array(LessonTestSupport.ids(harness.table.highlights)).contains_exactly(["JC", "QS"])
@@ -158,7 +169,7 @@ func test_highlights_follow_each_line_and_clear_before_the_card_moves() -> void:
 
 
 func test_emilys_line_holds_the_table_until_advance() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	assert_bool(harness.run_until_line(&"reason_preserve_low")).is_true()
 	var snapshot: String = harness.session.observe().state_fingerprint
 	var observation: LessonObservation = harness.session.observe()
@@ -173,7 +184,7 @@ func test_emilys_line_holds_the_table_until_advance() -> void:
 
 
 func test_learner_prompt_stays_up_without_waiting_for_advance() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var prompt: LessonLine = harness.lines.current
 	assert_str(String(prompt.key)).is_equal("prompt_follow_suit")
@@ -185,7 +196,7 @@ func test_learner_prompt_stays_up_without_waiting_for_advance() -> void:
 
 
 func test_table_trick_clears_after_the_result_line() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("5C")
 	harness.run_until_line(&"result_queen_taken")

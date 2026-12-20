@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 
 func test_learner_turn_observation_matches_the_tooling_guide() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var observation: LessonObservation = harness.session.observe()
 	assert_str(String(observation.fixture_id)).is_equal("hearts.last_club")
@@ -28,7 +28,7 @@ func test_learner_turn_observation_matches_the_tooling_guide() -> void:
 
 
 func test_reading_the_observation_changes_nothing() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"reason_preserve_low")
 	var first: Dictionary = harness.session.observe().to_dictionary()
 	var table_calls: int = harness.table.calls.size()
@@ -43,7 +43,7 @@ func test_reading_the_observation_changes_nothing() -> void:
 
 
 func test_changing_a_returned_observation_does_not_reach_the_session() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var observation: LessonObservation = harness.session.observe()
 	observation.legal_cards.clear()
@@ -70,7 +70,7 @@ func test_observation_before_start_is_idle_and_empty() -> void:
 
 
 func test_observation_converts_to_json_text() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var text: String = JSON.stringify(harness.session.observe().to_dictionary())
 	var parsed: Variant = JSON.parse_string(text)
@@ -85,7 +85,7 @@ func test_observation_converts_to_json_text() -> void:
 
 
 func test_hands_in_the_observation_are_the_face_up_table() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var observation: LessonObservation = harness.session.observe()
 	assert_array(LessonTestSupport.ids(observation.hand(Hearts.Seat.WILLIAM))).contains_exactly(
@@ -98,7 +98,7 @@ func test_hands_in_the_observation_are_the_face_up_table() -> void:
 
 
 func test_a_table_that_edits_its_options_cannot_reach_the_session() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.table.received_options.clear()
 	var observation: LessonObservation = harness.session.observe()
@@ -107,7 +107,7 @@ func test_a_table_that_edits_its_options_cannot_reach_the_session() -> void:
 
 
 func test_rule_results_from_an_observation_cannot_be_changed() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var refused: RuleResult = harness.session.observe().restrictions[0]
 	refused.relevant_cards.clear()

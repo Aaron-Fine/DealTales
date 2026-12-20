@@ -131,7 +131,10 @@ func test_trick_summary_explains_winner_and_penalty() -> void:
 		"The king of clubs was the highest club."
 	)
 	assert_str(HeartsRuleText.trick_summary(result)).is_equal(
-		"The king of clubs was the highest club. The queen of spades adds 13 points."
+		(
+			"The king of clubs was the highest club. The queen of spades adds 13 points."
+			+ " Points count against whoever takes them."
+		)
 	)
 	var clean: TrickResult = _rules.settle_trick(
 		LessonTestSupport.plays_from_william(["JC", "9C", "KC", "AD"])

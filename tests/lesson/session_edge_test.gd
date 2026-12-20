@@ -21,6 +21,7 @@ func test_ports_that_answer_inside_the_request_still_play_one_clean_lesson() -> 
 		assert_array(harness.lines.keys())
 		. contains_exactly(
 			[
+				"intro_objective",
 				"reason_create_void",
 				"remark_void_holds_queen",
 				"reason_preserve_low",
@@ -33,7 +34,7 @@ func test_ports_that_answer_inside_the_request_still_play_one_clean_lesson() -> 
 
 
 func test_restart_from_inside_the_finished_signal_starts_a_clean_run() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	# One shot, so the connection that captures the harness is gone after use.
 	harness.session.finished.connect(
 		func(_result: LessonResult) -> void: harness.session.restart(), CONNECT_ONE_SHOT
@@ -58,7 +59,7 @@ func test_a_void_learner_gets_the_void_prompt_and_may_play_anything() -> void:
 		["5D", "KD", "4S", "8H"],
 		["QS", "AD", "6D", "2H"]
 	)
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	harness.run()
 	assert_str(String(harness.lines.current.key)).is_equal("prompt_void")
 	assert_array(LessonTestSupport.allowed_ids(harness.table.options)).contains_exactly(
@@ -76,6 +77,7 @@ func test_a_void_learner_gets_the_void_prompt_and_may_play_anything() -> void:
 		(
 			"The jack of clubs was the highest club. The eight of hearts adds 1 point. "
 			+ "The queen of spades adds 13 points. The trick costs 14 points."
+			+ " Points count against whoever takes them."
 		)
 	)
 
@@ -83,7 +85,7 @@ func test_a_void_learner_gets_the_void_prompt_and_may_play_anything() -> void:
 func test_a_leading_learner_gets_the_lead_prompt() -> void:
 	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
 	fixture.leader = Hearts.Seat.LEARNER
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	assert_int(harness.phase()).is_equal(LessonObservation.Phase.LEARNER_INPUT)
 	assert_str(String(harness.lines.current.key)).is_equal("prompt_lead")
 	assert_array(LessonTestSupport.allowed_ids(harness.table.options)).contains_exactly(
@@ -110,7 +112,7 @@ func test_a_concealed_seat_view_carries_a_count_and_no_cards() -> void:
 
 
 func test_starting_again_with_another_fixture_replaces_the_run() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var old_step: int = harness.table.input_step_id
 	assert_bool(harness.start(LessonTestSupport.fixture_with_james_club()).is_ok()).is_true()
@@ -126,7 +128,7 @@ func test_starting_again_with_another_fixture_replaces_the_run() -> void:
 
 
 func test_a_failed_second_start_leaves_the_running_lesson_alone() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var snapshot: String = harness.session.observe().state_fingerprint
 	var calls: int = harness.table.calls.size()
@@ -145,7 +147,7 @@ func test_a_learner_holding_only_clubs_is_told_to_follow_not_that_they_are_void(
 		["5C", "KC", "2C", "7C"],
 		["QS", "AD", "6D", "2H"]
 	)
-	var harness: LessonHarness = LessonHarness.started(fixture)
+	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	harness.run()
 	assert_str(String(harness.lines.current.key)).is_equal("prompt_follow_suit")
 	assert_bool(harness.lines.current.has_led_suit).is_true()
@@ -164,7 +166,7 @@ func test_prompts_carry_the_led_suit_when_there_is_one() -> void:
 		["5D", "KD", "4S", "8H"],
 		["QS", "AD", "6D", "2H"]
 	)
-	var void_learner: LessonHarness = LessonHarness.started(void_fixture)
+	var void_learner: LessonHarness = LessonHarness.at_first_turn(void_fixture)
 	void_learner.run()
 	assert_str(String(void_learner.lines.current.key)).is_equal("prompt_void")
 	assert_bool(void_learner.lines.current.has_led_suit).is_true()
@@ -172,6 +174,6 @@ func test_prompts_carry_the_led_suit_when_there_is_one() -> void:
 
 	var lead_fixture: HeartsFixture = LessonTestSupport.copy_fixture()
 	lead_fixture.leader = Hearts.Seat.LEARNER
-	var leading: LessonHarness = LessonHarness.started(lead_fixture)
+	var leading: LessonHarness = LessonHarness.at_first_turn(lead_fixture)
 	assert_str(String(leading.lines.current.key)).is_equal("prompt_lead")
 	assert_bool(leading.lines.current.has_led_suit).is_false()

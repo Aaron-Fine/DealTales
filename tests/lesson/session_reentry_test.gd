@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 
 func test_duplicate_completion_inside_lock_input_starts_one_turn() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"remark_void_holds_queen")
 	harness.lines.advance()
 	var table: FakeTableView = harness.table
@@ -17,18 +17,20 @@ func test_duplicate_completion_inside_lock_input_starts_one_turn() -> void:
 
 
 func test_duplicate_advance_inside_raise_highlights_presents_one_line() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var lines: FakeLinePresenter = harness.lines
 	var first_step: int = lines.current_step_id
 	harness.table.hooks["raise_highlights"] = func() -> void: lines.report_advanced(first_step)
 	lines.advance()
 	assert_bool(harness.table.hooks.is_empty()).is_true()
-	assert_array(lines.keys()).contains_exactly(["reason_create_void", "remark_void_holds_queen"])
+	assert_array(lines.keys()).contains_exactly(
+		["intro_objective", "reason_create_void", "remark_void_holds_queen"]
+	)
 	assert_array(harness.table.animations).is_empty()
 
 
 func test_restart_inside_raise_highlights_never_presents_the_old_line() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"remark_void_holds_queen")
 	harness.lines.advance()
 	var session: LessonSession = harness.session
@@ -44,7 +46,7 @@ func test_restart_inside_raise_highlights_never_presents_the_old_line() -> void:
 
 
 func test_restart_inside_lock_input_leaves_one_clean_run() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var initial: String = harness.session.observe().state_fingerprint
 	harness.run_until_line(&"remark_void_holds_queen")
 	harness.lines.advance()
@@ -65,7 +67,7 @@ func test_restart_inside_lock_input_leaves_one_clean_run() -> void:
 
 
 func test_restart_inside_the_prompt_never_enables_stale_input() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"reason_preserve_low")
 	harness.lines.advance()
 	var session: LessonSession = harness.session
@@ -80,7 +82,7 @@ func test_restart_inside_the_prompt_never_enables_stale_input() -> void:
 
 
 func test_close_inside_the_prompt_never_enables_input() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"reason_preserve_low")
 	harness.lines.advance()
 	var session: LessonSession = harness.session
@@ -92,7 +94,7 @@ func test_close_inside_the_prompt_never_enables_input() -> void:
 
 
 func test_restart_inside_enable_input_ends_with_input_locked() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"reason_preserve_low")
 	harness.lines.advance()
 	var session: LessonSession = harness.session
@@ -105,7 +107,7 @@ func test_restart_inside_enable_input_ends_with_input_locked() -> void:
 
 
 func test_close_inside_lock_input_stops_the_commit_from_animating() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var session: LessonSession = harness.session
 	harness.table.hooks["lock_input"] = func() -> void: session.close()
@@ -117,7 +119,7 @@ func test_close_inside_lock_input_stops_the_commit_from_animating() -> void:
 
 
 func test_a_replayed_pick_inside_lock_input_commits_once() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var table: FakeTableView = harness.table
 	var input_step: int = table.input_step_id
@@ -129,7 +131,7 @@ func test_a_replayed_pick_inside_lock_input_commits_once() -> void:
 
 
 func test_restart_inside_dismiss_while_finishing_emits_no_stale_result() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("5C")
 	harness.run_until_line(&"result_queen_taken")
@@ -156,7 +158,7 @@ func test_close_inside_show_table_stops_the_start() -> void:
 
 
 func test_a_restart_inside_a_restart_begins_one_run() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var session: LessonSession = harness.session
 	harness.table.hooks["lock_input"] = func() -> void: session.restart()
 	session.restart()

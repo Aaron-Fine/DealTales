@@ -4,7 +4,7 @@ extends GdUnitTestSuite
 
 
 func test_restart_mid_line_restores_the_fixture_and_ignores_old_callbacks() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var initial: String = harness.session.observe().state_fingerprint
 	harness.run_until_line(&"reason_preserve_low")
 	var old_step: int = harness.lines.current_step_id
@@ -29,7 +29,7 @@ func test_restart_mid_line_restores_the_fixture_and_ignores_old_callbacks() -> v
 
 
 func test_restart_permits_the_other_choice() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var first: LessonResult = harness.play_through("5C")
 	harness.session.restart()
 	var second: LessonResult = harness.play_through("KC")
@@ -42,7 +42,7 @@ func test_restart_permits_the_other_choice() -> void:
 
 
 func test_restart_gives_a_fresh_cue_ledger() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var first: LessonResult = harness.play_through("5C")
 	assert_int(harness.session.observe().cue_ids.size()).is_equal(1)
 	harness.session.restart()
@@ -55,7 +55,7 @@ func test_restart_gives_a_fresh_cue_ledger() -> void:
 
 
 func test_restart_during_an_animation_drops_the_old_animation_callback() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("KC")
 	var old_animation_step: int = harness.table.animation_step_id
@@ -71,7 +71,7 @@ func test_restart_during_an_animation_drops_the_old_animation_callback() -> void
 
 
 func test_restart_during_the_learner_turn_locks_input_first() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var old_input_step: int = harness.table.input_step_id
 	harness.play("4S")
@@ -91,9 +91,9 @@ func test_restart_before_start_does_nothing() -> void:
 
 
 func test_second_session_has_a_fresh_cue_ledger() -> void:
-	var first: LessonHarness = LessonHarness.started()
+	var first: LessonHarness = LessonHarness.at_first_turn()
 	var first_result: LessonResult = first.play_through("5C")
-	var second: LessonHarness = LessonHarness.started()
+	var second: LessonHarness = LessonHarness.at_first_turn()
 	assert_array(second.session.observe().cue_ids).is_empty()
 	var second_result: LessonResult = second.play_through("KC")
 	assert_int(first_result.cue_ids.size()).is_equal(1)
@@ -105,8 +105,8 @@ func test_second_session_has_a_fresh_cue_ledger() -> void:
 
 
 func test_two_sessions_share_no_state() -> void:
-	var first: LessonHarness = LessonHarness.started()
-	var second: LessonHarness = LessonHarness.started()
+	var first: LessonHarness = LessonHarness.at_first_turn()
+	var second: LessonHarness = LessonHarness.at_first_turn()
 	first.run()
 	var untouched: String = second.session.observe().state_fingerprint
 	first.play("KC")
@@ -120,7 +120,7 @@ func test_two_sessions_share_no_state() -> void:
 
 
 func test_a_second_session_on_the_same_ports_after_close() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.play_through("5C")
 	harness.session.close()
 	var again: LessonSession = LessonSession.new(harness.table, harness.lines)
@@ -146,7 +146,7 @@ func test_a_second_session_on_the_same_ports_after_close() -> void:
 
 
 func test_close_mid_lesson_releases_the_ports_and_ignores_callbacks() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.session.close()
 	assert_bool(harness.table.input_enabled).is_false()

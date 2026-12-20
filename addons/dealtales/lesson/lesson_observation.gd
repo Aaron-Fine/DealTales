@@ -19,6 +19,9 @@ enum Phase {
 	## Between steps. The session is calling its ports and accepts no callback.
 	## Seen only by code that runs inside a port call.
 	BUSY = 7,
+	## A table line that belongs to no seat's turn is waiting for advance.
+	## In v0.1 that is the objective, before the first turn.
+	INTRO_LINE = 8,
 }
 
 const PHASE_KEYS: Dictionary[Phase, StringName] = {
@@ -30,6 +33,7 @@ const PHASE_KEYS: Dictionary[Phase, StringName] = {
 	Phase.FINISHED: &"finished",
 	Phase.CLOSED: &"closed",
 	Phase.BUSY: &"busy",
+	Phase.INTRO_LINE: &"intro_line",
 }
 
 var fixture_id: StringName = &""

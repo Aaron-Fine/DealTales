@@ -45,6 +45,8 @@ const SUIT_SYMBOLS: Dictionary[PlayingCard.Suit, String] = {
 	PlayingCard.Suit.HEARTS: "♥",
 }
 
+const POINTS_COUNT_AGAINST: String = "Points count against whoever takes them."
+
 
 static func rank_name(rank: PlayingCard.Rank) -> String:
 	return RANK_NAMES[rank]
@@ -134,9 +136,31 @@ static func penalty_text(result: TrickResult) -> String:
 	return " ".join(sentences)
 
 
-## Winner sentence followed by the penalty sentences.
+## Winner sentence followed by the penalty sentences. When the trick cost
+## anything, a last sentence says who bears it. It states the scoring rule
+## and does not judge the play.
 static func trick_summary(result: TrickResult) -> String:
-	return "%s %s" % [winner_text(result), penalty_text(result)]
+	var summary: String = "%s %s" % [winner_text(result), penalty_text(result)]
+	if result.points > 0:
+		summary += " " + POINTS_COUNT_AGAINST
+	return summary
+
+
+## The objective as plain facts. A presenter shows this when no line is
+## authored for it.
+static func objective_text(heart_points: int, queen_points: int) -> String:
+	return (
+		"Lowest score wins. Each heart costs %s. The queen of spades costs %s."
+		% [points_text(heart_points), points_text(queen_points)]
+	)
+
+
+## One short line a table can keep in view while the learner decides.
+static func goal_reminder(heart_points: int, queen_points: int) -> String:
+	return (
+		"Lowest score wins. Hearts cost %d, the queen of spades costs %d."
+		% [heart_points, queen_points]
+	)
 
 
 ## "1 point" or "13 points".

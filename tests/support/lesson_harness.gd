@@ -22,6 +22,14 @@ static func started(fixture: HeartsFixture = null) -> LessonHarness:
 	return harness
 
 
+## A started lesson with the objective already read, at William's turn.
+static func at_first_turn(fixture: HeartsFixture = null) -> LessonHarness:
+	var harness: LessonHarness = started(fixture)
+	if harness.phase() == LessonObservation.Phase.INTRO_LINE:
+		harness.lines.advance()
+	return harness
+
+
 func start(fixture: HeartsFixture) -> SetupReport:
 	setup = session.start(fixture)
 	return setup
@@ -36,6 +44,9 @@ func phase() -> LessonObservation.Phase:
 func step() -> bool:
 	match phase():
 		LessonObservation.Phase.NPC_LINE, LessonObservation.Phase.RESULT_LINE:
+			lines.advance()
+			return true
+		LessonObservation.Phase.INTRO_LINE:
 			lines.advance()
 			return true
 		LessonObservation.Phase.ANIMATING:

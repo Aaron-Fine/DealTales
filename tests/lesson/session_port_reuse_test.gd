@@ -6,12 +6,15 @@ extends GdUnitTestSuite
 
 
 func test_a_delayed_line_callback_is_ignored_after_port_reuse() -> void:
-	var old: LessonHarness = LessonHarness.started()
+	var old: LessonHarness = LessonHarness.at_first_turn()
 	var old_line_step: int = old.lines.current_step_id
 	old.session.close()
 	var fresh: LessonSession = LessonSession.new(old.table, old.lines)
 	fresh.start(LessonTestSupport.load_fixture())
 	assert_int(fresh.observe().step_id).is_greater(old_line_step)
+	old.lines.report_advanced(old_line_step)
+	assert_str(String(fresh.observe().line_key)).is_equal("intro_objective")
+	old.lines.advance()
 	old.lines.report_advanced(old_line_step)
 	assert_str(String(fresh.observe().line_key)).is_equal("reason_create_void")
 	assert_int(old.lines.count(&"remark_void_holds_queen")).is_equal(0)
@@ -19,13 +22,14 @@ func test_a_delayed_line_callback_is_ignored_after_port_reuse() -> void:
 
 
 func test_a_delayed_animation_callback_is_ignored_after_port_reuse() -> void:
-	var old: LessonHarness = LessonHarness.started()
+	var old: LessonHarness = LessonHarness.at_first_turn()
 	old.run_until_line(&"remark_void_holds_queen")
 	old.lines.advance()
 	var old_animation_step: int = old.table.animation_step_id
 	old.session.close()
 	var fresh: LessonSession = LessonSession.new(old.table, old.lines)
 	fresh.start(LessonTestSupport.load_fixture())
+	old.lines.advance()
 	old.lines.advance()
 	old.lines.advance()
 	assert_int(fresh.observe().phase).is_equal(LessonObservation.Phase.ANIMATING)
@@ -37,7 +41,7 @@ func test_a_delayed_animation_callback_is_ignored_after_port_reuse() -> void:
 
 
 func test_a_delayed_card_callback_is_ignored_after_port_reuse() -> void:
-	var old: LessonHarness = LessonHarness.started()
+	var old: LessonHarness = LessonHarness.at_first_turn()
 	old.run()
 	var old_input_step: int = old.table.input_step_id
 	old.session.close()
@@ -58,7 +62,7 @@ func test_a_delayed_card_callback_is_ignored_after_port_reuse() -> void:
 
 
 func test_sessions_on_shared_ports_never_reuse_a_step_id() -> void:
-	var first: LessonHarness = LessonHarness.started()
+	var first: LessonHarness = LessonHarness.at_first_turn()
 	first.play_through("5C")
 	var seen: Array[int] = first.lines.step_ids.duplicate()
 	var highest: int = seen.max()
@@ -70,7 +74,7 @@ func test_sessions_on_shared_ports_never_reuse_a_step_id() -> void:
 
 
 func test_sharing_only_one_port_still_gives_fresh_step_ids() -> void:
-	var first: LessonHarness = LessonHarness.started()
+	var first: LessonHarness = LessonHarness.at_first_turn()
 	first.run()
 	var old_input_step: int = first.table.input_step_id
 	first.session.close()
@@ -82,8 +86,8 @@ func test_sharing_only_one_port_still_gives_fresh_step_ids() -> void:
 
 
 func test_separate_ports_do_not_share_a_counter() -> void:
-	var first: LessonHarness = LessonHarness.started()
+	var first: LessonHarness = LessonHarness.at_first_turn()
 	first.play_through("5C")
-	var second: LessonHarness = LessonHarness.started()
+	var second: LessonHarness = LessonHarness.at_first_turn()
 	var highest: int = first.lines.step_ids.max()
 	assert_int(second.lines.current_step_id).is_less(highest)

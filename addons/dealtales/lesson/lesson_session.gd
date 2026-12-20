@@ -23,6 +23,12 @@ extends RefCounted
 ## after each call that the step is still current. If it is not, the
 ## interrupted work stops and the newer run stands.
 ##
+## Before the first turn the table states the objective, for a fixture
+## that lists [constant LessonLine.CONCEPT_OBJECTIVE]. It is a step like any
+## other. A concept the learner has advanced past is not explained again in
+## this session, so a restart goes straight to the first turn. A new session
+## explains it again.
+##
 ## One NPC turn: select once, lock input, raise the evidence, present the
 ## line, wait for advance, clear, commit once, animate. The learner's turn:
 ## present the prompt, enable input, refuse illegal picks without changing
@@ -51,6 +57,10 @@ var _cues: Array[NarrativeCue] = []
 var _refusal_count: int = 0
 var _pending_result: LessonResult
 var _result: LessonResult
+var _view: TableSnapshot
+var _concepts: Array[StringName] = []
+## Concepts the learner has advanced past in this session.
+var _introduced: Array[StringName] = []
 
 
 func _init(table: TableView, lines: LinePresenter) -> void:
@@ -71,6 +81,7 @@ func start(fixture: HeartsFixture) -> SetupReport:
 	var had_run: bool = _initial != null
 	_rules = HeartsRules.new(report.rules)
 	_initial = report.initial_state.duplicate_state()
+	_concepts = report.concept_ids
 	_begin_run(had_run)
 	return report
 
@@ -179,7 +190,42 @@ func _begin_run(release_first: bool) -> void:
 	_input_enabled = false
 	if release_first and not _release_presentation(step_id):
 		return
-	_table.show_table(TableSnapshot.open_view(_state))
+	_view = TableSnapshot.open_view(_state)
+	_table.show_table(_view)
+	if not _is_current(step_id):
+		return
+	if _owes(LessonLine.CONCEPT_OBJECTIVE):
+		_present_objective()
+	else:
+		_begin_turn()
+
+
+func _owes(concept: StringName) -> bool:
+	return _concepts.has(concept) and not _introduced.has(concept)
+
+
+## States what the game is about, with the values of the rules in play, and
+## raises every penalty card in the permitted view.
+func _present_objective() -> void:
+	var snapshot: HeartsRulesSnapshot = _rules.snapshot
+	var line: LessonLine = LessonLine.new(
+		LessonLine.INTRO_OBJECTIVE, Hearts.Speaker.TABLE, true, _view.penalty_cards(snapshot)
+	)
+	line.with_points(snapshot.heart_points, snapshot.queen_of_spades_points)
+	line.rule_text = HeartsRuleText.objective_text(
+		snapshot.heart_points, snapshot.queen_of_spades_points
+	)
+	_take_step(LessonObservation.Phase.BUSY)
+	_show_line(line, LessonObservation.Phase.INTRO_LINE)
+
+
+## The learner advanced past the objective. It is not owed again.
+func _leave_objective() -> void:
+	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	_introduced.append(LessonLine.CONCEPT_OBJECTIVE)
+	_current_line = null
+	_highlights.clear()
+	_table.clear_highlights()
 	if _is_current(step_id):
 		_begin_turn()
 
@@ -288,6 +334,8 @@ func _on_advanced(step_id: int) -> void:
 			_present_next_npc_line()
 	elif _phase == LessonObservation.Phase.RESULT_LINE:
 		_finish()
+	elif _phase == LessonObservation.Phase.INTRO_LINE:
+		_leave_objective()
 
 
 func _on_card_chosen(step_id: int, card_id: StringName) -> void:

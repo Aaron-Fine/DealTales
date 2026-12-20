@@ -46,6 +46,21 @@ func _init(
 	_scores = view_scores.duplicate()
 
 
+## The cards in view that cost points under the given rules, in seat order
+## and then hand order. A concealed hand contributes nothing, because its
+## cards are not in this view at all.
+func penalty_cards(rules: HeartsRulesSnapshot) -> Array[PlayingCard]:
+	var found: Array[PlayingCard] = []
+	for seat_view: TableSeatView in _seats:
+		for card: PlayingCard in seat_view.cards:
+			if rules.penalty_for(card) > 0:
+				found.append(card)
+	for play: TrickPlay in _trick:
+		if rules.penalty_for(play.card) > 0:
+			found.append(play.card)
+	return found
+
+
 ## Every hand face up, as the v0.1 lesson plays.
 static func open_view(state: HeartsState) -> TableSnapshot:
 	var seat_views: Array[TableSeatView] = []

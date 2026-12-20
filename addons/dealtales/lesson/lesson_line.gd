@@ -8,6 +8,9 @@ extends RefCounted
 ## the visibility check, so a presenter may show all of them.
 ##
 ## Arguments by key:
+## [br]- [constant INTRO_OBJECTIVE]: [member heart_points] and
+## [member queen_points] from the rules in play, [member cards] are the
+## penalty cards the audience may see.
 ## [br]- reason lines: [member decision], [member card] (the card to be
 ## played), [member rule_result], [member cards] (the decision's evidence).
 ## [br]- [constant REMARK_VOID_HOLDS_QUEEN]: [member seat] is the seat that
@@ -20,6 +23,12 @@ extends RefCounted
 ## [constant RESULT_QUEEN_TAKEN] the winner is the queen's recipient and
 ## [member card] is the queen.
 
+## The table states the objective of the game before the first turn.
+## Shown once per session, for a fixture that lists
+## [constant CONCEPT_OBJECTIVE].
+const INTRO_OBJECTIVE: StringName = &"intro_objective"
+## The concept ID a fixture lists when its lesson must state the objective.
+const CONCEPT_OBJECTIVE: StringName = &"hearts.objective"
 ## An NPC explains a choice. The key is "reason_" plus the strategy reason.
 const REASON_CREATE_VOID: StringName = &"reason_create_void"
 const REASON_PRESERVE_LOW: StringName = &"reason_preserve_low"
@@ -67,6 +76,11 @@ var has_seat: bool = false
 ## prompts and refusals once a card has been led.
 var led_suit: PlayingCard.Suit = PlayingCard.Suit.CLUBS
 var has_led_suit: bool = false
+## What a heart and the queen of spades cost under the rules in play.
+## Valid when [member has_points] is true.
+var heart_points: int = 0
+var queen_points: int = 0
+var has_points: bool = false
 var decision: PlayDecision
 var rule_result: RuleResult
 var trick_result: TrickResult
@@ -95,6 +109,13 @@ func _init(
 func with_led_suit(suit: PlayingCard.Suit) -> LessonLine:
 	led_suit = suit
 	has_led_suit = true
+	return self
+
+
+func with_points(heart: int, queen: int) -> LessonLine:
+	heart_points = heart
+	queen_points = queen
+	has_points = true
 	return self
 
 

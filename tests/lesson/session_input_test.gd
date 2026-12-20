@@ -12,7 +12,7 @@ func test_refusing_eight_of_hearts_explains_and_changes_no_state() -> void:
 
 
 func test_an_illegal_attempt_never_forfeits_the_turn() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("4S")
 	harness.play("8H")
@@ -26,7 +26,7 @@ func test_an_illegal_attempt_never_forfeits_the_turn() -> void:
 
 
 func test_table_receives_the_same_evaluation_the_commit_uses() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var offered: Array[RuleResult] = harness.table.options
 	var observed: Array[RuleResult] = harness.session.observe().options
@@ -56,7 +56,7 @@ func test_table_receives_the_same_evaluation_the_commit_uses() -> void:
 
 func test_both_clubs_are_playable() -> void:
 	for card_id: String in ["5C", "KC"]:
-		var harness: LessonHarness = LessonHarness.started()
+		var harness: LessonHarness = LessonHarness.at_first_turn()
 		harness.run()
 		harness.play(card_id)
 		assert_int(harness.phase()).is_equal(LessonObservation.Phase.ANIMATING)
@@ -66,7 +66,7 @@ func test_both_clubs_are_playable() -> void:
 
 
 func test_one_advance_cannot_also_play_a_learner_card() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"reason_preserve_low")
 	var emily_step: int = harness.lines.current_step_id
 	harness.lines.advance()
@@ -84,7 +84,7 @@ func test_one_advance_cannot_also_play_a_learner_card() -> void:
 
 
 func test_a_card_chosen_during_an_npc_line_is_ignored() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var snapshot: String = harness.session.observe().state_fingerprint
 	harness.table.report_card_chosen(harness.lines.current_step_id, &"5C")
 	harness.table.report_card_chosen(harness.lines.current_step_id, &"JC")
@@ -94,7 +94,7 @@ func test_a_card_chosen_during_an_npc_line_is_ignored() -> void:
 
 
 func test_double_click_commits_once() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("KC")
 	harness.play("KC")
@@ -106,7 +106,7 @@ func test_double_click_commits_once() -> void:
 
 
 func test_double_advance_commits_once() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.lines.advance()
 	var remark_step: int = harness.lines.current_step_id
 	harness.lines.report_advanced(remark_step)
@@ -117,7 +117,7 @@ func test_double_advance_commits_once() -> void:
 
 
 func test_duplicate_animation_callbacks_start_one_turn() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run_until_line(&"remark_void_holds_queen")
 	harness.lines.advance()
 	var animation_step: int = harness.table.animation_step_id
@@ -129,7 +129,7 @@ func test_duplicate_animation_callbacks_start_one_turn() -> void:
 
 
 func test_skipping_the_result_line_twice_gives_one_result_and_one_cue() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	harness.play("5C")
 	harness.run_until_line(&"result_queen_taken")
@@ -146,19 +146,19 @@ func test_skipping_the_result_line_twice_gives_one_result_and_one_cue() -> void:
 
 
 func test_stale_and_future_step_ids_are_ignored() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	var current: int = harness.lines.current_step_id
 	harness.lines.report_advanced(current - 1)
 	harness.lines.report_advanced(current + 1)
 	harness.lines.report_advanced(-1)
 	harness.table.report_play_animated(current)
-	assert_int(harness.lines.lines.size()).is_equal(1)
+	assert_array(harness.lines.keys()).contains_exactly(["intro_objective", "reason_create_void"])
 	assert_int(harness.session.observe().step_id).is_equal(current)
 	assert_int(harness.phase()).is_equal(LessonObservation.Phase.NPC_LINE)
 
 
 func test_r04_invalid_adapter_card_id_does_not_advance_play() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var snapshot: String = harness.session.observe().state_fingerprint
 	var line_count: int = harness.lines.lines.size()
@@ -176,7 +176,7 @@ func test_r04_invalid_adapter_card_id_does_not_advance_play() -> void:
 
 
 func test_step_ids_only_increase() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.play_through("5C")
 	var previous: int = 0
 	for step_id: int in harness.lines.step_ids:
@@ -185,7 +185,7 @@ func test_step_ids_only_increase() -> void:
 
 
 func _assert_refusal(card_id: String) -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
 	var observed: LessonObservation = harness.session.observe()
 	var snapshot: String = observed.state_fingerprint
