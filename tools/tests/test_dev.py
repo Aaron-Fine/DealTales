@@ -351,6 +351,63 @@ class DriveOutcomeTest(unittest.TestCase):
         self.assertEqual(methods, {"pointer", "keyboard"})
 
 
+def hand_outcome(route: str, totals: str = "[6, 3, 4, 13]", runner: str = "same") -> str:
+    return (
+        f"  drive: hand outcome route={route} seed=11 plays=45cf2411eb198850 "
+        f'totals={totals} cues=[&"hearts.seed.11/hand1/trick7/queen_taken"] runner={runner}'
+    )
+
+
+class HandOutcomeTest(unittest.TestCase):
+    """V04/V05: the full-hand runs must finish, agree with the headless
+    runner, and end the same with hands open and concealed."""
+
+    def setUp(self) -> None:
+        self.lines = ["noise", *(hand_outcome(route) for route in dev.HAND_ROUTES)]
+
+    def test_matching_outcomes_pass(self) -> None:
+        self.assertEqual(sorted(dev.compare_hand_outcomes(self.lines)), sorted(dev.HAND_ROUTES))
+
+    def test_a_route_that_never_finished_fails(self) -> None:
+        for route in dev.HAND_ROUTES:
+            lines = [line for line in self.lines if f"route={route} " not in line]
+            with self.assertRaisesRegex(dev.DevError, f"the {route} hand was not played"):
+                dev.compare_hand_outcomes(lines)
+
+    def test_a_result_that_differs_from_the_runner_fails(self) -> None:
+        self.lines[3] = hand_outcome("moon", runner="DIFFERENT")
+        with self.assertRaisesRegex(dev.DevError, "moon hand differs from the headless runner"):
+            dev.compare_hand_outcomes(self.lines)
+
+    def test_open_and_concealed_must_end_the_same(self) -> None:
+        self.lines[2] = hand_outcome("concealed", "[6, 3, 5, 12]")
+        with self.assertRaisesRegex(dev.DevError, "differently with hands open and concealed"):
+            dev.compare_hand_outcomes(self.lines)
+
+    def test_one_route_ending_two_ways_fails(self) -> None:
+        self.lines.append(hand_outcome("open", "[0, 0, 0, 26]"))
+        with self.assertRaisesRegex(dev.DevError, "open hand ended two ways"):
+            dev.compare_hand_outcomes(self.lines)
+
+    def test_the_drives_play_every_hand_route_and_the_menu(self) -> None:
+        routes = {route for scene, route, _method in dev.DRIVES if scene == "play"}
+        self.assertEqual(routes, set(dev.HAND_ROUTES))
+        self.assertIn("menu", {scene for scene, _route, _method in dev.DRIVES})
+        methods = {method for scene, _route, method in dev.DRIVES if scene == "play"}
+        self.assertEqual(methods, {"pointer", "keyboard"})
+
+    def test_one_run_can_be_chosen_by_scene_or_by_route(self) -> None:
+        self.assertEqual(dev.chosen_drives(""), dev.DRIVES)
+        self.assertEqual(dev.chosen_drives("play:moon"), [("play", "moon", "keyboard")])
+        self.assertEqual(len(dev.chosen_drives("play")), len(dev.HAND_ROUTES))
+        with self.assertRaisesRegex(dev.DevError, "no scripted run is named play:nothing"):
+            dev.chosen_drives("play:nothing")
+
+    def test_every_driver_script_is_staged_for_the_export(self) -> None:
+        on_disk = {path.name for path in dev.DRIVE_FOLDER.glob("*.gd")} - {"drive.gd"}
+        self.assertEqual(set(dev.DRIVE_SCRIPTS), on_disk)
+
+
 class TypingProbeTest(unittest.TestCase):
     """V02: the three probe runs, judged from output the pinned engine printed."""
 

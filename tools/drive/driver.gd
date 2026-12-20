@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-extends Node
+extends "drive_kit.gd"
 ## Scripted rendered run of the example scenes. It sends real key and mouse
 ## events through the engine's input queue, waits for the scene to react,
 ## saves a screenshot at each named checkpoint and checks what it sees.
@@ -13,10 +13,8 @@ extends Node
 
 const LESSON_PATH: String = "res://examples/lesson/lesson.tscn"
 const HOST_PATH: String = "res://examples/host/host.tscn"
-const TIMEOUT_SECONDS: float = 8.0
 const MINIMUM_CHECKS: int = 60
-## The learner's cards end at y 550. A balloon may not rise above this.
-const BALLOON_TOP_LIMIT: float = 540.0
+const HAND_SCENES: Array[String] = ["menu", "play"]
 const DESCRIPTIONS: Dictionary[String, String] = {
 	"5C": "Five of clubs. Can play. Follows clubs.",
 	"KC": "King of clubs. Can play. Follows clubs.",
@@ -24,16 +22,20 @@ const DESCRIPTIONS: Dictionary[String, String] = {
 	"8H": "Eight of hearts. Cannot play. Follow clubs.",
 }
 
-var _arguments: Dictionary[String, String] = {}
-var _failures: Array[String] = []
-var _checks: int = 0
-var _prefix: String = ""
-
 
 func _ready() -> void:
-	for argument: String in OS.get_cmdline_user_args():
-		var pair: PackedStringArray = argument.trim_prefix("--").split("=", true, 1)
-		_arguments[pair[0]] = pair[1] if pair.size() > 1 else "1"
+	super()
+	var scene_name: String = _arguments.get("scene", "lesson")
+	if scene_name in HAND_SCENES:
+		# The menu and the full hand have a driver of their own beside this one.
+		var own: Script = get_script()
+		var hand_script: GDScript = (
+			load(own.resource_path.get_base_dir().path_join("hand_driver.gd")) as GDScript
+		)
+		var hand: Node = hand_script.new()
+		hand.name = "HandDriver"
+		add_child(hand)
+		return
 	_run.call_deferred()
 
 
@@ -44,32 +46,12 @@ func _run() -> void:
 	var pointer: bool = method == "pointer"
 	_check(method in ["pointer", "keyboard"], "--input is pointer or keyboard, not %s" % method)
 	_check(route in ["king", "five"], "--route is king or five, not %s" % route)
-	_prefix = "%s-%s" % [scene_name, route]
-	print(
-		(
-			"drive: scene=%s route=%s input=%s engine=%s"
-			% [scene_name, route, method, Engine.get_version_info()["string"]]
-		)
-	)
-	print(
-		(
-			"drive: features editor=%s template=%s"
-			% [OS.has_feature("editor"), OS.has_feature("template")]
-		)
-	)
+	_announce(scene_name, route, method)
 	if scene_name == "host":
 		await _drive_host(route, pointer)
 	else:
 		await _drive_lesson(route, pointer)
-	# Let the last sweep sound finish and the mixer release its playback.
-	await _pause(0.65)
-	for failure: String in _failures:
-		printerr("DRIVE CHECK FAILED: %s" % failure)
-	# A run that stopped early has few checks. That is a failure too.
-	var passed: bool = _failures.is_empty() and _checks >= MINIMUM_CHECKS
-	print("drive: %d checks, %d failed" % [_checks, _failures.size()])
-	print("DRIVE OK" if passed else "DRIVE FAILED")
-	get_tree().quit(0 if passed else 1)
+	await _finish(MINIMUM_CHECKS)
 
 
 #region Lesson
@@ -500,15 +482,9 @@ func _host_lesson(host: HostStory, route: String, pointer: bool, number: int) ->
 
 #endregion
 
-#region Input, waiting and screenshots
+#endregion
 
-
-func _open(path: String) -> Node:
-	var packed: PackedScene = load(path) as PackedScene
-	var scene: Node = packed.instantiate()
-	get_tree().root.add_child(scene)
-	get_tree().current_scene = scene
-	return scene
+#region Reading the lesson
 
 
 func _phase(stage: LessonStage) -> LessonObservation.Phase:
@@ -520,13 +496,6 @@ func _line(stage: LessonStage) -> StringName:
 	if not stage.balloon.is_waiting():
 		return &""
 	return stage.session.observe().line_key
-
-
-func _ids(card_ids: Array[StringName]) -> Array[String]:
-	var texts: Array[String] = []
-	for card_id: StringName in card_ids:
-		texts.append(String(card_id))
-	return texts
 
 
 func _card_point(board: TableBoard, card_id: String) -> Vector2:
@@ -545,80 +514,5 @@ func _advance(pointer: bool) -> void:
 		await _click(Vector2(640.0, 630.0))
 	else:
 		await _key(KEY_SPACE)
-
-
-func _check(passed: bool, what: String) -> void:
-	_checks += 1
-	if not passed:
-		_failures.append(what)
-
-
-func _until(condition: Callable) -> void:
-	var waited: float = 0.0
-	while waited < TIMEOUT_SECONDS:
-		var met: bool = condition.call()
-		if met:
-			return
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	_failures.append("timed out waiting at %s after %d checks" % [_prefix, _checks])
-
-
-func _pause(seconds: float) -> void:
-	await get_tree().create_timer(seconds).timeout
-
-
-func _key(keycode: Key) -> void:
-	for pressed: bool in [true, false]:
-		var event: InputEventKey = InputEventKey.new()
-		event.keycode = keycode
-		event.physical_keycode = keycode
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await get_tree().process_frame
-		await get_tree().process_frame
-	await _pause(0.12)
-
-
-func _move(point: Vector2) -> void:
-	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	motion.position = point
-	motion.global_position = point
-	Input.parse_input_event(motion)
-	await get_tree().process_frame
-	await get_tree().process_frame
-
-
-func _click(point: Vector2) -> void:
-	await _move(point)
-	for pressed: bool in [true, false]:
-		var event: InputEventMouseButton = InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.global_position = point
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await get_tree().process_frame
-		await get_tree().process_frame
-	await _pause(0.12)
-
-
-func _shot(checkpoint: String) -> void:
-	var directory: String = _arguments.get("shots", "")
-	if directory.is_empty():
-		return
-	await RenderingServer.frame_post_draw
-	for found: Node in get_tree().root.find_children("*", "LessonBalloon", true, false):
-		var balloon: LessonBalloon = found as LessonBalloon
-		if balloon.is_visible_in_tree():
-			var box: Rect2 = balloon.get_global_rect()
-			_check(
-				box.position.y >= BALLOON_TOP_LIMIT and box.end.y <= 720.0,
-				"the balloon stays under the table at %s: %s" % [checkpoint, box]
-			)
-	DirAccess.make_dir_recursive_absolute(directory)
-	var path: String = directory.path_join("%s-%s.png" % [_prefix, checkpoint])
-	var error: Error = get_viewport().get_texture().get_image().save_png(path)
-	_check(error == OK, "saved %s" % path)
 
 #endregion

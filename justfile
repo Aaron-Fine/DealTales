@@ -53,6 +53,14 @@ test:
     {{ dev }} test-report {{ reports }}
     {{ dev }} isolation
 
+# `just test` runs the same suites headless. This run has a display and a
+# renderer, so focus, layout and drawing code really execute. Underlying
+# call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path . -s
+# res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/examples`.
+# Run the example scene tests on a private Xvfb display.
+test-scenes:
+    {{ dev }} test-scenes build/reports-scenes
+
 # Run the unit tests for tools/dev.py. Standard library only.
 test-tools:
     {{ python }} -m unittest discover -s tools/tests
@@ -75,8 +83,17 @@ check-typing:
 verify: doctor lint check check-typing test-tools test
     @echo "verify: ok"
 
-# Launch the lesson in a window: one face-up Hearts trick.
+# Launch the example project in a window: the menu, a full hand of Hearts,
+# the rules settings, the teaching trick and the host story.
 play:
+    {{ godot }} --path .
+
+# Launch a full hand of Hearts with the standard rules.
+play-hand:
+    {{ godot }} --path . res://examples/play/play.tscn
+
+# Launch the lesson in a window: one face-up Hearts trick.
+play-lesson:
     {{ godot }} --path . res://examples/lesson/lesson.tscn
 
 # Launch the host story, which starts the lesson and reads its result.
@@ -86,7 +103,8 @@ play-host:
 # Underlying call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path .
 # --script res://tools/drive/drive.gd -- --scene=lesson --route=king
 # --shots=DIR`. A failed check in the scripted run fails the recipe.
-# Play both examples on a private Xvfb display and save named checkpoints.
+# Play the menu, the lesson, the host story and full hands on a private
+# Xvfb display and save named checkpoints.
 screenshot:
     {{ dev }} screenshot {{ screenshots }}
 
@@ -97,6 +115,6 @@ screenshot:
 export-linux:
     {{ dev }} export-linux {{ export }}
 
-# Play both routes and the host story in the exported build under Xvfb.
+# Play the same scripted routes in the exported build under Xvfb.
 export-play:
     {{ dev }} export-play {{ export }}

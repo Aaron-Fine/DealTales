@@ -523,7 +523,9 @@ def cmd_fetch_godot(args: argparse.Namespace) -> None:
 
 # --- Rendered runs, screenshots and the Linux export -----------------------
 
-DRIVER = ROOT / "tools" / "drive" / "driver.gd"
+DRIVE_FOLDER = ROOT / "tools" / "drive"
+# The driver scripts an exported build loads as loose files beside its pack.
+DRIVE_SCRIPTS = ("driver.gd", "drive_kit.gd", "hand_driver.gd")
 # One rendered run per entry: scene, the learner's first club, input method.
 # The method does not follow from the club. A lesson run plays its first
 # club, restarts and plays the other club by the same method, so the two
@@ -532,7 +534,16 @@ DRIVES = [
     ("lesson", "king", "pointer"),
     ("lesson", "five", "keyboard"),
     ("host", "king", "pointer"),
+    ("menu", "tour", "pointer"),
+    ("play", "open", "pointer"),
+    ("play", "concealed", "keyboard"),
+    ("play", "moon", "keyboard"),
+    ("play", "match", "pointer"),
 ]
+# Every full-hand route prints one of these. The open and the concealed run
+# play the same seed and must print the same plays, totals and cues.
+HAND_ROUTES = ("open", "concealed", "moon", "match")
+HAND_OUTCOME = re.compile(r"drive: hand outcome route=(\S+) (.+) runner=(\S+)")
 DRIVE_CARDS = ("5C", "KC")
 DRIVE_METHODS = ("pointer", "keyboard")
 OUTCOME = re.compile(r"drive: outcome card=(\S+) input=(\S+) (.+)")
@@ -540,8 +551,19 @@ OUTCOME = re.compile(r"drive: outcome card=(\S+) input=(\S+) (.+)")
 # rendered-run diagnostic that is not a failure.
 RENDER_NOISE = re.compile(r"Could not set V-Sync mode")
 EXPORT_FORBIDDEN = ("tests/", "tools/", "reports/", "build/", "docs/", "addons/gdUnit4/")
-EXPORT_FORBIDDEN_WORDS = ("gdunit", "drive.gd", "driver.gd", "isolation_smoke", "check.gd")
+EXPORT_FORBIDDEN_WORDS = (
+    "gdunit",
+    "drive.gd",
+    "driver.gd",
+    "drive_kit.gd",
+    "isolation_smoke",
+    "check.gd",
+)
 EXPORT_REQUIRED = (
+    "examples/menu/menu.tscn",
+    "examples/play/play.tscn",
+    "examples/play/hand_lines.dialogue",
+    "examples/shared/cards/card_face_mini.tscn",
     "examples/lesson/lesson.tscn",
     "examples/host/host.tscn",
     "addons/dealtales/lesson/lesson_session.gd",
@@ -555,8 +577,8 @@ EXPORT_REQUIRED = (
 )
 
 
-def run_rendered(command: list[str], label: str, timeout: int = 180) -> str:
-    """Run a program on a private virtual display and return its output.
+def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, list[str]]:
+    """Run a program on a private virtual display. Return its exit code and output.
 
     Xvfb gives the run its own X server, so nothing opens on the desktop of
     whoever is using the machine. The whole process group is stopped on a
@@ -583,17 +605,22 @@ def run_rendered(command: list[str], label: str, timeout: int = 180) -> str:
         for line in output.splitlines()[:60]:
             print(f"  {ANSI.sub('', line)}")
         raise DevError(f"{label} timed out: {' '.join(command)}") from error
-    # No exit-leak filter here: a leak in a rendered or exported run is real.
     lines = [ANSI.sub("", line) for line in output.splitlines()]
-    lines = [line for line in lines if not RENDER_NOISE.search(line)]
+    return process.returncode, [line for line in lines if not RENDER_NOISE.search(line)]
+
+
+def run_rendered(command: list[str], label: str, timeout: int = 300) -> str:
+    """Run a scripted drive on a private virtual display and return its output."""
+    returncode, lines = run_on_display(command, label, timeout)
+    # No exit-leak filter here: a leak in a rendered or exported run is real.
     problems = diagnostics(lines)
-    passed = process.returncode == 0 and not problems and "DRIVE OK" in lines
+    passed = returncode == 0 and not problems and "DRIVE OK" in lines
     for line in lines:
         if line.startswith("drive:") or line.startswith("DRIVE") or not passed:
             if line.strip():
                 print(f"  {line}")
     if not passed:
-        raise DevError(f"{label} failed with exit code {process.returncode}: {' '.join(command)}")
+        raise DevError(f"{label} failed with exit code {returncode}: {' '.join(command)}")
     return "\n".join(lines)
 
 
@@ -627,9 +654,43 @@ def compare_outcomes(lines: list[str]) -> dict[str, str]:
     return outcomes
 
 
+def compare_hand_outcomes(lines: list[str]) -> dict[str, str]:
+    """Require every full-hand route, agreement with the headless runner and
+    one same outcome with the other seats open and concealed.
+
+    The hand driver prints one line per finished match: the route, then the
+    seed, a digest of every accepted action, the totals and the cue IDs, then
+    whether HeartsRunner produced the same result. Returns the outcome per
+    route.
+    """
+    outcomes: dict[str, str] = {}
+    for line in lines:
+        found = HAND_OUTCOME.fullmatch(line.strip())
+        if found:
+            route, rest, runner = found.groups()
+            if runner != "same":
+                raise DevError(f"the {route} hand differs from the headless runner: {rest}")
+            if route in outcomes and outcomes[route] != rest:
+                raise DevError(f"the {route} hand ended two ways: {outcomes[route]} and {rest}")
+            outcomes[route] = rest
+    for route in HAND_ROUTES:
+        if route not in outcomes:
+            raise DevError(f"the {route} hand was not played to its end in the rendered runs.")
+    if outcomes["open"] != outcomes["concealed"]:
+        raise DevError(
+            "the same seed ended differently with hands open and concealed: "
+            f"{outcomes['open']} and {outcomes['concealed']}"
+        )
+    return outcomes
+
+
 def report_outcomes(lines: list[str]) -> None:
     for card, result in sorted(compare_outcomes(lines).items()):
         print(f"{card} by pointer and by keyboard: {result}")
+    hands = compare_hand_outcomes(lines)
+    print(f"full hand, open and concealed: {hands['open']}")
+    for route in HAND_ROUTES[2:]:
+        print(f"full hand, {route}: {hands[route]}")
 
 
 # Generated output lives under these gitignored folders of the repository.
@@ -676,13 +737,25 @@ def prepare_output(directory: Path, root: Path = ROOT) -> Path:
     return target
 
 
+def chosen_drives(only: str) -> list[tuple[str, str, str]]:
+    """Every scripted run, or the runs of one scene or one SCENE:ROUTE."""
+    if not only:
+        return list(DRIVES)
+    scene, _, route = only.partition(":")
+    chosen = [drive for drive in DRIVES if drive[0] == scene and route in ("", drive[1])]
+    if not chosen:
+        known = ", ".join(sorted({f"{drive[0]}:{drive[1]}" for drive in DRIVES}))
+        raise DevError(f"no scripted run is named {only}. Known runs: {known}.")
+    return chosen
+
+
 def cmd_screenshot(args: argparse.Namespace) -> None:
     """Drive both examples on a virtual display and save named checkpoints."""
     engine, _version = check_engine()
     import_project(engine)
     shots = prepare_output(Path(args.directory))
     seen: list[str] = []
-    for scene, route, method in DRIVES:
+    for scene, route, method in chosen_drives(args.only):
         print(f"{scene} {route} {method}")
         seen += run_rendered(
             [
@@ -699,11 +772,62 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
             ],
             f"rendered run {scene} {route} {method}",
         ).splitlines()
-    report_outcomes(seen)
+    if args.only:
+        print(f"screenshot: only {args.only}, so the outcomes are not compared")
+    else:
+        report_outcomes(seen)
     saved = sorted(shots.glob("*.png"))
     if not saved:
         raise DevError(f"no screenshot was saved under {shots}.")
     print(f"screenshot: {len(saved)} checkpoints in {shots}")
+
+
+DISPLAY_LINE = re.compile(r"OpenGL API .*|Vulkan .* - Using Device.*")
+
+
+def cmd_test_scenes(args: argparse.Namespace) -> None:
+    """Run the example scene tests on a virtual display, with a renderer."""
+    engine, _version = check_engine()
+    import_project(engine)
+    reports = prepare_output(Path(args.directory))
+    relative = reports.relative_to(Path(os.path.realpath(ROOT)))
+    returncode, lines = run_on_display(
+        [
+            engine,
+            "--path",
+            str(ROOT),
+            "--display-driver",
+            "x11",
+            "--audio-driver",
+            "Dummy",
+            "-s",
+            "-d",
+            "--remote-debug",
+            "tcp://127.0.0.1:0",
+            "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",
+            "-c",
+            "-a",
+            "res://tests/examples",
+            "-rd",
+            f"res://{relative}",
+        ],
+        "scene tests on a display",
+        600,
+    )
+    renderer = next((line.strip() for line in lines if DISPLAY_LINE.match(line.strip())), "")
+    failed = [line for line in lines if " FAILED" in line or "SCRIPT ERROR" in line]
+    for line in failed[:60]:
+        print(f"  {line.strip()}")
+    if returncode != 0 or failed:
+        raise DevError(f"scene tests on a display failed with exit code {returncode}.")
+    if not renderer:
+        raise DevError("the scene tests did not report a renderer. Did they run headless?")
+    totals = summarize_reports(reports)
+    print(f"display  1280x720 under Xvfb, {renderer}")
+    print(
+        f"test-scenes: {totals['tests']} tests on a display, failures: 0, errors: 0, "
+        f"skipped: {totals['skipped']}, report: {relative}"
+    )
 
 
 def templates_directory() -> Path:
@@ -858,7 +982,8 @@ def stage_export_drive(output: Path) -> Path:
             os.link(output / name, stage / name)
         except OSError:
             shutil.copy2(output / name, stage / name)
-    shutil.copy(DRIVER, stage / "driver.gd")
+    for name in DRIVE_SCRIPTS:
+        shutil.copy(DRIVE_FOLDER / name, stage / name)
     (stage / "override.cfg").write_text(DRIVE_OVERRIDE, encoding="utf-8")
     (stage / "drive_main.tscn").write_text(DRIVE_SCENE, encoding="utf-8")
     return stage
@@ -979,8 +1104,12 @@ def main() -> int:
     fetch = commands.add_parser("fetch-godot", help="download and verify the pinned engine")
     fetch.add_argument("directory")
     fetch.set_defaults(handler=cmd_fetch_godot)
+    scenes = commands.add_parser("test-scenes", help="example scene tests on a display")
+    scenes.add_argument("directory")
+    scenes.set_defaults(handler=cmd_test_scenes)
     shots = commands.add_parser("screenshot", help="rendered run of both examples under Xvfb")
     shots.add_argument("directory")
+    shots.add_argument("--only", default="", help="one SCENE or SCENE:ROUTE, for example play:open")
     shots.set_defaults(handler=cmd_screenshot)
     commands.add_parser(
         "fetch-templates", help="download and verify the pinned export templates"
