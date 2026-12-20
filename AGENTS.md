@@ -4,7 +4,18 @@ Read [the plan](docs/plan.md) and the relevant [acceptance criteria](docs/requir
 
 ## Current checkout
 
-The Godot project, the pinned [manifest](dependencies.toml), the `justfile` and v0.1 are in place. Rules, strategies, the two ports and the session live under `addons/dealtales/`. The Simple Cards table adapter, the balloon presenter, the lesson scene and the host scene live under `examples/`. GdUnit4 tests for both are under `tests/`. The headless half of v0.2 is in place too: the complete convention as toggleable policies in `addons/dealtales/hearts/`, full-hand bots in `strategy/`, and `HandSession`, `HeartsGame` and `HeartsRunner` in `addons/dealtales/play/`. No example scene plays a full hand yet. `just test-random` runs the long invariant sweep. `just play` and `just play-host` open a window. `just screenshot`, `just export-linux` and `just export-play` exist and run locally, not in CI. Third-party add-ons are not committed. `just setup` fetches them at the pinned commits. For documentation changes verify relative links, requirement IDs, fixture arithmetic and consistency with the plan. Report which checks actually ran.
+The Godot project, the pinned [manifest](dependencies.toml), the `justfile`, v0.1 and v0.2 are in place.
+
+- `addons/dealtales/` holds the rules as toggleable policies (`hearts/`), the bots (`strategy/`), the v0.1 lesson session and the two ports (`lesson/`), and the full hand and match: `HandSession`, `HeartsGame` and `HeartsRunner` (`play/`).
+- `examples/` holds the Simple Cards and Dialogue Manager adapters, the main menu and rules chooser (`menu/`), the full-hand table (`play/`), the teaching trick (`lesson/`) and the host story (`host/`).
+- `tests/` holds the GdUnit4 suites. Those under `tests/examples/` drive the scenes. `tools/drive/` holds the scripted rendered runs.
+- Third-party add-ons are not committed. `just setup` fetches them at the pinned commits.
+
+Recipes that exist today: `just setup`, `just doctor`, `just verify` (doctor, lint, check, check-typing, test-tools and the headless tests, 300 generated hands included), `just test-scenes` (the scene suites on a private Xvfb display), `just screenshot` (scripted runs with named checkpoints), `just export-linux`, `just export-play` (the same runs in the exported build), `just test-random` (10,000 generated hands, about three and a half minutes) and `just check-typing`. `just play`, `just play-hand`, `just play-lesson` and `just play-host` open a window, so do not use them on a shared desktop. CI runs three lanes: fast (`just verify`), rendered (`just test-scenes` and `just screenshot`) and export.
+
+Two rules for anything an audience is given, in either visibility mode: it names a hand by the public ID (`hearts.match/hand1`), never by the seed or the deal's ID, and it names no leader while seats pass. See ADR 002 in [the architecture](docs/architecture.md).
+
+For documentation changes verify relative links, requirement IDs, fixture arithmetic and consistency with the plan. Report which checks actually ran.
 
 ## Implementation conventions
 
