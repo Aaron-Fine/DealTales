@@ -29,8 +29,6 @@ const SUPPORTED_REVISIONS: Array[int] = [1]
 @export var hearts_breaking: HeartsPolicies.HeartsBreaking = HeartsPolicies.HeartsBreaking.UNSET
 @export var moon: HeartsPolicies.Moon = HeartsPolicies.Moon.UNSET
 @export var pass_cycle: HeartsPolicies.PassCycle = HeartsPolicies.PassCycle.UNSET
-## Cards each seat passes: three with a cycle that passes, zero with NONE.
-@export var pass_count: int = 0
 @export var ties: HeartsPolicies.Ties = HeartsPolicies.Ties.UNSET
 ## The total that ends a match played to a target. Zero means unset.
 @export var target_score: int = 0

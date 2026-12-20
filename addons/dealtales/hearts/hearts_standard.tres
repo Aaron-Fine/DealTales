@@ -13,6 +13,5 @@ first_trick = 1
 hearts_breaking = 1
 moon = 1
 pass_cycle = 1
-pass_count = 3
 ties = 1
 target_score = 100

@@ -55,6 +55,12 @@ func add_issue(error: Hearts.SetupError, setting: StringName, conflicts_with: St
 		_errors.append(error)
 
 
+## Records the session-owned rules of a setup that has no starting
+## position of its own.
+func accept_rules(accepted_rules: HeartsRulesSnapshot) -> void:
+	_rules = accepted_rules
+
+
 func accept(
 	accepted_rules: HeartsRulesSnapshot,
 	accepted_state: HeartsState,

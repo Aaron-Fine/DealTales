@@ -41,9 +41,11 @@ var pass_cycle: PassCycle = PassCycle.UNSET:
 	get:
 		return _pass_cycle
 
+## How many cards each seat passes. It follows from the cycle and is not
+## a setting of its own: three with a cycle that passes, nothing otherwise.
 var pass_count: int:
 	get:
-		return _pass_count
+		return PASS_COUNT if passes_cards() else 0
 
 var ties: Ties = Ties.UNSET:
 	get:
@@ -59,7 +61,6 @@ var _first_trick: FirstTrick = FirstTrick.UNSET
 var _hearts_breaking: HeartsBreaking = HeartsBreaking.UNSET
 var _moon: Moon = Moon.UNSET
 var _pass_cycle: PassCycle = PassCycle.UNSET
-var _pass_count: int = 0
 var _ties: Ties = Ties.UNSET
 var _target_score: int = 0
 
@@ -72,7 +73,6 @@ static func from_ruleset(ruleset: HeartsRuleset) -> HeartsPolicies:
 	policies._hearts_breaking = ruleset.hearts_breaking
 	policies._moon = ruleset.moon
 	policies._pass_cycle = ruleset.pass_cycle
-	policies._pass_count = ruleset.pass_count
 	policies._ties = ruleset.ties
 	policies._target_score = ruleset.target_score
 	return policies
@@ -105,7 +105,6 @@ func _values() -> Array[int]:
 		_hearts_breaking,
 		_moon,
 		_pass_cycle,
-		_pass_count,
 		_ties,
 		_target_score,
 	]

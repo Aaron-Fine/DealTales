@@ -52,15 +52,13 @@ func _init(setting_id: StringName, setting_rule: Hearts.RuleId, setting_default:
 	_default_value = setting_default
 
 
-## Makes this a CHOICE among the given enum, UNSET left out. Option IDs are
-## the enum names in lower case.
-func choosing(options: Dictionary) -> HeartsSetting:
+## Makes this a CHOICE among the given values, each under its stable ID,
+## in display order.
+func choosing(options: Dictionary[StringName, int]) -> HeartsSetting:
 	_kind = Kind.CHOICE
-	for option_name: String in options:
-		var value: int = options[option_name]
-		if value != 0:
-			_option_values.append(value)
-			_option_ids.append(StringName(option_name.to_lower()))
+	for option_id_text: StringName in options:
+		_option_values.append(options[option_id_text])
+		_option_ids.append(option_id_text)
 	return self
 
 

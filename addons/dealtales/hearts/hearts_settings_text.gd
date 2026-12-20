@@ -7,7 +7,6 @@ extends RefCounted
 
 const LABELS: Dictionary[StringName, String] = {
 	HeartsSettings.PASS_CYCLE: "Passing",
-	HeartsSettings.PASS_COUNT: "Cards passed",
 	HeartsSettings.OPENING_LEAD: "Opening lead",
 	HeartsSettings.FIRST_TRICK: "First trick",
 	HeartsSettings.HEARTS_BREAKING: "Leading hearts",
@@ -20,7 +19,6 @@ const LABELS: Dictionary[StringName, String] = {
 
 const DESCRIPTIONS: Dictionary[StringName, String] = {
 	HeartsSettings.PASS_CYCLE: "Who each seat passes cards to before play.",
-	HeartsSettings.PASS_COUNT: "How many cards each seat passes.",
 	HeartsSettings.OPENING_LEAD: "Which card starts the hand.",
 	HeartsSettings.FIRST_TRICK:
 	"Whether hearts and the queen of spades may fall on the first trick.",
@@ -52,8 +50,7 @@ const ERROR_TEXTS: Dictionary[Hearts.SetupError, String] = {
 	Hearts.SetupError.POLICY_UNSET: "%s has no value.",
 	Hearts.SetupError.POLICY_UNKNOWN: "%s has a value this version does not know.",
 	Hearts.SetupError.SETTING_OUT_OF_RANGE: "%s is outside its allowed range.",
-	Hearts.SetupError.INVALID_PASS_COUNT:
-	"%s must be 3 when cards are passed and 0 when they are not. It depends on %s.",
+	Hearts.SetupError.NEGATIVE_POINTS: "%s may not be negative.",
 	Hearts.SetupError.ENDLESS_MATCH:
 	"%s can never be reached while hearts and the queen of spades cost nothing. Change %s.",
 }

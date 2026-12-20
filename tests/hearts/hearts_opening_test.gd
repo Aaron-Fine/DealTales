@@ -123,7 +123,13 @@ func test_k05_heart_lead_is_refused_while_another_suit_is_held() -> void:
 	var untouched: String = state.fingerprint()
 	var results: Array[RuleResult] = rules.evaluate(state, WILLIAM)
 	assert_str(HandTestSupport.allowed(results)).is_equal("9C QS")
-	assert_str(HandTestSupport.reason_key(results, "9C")).is_equal("open_lead")
+	assert_str(HandTestSupport.reason_key(results, "9C")).is_equal("open_lead_not_hearts")
+	assert_str(HeartsRuleText.reason_text(HandTestSupport.result_for(results, "9C"))).is_equal(
+		"May lead. Hearts may not lead yet."
+	)
+	assert_str(HeartsRuleText.reason_text(HandTestSupport.result_for(results, "5H"))).is_equal(
+		"No heart has been played yet."
+	)
 	for refused: String in ["5H", "KH"]:
 		var result: RuleResult = HandTestSupport.result_for(results, refused)
 		assert_int(result.reason).is_equal(Hearts.RuleReason.HEARTS_NOT_BROKEN)

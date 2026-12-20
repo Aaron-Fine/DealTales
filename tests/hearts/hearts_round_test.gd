@@ -89,7 +89,7 @@ func test_k08_thirteen_hearts_without_the_queen_is_no_moon() -> void:
 	assert_array(score.points).contains_exactly([13, 0, 0, 13])
 	assert_int(score.rule).is_equal(Hearts.RuleId.PENALTIES)
 	assert_int(game.current_round.position().penalty_cards_taken(WILLIAM)).is_equal(13)
-	assert_str(String(game.scored.cues[0].id)).is_equal("test.deal/trick2/queen_taken")
+	assert_str(String(game.scored.cues[0].id)).is_equal("hearts.match/hand4/trick2/queen_taken")
 	assert_int(game.scored.cues.size()).is_equal(1)
 	assert_int(game.scored.cues[0].recipient).is_equal(JAMES)
 

@@ -46,6 +46,8 @@ enum RuleReason {
 	PASS_WRONG_COUNT = 16,
 	PASS_REPEATS_CARD = 17,
 	PASS_NOT_OPEN = 18,
+	OPEN_LEAD_NOT_HEARTS = 19,
+	HEARTS_OR_QUEEN_NOT_PLAYED = 20,
 }
 
 enum StrategyReason {
@@ -79,7 +81,7 @@ enum SetupError {
 	POLICY_UNSET = 14,
 	POLICY_UNKNOWN = 15,
 	POLICY_NOT_ALLOWED = 16,
-	INVALID_PASS_COUNT = 17,
+	## 17 was INVALID_PASS_COUNT. The pass size now follows from the cycle.
 	INCOMPLETE_RULESET = 18,
 	INVALID_LENGTH = 19,
 	ENDLESS_MATCH = 20,
@@ -89,6 +91,8 @@ enum SetupError {
 	INVALID_VISIBILITY = 24,
 	INVALID_HAND_NUMBER = 25,
 	SETTING_OUT_OF_RANGE = 26,
+	RULESET_MISMATCH = 27,
+	MISSING_MATCH_ID = 28,
 }
 
 ## Where a seat's pass goes. LEFT is the next seat clockwise.
@@ -149,6 +153,8 @@ const RULE_REASON_KEYS: Dictionary[RuleReason, StringName] = {
 	RuleReason.PASS_WRONG_COUNT: &"pass_wrong_count",
 	RuleReason.PASS_REPEATS_CARD: &"pass_repeats_card",
 	RuleReason.PASS_NOT_OPEN: &"pass_not_open",
+	RuleReason.OPEN_LEAD_NOT_HEARTS: &"open_lead_not_hearts",
+	RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED: &"hearts_or_queen_not_played",
 }
 
 ## The rule each reason belongs to.
@@ -171,6 +177,8 @@ const REASON_RULES: Dictionary[RuleReason, RuleId] = {
 	RuleReason.PASS_WRONG_COUNT: RuleId.PASSING,
 	RuleReason.PASS_REPEATS_CARD: RuleId.PASSING,
 	RuleReason.PASS_NOT_OPEN: RuleId.PASSING,
+	RuleReason.OPEN_LEAD_NOT_HEARTS: RuleId.BREAKING_HEARTS,
+	RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED: RuleId.BREAKING_HEARTS,
 }
 
 const PASS_DIRECTION_KEYS: Dictionary[PassDirection, StringName] = {

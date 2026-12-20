@@ -64,6 +64,7 @@ const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: REFUSAL_OPENING_LEAD,
 	Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK: REFUSAL_FIRST_TRICK,
 	Hearts.RuleReason.HEARTS_NOT_BROKEN: REFUSAL_HEARTS_NOT_BROKEN,
+	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED: REFUSAL_HEARTS_NOT_BROKEN,
 }
 
 var key: StringName:

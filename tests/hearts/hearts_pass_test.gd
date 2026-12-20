@@ -34,7 +34,6 @@ func test_k02_other_cycles_pass_always_left_or_never() -> void:
 	var never: HeartsRuleset = HandTestSupport.ruleset_with(
 		&"pass_cycle", HeartsPolicies.PassCycle.NONE
 	)
-	never.pass_count = 0
 	for hand_number: int in range(1, 6):
 		assert_int(left.pass_direction(hand_number)).is_equal(Hearts.PassDirection.LEFT)
 		assert_int(HandTestSupport.rules(never).pass_direction(hand_number)).is_equal(

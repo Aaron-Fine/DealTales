@@ -43,11 +43,11 @@ func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
 		var reason: Hearts.RuleReason = Hearts.RuleReason.MUST_FOLLOW
 		if allowed:
 			reason = _allowed_reason(state, card, candidates.size() < held.size(), forced)
+			if reason == Hearts.RuleReason.OPEN_LEAD and not spared.is_empty():
+				reason = Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS
 		elif candidates.has(card):
 			reason = (
-				Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK
-				if has_lead
-				else Hearts.RuleReason.HEARTS_NOT_BROKEN
+				Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK if has_lead else _unbroken_reason()
 			)
 		else:
 			reason = (
@@ -280,6 +280,13 @@ func _allowed_reason(
 	if forced:
 		return Hearts.RuleReason.ONLY_PENALTY_CARDS
 	return Hearts.RuleReason.VOID_IN_LED_SUIT
+
+
+## Why a heart may not lead yet, worded for the policy in force.
+func _unbroken_reason() -> Hearts.RuleReason:
+	if _snapshot.policies.hearts_breaking == HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED:
+		return Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED
+	return Hearts.RuleReason.HEARTS_NOT_BROKEN
 
 
 func _breaks_hearts(card: PlayingCard) -> bool:

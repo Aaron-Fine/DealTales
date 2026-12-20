@@ -51,10 +51,12 @@ const REASON_TEXTS: Dictionary[Hearts.RuleReason, String] = {
 	Hearts.RuleReason.NOT_YOUR_TURN: "Not this seat's turn.",
 	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: "The two of clubs leads first.",
 	Hearts.RuleReason.LEADS_TWO_OF_CLUBS: "Leads the first trick.",
-	Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK: "No points on the first trick.",
-	Hearts.RuleReason.ONLY_PENALTY_CARDS: "Only hearts and the queen of spades in hand.",
+	Hearts.RuleReason.ONLY_PENALTY_CARDS: "Nothing but hearts or the queen of spades in hand.",
 	Hearts.RuleReason.HEARTS_NOT_BROKEN: "No heart has been played yet.",
+	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED:
+	"No heart or queen of spades has been played yet.",
 	Hearts.RuleReason.ONLY_HEARTS_TO_LEAD: "Only hearts in hand.",
+	Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS: "May lead. Hearts may not lead yet.",
 }
 
 ## What to do instead, for refusals that need no suit.
@@ -64,6 +66,11 @@ const RESTRICTION_TEXTS: Dictionary[Hearts.RuleReason, String] = {
 	"Hearts and the queen of spades stay out of the first trick. Play another card.",
 	Hearts.RuleReason.HEARTS_NOT_BROKEN:
 	"A heart may not lead until a heart has been played. Lead another suit.",
+	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED:
+	(
+		"A heart may not lead until a heart or the queen of spades has been played."
+		+ " Lead another suit."
+	),
 }
 
 const POINTS_COUNT_AGAINST: String = "Points count against whoever takes them."
@@ -111,6 +118,8 @@ static func reason_text(result: RuleResult) -> String:
 			return "Follow %s." % suit_name(result.led_suit)
 		Hearts.RuleReason.VOID_IN_LED_SUIT:
 			return "No %s in hand." % suit_name(result.led_suit)
+		Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK:
+			return _first_trick_text(result.card)
 	return "Not in this hand."
 
 
@@ -186,6 +195,14 @@ static func goal_reminder(heart_points: int, queen_points: int) -> String:
 ## "1 point" or "13 points".
 static func points_text(points: int) -> String:
 	return "1 point" if points == 1 else "%d points" % points
+
+
+## The bar is on the card itself, whatever it costs under the ruleset.
+static func _first_trick_text(card: PlayingCard) -> String:
+	var kept_out: String = (
+		"The queen of spades stays" if card.is_queen_of_spades() else "Hearts stay"
+	)
+	return "%s out of the first trick." % kept_out
 
 
 static func _sentence_start(text: String) -> String:

@@ -58,10 +58,8 @@ static func _check_ruleset(ruleset: HeartsRuleset, report: SetupReport) -> void:
 		report.add_error(Hearts.SetupError.UNKNOWN_RULESET_ID)
 	if not HeartsRuleset.SUPPORTED_REVISIONS.has(ruleset.revision):
 		report.add_error(Hearts.SetupError.UNKNOWN_REVISION)
-	if ruleset.heart_points < 0 or ruleset.queen_of_spades_points < 0:
-		report.add_error(Hearts.SetupError.NEGATIVE_POINTS)
-	if maxi(ruleset.heart_points, ruleset.queen_of_spades_points) > HeartsPolicies.MAX_POINTS:
-		report.add_error(Hearts.SetupError.SETTING_OUT_OF_RANGE)
+	_check_points(HeartsSettings.HEART_POINTS, ruleset.heart_points, report)
+	_check_points(HeartsSettings.QUEEN_POINTS, ruleset.queen_of_spades_points, report)
 	if is_lesson:
 		if not HeartsPolicies.from_ruleset(ruleset).is_empty():
 			report.add_error(Hearts.SetupError.POLICY_NOT_ALLOWED)
@@ -69,7 +67,15 @@ static func _check_ruleset(ruleset: HeartsRuleset, report: SetupReport) -> void:
 		_check_policies(ruleset, report)
 
 
-## Every policy must name a known value, and the values must fit together.
+## One issue per point value at fault, under that value's setting ID.
+static func _check_points(setting_id: StringName, value: int, report: SetupReport) -> void:
+	if value < 0:
+		report.add_issue(Hearts.SetupError.NEGATIVE_POINTS, setting_id, &"")
+	elif value > HeartsPolicies.MAX_POINTS:
+		report.add_issue(Hearts.SetupError.SETTING_OUT_OF_RANGE, setting_id, &"")
+
+
+## Every policy must name a known value.
 static func _check_policies(ruleset: HeartsRuleset, report: SetupReport) -> void:
 	for setting: HeartsSetting in HeartsSettings.catalog():
 		if not setting.is_policy():
@@ -86,14 +92,6 @@ static func _check_policies(ruleset: HeartsRuleset, report: SetupReport) -> void
 		or ruleset.target_score > HeartsPolicies.MAX_TARGET
 	):
 		report.add_issue(Hearts.SetupError.SETTING_OUT_OF_RANGE, HeartsSettings.TARGET_SCORE, &"")
-	var passes: bool = ruleset.pass_cycle != HeartsPolicies.PassCycle.NONE
-	if ruleset.pass_cycle != HeartsPolicies.PassCycle.UNSET:
-		if ruleset.pass_count != (HeartsPolicies.PASS_COUNT if passes else 0):
-			report.add_issue(
-				Hearts.SetupError.INVALID_PASS_COUNT,
-				HeartsSettings.PASS_COUNT,
-				HeartsSettings.PASS_CYCLE
-			)
 
 
 static func _read_hands(fixture: HeartsFixture, report: SetupReport) -> Array[CardList]:

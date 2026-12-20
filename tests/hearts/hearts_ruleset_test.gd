@@ -70,24 +70,91 @@ func test_k11_a_policy_value_outside_its_enum_is_refused_by_name() -> void:
 		)
 
 
-func test_k11_pass_count_must_fit_the_pass_cycle() -> void:
-	var two: SetupReport = _report(HandTestSupport.ruleset_with(&"pass_count", 2))
-	assert_array(HandTestSupport.issue_texts(two)).contains_exactly(
-		["invalid_pass_count pass_count with pass_cycle"]
-	)
-	assert_bool(two.issues[0].is_conflict()).is_true()
-	(
-		assert_str(HeartsSettingsText.issue_text(two.issues[0]))
-		. is_equal(
-			"Cards passed must be 3 when cards are passed and 0 when they are not. It depends on passing."
-		)
-	)
+func test_k02_the_pass_size_follows_from_the_cycle_and_is_no_setting() -> void:
 	var none: HeartsRuleset = HandTestSupport.ruleset_with(
 		&"pass_cycle", HeartsPolicies.PassCycle.NONE
 	)
-	assert_array(_errors(none)).contains_exactly([Hearts.SetupError.INVALID_PASS_COUNT])
-	none.pass_count = 0
 	assert_array(_errors(none)).is_empty()
+	assert_int(HeartsSetup.snapshot_of(none).policies.pass_count).is_equal(0)
+	for cycle: int in [1, 2]:
+		var passing: HeartsRuleset = HandTestSupport.ruleset_with(&"pass_cycle", cycle)
+		assert_array(_errors(passing)).is_empty()
+		assert_int(HeartsSetup.snapshot_of(passing).policies.pass_count).is_equal(3)
+	assert_object(HeartsSettings.find(&"pass_count")).is_null()
+	assert_bool(&"pass_count" in none).is_false()
+
+
+func test_k11_every_combination_a_chooser_can_build_from_the_catalog_is_valid() -> void:
+	var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
+	var built: int = 0
+	var combinations: int = 1
+	var choices: Array[HeartsSetting] = []
+	for setting: HeartsSetting in catalog:
+		if setting.is_choice():
+			choices.append(setting)
+			combinations *= setting.option_values().size()
+	assert_int(combinations).is_equal(36)
+	for index: int in range(combinations):
+		var ruleset: HeartsRuleset = HeartsSettings.default_ruleset()
+		var rest: int = index
+		for setting: HeartsSetting in choices:
+			var values: Array[int] = setting.option_values()
+			setting.apply(ruleset, values[rest % values.size()])
+			@warning_ignore("integer_division")
+			rest = rest / values.size()
+		for setting: HeartsSetting in catalog:
+			if not setting.is_choice():
+				setting.apply(ruleset, setting.minimum if index % 2 == 0 else setting.maximum)
+		assert_array(HandTestSupport.issue_texts(_report(ruleset))).is_empty()
+		built += 1
+	assert_int(built).is_equal(36)
+
+
+func test_l2_every_enum_value_is_offered_under_a_written_out_id() -> void:
+	var enums: Dictionary[StringName, Array] = {
+		HeartsSettings.PASS_CYCLE: HeartsPolicies.PassCycle.values(),
+		HeartsSettings.OPENING_LEAD: HeartsPolicies.OpeningLead.values(),
+		HeartsSettings.FIRST_TRICK: HeartsPolicies.FirstTrick.values(),
+		HeartsSettings.HEARTS_BREAKING: HeartsPolicies.HeartsBreaking.values(),
+		HeartsSettings.MOON: HeartsPolicies.Moon.values(),
+		HeartsSettings.TIES: HeartsPolicies.Ties.values(),
+	}
+	for setting_id: StringName in enums:
+		var setting: HeartsSetting = HeartsSettings.find(setting_id)
+		var expected: Array[int] = []
+		for value: int in enums[setting_id]:
+			if value != 0:
+				expected.append(value)
+		assert_array(setting.option_values()).contains_exactly(expected)
+		assert_int(setting.default_value).is_equal(1)
+	var cycle: HeartsSetting = HeartsSettings.find(HeartsSettings.PASS_CYCLE)
+	assert_str(String(cycle.option_id(HeartsPolicies.PassCycle.NONE))).is_equal("none")
+	assert_str(String(cycle.option_id(7))).is_empty()
+
+
+func test_l1_point_bounds_are_reported_under_the_setting_at_fault() -> void:
+	var negative: HeartsRuleset = HandTestSupport.ruleset_with(&"heart_points", -1)
+	negative.queen_of_spades_points = 101
+	var report: SetupReport = _report(negative)
+	assert_array(HandTestSupport.issue_texts(report)).contains_exactly(
+		["negative_points heart_points", "setting_out_of_range queen_of_spades_points"]
+	)
+	assert_str(HeartsSettingsText.issue_text(report.issues[0])).is_equal(
+		"Points for a heart may not be negative."
+	)
+	assert_str(HeartsSettingsText.issue_text(report.issues[1])).is_equal(
+		"Points for the queen of spades is outside its allowed range."
+	)
+	var queen: SetupReport = _report(HandTestSupport.ruleset_with(&"queen_of_spades_points", -3))
+	assert_array(HandTestSupport.issue_texts(queen)).contains_exactly(
+		["negative_points queen_of_spades_points"]
+	)
+	var lesson: HeartsRuleset = load(HeartsRuleset.LESSON_PATH)
+	var copy: HeartsRuleset = lesson.duplicate(true)
+	copy.heart_points = -1
+	assert_array(HandTestSupport.issue_texts(_report(copy))).contains_exactly(
+		["negative_points heart_points"]
+	)
 
 
 func test_k11_target_and_points_have_bounds() -> void:
@@ -168,7 +235,6 @@ func test_catalog_describes_every_setting_for_a_chooser() -> void:
 		. contains_exactly(
 			[
 				"pass_cycle",
-				"pass_count",
 				"opening_lead",
 				"first_trick",
 				"hearts_breaking",
@@ -210,7 +276,6 @@ func test_summary_states_the_active_rules_from_the_snapshot() -> void:
 		. contains_exactly(
 			[
 				"Passing: Left, right, across, then no pass",
-				"Cards passed: 3",
 				"Opening lead: The two of clubs leads",
 				"First trick: No hearts or queen of spades, unless nothing else is held",
 				"Leading hearts: After a heart has been played",
