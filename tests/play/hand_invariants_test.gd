@@ -1,11 +1,73 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
 ## Verification row 2, bounded for `just verify`: generated legal hands
-## across every combination of policies keep 52 distinct cards, suit and
-## opening obligations, a non-empty legal set, thirteen tricks and the
-## hand's raw total. `just test-random` runs the same check 10,000 times.
+## across every combination of policies agree, step by step, with an
+## independent account of the game. `just test-random` runs the same check
+## 10,000 times. The second half shows that the check notices a wrong legal
+## set, a wrong trick winner and a wrong moon score.
 
 const RUNS: int = 300
+
+
+## Drops the last legal card from what the game reports.
+class OmitsALegalCard:
+	extends HeartsInvariants
+
+	func _observed_legal(hand: HeartsRound, seat: Hearts.Seat) -> Array[PlayingCard]:
+		var legal: Array[PlayingCard] = super(hand, seat)
+		if legal.size() > 1:
+			legal.pop_back()
+		return legal
+
+
+## Reports an illegal card of the hand as legal as well.
+class AddsAnIllegalCard:
+	extends HeartsInvariants
+
+	func _observed_legal(hand: HeartsRound, seat: Hearts.Seat) -> Array[PlayingCard]:
+		var legal: Array[PlayingCard] = super(hand, seat)
+		for card: PlayingCard in hand.hand(seat):
+			if not legal.has(card):
+				legal.append(card)
+				break
+		return legal
+
+
+## Credits every trick to the seat after the real winner.
+class CreditsTheWrongSeat:
+	extends HeartsInvariants
+
+	func _observed_winner(trick: TrickResult) -> int:
+		return (trick.winner + 1) % 4
+
+
+## William plays his highest card and the others their lowest, which
+## shoots the moon on [method HandTestSupport.moon_deal].
+class ShootsTheMoon:
+	extends HeartsInvariants
+
+	func _choose(seat: Hearts.Seat, legal: Array[PlayingCard]) -> PlayingCard:
+		return HandTestSupport.william_high(seat, legal)
+
+
+## Scores that moon as if the next seat had shot it.
+class ScoresTheMoonWrongly:
+	extends ShootsTheMoon
+
+	func _observed_points(hand: HeartsRound) -> Array[int]:
+		var points: Array[int] = hand.score.points
+		points.push_front(points.pop_back())
+		return points
+
+
+func _moon_run(run: HeartsInvariants, moon: HeartsPolicies.Moon) -> HeartsInvariants:
+	var ruleset: HeartsRuleset = HeartsSettings.default_ruleset()
+	ruleset.moon = moon
+	run.setup_override = HandSetup.from_deal(
+		ruleset, HandTestSupport.moon_deal(), Hearts.Visibility.OPEN
+	)
+	run.play()
+	return run
 
 
 func test_generated_legal_histories_keep_every_invariant() -> void:
@@ -48,6 +110,80 @@ func test_bots_stay_legal_under_every_policy_combination() -> void:
 			assert_int(record.tricks.size()).is_equal(13)
 
 
+func test_m5_an_omitted_legal_card_is_caught() -> void:
+	var run: HeartsInvariants = OmitsALegalCard.new()
+	run.index = 5
+	run.play()
+	assert_int(run.problems.size()).is_equal(1)
+	assert_str(run.problems[0]).starts_with("legal cards are [")
+	assert_str(run.report()).contains("expected [")
+
+
+func test_m5_an_extra_legal_card_is_caught() -> void:
+	var run: HeartsInvariants = AddsAnIllegalCard.new()
+	run.index = 5
+	run.play()
+	assert_int(run.problems.size()).is_equal(1)
+	assert_str(run.problems[0]).starts_with("legal cards are [")
+
+
+func test_m5_a_trick_credited_to_the_wrong_seat_is_caught() -> void:
+	var run: HeartsInvariants = CreditsTheWrongSeat.new()
+	run.index = 5
+	run.play()
+	assert_array(run.problems).contains_exactly(
+		["trick 1 went to seat %d, expected %d" % _first_winner(5)]
+	)
+
+
+func _first_winner(run_index: int) -> Array[int]:
+	var honest: HeartsInvariants = HeartsInvariants.new()
+	honest.index = run_index
+	honest.play()
+	var winner: int = honest.game.current_round.tricks()[0].winner
+	return [(winner + 1) % 4, winner]
+
+
+func test_m5_the_oracle_agrees_with_both_moon_scores() -> void:
+	var added: HeartsInvariants = _moon_run(ShootsTheMoon.new(), HeartsPolicies.Moon.ADD_TO_OTHERS)
+	assert_array(added.problems).is_empty()
+	assert_array(added.game.scored.score.points).contains_exactly([0, 26, 26, 26])
+	var taken_off: HeartsInvariants = _moon_run(
+		ShootsTheMoon.new(), HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
+	)
+	assert_array(taken_off.problems).is_empty()
+	assert_array(taken_off.game.scored.score.points).contains_exactly([-26, 0, 0, 0])
+
+
+func test_m5_a_wrong_moon_score_is_caught() -> void:
+	var added: HeartsInvariants = _moon_run(
+		ScoresTheMoonWrongly.new(), HeartsPolicies.Moon.ADD_TO_OTHERS
+	)
+	assert_array(added.problems).contains_exactly(
+		["the hand scores [26, 0, 26, 26], expected [0, 26, 26, 26]"]
+	)
+	var taken_off: HeartsInvariants = _moon_run(
+		ScoresTheMoonWrongly.new(), HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
+	)
+	assert_array(taken_off.problems).contains_exactly(
+		["the hand scores [0, -26, 0, 0], expected [-26, 0, 0, 0]"]
+	)
+
+
+func test_l4_a_refused_setup_is_reported_without_a_round() -> void:
+	var run: HeartsInvariants = HeartsInvariants.new()
+	run.index = 3
+	run.setup_override = HandTestSupport.seeded(3, MatchLength.fixed_hands(0))
+	run.play()
+	var text: String = run.report()
+	assert_str(text).starts_with("run 3 FAILED: setup refused: [invalid_length]")
+	assert_str(text).contains("deal: none")
+	assert_str(text).contains("actions: ")
+	var unplayed: HeartsInvariants = HeartsInvariants.new()
+	unplayed.problems.append("made up")
+	assert_str(unplayed.report()).contains("ruleset: none")
+
+
 func test_the_check_reports_a_broken_invariant_with_its_replay() -> void:
 	var run: HeartsInvariants = HeartsInvariants.new()
 	run.index = 5
@@ -60,3 +196,33 @@ func test_the_check_reports_a_broken_invariant_with_its_replay() -> void:
 	assert_str(text).contains("deal: hearts.seed.5/hand")
 	assert_str(text).contains("actions: ")
 	assert_str(text).contains("play ")
+
+
+func test_l5_the_run_range_is_checked_before_any_run() -> void:
+	var usual: RandomRunRange = RandomRunRange.parse(PackedStringArray())
+	assert_str(usual.error).is_empty()
+	assert_int(usual.count).is_equal(10000)
+	assert_int(usual.start).is_equal(0)
+	var asked: RandomRunRange = RandomRunRange.parse(PackedStringArray(["--count=40", "--start=7"]))
+	assert_str(asked.error).is_empty()
+	assert_int(asked.count).is_equal(40)
+	assert_int(asked.start).is_equal(7)
+	var bad: Dictionary[String, String] = {
+		"--count=0": "count must be 1 to",
+		"--count=-3": "count must be 1 to",
+		"--count=abc": "cannot read",
+		"--count=": "cannot read",
+		"--count=12x": "cannot read",
+		"--count=2000000": "count must be 1 to",
+		"--start=-1": "runs must lie in",
+		"--start=999999999": "runs must lie in",
+		"--runs=5": "unknown argument",
+		"40": "cannot read",
+	}
+	for argument: String in bad:
+		var refused: RandomRunRange = RandomRunRange.parse(PackedStringArray([argument]))
+		(
+			assert_str(refused.error)
+			. override_failure_message("%s gave '%s'" % [argument, refused.error])
+			. contains(bad[argument])
+		)

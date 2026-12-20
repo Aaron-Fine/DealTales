@@ -1,24 +1,51 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name HeartsInvariants
 extends RefCounted
-## One generated legal hand with every invariant checked at every step.
+## One generated legal hand, checked at every step against a second,
+## independent account of the game.
 ##
 ## A run is fully named by its index: the index picks the ruleset out of
 ## every combination of policies, the deal seed, the hand number, and
 ## whether the four seats play at random or as bots. `just test-random` and
 ## the GdUnit4 suite both call [method check_run]. A failure text carries
 ## everything needed to replay it.
+##
+## The oracle is this file's own bookkeeping. It starts from the dealt
+## cards and the values written on the ruleset, follows the accepted
+## actions, and works out for itself who is to play, which cards are legal,
+## who wins each trick, what each seat took and what the hand scores. It
+## reads suits and ranks and calls none of the rule helpers under test.
+## What the game reports is read through the three [code]_observed[/code]
+## methods and must equal the oracle's answer exactly.
 
 const CARD_COUNT: int = 52
+const HAND_SIZE: int = 13
+const SEATS: int = 4
+const PASS_SIZE: int = 3
 const POINT_SETS: Array[Vector2i] = [Vector2i(1, 13), Vector2i(2, 7), Vector2i(0, 5)]
+## Seats to step clockwise for each hand of the usual cycle: left, right,
+## across, then no pass.
+const CYCLE_STEPS: Array[int] = [1, 3, 2, 0]
 
 var index: int = 0
 var problems: Array[String] = []
 var ruleset: HeartsRuleset
 var uses_bots: bool = false
 var game: HeartsGame
+## Set before [method play] to check a setup other than the run's own.
+var setup_override: HandSetup
+
 var _random: DealRandom
-var _rules: HeartsRulesSnapshot
+var _hand_number: int = 1
+## The oracle's account: who holds what, the open trick in play order,
+## what each seat has taken, who leads, and whether a heart may lead.
+var _held: Array[CardList] = []
+var _trick_seats: Array[int] = []
+var _trick_cards: Array[PlayingCard] = []
+var _taken: Array[CardList] = []
+var _leader: int = 0
+var _tricks_done: int = 0
+var _hearts_open: bool = false
 
 
 ## Returns an empty text when run [param run_index] kept every invariant.
@@ -36,7 +63,6 @@ static func ruleset_for(run_index: int) -> HeartsRuleset:
 	rules.hearts_breaking = (1 + slot(run_index, 2, 3)) as HeartsPolicies.HeartsBreaking
 	rules.moon = (1 + slot(run_index, 6, 2)) as HeartsPolicies.Moon
 	rules.pass_cycle = (1 + slot(run_index, 12, 3)) as HeartsPolicies.PassCycle
-	rules.pass_count = 0 if rules.pass_cycle == HeartsPolicies.PassCycle.NONE else 3
 	var points: Vector2i = POINT_SETS[slot(run_index, 36, POINT_SETS.size())]
 	rules.heart_points = points.x
 	rules.queen_of_spades_points = points.y
@@ -57,19 +83,28 @@ func play() -> void:
 	ruleset = ruleset_for(index)
 	uses_bots = plays_as_bots(index)
 	_random = DealRandom.from_seed(index * 7919 + 17)
-	var setup: HandSetup = HandSetup.seeded(ruleset, index, Hearts.Visibility.CONCEALED)
-	setup.first_hand_number = 1 + slot(index, 5, 4)
+	_hand_number = 1 + slot(index, 5, 4)
+	var setup: HandSetup = setup_override
+	if setup == null:
+		setup = HandSetup.seeded(ruleset, index, Hearts.Visibility.CONCEALED)
+		setup.first_hand_number = _hand_number
+	else:
+		ruleset = setup.ruleset
+		_hand_number = setup.first_hand_number
 	game = HeartsGame.new()
 	var prepared: SetupReport = game.prepare(setup)
 	if not prepared.is_ok():
 		problems.append("setup refused: %s" % str(prepared.issues))
 		return
-	_rules = game.rules.snapshot
 	game.begin_hand()
 	var hand: HeartsRound = game.current_round
+	_begin_account(hand.deal)
 	_check_cards(hand)
+	var passes: bool = _pass_step() != 0
+	_expect((hand.phase == HeartsRound.Phase.PASSING) == passes, "the pass does not fit the cycle")
 	if hand.phase == HeartsRound.Phase.PASSING:
 		_pass(hand)
+	_leader = _holder_of_two_of_clubs()
 	var guard: int = 0
 	while hand.phase == HeartsRound.Phase.PLAYING and problems.is_empty() and guard < 60:
 		guard += 1
@@ -82,115 +117,222 @@ func report() -> String:
 	if problems.is_empty():
 		return ""
 	var accepted: PackedStringArray = PackedStringArray()
+	var dealt: String = "none"
 	if game != null and game.current_round != null:
 		for action: HandAction in game.current_round.actions():
 			accepted.append(str(action))
+		if game.current_round.deal != null:
+			dealt = game.current_round.deal.fingerprint()
+	var settings: String = "none"
+	if ruleset != null:
+		settings = ",".join(HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(ruleset)))
 	return (
 		"run %d FAILED: %s\n  ruleset: %s\n  mode: %s\n  deal: %s\n  actions: %s"
 		% [
 			index,
 			"; ".join(problems),
-			",".join(HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(ruleset))),
+			settings,
 			"bots" if uses_bots else "random legal",
-			game.current_round.deal.fingerprint() if game != null else "",
+			dealt,
 			"; ".join(accepted),
 		]
 	)
 
 
+## What the game says a seat may play. A test overrides this to show that
+## a wrong answer is caught.
+func _observed_legal(hand: HeartsRound, seat: Hearts.Seat) -> Array[PlayingCard]:
+	var legal: Array[PlayingCard] = []
+	for option: RuleResult in hand.evaluate(seat):
+		if option.allowed:
+			legal.append(option.card)
+	return legal
+
+
+## The card a seat plays when the seats play at random. A test overrides
+## this to steer a hand.
+func _choose(_seat: Hearts.Seat, legal: Array[PlayingCard]) -> PlayingCard:
+	return legal[_random.next_below(legal.size())]
+
+
+## Who the game says won the trick it just settled.
+func _observed_winner(trick: TrickResult) -> int:
+	return trick.winner
+
+
+## The points the game charges each seat for the finished hand.
+func _observed_points(hand: HeartsRound) -> Array[int]:
+	return hand.score.points
+
+
+func _begin_account(deal: HeartsDeal) -> void:
+	_held.clear()
+	_taken.clear()
+	for seat: Hearts.Seat in Hearts.seats():
+		_held.append(CardList.new(deal.hand(seat)))
+		_taken.append(CardList.new())
+	_trick_seats.clear()
+	_trick_cards.clear()
+	_tricks_done = 0
+	_hearts_open = false
+
+
+## How many seats clockwise this hand's pass travels. Zero for no pass.
+func _pass_step() -> int:
+	match ruleset.pass_cycle:
+		HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS_HOLD:
+			return CYCLE_STEPS[(_hand_number - 1) % CYCLE_STEPS.size()]
+		HeartsPolicies.PassCycle.ALWAYS_LEFT:
+			return 1
+	return 0
+
+
 func _pass(hand: HeartsRound) -> void:
+	var chosen: Array[CardList] = []
 	for seat: Hearts.Seat in Hearts.seats():
 		var cards: Array[PlayingCard] = []
 		if uses_bots:
 			cards = game.bot_pass(seat).cards
 		else:
-			var held: Array[PlayingCard] = hand.hand(seat)
-			while cards.size() < _rules.policies.pass_count:
-				cards.append(held.pop_at(_random.next_below(held.size())))
+			var pool: Array[PlayingCard] = _held[seat].cards()
+			while cards.size() < PASS_SIZE:
+				cards.append(pool.pop_at(_random.next_below(pool.size())))
 		if not hand.submit_pass(seat, cards).allowed:
 			problems.append("%s: a chosen pass was refused" % Hearts.seat_key(seat))
 			return
+		chosen.append(CardList.new(cards))
+		_expect(cards.size() == PASS_SIZE, "a pass is three cards")
 	hand.exchange()
-	for seat: Hearts.Seat in Hearts.seats():
-		_expect(hand.hand(seat).size() == HeartsDeal.HAND_SIZE, "13 cards after the pass")
+	for seat: int in range(SEATS):
+		for card: PlayingCard in chosen[seat].cards():
+			_held[seat].remove(card)
+			_held[(seat + _pass_step()) % SEATS].add(card)
 	_check_cards(hand)
 
 
 func _play_one(hand: HeartsRound) -> void:
+	var expected_seat: int = (_leader + _trick_cards.size()) % SEATS
+	_expect(hand.turn == expected_seat, "the wrong seat is to play")
 	var seat: Hearts.Seat = hand.turn
-	var before: HeartsState = hand.position()
-	var held: Array[PlayingCard] = before.hand(seat)
-	var legal: Array[PlayingCard] = []
-	for option: RuleResult in hand.evaluate(seat):
-		if option.allowed:
-			legal.append(option.card)
-		_expect(held.has(option.card), "an option names a card outside the hand")
+	var expected: Array[PlayingCard] = _expected_legal(_held[expected_seat].cards())
+	var legal: Array[PlayingCard] = _observed_legal(hand, seat)
 	_expect(not legal.is_empty(), "the legal set is empty")
-	if legal.is_empty():
+	_expect(
+		_same_cards(legal, expected),
+		(
+			"legal cards are [%s], expected [%s]"
+			% [CardList.new(legal).ids(), CardList.new(expected).ids()]
+		)
+	)
+	if legal.is_empty() or not problems.is_empty():
 		return
-	_check_obligations(before, held, legal)
-	var card: PlayingCard = legal[_random.next_below(legal.size())]
+	var card: PlayingCard = _choose(seat, expected)
 	if uses_bots:
 		card = game.bot_play(seat).card
-		_expect(legal.has(card), "a bot chose %s, which is not legal" % card)
+		_expect(expected.has(card), "a bot chose %s, which is not legal" % card)
 	_expect(hand.play(seat, card).allowed, "a legal card was refused: %s" % card)
-	if hand.is_trick_complete():
-		var trick: TrickResult = game.settle_trick()
-		_expect(trick != null and trick.plays.size() == Hearts.SEAT_COUNT, "a trick of four")
+	_account_play(expected_seat, card)
+	if _trick_cards.size() == SEATS:
+		_settle()
 	_check_cards(hand)
 
 
-## Suit obligations, the opening lead, the first trick and unbroken hearts,
-## stated from the position alone and not from the evaluation under test.
-func _check_obligations(
-	before: HeartsState, held: Array[PlayingCard], legal: Array[PlayingCard]
-) -> void:
-	var policies: HeartsPolicies = _rules.policies
-	var all_penalty: bool = held.all(func(card: PlayingCard) -> bool: return card.is_penalty_card())
-	var all_hearts: bool = held.all(func(card: PlayingCard) -> bool: return card.is_heart())
-	if before.has_lead():
-		var led: PlayingCard.Suit = before.led_suit()
-		var holds_led: bool = held.any(func(card: PlayingCard) -> bool: return card.suit == led)
-		for card: PlayingCard in legal:
-			_expect(not holds_led or card.suit == led, "%s breaks follow suit" % card)
-			var barred: bool = (
-				before.opening_trick
-				and policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
-				and card.is_penalty_card()
-				and not all_penalty
-			)
-			_expect(not barred, "%s is a penalty card on the first trick" % card)
-		if holds_led:
-			var matching: int = (
-				held.filter(func(card: PlayingCard) -> bool: return card.suit == led).size()
-			)
-			_expect(legal.size() == matching, "not every card of the led suit is legal")
-		return
-	if before.opening_trick:
-		_expect(legal.size() == 1 and legal[0].is_two_of_clubs(), "the hand must open with 2C")
-		return
-	var hearts_shut: bool = (
-		not before.hearts_broken
-		and policies.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
+## The legal set, worked out from the held cards, the open trick and the
+## ruleset's own values.
+func _expected_legal(held: Array[PlayingCard]) -> Array[PlayingCard]:
+	var first_trick: bool = _tricks_done == 0
+	var kept: Array[PlayingCard] = []
+	if _trick_cards.is_empty():
+		if first_trick:
+			for card: PlayingCard in held:
+				if _is(card, PlayingCard.Suit.CLUBS, PlayingCard.Rank.TWO):
+					kept.append(card)
+			return kept if not kept.is_empty() else held
+		var shut: bool = (
+			not _hearts_open and ruleset.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
+		)
+		for card: PlayingCard in held:
+			if not shut or card.suit != PlayingCard.Suit.HEARTS:
+				kept.append(card)
+		return kept if not kept.is_empty() else held
+	var led: PlayingCard.Suit = _trick_cards[0].suit
+	for card: PlayingCard in held:
+		if card.suit == led:
+			kept.append(card)
+	if not kept.is_empty():
+		return kept
+	if first_trick and ruleset.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS:
+		for card: PlayingCard in held:
+			if not _costs(card):
+				kept.append(card)
+	return kept if not kept.is_empty() else held
+
+
+func _account_play(seat: int, card: PlayingCard) -> void:
+	_held[seat].remove(card)
+	_trick_seats.append(seat)
+	_trick_cards.append(card)
+	var queen_opens: bool = (
+		ruleset.hearts_breaking == HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED
 	)
-	for card: PlayingCard in legal:
-		_expect(not (hearts_shut and card.is_heart() and not all_hearts), "%s led too early" % card)
-	if not hearts_shut or all_hearts:
-		_expect(legal.size() == held.size(), "a free lead must allow every card")
+	if card.suit == PlayingCard.Suit.HEARTS or (queen_opens and _is_queen(card)):
+		_hearts_open = true
 
 
-## 52 distinct cards across the hands, the trick and the taken tricks.
+## The winner is the highest card of the suit that was led, read from the
+## plays in order.
+func _settle() -> void:
+	var best: int = 0
+	for play_index: int in range(1, SEATS):
+		var card: PlayingCard = _trick_cards[play_index]
+		if card.suit == _trick_cards[0].suit and card.rank > _trick_cards[best].rank:
+			best = play_index
+	var winner: int = _trick_seats[best]
+	var cost: int = 0
+	for card: PlayingCard in _trick_cards:
+		cost += _points(card)
+		_taken[winner].add(card)
+	var trick: TrickResult = game.settle_trick()
+	_expect(trick != null and trick.plays.size() == SEATS, "a trick of four")
+	if trick != null:
+		var seen: int = _observed_winner(trick)
+		_expect(
+			seen == winner,
+			"trick %d went to seat %d, expected %d" % [_tricks_done + 1, seen, winner]
+		)
+		_expect(
+			trick.points == cost,
+			"trick %d cost %d, expected %d" % [_tricks_done + 1, trick.points, cost]
+		)
+	_trick_seats.clear()
+	_trick_cards.clear()
+	_leader = winner
+	_tricks_done += 1
+
+
+## The game's cards must be the oracle's cards, seat by seat, and 52 in
+## all with none twice.
 func _check_cards(hand: HeartsRound) -> void:
 	var state: HeartsState = hand.position()
 	var seen: Dictionary[StringName, bool] = {}
 	var total: int = 0
 	for seat: Hearts.Seat in Hearts.seats():
+		_expect(
+			_same_cards(state.hand(seat), _held[seat].cards()), "a hand differs from the account"
+		)
+		_expect(
+			_same_cards(state.captured(seat), _taken[seat].cards()),
+			"taken cards differ from the account"
+		)
 		for card: PlayingCard in state.hand(seat) + state.captured(seat):
 			seen[card.id] = true
 			total += 1
-	for on_table: TrickPlay in state.trick():
-		seen[on_table.card.id] = true
+	var on_table: Array[PlayingCard] = []
+	for placed: TrickPlay in state.trick():
+		on_table.append(placed.card)
+		seen[placed.card.id] = true
 		total += 1
+	_expect(_same_cards(on_table, _trick_cards), "the open trick differs from the account")
 	_expect(
 		total == CARD_COUNT and seen.size() == CARD_COUNT, "52 distinct cards are not conserved"
 	)
@@ -198,32 +340,82 @@ func _check_cards(hand: HeartsRound) -> void:
 
 func _check_end(hand: HeartsRound) -> void:
 	_expect(hand.phase == HeartsRound.Phase.SCORED, "the hand did not finish")
-	_expect(hand.tricks().size() == HeartsDeal.HAND_SIZE, "not exactly 13 tricks")
+	_expect(_tricks_done == HAND_SIZE, "not exactly 13 tricks")
+	_expect(hand.tricks().size() == HAND_SIZE, "the game did not record 13 tricks")
 	if hand.score == null:
+		problems.append("the finished hand has no score")
 		return
-	var score: HandScore = hand.score
-	var state: HeartsState = hand.position()
-	_expect(score.raw_total() == _rules.hand_total(), "raw points are not the hand total")
-	var shooters: int = 0
-	for seat: Hearts.Seat in Hearts.seats():
-		var counted: int = 0
-		for card: PlayingCard in state.captured(seat):
-			counted += _rules.penalty_for(card)
-		_expect(counted == score.raw[seat], "raw points differ from the cards taken")
-		if state.penalty_cards_taken(seat) == PlayingCard.PENALTY_CARD_COUNT:
-			shooters += 1
-			_expect(score.has_shooter and score.shooter == seat, "a moon was not reported")
-	_expect(score.has_shooter == (shooters == 1), "a moon was reported without one")
-	var charged: int = 0
-	for value: int in score.points:
-		charged += value
-	var expected: int = _rules.hand_total()
-	if score.has_shooter:
-		expected *= 3 if _rules.policies.moon == HeartsPolicies.Moon.ADD_TO_OTHERS else -1
-	_expect(charged == expected, "charged points do not fit the moon policy")
+	var full: int = HAND_SIZE * ruleset.heart_points + ruleset.queen_of_spades_points
+	var raw: Array[int] = []
+	var shooter: int = -1
+	for seat: int in range(SEATS):
+		var hearts: int = 0
+		var queens: int = 0
+		for card: PlayingCard in _taken[seat].cards():
+			if card.suit == PlayingCard.Suit.HEARTS:
+				hearts += 1
+			elif _is_queen(card):
+				queens += 1
+		raw.append(hearts * ruleset.heart_points + queens * ruleset.queen_of_spades_points)
+		if hearts == HAND_SIZE and queens == 1:
+			shooter = seat
+	var charged: Array[int] = raw.duplicate()
+	if shooter >= 0:
+		for seat: int in range(SEATS):
+			if ruleset.moon == HeartsPolicies.Moon.ADD_TO_OTHERS:
+				charged[seat] = 0 if seat == shooter else full
+			else:
+				charged[seat] = -full if seat == shooter else 0
+	var raw_sum: int = 0
+	for value: int in raw:
+		raw_sum += value
+	_expect(raw_sum == full, "raw points are %d, expected %d" % [raw_sum, full])
+	_expect(hand.score.raw == raw, "raw points are %s, expected %s" % [hand.score.raw, raw])
+	var seen: Array[int] = _observed_points(hand)
+	_expect(seen == charged, "the hand scores %s, expected %s" % [seen, charged])
+	_expect(hand.score.has_shooter == (shooter >= 0), "the moon was reported wrongly")
+	if shooter >= 0 and hand.score.has_shooter:
+		_expect(hand.score.shooter == shooter, "the wrong seat was named as the shooter")
 	_expect(game.scored != null and game.is_match_over(), "one hand must end a one-hand match")
-	var queen_cues: int = game.scored.cues.size()
+	var queen_cues: int = game.scored.cues.size() if game.scored != null else -1
 	_expect(queen_cues == 1, "exactly one queen cue a hand, found %d" % queen_cues)
+
+
+func _holder_of_two_of_clubs() -> int:
+	for seat: int in range(SEATS):
+		for card: PlayingCard in _held[seat].cards():
+			if _is(card, PlayingCard.Suit.CLUBS, PlayingCard.Rank.TWO):
+				return seat
+	return 0
+
+
+func _is(card: PlayingCard, suit: PlayingCard.Suit, rank: PlayingCard.Rank) -> bool:
+	return card.suit == suit and card.rank == rank
+
+
+func _is_queen(card: PlayingCard) -> bool:
+	return _is(card, PlayingCard.Suit.SPADES, PlayingCard.Rank.QUEEN)
+
+
+## True for the fourteen cards the first-trick bar is about, whatever
+## they are worth.
+func _costs(card: PlayingCard) -> bool:
+	return card.suit == PlayingCard.Suit.HEARTS or _is_queen(card)
+
+
+func _points(card: PlayingCard) -> int:
+	if card.suit == PlayingCard.Suit.HEARTS:
+		return ruleset.heart_points
+	return ruleset.queen_of_spades_points if _is_queen(card) else 0
+
+
+func _same_cards(first: Array[PlayingCard], second: Array[PlayingCard]) -> bool:
+	if first.size() != second.size():
+		return false
+	for card: PlayingCard in first:
+		if not second.has(card):
+			return false
+	return true
 
 
 func _expect(holds: bool, problem: String) -> void:
