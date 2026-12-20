@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name HandHarness
+extends RefCounted
+## One [HandSession] wired to fake ports, with helpers that answer the way
+## a patient learner would. Assertions stay in the tests.
+
+const GUARD: int = 5000
+
+var table: FakeHandTableView = FakeHandTableView.new()
+var lines: FakeLinePresenter = FakeLinePresenter.new()
+var session: HandSession
+var results: Array[MatchResult] = []
+var setup: SetupReport
+
+
+func _init() -> void:
+	lines.play_clock = table
+	session = HandSession.new(table, lines)
+	session.finished.connect(_on_finished)
+
+
+static func started(hand_setup: HandSetup) -> HandHarness:
+	var harness: HandHarness = HandHarness.new()
+	harness.setup = harness.session.start(hand_setup)
+	return harness
+
+
+func phase() -> HandObservation.Phase:
+	return session.observe().phase
+
+
+func digest() -> String:
+	return session.observe().state_digest
+
+
+## Answers one pending animation or line. Returns false when the session
+## waits for the learner or has finished.
+func step() -> bool:
+	match phase():
+		HandObservation.Phase.PASS_ANIMATING:
+			table.finish_pass()
+		HandObservation.Phase.ANIMATING:
+			table.finish_animation()
+		HandObservation.Phase.COLLECTING:
+			table.finish_collect()
+		HandObservation.Phase.HAND_RESULT_LINE:
+			lines.advance()
+		_:
+			return false
+	return true
+
+
+## Answers animations and lines until the learner must act or play ends.
+func run() -> void:
+	var guard: int = 0
+	while step() and guard < GUARD:
+		guard += 1
+
+
+## Answers animations until the given phase. Stops at learner input too.
+func run_until(wanted: HandObservation.Phase) -> bool:
+	var guard: int = 0
+	while phase() != wanted and guard < GUARD:
+		if not step():
+			return false
+		guard += 1
+	return phase() == wanted
+
+
+## The learner's simplest action: pass the first three cards offered, or
+## play the first legal card.
+func act() -> bool:
+	match phase():
+		HandObservation.Phase.PASS_INPUT:
+			var offered: Array[PlayingCard] = table.pass_request.cards.slice(
+				0, table.pass_request.count
+			)
+			table.choose_pass(HandTestSupport.ids(offered))
+		HandObservation.Phase.LEARNER_INPUT:
+			table.choose(table.legal_ids()[0])
+		_:
+			return false
+	return true
+
+
+## Runs until the learner must act.
+func to_learner() -> void:
+	run()
+
+
+## Plays until the match ends. Returns the result, or null if it did not.
+func play_out() -> MatchResult:
+	var guard: int = 0
+	while phase() != HandObservation.Phase.FINISHED and guard < GUARD:
+		guard += 1
+		run()
+		if phase() == HandObservation.Phase.FINISHED or not act():
+			break
+	return results.back() if not results.is_empty() else null
+
+
+## Plays until the current hand's score line is on screen.
+func play_to_score() -> void:
+	var guard: int = 0
+	while phase() != HandObservation.Phase.HAND_RESULT_LINE and guard < GUARD:
+		guard += 1
+		if not run_until(HandObservation.Phase.HAND_RESULT_LINE) and not act():
+			return
+
+
+func played_ids() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for play: TrickPlay in table.animations:
+		parts.append(str(play))
+	return " ".join(parts)
+
+
+func _on_finished(result: MatchResult) -> void:
+	results.append(result)

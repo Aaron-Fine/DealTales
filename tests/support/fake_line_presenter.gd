@@ -14,10 +14,15 @@ var dismiss_count: int = 0
 var answers_at_once: bool = false
 ## One-shot callbacks keyed by method name, run inside that method.
 var hooks: Dictionary[String, Callable] = {}
+## Set by a full-hand harness. Then [member plays_before] records how many
+## plays the table had animated when each line arrived.
+var play_clock: FakeHandTableView
+var plays_before: Array[int] = []
 
 
 func present_line(step_id: int, line: LessonLine) -> void:
 	lines.append(line)
+	plays_before.append(play_clock.animations.size() if play_clock != null else 0)
 	step_ids.append(step_id)
 	current = line
 	current_step_id = step_id
