@@ -39,7 +39,6 @@ func test_changed_first_trick_breaking_and_moon_match_the_runner() -> void:
 func test_no_pass_changed_points_and_queen_breaking_match_the_runner() -> void:
 	var settings: PlaySettings = PlaySettings.new()
 	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.NONE
-	settings.values[HeartsSettings.PASS_COUNT] = 0
 	settings.values[HeartsSettings.HEART_POINTS] = 2
 	settings.values[HeartsSettings.QUEEN_POINTS] = 20
 	settings.values[HeartsSettings.HEARTS_BREAKING] = (

@@ -234,6 +234,7 @@ func _pass(thorough: bool) -> void:
 	var board: HandBoard = _stage.board
 	var plan: Array[StringName] = _highest(_learner_cards(), 3)
 	_check(_phase(_stage) == HandObservation.Phase.PASS_INPUT, "the hand opens on the pass")
+	_check_before_exchange("the pass prompt")
 	_check(board.input_mode == HandBoard.Mode.PASS, "the table takes a pass")
 	if not thorough:
 		for card_id: StringName in plan:
@@ -255,12 +256,12 @@ func _pass(thorough: bool) -> void:
 	await _pause(0.4)
 	var after: HandObservation = _stage.session.observe()
 	_check(after.phase == HandObservation.Phase.PASS_INPUT, "two cards are not a pass")
-	_check(
-		after.state_digest == before and after.refusal_count == 1,
-		"the refused offer changes nothing"
+	_check(_digest() == before and after.refusal_count == 1, "the refused offer changes nothing")
+	var wanted: String = (
+		HandText.PASS_REFUSALS[Hearts.RuleReason.PASS_WRONG_COUNT] % HeartsPolicies.PASS_COUNT
 	)
-	var wanted: String = HandText.PASS_REFUSALS[Hearts.RuleReason.PASS_WRONG_COUNT] % 3
 	_check(_stage.hud.line_text() == wanted, "the refusal says why: %s" % _stage.hud.line_text())
+	_check_before_exchange("the refused pass")
 	_check(board.selected_ids().size() == 2, "the chosen cards stay chosen")
 	await _shot("03-pass-refused")
 	await _pick(plan[1])
@@ -359,13 +360,12 @@ func _inspect(observation: HandObservation) -> void:
 
 func _refuse(option: RuleResult) -> void:
 	var before: HandObservation = _stage.session.observe()
+	var unchanged: String = _digest()
 	var trick: int = _stage.board.trick_card_ids().size()
 	await _pick(option.card.id)
 	await _pause(0.4)
 	var after: HandObservation = _stage.session.observe()
-	_check(
-		after.state_digest == before.state_digest, "refusing %s changes no state" % option.card.id
-	)
+	_check(_digest() == unchanged, "refusing %s changes no state" % option.card.id)
 	_check(after.refusal_count == before.refusal_count + 1, "%s is refused" % option.card.id)
 	_check(after.phase == HandObservation.Phase.LEARNER_INPUT, "the turn is not forfeited")
 	_check(_learner_ids().has(option.card.id), "%s stays in the hand" % option.card.id)
@@ -594,6 +594,29 @@ func _check_table(when: String) -> void:
 			_check(_seen.has(data.playing_card.id), "%s: no unseen card exists as a node" % when)
 
 
+## Until the pass is shown nobody may know who leads, and the table is
+## never given the seed or the deal's own ID. The strip shows the seed
+## because the host knows it.
+func _check_before_exchange(when: String) -> void:
+	var view: TableSnapshot = _stage.session.observe().table
+	_check(not view.has_leader, "%s: the table is given no leader" % when)
+	for seat: Hearts.Seat in Hearts.seats():
+		for mark: String in HandHud.TURN_TEXTS.values():
+			_check(
+				not _stage.hud.plate_text(seat).contains(mark),
+				"%s: no seat is marked as playing" % when
+			)
+	var public_id: String = String(view.fixture_id)
+	_check(
+		public_id == "%s/hand%d" % [_stage.setup.match_id, view.hand_number],
+		"%s: the hand is named by the match, not the deal: %s" % [when, public_id]
+	)
+	var seed_text: String = str(_stage.setup.seed_value)
+	var words: String = _all_text(_stage).replace(_stage.hud.facts_text(), "")
+	_check(not words.contains("Seed %s" % seed_text), "%s: only the strip shows the seed" % when)
+	_check(not _all_text(_stage).contains("hearts.seed"), "%s: nothing names the deal" % when)
+
+
 ## Every text a person or an assistive tool could read under a node.
 func _all_text(top: Node) -> String:
 	var parts: PackedStringArray = PackedStringArray()
@@ -659,7 +682,7 @@ func _phase(stage: HandStage) -> HandObservation.Phase:
 
 
 func _digest() -> String:
-	return _stage.session.observe().state_digest
+	return _stage.session.state_digest()
 
 
 func _at_input() -> bool:

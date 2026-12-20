@@ -85,6 +85,137 @@ func test_a_hand_plays_the_same_open_and_concealed() -> void:
 	assert_array(cues[1]).is_equal(cues[0])
 
 
+func test_h1_nothing_the_table_is_given_names_the_seed_or_the_deal() -> void:
+	# The strip shows the seed because the host knows it. Nothing the
+	# session hands the table or the lines may carry it, or the deal's ID.
+	var seed_value: int = 987654321
+	_begin(seed_value, Hearts.Visibility.CONCEALED)
+	var private: Array[String] = [
+		str(seed_value), "hearts.seed", str(DealRandom.from_seed(seed_value).state)
+	]
+	var points: int = 0
+	while await _driver.to_input() and _driver.results.is_empty():
+		points += 1
+		var given: String = _given()
+		for text: String in private:
+			assert_str(given).not_contains(text)
+		assert_str(String(_stage.session.observe().table.fixture_id)).is_equal("hearts.match/hand1")
+		var shown: String = HandSceneDriver.all_text(_stage)
+		assert_int(shown.count(str(seed_value))).is_equal(1)
+		assert_str(shown).not_contains("hearts.seed")
+		await _driver.act()
+	assert_int(points).is_equal(15)
+	# The host's result is where the private identity lives.
+	var result: MatchResult = _driver.results[0]
+	assert_str(String(result.hands[0].deal.deal_id)).is_equal("hearts.seed.987654321/hand1")
+	assert_str(String(result.hands[0].hand_id)).is_equal("hearts.match/hand1")
+	assert_str(_stage.hud.facts_text()).contains("Seed 987654321")
+
+
+func test_h1_the_scan_finds_a_seed_that_is_given() -> void:
+	_begin(987654321, Hearts.Visibility.CONCEALED)
+	await _driver.to_input()
+	assert_str(_given()).not_contains("hearts.seed")
+	var none: Array[PlayingCard] = []
+	var line: LessonLine = LessonLine.new(
+		&"hearts.seed.987654321/hand1", Hearts.Speaker.TABLE, false, none
+	)
+	_driver.lines.append(line)
+	assert_str(_given()).contains("hearts.seed.987654321")
+
+
+func test_h2_the_table_knows_no_leader_until_the_pass_is_shown() -> void:
+	# Two deals that differ only in which opponent holds the two of clubs.
+	var two: PlayingCard = PlayingCard.from_id(&"2C")
+	var deal: HeartsDeal = DealTestSupport.seed_deal(11)
+	var holder: Hearts.Seat = Hearts.Seat.LEARNER
+	var seed_value: int = 11
+	while Hearts.is_learner(holder):
+		seed_value += 1
+		deal = DealTestSupport.seed_deal(seed_value)
+		for seat: Hearts.Seat in Hearts.seats():
+			if deal.hand(seat).has(two):
+				holder = seat
+	var other: Hearts.Seat = (
+		Hearts.Seat.WILLIAM if holder != Hearts.Seat.WILLIAM else Hearts.Seat.EMILY
+	)
+	var twin: HeartsDeal = DealTestSupport.swapped_deal(
+		deal, holder, two, other, deal.hand(other)[0]
+	)
+	var given: Array[String] = []
+	var shown: Array[String] = []
+	for dealt: HeartsDeal in [deal, twin]:
+		_begin_deal(dealt)
+		await _driver.to_input()
+		assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
+		var view: TableSnapshot = _stage.session.observe().table
+		assert_bool(view.has_leader).is_false()
+		assert_str(_turn_marks()).is_empty()
+		assert_array(_driver.leaks()).is_empty()
+		given.append(_given())
+		shown.append(_hud_text())
+		# Choosing cards and a refused offer tell nothing either.
+		await _driver.press(KEY_P)
+		assert_bool(_stage.session.observe().table.has_leader).is_false()
+		assert_str(_turn_marks()).is_empty()
+		given.append(_given())
+		shown.append(_hud_text())
+		_stage.free()
+		await get_tree().process_frame
+	assert_str(given[2]).is_equal(given[0])
+	assert_str(given[3]).is_equal(given[1])
+	assert_str(shown[2]).is_equal(shown[0])
+	assert_str(shown[3]).is_equal(shown[1])
+	# After the pass the leader is public, and the two tables differ.
+	_begin_deal(deal)
+	await _driver.to_input()
+	await _driver.act()
+	await _driver.to_input()
+	assert_bool(_stage.session.observe().table.has_leader).is_true()
+
+
+## Everything the session has handed the table and the lines, every field
+## of every object written out.
+func _given() -> String:
+	var writer: AudienceLog = AudienceLog.new()
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append(writer.describe(_stage.session.observe(), 0))
+	for line: LessonLine in _driver.lines:
+		parts.append(writer.describe(line, 0))
+	return "\n".join(parts)
+
+
+## The words on the strip, the plates and the line.
+func _hud_text() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	parts.append(_stage.hud.facts_text())
+	parts.append(_stage.hud.line_text())
+	parts.append(_stage.hud.caption_text())
+	for seat: Hearts.Seat in Hearts.seats():
+		parts.append(_stage.hud.plate_text(seat))
+	return "\n".join(parts)
+
+
+## The plates that mark a seat as the one to play, joined.
+func _turn_marks() -> String:
+	var marked: PackedStringArray = PackedStringArray()
+	for seat: Hearts.Seat in Hearts.seats():
+		for mark: String in HandHud.TURN_TEXTS.values():
+			if _stage.hud.plate_text(seat).contains(mark):
+				marked.append(Hearts.seat_key(seat))
+	return ",".join(marked)
+
+
+func _begin_deal(dealt: HeartsDeal) -> void:
+	_driver = HandSceneDriver.new(get_tree())
+	_stage = _driver.make()
+	add_child(_stage)
+	var setup: HandSetup = HandSetup.from_deal(
+		HeartsSettings.default_ruleset(), dealt, Hearts.Visibility.CONCEALED
+	)
+	assert_bool(_stage.begin(setup).is_ok()).is_true()
+
+
 ## No line and no highlight carries a card the audience has not seen.
 func _check_payloads() -> void:
 	var observation: HandObservation = _stage.session.observe()

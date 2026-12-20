@@ -110,13 +110,13 @@ func test_an_illegal_pass_changes_nothing_and_says_why() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()
 	var plan: Array[StringName] = HandSceneDriver.highest(_driver.learner_cards(), 3)
-	var earlier: HandObservation = _stage.session.observe()
+	var earlier: String = _stage.session.state_digest()
 	await _driver.press(KEY_P)
 	await _driver.pick(plan[0])
 	await _driver.press(KEY_P)
 	var later: HandObservation = _stage.session.observe()
 	assert_int(later.phase).is_equal(HandObservation.Phase.PASS_INPUT)
-	assert_str(later.state_digest).is_equal(earlier.state_digest)
+	assert_str(_stage.session.state_digest()).is_equal(earlier)
 	assert_int(later.refusal_count).is_equal(2)
 	var refusal: LessonLine = _driver.lines.back()
 	assert_int(refusal.pass_result.reason).is_equal(Hearts.RuleReason.PASS_WRONG_COUNT)
@@ -133,6 +133,7 @@ func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 	var refused: int = 0
 	while await _driver.to_input() and _driver.phase() == HandObservation.Phase.LEARNER_INPUT:
 		var earlier: HandObservation = _stage.session.observe()
+		var unchanged: String = _stage.session.state_digest()
 		for option: RuleResult in earlier.options:
 			if option.allowed or refused >= 3:
 				continue
@@ -141,7 +142,7 @@ func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 			var started: int = _driver.plays_started.size()
 			await _driver.pick(option.card.id)
 			var later: HandObservation = _stage.session.observe()
-			assert_str(later.state_digest).is_equal(earlier.state_digest)
+			assert_str(_stage.session.state_digest()).is_equal(unchanged)
 			assert_int(later.refusal_count).is_equal(earlier.refusal_count + 1)
 			assert_int(later.phase).is_equal(HandObservation.Phase.LEARNER_INPUT)
 			assert_array(_stage.board.trick_card_ids()).is_equal(trick)
@@ -209,7 +210,6 @@ func test_one_press_commits_one_card_at_fast_speed_and_with_skips() -> void:
 func test_a_hand_with_no_pass_goes_straight_to_the_opening_lead() -> void:
 	var settings: PlaySettings = _settings(7, Hearts.Visibility.OPEN)
 	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.NONE
-	settings.values[HeartsSettings.PASS_COUNT] = 0
 	_start(settings)
 	await _driver.to_input()
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
@@ -265,7 +265,7 @@ func test_reduced_motion_still_runs_every_step_in_order() -> void:
 func test_mute_speed_and_motion_keys_change_only_presentation() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()
-	var earlier: String = _stage.session.observe().state_digest
+	var earlier: String = _stage.session.state_digest()
 	await _driver.press(KEY_M)
 	await _driver.press(KEY_V)
 	await _driver.press(KEY_F)
@@ -273,7 +273,7 @@ func test_mute_speed_and_motion_keys_change_only_presentation() -> void:
 	assert_bool(_stage.reduced_motion).is_true()
 	assert_bool(_stage.fast).is_true()
 	assert_bool(_stage.board.fast).is_true()
-	assert_str(_stage.session.observe().state_digest).is_equal(earlier)
+	assert_str(_stage.session.state_digest()).is_equal(earlier)
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
 
 
