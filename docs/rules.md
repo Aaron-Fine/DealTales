@@ -79,7 +79,7 @@ The shipped asset is `hearts_standard.tres`, ruleset ID `hearts.standard`, revis
 | Rule ID | Policy on the ruleset | What we play | H1 | Check |
 |---|---|---|---|---|
 | `hearts.deal` | Fixed | Four players and all 52 cards. Each seat gets 13. The order comes from a seed, so the same seed gives the same hands. | Main, Deal and Passing | K01 |
-| `hearts.passing` | `pass_cycle = LEFT_RIGHT_ACROSS_HOLD`, `pass_count = 3` | Before play each seat chooses three cards for another seat. Hand 1 passes to the left, hand 2 to the right, hand 3 across, and on hand 4 nobody passes. Hand 5 starts the cycle again. Left is the next seat clockwise. Every seat's choice is fixed before any seat receives a card. | Main, Deal and Passing. `ALWAYS_LEFT` and `NONE` are among the variations H1 lists. | K02 |
+| `hearts.passing` | `pass_cycle = LEFT_RIGHT_ACROSS_HOLD` | Before play each seat chooses three cards for another seat. Hand 1 passes to the left, hand 2 to the right, hand 3 across, and on hand 4 nobody passes. Hand 5 starts the cycle again. Left is the next seat clockwise. Every seat's choice is fixed before any seat receives a card. | Main, Deal and Passing. `ALWAYS_LEFT` and `NONE` are among the variations H1 lists. | K02 |
 | `hearts.opening_lead` | `opening_lead = TWO_OF_CLUBS` | The seat holding 2♣ after the pass leads it to the first trick. No other card may open the hand. | Main, Play of the Hand. The older rule, lead from the dealer's left, is a variation. | K03 |
 | `hearts.first_trick` | `first_trick = NO_PENALTY_CARDS` | Nobody may play a heart or Q♠ on the first trick. A seat with no club and nothing but hearts and Q♠ may play any of them. The check runs on the cards left after following suit, so it can never leave a seat without a legal card. | **Variation**, Play of the Hand: “some play” that points are illegal on the first trick. H1's main text has no such restriction. The other value, `ANY_CARD`, is the main text. | K04 |
 | `hearts.breaking_hearts` | `hearts_breaking = HEART_PLAYED` | A heart may not be led until a heart has been played to an earlier trick. A leader holding only hearts may lead one. Q♠ does not break hearts. A leader holding only hearts and Q♠ must lead Q♠. | Main, Play of the Hand. `HEART_OR_QUEEN_PLAYED` is the variation in which Q♠ also breaks hearts. `ANY_TIME` is the older rule H1 lists as a variation: hearts may be led from the start. | K05 |
@@ -94,10 +94,10 @@ Named policies are enums on the ruleset with explicit numbers. Each enum's zero 
 
 - a ruleset whose ID or revision is unknown, or whose points are negative or above 100
 - `hearts.standard` with any policy unset or outside its enum, or a target outside 1 to 1000
-- a pass count that disagrees with the pass cycle: three with a cycle that passes, nothing with `NONE`
 - `hearts.lesson` with any policy set, because that ruleset describes one trick
 - a seeded or dealt hand under `hearts.lesson`
 - a length with a hand count below one, or more than one hand from a scenario
+- a fixture setup that names a second ruleset, a deal whose hand number is below one or differs from the setup's, and an empty match ID
 - play to a target when a heart and Q♠ both cost nothing, since no total could ever reach it (K11)
 
 Nothing is corrected in silence. Each refusal is a typed `SetupIssue` with the error, the setting it concerns and, for a conflict, the setting it conflicts with. `HeartsSettingsText.issue_text` words it for a person.
@@ -109,7 +109,6 @@ The owner wants to try how each variant feels, so every policy above is an indep
 | Setting ID | Values, default first | Rule |
 |---|---|---|
 | `pass_cycle` | `left_right_across_hold`, `always_left`, `none` | `hearts.passing` |
-| `pass_count` | 3, or 0 with `none` | `hearts.passing` |
 | `opening_lead` | `two_of_clubs` | `hearts.opening_lead` |
 | `first_trick` | `no_penalty_cards`, `any_card` | `hearts.first_trick` |
 | `hearts_breaking` | `heart_played`, `heart_or_queen_played`, `any_time` | `hearts.breaking_hearts` |
@@ -119,7 +118,7 @@ The owner wants to try how each variant feels, so every policy above is an indep
 | `target_score` | 100, range 1 to 1000 | `hearts.match_end` |
 | `ties` | `shared` | `hearts.ties` |
 
-`HeartsSettings.catalog()` returns these as typed `HeartsSetting` records in this order: stable ID, rule ID, kind (choice or number), default, the allowed values with their stable IDs or the range, and `value_in` and `apply` for a ruleset. `HeartsSettingsText` holds the label, description and option labels beside the other rule text, and `summary(snapshot)` gives one line per setting for the active ruleset. `summary_keys` is the same list as stable `id=value` keys, and a match result's boundary carries it. A chooser can be built from the catalog alone. The chooser and a main menu belong to the example project. The rules reference of v0.3 is not built.
+`HeartsSettings.catalog()` returns these as typed `HeartsSetting` records in this order: stable ID, rule ID, kind (choice or number), default, the allowed values with their stable IDs or the range, and `value_in` and `apply` for a ruleset. `HeartsSettingsText` holds the label, description and option labels beside the other rule text, and `summary(snapshot)` gives one line per setting for the active ruleset. `summary_keys` is the same list as stable `id=value` keys, and a match result's boundary carries it. How many cards are passed is not a setting. It follows from the cycle, three or none, so a chooser cannot offer a count the cycle forbids. Any value a setting accepts may be combined with any value of the others, and a test builds all 36 combinations of the choices. Option IDs are written out in `HeartsSettings`, apart from the enum names. A chooser can be built from the catalog alone. The chooser and a main menu belong to the example project. The rules reference of v0.3 is not built.
 
 Left for later, each for a reason:
 
@@ -142,17 +141,19 @@ One evaluation still answers every question about a card. It runs in this order 
 3. First trick, void: under `NO_PENALTY_CARDS`, hearts and Q♠ are refused with `NO_PENALTY_ON_FIRST_TRICK` while another candidate exists. When none exists every card is allowed with `ONLY_PENALTY_CARDS`.
 4. No card led, later trick, hearts not broken, any policy but `ANY_TIME`: hearts are refused with `HEARTS_NOT_BROKEN` while another candidate exists. When none exists every heart is allowed with `ONLY_HEARTS_TO_LEAD`.
 
+A reason is worded for the card and the policy in force. While hearts may not lead, the cards that may are allowed with `OPEN_LEAD_NOT_HEARTS`, never with “any card may lead”. Under `HEART_OR_QUEEN_PLAYED` a refused heart carries `HEARTS_OR_QUEEN_NOT_PLAYED`, so its text names the queen as well. The first-trick bar is on the fourteen cards themselves, so its text names hearts or the queen and never points, which may be zero.
+
 A refusal names the cards that may be played instead as its evidence, taken from the acting seat's own hand. Steps 3 and 4 never remove the last candidate, so the legal set is never empty (K06).
 
 ### New rule and reason numbers
 
 `RuleId`: `OPENING_LEAD = 5`, `FIRST_TRICK = 6`, `BREAKING_HEARTS = 7`, `PASSING = 8`, `SHOOTING_THE_MOON = 9`, `MATCH_END = 10`, `DEAL = 11`, `TIES = 12`.
 
-`RuleReason`: `MUST_LEAD_TWO_OF_CLUBS = 9`, `LEADS_TWO_OF_CLUBS = 10`, `NO_PENALTY_ON_FIRST_TRICK = 11`, `ONLY_PENALTY_CARDS = 12`, `HEARTS_NOT_BROKEN = 13`, `ONLY_HEARTS_TO_LEAD = 14`, `PASS_ACCEPTED = 15`, `PASS_WRONG_COUNT = 16`, `PASS_REPEATS_CARD = 17`, `PASS_NOT_OPEN = 18`.
+`RuleReason`: `MUST_LEAD_TWO_OF_CLUBS = 9`, `LEADS_TWO_OF_CLUBS = 10`, `NO_PENALTY_ON_FIRST_TRICK = 11`, `ONLY_PENALTY_CARDS = 12`, `HEARTS_NOT_BROKEN = 13`, `ONLY_HEARTS_TO_LEAD = 14`, `PASS_ACCEPTED = 15`, `PASS_WRONG_COUNT = 16`, `PASS_REPEATS_CARD = 17`, `PASS_NOT_OPEN = 18`, `OPEN_LEAD_NOT_HEARTS = 19`, `HEARTS_OR_QUEEN_NOT_PLAYED = 20`.
 
 `StrategyReason`: `DISCARD_HEART = 6`, `DISCARD_HIGH = 7`, `DUCK_UNDER = 8`, `TAKE_SAFE_TRICK = 9`, `KEEP_QUEEN = 10`, `PASS_DANGER = 11`. These are preferences. They never appear in a `RuleResult`.
 
-`SetupError`: `POLICY_UNSET = 14`, `POLICY_UNKNOWN = 15`, `POLICY_NOT_ALLOWED = 16`, `INVALID_PASS_COUNT = 17`, `INCOMPLETE_RULESET = 18`, `INVALID_LENGTH = 19`, `ENDLESS_MATCH = 20`, `MISSING_SETUP = 21`, `INVALID_DEAL = 22`, `SCENARIO_NEEDS_ONE_HAND = 23`, `INVALID_VISIBILITY = 24`, `INVALID_HAND_NUMBER = 25`, `SETTING_OUT_OF_RANGE = 26`.
+`SetupError`: `POLICY_UNSET = 14`, `POLICY_UNKNOWN = 15`, `POLICY_NOT_ALLOWED = 16`, `INCOMPLETE_RULESET = 18`, `INVALID_LENGTH = 19`, `ENDLESS_MATCH = 20`, `MISSING_SETUP = 21`, `INVALID_DEAL = 22`, `SCENARIO_NEEDS_ONE_HAND = 23`, `INVALID_VISIBILITY = 24`, `INVALID_HAND_NUMBER = 25`, `SETTING_OUT_OF_RANGE = 26`, `RULESET_MISMATCH = 27`, `MISSING_MATCH_ID = 28`. Number 17 was `INVALID_PASS_COUNT` and is retired.
 
 The policy enums are in `HeartsPolicies`: `FirstTrick { NO_PENALTY_CARDS = 1, ANY_CARD = 2 }`, `HeartsBreaking { HEART_PLAYED = 1, HEART_OR_QUEEN_PLAYED = 2, ANY_TIME = 3 }`, `Moon { ADD_TO_OTHERS = 1, SUBTRACT_FROM_SHOOTER = 2 }`, `PassCycle { LEFT_RIGHT_ACROSS_HOLD = 1, ALWAYS_LEFT = 2, NONE = 3 }`, `OpeningLead { TWO_OF_CLUBS = 1 }`, `Ties { SHARED = 1 }`.
 
