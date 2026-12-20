@@ -371,6 +371,8 @@ func _build_strip() -> void:
 func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "ScorePanel"
+	# Above the table's effects, so a moon never covers the score.
+	_panel.z_index = 200
 	_panel.add_theme_stylebox_override("panel", ExampleStyle.panel_box())
 	_panel.position = Vector2(350.0, 132.0)
 	_panel.custom_minimum_size = Vector2(580.0, 350.0)

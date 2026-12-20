@@ -69,6 +69,9 @@ func _compare(settings: PlaySettings, seed_value: int) -> void:
 	assert_object(result).is_not_null()
 	if result == null:
 		return
+	# H03: whatever the length, the match ends with one typed result.
+	assert_int(_driver.results.size()).is_equal(1)
+	assert_int(result.length.kind).is_equal(settings.length_kind)
 	var runner: HeartsRunner = HeartsRunner.new()
 	var headless: MatchResult = runner.run(setup, HandSceneDriver.learner_actions(result))
 	assert_str(runner.failure).is_empty()
