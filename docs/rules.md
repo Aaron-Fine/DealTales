@@ -1,6 +1,6 @@
 # Hearts rules and explanations
 
-Created 2026-12-18 · Design contract for the first teaching trick
+Created 2026-12-18 · Revised 2026-12-20 · Design contract for the teaching trick and the v0.2 playable hand
 
 The lesson needs one ruleset and three rules. A player should be able to tell why the four of spades is illegal, why James can discard the queen, and why a club wins a trick worth 13 points. All three answers come from the same code that settles play.
 
@@ -8,7 +8,7 @@ The lesson needs one ruleset and three rules. A player should be able to tell wh
 
 | Owner | Responsibility |
 |---|---|
-| `HeartsRuleset` resource | Name the convention and supply its point values. Ship one trusted project asset, `hearts_lesson.tres`. |
+| `HeartsRuleset` resource | Name the convention and supply its point values and policies. Two trusted project assets ship: `hearts_lesson.tres` for the one-trick lesson and, from v0.2, `hearts_standard.tres` for a [complete hand](#the-complete-convention--v02). |
 | `HeartsFixture` resource | Hold the starting position and a typed reference to the ruleset. No duplicated penalties, scripted moves or expected winners. |
 | Session | Validate configuration once and copy its scalar values into a session-owned snapshot. Keep turn, hands and scores separate. |
 | `HeartsRules` | Evaluate the actor’s candidates without mutation, validate commits and settle tricks in typed GDScript. |
@@ -34,12 +34,12 @@ Use concrete types for parameters, returns, fields, local variables, collection 
 
 | Type | Fields or behavior |
 |---|---|
-| `Card` | Stable card identity with named `Suit` and `Rank` enums. Treat card definitions as read-only. |
-| `RuleResult` | `card: Card`, `allowed: bool`, `rule: RuleId`, `reason: RuleReason`, `relevant_cards: Array[Card]`. Use a typed empty array when no highlight applies. |
-| `TrickResult` | `winner: Seat`, `winning_card: Card`, `penalty_cards: Array[Card]`, `points: int`. Attach separate typed rule IDs and reasons for winner and penalty facts. |
+| `PlayingCard` | Stable card identity with named `Suit` and `Rank` enums. Treat card definitions as read-only. |
+| `RuleResult` | `card: PlayingCard`, `allowed: bool`, `rule: RuleId`, `reason: RuleReason`, `relevant_cards: Array[PlayingCard]`. Use a typed empty array when no highlight applies. |
+| `TrickResult` | `winner: Seat`, `winning_card: PlayingCard`, `penalty_cards: Array[PlayingCard]`, `points: int`. Attach separate typed rule IDs and reasons for winner and penalty facts. |
 | `PlayDecision` | Selected legal card, `StrategyReason` and permitted supporting cards. Strategy reasons never grant permission. |
 
-Use named enums for `Seat`, `RuleId`, `RuleReason` and `StrategyReason`. Give persisted enum members explicit numeric values. Map each rule to one stable external key below. Keep string keys at resource, translation and plug-in boundaries. Convert dynamic input once, check type, membership and ownership, and reject invalid or stale input without mutation. No untyped dictionaries or Variant payloads between domain functions. Treat type warnings in project code as failures. Isolate any unavoidable plug-in exceptions in adapters.
+The domain card type is `PlayingCard`, because Simple Cards owns the global name `Card`. Use named enums for `Seat`, `RuleId`, `RuleReason` and `StrategyReason`. Give persisted enum members explicit numeric values. Map each rule to one stable external key below. Keep string keys at resource, translation and plug-in boundaries. Convert dynamic input once, check type, membership and ownership, and reject invalid or stale input without mutation. No untyped dictionaries or Variant payloads between domain functions. Treat type warnings in project code as failures. Isolate any unavoidable plug-in exceptions in adapters.
 
 ## Evaluate a trick
 
@@ -69,6 +69,52 @@ Reference H1 is [Pagat Hearts, Play and Scoring](https://www.pagat.com/reverse/h
 | `hearts.objective` | Penalty points count against the player who takes them and the lowest score wins | H1, Scoring | P07 and the [POC checks](verification.md#poc-checks) |
 
 `hearts.objective` is a concept ID and has no `RuleId` or `RuleReason`. Those types describe whether a card may be played and how a trick settles, and the objective decides neither. The fixture lists the concept, the session states it once through the line key `intro_objective` with the two point values as typed arguments, and `HeartsRuleText` supplies the factual wording.
+
+## The complete convention • v0.2
+
+Settled 2026-12-20, before any full-hand code. Reference H1 is [Pagat Hearts](https://www.pagat.com/reverse/hearts.html), read again on 2026-12-20. “Main” means H1 describes the rule in its main text. “Variation” means H1 lists it under Variations as something some players do. The wording below is ours. Each row names the [convention check](verification.md#convention-checks) that covers it.
+
+The shipped asset is `hearts_standard.tres`, ruleset ID `hearts.standard`, revision 1. `hearts_lesson.tres` stays as the one-trick lesson ruleset. It names point values only, so it can settle a mid-hand trick and nothing else. A full hand needs the complete convention and setup refuses anything less.
+
+| Rule ID | Policy on the ruleset | What we play | H1 | Check |
+|---|---|---|---|---|
+| `hearts.deal` | Fixed | Four players and all 52 cards. Each seat gets 13. The order comes from a seed, so the same seed gives the same hands. | Main, Deal and Passing | K01 |
+| `hearts.passing` | `pass_cycle = LEFT_RIGHT_ACROSS_HOLD`, `pass_count = 3` | Before play each seat chooses three cards for another seat. Hand 1 passes to the left, hand 2 to the right, hand 3 across, and on hand 4 nobody passes. Hand 5 starts the cycle again. Left is the next seat clockwise. Every seat's choice is fixed before any seat receives a card. | Main, Deal and Passing. H1 lists other cycles as variations. | K02 |
+| `hearts.opening_lead` | `opening_lead = TWO_OF_CLUBS` | The seat holding 2♣ after the pass leads it to the first trick. No other card may open the hand. | Main, Play of the Hand. The older rule, lead from the dealer's left, is a variation. | K03 |
+| `hearts.first_trick` | `first_trick = NO_PENALTY_CARDS` | Nobody may play a heart or Q♠ on the first trick. A seat with no club and nothing but hearts and Q♠ may play any of them. The check runs on the cards left after following suit, so it can never leave a seat without a legal card. | **Variation**, Play of the Hand: “some play” that points are illegal on the first trick. H1's main text has no such restriction. The other value, `ANY_CARD`, is the main text. | K04 |
+| `hearts.breaking_hearts` | `hearts_breaking = HEART_PLAYED` | A heart may not be led until a heart has been played to an earlier trick. A leader holding only hearts may lead one. Q♠ does not break hearts. A leader holding only hearts and Q♠ must lead Q♠. | Main, Play of the Hand. The other value, `HEART_OR_QUEEN_PLAYED`, is the variation in which Q♠ also breaks hearts. Letting a hearts-and-queen leader choose a heart is a variation we do not play. | K05 |
+| `hearts.follow_suit` | Fixed | Follow the led suit when possible. A seat with no card of it may play any card, subject to the first-trick policy. | Main, Play of the Hand | K06, R01 |
+| `hearts.trick_winner` | Fixed | The highest card of the led suit wins and its seat leads next. | Main, Play of the Hand | K06, R02 |
+| `hearts.penalties` | `heart_points = 1`, `queen_of_spades_points = 13` | A seat scores the penalty cards in the tricks it took. A hand holds 26 points before any adjustment. | Main, Scoring | K07, R03 |
+| `hearts.shooting_the_moon` | `moon = ADD_TO_OTHERS` | A seat that takes all thirteen hearts and Q♠ scores nothing for the hand and every other seat scores the hand's full total, 26. The test is the fourteen cards, never a point count. | **Variation**, Scoring. H1's main text lets the shooter choose between this and taking 26 off their own score. “All the other players always have 26 points added” is one of the listed fixed forms. It matches the [worked fixture](narrative-events.md#worked-hearts-fixture). | K08 |
+| `hearts.match_end` | `MatchLength` chosen by the host | The host picks the length before the deal: one hand, a fixed number of hands, or play until a seat has reached or passed a target at the end of a hand. The target defaults to nothing. A host that wants the usual game names 100. The lowest total wins. | Target play to 100 is Main, Object of the Game and Scoring. One hand and a fixed count are DealTales session lengths with no H1 counterpart. | K09 |
+| `hearts.ties` | `ties = SHARED` | Seats level on the lowest total share the result. The result lists every such seat and carries a separate tie fact. No extra hand is dealt. | H1's main text is silent. Extra hands until one seat leads is a variation we do not play. | K10 |
+
+Named policies are enums on the ruleset with explicit numbers. Each enum's zero is `UNSET`, so a field left out of an asset fails validation and never falls back to a default. Setup rejects, before any card is dealt:
+
+- a ruleset whose ID or revision is unknown, or whose points are negative, as in v0.1
+- `hearts.standard` with any policy unset or outside its enum, or a pass count other than three
+- `hearts.lesson` with any policy set, because that ruleset describes one trick
+- a seeded or dealt hand under `hearts.lesson`
+- a length with a hand count below one or a target below one
+- play to a target when a heart and Q♠ both cost nothing, since no total could ever reach it (K11)
+
+### Order of evaluation
+
+One evaluation still answers every question about a card. It runs in this order and each step works on the candidates the step before left.
+
+1. No card led and this is the hand's first trick: if the seat holds 2♣, only 2♣ is a candidate. Other cards are refused with `MUST_LEAD_TWO_OF_CLUBS` and 2♣ as evidence.
+2. A card is led: the candidates are the seat's cards of that suit. Others are refused with `MUST_FOLLOW`. With none, every card is a candidate and the seat is void.
+3. First trick, void: under `NO_PENALTY_CARDS`, hearts and Q♠ are refused with `NO_PENALTY_ON_FIRST_TRICK` while another candidate exists. When none exists every card is allowed with `ONLY_PENALTY_CARDS`.
+4. No card led, later trick, hearts not broken: hearts are refused with `HEARTS_NOT_BROKEN` while another candidate exists. When none exists every heart is allowed with `ONLY_HEARTS_TO_LEAD`.
+
+A refusal names the cards that may be played instead as its evidence, taken from the acting seat's own hand. Steps 3 and 4 never remove the last candidate, so the legal set is never empty (K06).
+
+### New rule and reason numbers
+
+`RuleId`: `OPENING_LEAD = 5`, `FIRST_TRICK = 6`, `BREAKING_HEARTS = 7`, `PASSING = 8`, `SHOOTING_THE_MOON = 9`, `MATCH_END = 10`, `DEAL = 11`, `TIES = 12`.
+
+`RuleReason`: `MUST_LEAD_TWO_OF_CLUBS = 9`, `LEADS_TWO_OF_CLUBS = 10`, `NO_PENALTY_ON_FIRST_TRICK = 11`, `ONLY_PENALTY_CARDS = 12`, `HEARTS_NOT_BROKEN = 13`, `ONLY_HEARTS_TO_LEAD = 14`, `PASS_ACCEPTED = 15`, `PASS_WRONG_COUNT = 16`, `PASS_REPEATS_CARD = 17`, `PASS_NOT_OPEN = 18`.
 
 ## Growth by milestone
 

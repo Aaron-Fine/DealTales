@@ -53,6 +53,8 @@ No deck generator, full hand, saves, branching, concealed play, teacher queries,
 
 ## v0.2.0 • One playable hand, hardened
 
+Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitting, F01, has not happened and stays open. The [convention](rules.md#the-complete-convention--v02) was settled and written down before any full-hand code.
+
 - [ ] Extend the typed resource to one complete four-player variant with source links and original wording. Settle first-trick exceptions, moon scoring and ties before coding edge cases.
 - [ ] Add deterministic deals, passing left/right/across/hold, the opening 2♣, hearts breaking, thirteen tricks, hand scoring and moon adjustment.
 - [ ] Play a complete hand against three legal bots. The host chooses the length before dealing, either one hand, a fixed number of hands or play to a score. One hand is the default and the unit everything else is tested on.

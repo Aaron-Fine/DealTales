@@ -42,6 +42,24 @@ For failures, retain the smallest reproducible fixture, exact actions, tool vers
 
 At v0.2, exercise first-trick restrictions with and without a non-penalty alternative. At v0.3, compare the summary and score before and after loading a save with changed installed defaults. Verify unsupported versions do not silently fall back.
 
+### Convention checks
+
+Added 2026-12-20 for the [complete convention](rules.md#the-complete-convention--v02). Each runs headlessly under `just verify`. A test that covers a check carries its ID in the test name.
+
+| ID | Procedure |
+|---|---|
+| K01 | Deal the same seed twice and compare. Deal two seeds and expect different hands. Count 52 distinct cards, 13 a seat. Rebuild a deal from its recorded random state. |
+| K02 | For hands 1 to 5 expect left, right, across, hold, left. Check each seat's three cards arrive at the right seat. Change one seat's choice and confirm no other seat's choice moves, since all were fixed first. Refuse two cards, four cards, a repeated card and a card not held, and compare state before and after. |
+| K03 | The holder of 2♣ leads. Every other card in that hand is refused with 2♣ as evidence. |
+| K04 | On the first trick give a void seat hearts, Q♠ and one plain card: only the plain card is legal. Give it nothing but hearts and Q♠: every card is legal. Repeat under `ANY_CARD`. On the second trick the restriction is gone. |
+| K05 | Before a heart is played refuse a heart lead while another suit is held. Allow it for a leader with only hearts. Force Q♠ from a leader with hearts and Q♠ only. Discard Q♠ and confirm hearts stay unbroken, then repeat under `HEART_OR_QUEEN_PLAYED`. Discard a heart and confirm hearts may be led. |
+| K06 | Play whole hands. At every turn the legal set is non-empty, and a seat holding the led suit has only that suit legal. |
+| K07 | Sum the points taken in a hand: 26 before adjustment, with the shipped values. |
+| K08 | One seat takes all fourteen penalty cards: that seat scores 0 and the others 26 each. Thirteen hearts without Q♠ is no moon. Starting from 58/42/64/70 with the first seat shooting, expect 58/68/90/96. |
+| K09 | One hand, three hands and play to a target each end with exactly one result. A target match ends at the first hand that leaves a seat at or over it, and not before. |
+| K10 | Two seats level on the lowest total are both listed and the tie fact is set. A sole low total lists one seat and no tie. |
+| K11 | Each invalid setting in the [rules contract](rules.md#the-complete-convention--v02) is refused before a card is dealt and no port is called. |
+
 ## Full game and later checks
 
 | Order | Risk | Evidence required to proceed |
