@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## Verification row 3 and the groundwork for T02: changing only cards the
-## acting seat cannot know leaves what it observes, what it decides and
-## why exactly as they were.
+## Verification row 3 and T02: changing only cards the acting seat cannot
+## know leaves what it observes, and what each of the three strategy
+## profiles decides and why, exactly as they were. The card tracker's
+## memory is part of that: it is rebuilt from the observation each time.
 ##
 ## Each pair of worlds is reachable. A hand is played out once and its
 ## accepted actions kept. At a chosen action the seat about to act is
@@ -15,6 +16,8 @@ extends GdUnitTestSuite
 
 const SEEDS: int = 16
 const TWO_OF_CLUBS: StringName = &"2C"
+## How many different strategy reasons the compared decisions must cover.
+const REASONS_SEEN: int = 14
 
 
 func _dump(value: Variant) -> String:
@@ -24,9 +27,11 @@ func _dump(value: Variant) -> String:
 ## The actions of one bot-played hand from the given deal.
 func _history(deal: HeartsDeal) -> Array[HandAction]:
 	var runner: HeartsRunner = HeartsRunner.new()
-	var result: MatchResult = runner.run(
-		HandSetup.from_deal(HandTestSupport.standard_ruleset(), deal, Hearts.Visibility.CONCEALED)
+	var setup: HandSetup = HandSetup.from_deal(
+		HandTestSupport.standard_ruleset(), deal, Hearts.Visibility.CONCEALED
 	)
+	setup.profiles = ProfileAssignment.teaching()
+	var result: MatchResult = runner.run(setup)
 	return result.hands[0].actions
 
 
@@ -83,16 +88,45 @@ func _twin_deal(
 	return null
 
 
+## What each of the three profiles would do here, and why: T02.
 func _decision_text(hand: HeartsRound, seat: Hearts.Seat) -> String:
 	var seen: SeatObservation = hand.observation(seat)
-	if hand.phase == HeartsRound.Phase.PASSING:
-		var pass_choice: PassDecision = PassStrategy.choose(seen, 3)
-		return "pass %s because %d" % [HandTestSupport.ids(pass_choice.cards), pass_choice.reason]
-	var choice: PlayDecision = HeartsStrategy.for_full_hand().choose(seen)
-	return (
-		"play %s because %d with %s"
-		% [choice.card, choice.reason, HandTestSupport.ids(choice.supporting_cards)]
-	)
+	var parts: PackedStringArray = PackedStringArray()
+	for kind: StrategyProfile.Kind in StrategyProfile.kinds():
+		if hand.phase == HeartsRound.Phase.PASSING:
+			var pass_choice: PassDecision = StrategyProfile.choose_pass(kind, seen, 3)
+			(
+				parts
+				. append(
+					(
+						"pass %s because %d with %s about %s"
+						% [
+							HandTestSupport.ids(pass_choice.cards),
+							pass_choice.reason,
+							HandTestSupport.ids(pass_choice.supporting_cards),
+							pass_choice.subject_suit if pass_choice.has_subject_suit else -1,
+						]
+					)
+				)
+			)
+			continue
+		var choice: PlayDecision = StrategyProfile.strategy(kind).choose(seen)
+		(
+			parts
+			. append(
+				(
+					"play %s because %d with %s about %s %s"
+					% [
+						choice.card,
+						choice.reason,
+						HandTestSupport.ids(choice.supporting_cards),
+						choice.subject_seat if choice.has_subject_seat else -1,
+						choice.subject_suit if choice.has_subject_suit else -1,
+					]
+				)
+			)
+		)
+	return " | ".join(parts)
 
 
 func test_a_seat_decides_the_same_in_every_reachable_world_it_cannot_tell_apart() -> void:
@@ -137,7 +171,8 @@ func test_a_seat_decides_the_same_in_every_reachable_world_it_cannot_tell_apart(
 			# So is what it decides, and why.
 			var decision: String = _decision_text(here, actor)
 			assert_str(_decision_text(there, actor)).is_equal(decision)
-			reasons[decision.get_slice(" because ", 1).get_slice(" ", 0)] = true
+			for part: String in decision.split(" | "):
+				reasons[part.get_slice(" because ", 1).get_slice(" ", 0)] = true
 			pairs += 1
 			if here.phase == HeartsRound.Phase.PASSING:
 				passes += 1
@@ -147,7 +182,7 @@ func test_a_seat_decides_the_same_in_every_reachable_world_it_cannot_tell_apart(
 	assert_int(passes).is_greater(3)
 	assert_int(late).is_greater(15)
 	assert_int(unreachable).is_less(pairs)
-	assert_int(reasons.size()).is_greater_equal(7)
+	assert_int(reasons.size()).is_greater_equal(REASONS_SEEN)
 
 
 func test_the_audience_view_is_the_same_in_every_world_the_learner_cannot_tell_apart() -> void:

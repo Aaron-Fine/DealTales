@@ -110,6 +110,34 @@ func test_bots_stay_legal_under_every_policy_combination() -> void:
 			assert_int(record.tricks.size()).is_equal(13)
 
 
+## T01: 108 policy combinations, each played once by four seats of every
+## profile and checked step by step against the independent account.
+func test_every_profile_stays_legal_under_every_policy_combination() -> void:
+	var failures: Array[String] = []
+	var settings_seen: Dictionary[String, bool] = {}
+	for combination: int in range(108):
+		for kind: StrategyProfile.Kind in StrategyProfile.kinds():
+			var run: HeartsInvariants = HeartsInvariants.new()
+			run.index = 108 + combination
+			run.profiles_override = ProfileAssignment.uniform(kind)
+			run.play()
+			assert_bool(run.uses_bots).is_true()
+			settings_seen[",".join(HeartsSettingsText.summary_keys(run.game.rules.snapshot))] = true
+			if run.report() != "":
+				failures.append(run.report())
+	assert_array(failures).is_empty()
+	assert_int(settings_seen.size()).is_equal(108)
+
+
+func test_the_runs_seat_every_profile_at_every_seat() -> void:
+	var seen: Dictionary[String, bool] = {}
+	for run_index: int in range(81):
+		var assignment: ProfileAssignment = HeartsInvariants.profiles_for(run_index)
+		assert_bool(assignment.is_valid()).is_true()
+		seen[assignment.fingerprint()] = true
+	assert_int(seen.size()).is_equal(81)
+
+
 func test_m5_an_omitted_legal_card_is_caught() -> void:
 	var run: HeartsInvariants = OmitsALegalCard.new()
 	run.index = 5

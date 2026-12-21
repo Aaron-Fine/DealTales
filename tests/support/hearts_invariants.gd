@@ -5,8 +5,9 @@ extends RefCounted
 ## independent account of the game.
 ##
 ## A run is fully named by its index: the index picks the ruleset out of
-## every combination of policies, the deal seed, the hand number, and
-## whether the four seats play at random or as bots. `just test-random` and
+## every combination of policies, the deal seed, the hand number, whether
+## the four seats play at random or as bots, and which strategy profile
+## each bot plays. `just test-random` and
 ## the GdUnit4 suite both call [method check_run]. A failure text carries
 ## everything needed to replay it.
 ##
@@ -34,6 +35,10 @@ var uses_bots: bool = false
 var game: HeartsGame
 ## Set before [method play] to check a setup other than the run's own.
 var setup_override: HandSetup
+## Set before [method play] to seat other profiles than the run's own.
+var profiles_override: ProfileAssignment
+## Which strategy profile plays each seat when the seats play as bots.
+var profiles: ProfileAssignment
 
 var _random: DealRandom
 var _hand_number: int = 1
@@ -79,6 +84,14 @@ static func plays_as_bots(run_index: int) -> bool:
 	return slot(run_index, 108, 2) == 1
 
 
+## The profile of each seat in a run: 81 assignments, then they repeat.
+static func profiles_for(run_index: int) -> ProfileAssignment:
+	var kinds: Array[int] = []
+	for seat: int in range(SEATS):
+		kinds.append(1 + slot(run_index, int(pow(3, seat)), 3))
+	return ProfileAssignment.from_values(kinds)
+
+
 func play() -> void:
 	ruleset = ruleset_for(index)
 	uses_bots = plays_as_bots(index)
@@ -88,9 +101,11 @@ func play() -> void:
 	if setup == null:
 		setup = HandSetup.seeded(ruleset, index, Hearts.Visibility.CONCEALED)
 		setup.first_hand_number = _hand_number
+		setup.profiles = profiles_override if profiles_override != null else profiles_for(index)
 	else:
 		ruleset = setup.ruleset
 		_hand_number = setup.first_hand_number
+	profiles = setup.profiles
 	game = HeartsGame.new()
 	var prepared: SetupReport = game.prepare(setup)
 	if not prepared.is_ok():
@@ -132,7 +147,11 @@ func report() -> String:
 			index,
 			"; ".join(problems),
 			settings,
-			"bots" if uses_bots else "random legal",
+			(
+				"bots %s" % profiles.fingerprint()
+				if uses_bots and profiles != null
+				else "random legal"
+			),
 			dealt,
 			"; ".join(accepted),
 		]

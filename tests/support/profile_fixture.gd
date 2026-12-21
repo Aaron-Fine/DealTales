@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name ProfileFixture
+extends RefCounted
+## A position as one seat observes it, written out for the profile tests:
+## the seat's hand, the tricks already played and the open trick. Expected
+## cards and reasons stay in the tests.
+##
+## A trick is written "W:2C E:5C L:AC J:9C", one play per seat in the order
+## played. The history counts as complete, as in a dealt hand, so a card
+## that is neither played nor held is in some other hand.
+
+const SEATS: Dictionary[String, Hearts.Seat] = {
+	"W": Hearts.Seat.WILLIAM,
+	"E": Hearts.Seat.EMILY,
+	"L": Hearts.Seat.LEARNER,
+	"J": Hearts.Seat.JAMES,
+}
+
+
+static func plays(text: String) -> Array[TrickPlay]:
+	var found: Array[TrickPlay] = []
+	for part: String in text.split(" ", false):
+		var seat: Hearts.Seat = SEATS[part.get_slice(":", 0)]
+		found.append(TrickPlay.new(seat, PlayingCard.from_id(StringName(part.get_slice(":", 1)))))
+	return found
+
+
+## What [param seat] observes holding [param hand] after the given settled
+## tricks, with [param open_trick] on the table. Hearts count as broken
+## once a heart is in a settled trick.
+static func observation(
+	seat: Hearts.Seat,
+	hand: String,
+	settled: Array[String],
+	open_trick: String = "",
+	ruleset: HeartsRuleset = null
+) -> SeatObservation:
+	var rules: HeartsRules = HandTestSupport.rules(ruleset)
+	var tricks: Array[TrickResult] = []
+	var broken: bool = false
+	for text: String in settled:
+		var trick: TrickResult = rules.settle_trick(plays(text))
+		tricks.append(trick)
+		for card: PlayingCard in trick.penalty_cards:
+			broken = broken or card.is_heart()
+	var on_table: Array[TrickPlay] = plays(open_trick)
+	var piles: Array[CardList] = [CardList.new(), CardList.new(), CardList.new(), CardList.new()]
+	piles[seat] = CardList.new(HandTestSupport.cards(hand))
+	var leader: Hearts.Seat = seat
+	for play: TrickPlay in on_table:
+		piles[play.seat].add(play.card)
+	if not on_table.is_empty():
+		leader = on_table[0].seat
+	var state: HeartsState = HeartsState.new(
+		&"test.profile", piles, leader, broken, settled.is_empty()
+	)
+	for play: TrickPlay in on_table:
+		rules.commit_play(state, play.seat, play.card)
+	var knowledge: HandKnowledge = HandKnowledge.new(4, Hearts.PassDirection.HOLD, false)
+	knowledge.with_public(state, tricks)
+	return (
+		SeatObservation
+		. new(seat, state.hand(seat), state.trick(), rules.evaluate(state, seat))
+		. with_knowledge(knowledge)
+	)
+
+
+## "9H discard_heart", the card and the reason key of a profile's choice.
+static func choice(kind: StrategyProfile.Kind, seen: SeatObservation) -> String:
+	var decision: PlayDecision = StrategyProfile.strategy(kind).choose(seen)
+	return "%s %s" % [decision.card.id, Hearts.strategy_reason_key(decision.reason)]
+
+
+## The three profiles' choices, casual, positional, card tracking.
+static func choices(seen: SeatObservation) -> Array[String]:
+	var found: Array[String] = []
+	for kind: StrategyProfile.Kind in StrategyProfile.kinds():
+		found.append(choice(kind, seen))
+	return found

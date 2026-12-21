@@ -29,6 +29,13 @@ var opening_trick: bool:
 	get:
 		return _opening_trick
 
+## True when [member tricks] holds every trick since the deal, so cards can
+## be counted. False for a hand started from a mid-hand position, whose
+## earlier tricks nobody recorded.
+var is_complete_history: bool:
+	get:
+		return _is_complete_history
+
 ## The settled tricks of this hand, oldest first.
 var tricks: Array[TrickResult]:
 	get:
@@ -59,6 +66,7 @@ var _pass_direction: Hearts.PassDirection = Hearts.PassDirection.HOLD
 var _is_passing: bool = false
 var _hearts_broken: bool = false
 var _opening_trick: bool = false
+var _is_complete_history: bool = true
 var _tricks: Array[TrickResult] = []
 var _points_taken: Array[int] = []
 var _hand_sizes: Array[int] = []
@@ -84,6 +92,12 @@ func with_public(state: HeartsState, settled: Array[TrickResult]) -> HandKnowled
 	return self
 
 
+## Marks the history as partial: the hand began from a mid-hand position.
+func with_partial_history() -> HandKnowledge:
+	_is_complete_history = false
+	return self
+
+
 func with_pass(
 	passed_cards: Array[PlayingCard], received_cards: Array[PlayingCard]
 ) -> HandKnowledge:
@@ -106,13 +120,17 @@ func fingerprint() -> String:
 	for card: PlayingCard in played_cards():
 		plays.append(String(card.id))
 	return (
-		"hand=%d pass=%d passing=%s broken=%s opening=%s taken=%s sizes=%s played=[%s] gave=[%s] got=[%s]"
+		(
+			"hand=%d pass=%d passing=%s broken=%s opening=%s whole=%s taken=%s sizes=%s"
+			+ " played=[%s] gave=[%s] got=[%s]"
+		)
 		% [
 			_hand_number,
 			_pass_direction,
 			_is_passing,
 			_hearts_broken,
 			_opening_trick,
+			_is_complete_history,
 			_points_taken,
 			_hand_sizes,
 			" ".join(plays),

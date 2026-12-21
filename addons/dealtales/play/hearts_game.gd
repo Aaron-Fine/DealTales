@@ -30,6 +30,11 @@ var visibility: Hearts.Visibility = Hearts.Visibility.OPEN:
 	get:
 		return _visibility
 
+## Which profile plays each seat, as the setup chose.
+var profiles: ProfileAssignment:
+	get:
+		return _profiles
+
 ## The record of the current hand once its last trick is settled.
 var scored: HandRecord:
 	get:
@@ -47,7 +52,8 @@ var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var _length: MatchLength
 var _prefix: StringName
 var _match_id: StringName
-var _strategy: HeartsStrategy = HeartsStrategy.for_full_hand()
+var _profiles: ProfileAssignment = ProfileAssignment.all_casual()
+var _strategies: Dictionary[StrategyProfile.Kind, HeartsStrategy] = {}
 var _start_totals: Array[int] = [0, 0, 0, 0]
 var _totals: Array[int] = [0, 0, 0, 0]
 var _hand_number: int = 1
@@ -81,6 +87,10 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_hand_id = &""
 	_hand_cues.clear()
 	_visibility = setup.visibility
+	_profiles = setup.profiles
+	_strategies.clear()
+	for kind: StrategyProfile.Kind in StrategyProfile.kinds():
+		_strategies[kind] = StrategyProfile.strategy(kind)
 	_length = setup.length
 	_hand_number = setup.first_hand_number
 	_records.clear()
@@ -133,7 +143,9 @@ func projected_totals() -> Array[int]:
 
 ## What a bot would pass, decided from its own observation alone.
 func bot_pass(seat: Hearts.Seat) -> PassDecision:
-	return PassStrategy.choose(_round.observation(seat), _rules.snapshot.policies.pass_count)
+	return StrategyProfile.choose_pass(
+		_profiles.for_seat(seat), _round.observation(seat), _rules.snapshot.policies.pass_count
+	)
 
 
 ## Fixes the pass of every given seat that has not passed yet.
@@ -148,7 +160,7 @@ func submit_bot_passes(seats: Array[Hearts.Seat]) -> void:
 
 ## What a bot would play, decided from its own observation alone.
 func bot_play(seat: Hearts.Seat) -> PlayDecision:
-	return _strategy.choose(_round.observation(seat))
+	return _strategies[_profiles.for_seat(seat)].choose(_round.observation(seat))
 
 
 ## Settles the complete trick and records a queen_taken cue when the queen

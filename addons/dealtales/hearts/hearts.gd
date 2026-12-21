@@ -62,6 +62,13 @@ enum StrategyReason {
 	TAKE_SAFE_TRICK = 9,
 	KEEP_QUEEN = 10,
 	PASS_DANGER = 11,
+	PASS_SHORT_SUIT = 12,
+	UNLOAD_QUEEN = 13,
+	SHORTEN_SUIT = 14,
+	FLUSH_QUEEN = 15,
+	SHED_HIGH_SPADE = 16,
+	AVOID_SHOWN_VOID = 17,
+	SAFE_LOW_LEAD = 18,
 }
 
 enum SetupError {
@@ -93,6 +100,13 @@ enum SetupError {
 	SETTING_OUT_OF_RANGE = 26,
 	RULESET_MISMATCH = 27,
 	MISSING_MATCH_ID = 28,
+	INVALID_PROFILE = 29,
+	INVALID_COMMENTARY = 30,
+	INVALID_THRESHOLD = 31,
+	SNAPSHOT_UNKNOWN_SCHEMA = 32,
+	SNAPSHOT_INVALID = 33,
+	SNAPSHOT_MATCH_OVER = 34,
+	SNAPSHOT_NOT_RESUMABLE = 35,
 }
 
 ## Where a seat's pass goes. LEFT is the next seat clockwise.
@@ -205,6 +219,13 @@ const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
 	StrategyReason.TAKE_SAFE_TRICK: &"take_safe_trick",
 	StrategyReason.KEEP_QUEEN: &"keep_queen",
 	StrategyReason.PASS_DANGER: &"pass_danger",
+	StrategyReason.PASS_SHORT_SUIT: &"pass_short_suit",
+	StrategyReason.UNLOAD_QUEEN: &"unload_queen",
+	StrategyReason.SHORTEN_SUIT: &"shorten_suit",
+	StrategyReason.FLUSH_QUEEN: &"flush_queen",
+	StrategyReason.SHED_HIGH_SPADE: &"shed_high_spade",
+	StrategyReason.AVOID_SHOWN_VOID: &"avoid_shown_void",
+	StrategyReason.SAFE_LOW_LEAD: &"safe_low_lead",
 }
 
 

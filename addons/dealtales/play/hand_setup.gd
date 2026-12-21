@@ -34,6 +34,10 @@ var match_id: StringName = DEFAULT_MATCH_ID
 ## The totals the match starts from, one per seat. All zero unless a host
 ## carries scores in.
 var starting_totals: Array[int] = [0, 0, 0, 0]
+## Which strategy profile plays each seat. The default is every seat
+## casual, the v0.2 bots. [method ProfileAssignment.teaching] gives each
+## character a different one. It changes how the bots play, nothing else.
+var profiles: ProfileAssignment = ProfileAssignment.all_casual()
 
 
 ## A match dealt from a seed under a complete ruleset.
@@ -102,6 +106,8 @@ func validate() -> SetupReport:
 		report.add_error(Hearts.SetupError.WRONG_SEAT_COUNT)
 	if match_id == &"":
 		report.add_error(Hearts.SetupError.MISSING_MATCH_ID)
+	if profiles == null or not profiles.is_valid():
+		report.add_error(Hearts.SetupError.INVALID_PROFILE)
 	if source == Source.DEAL:
 		if deal == null or not deal.is_complete():
 			report.add_error(Hearts.SetupError.INVALID_DEAL)

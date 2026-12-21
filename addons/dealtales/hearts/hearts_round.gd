@@ -206,6 +206,8 @@ func observation(seat: Hearts.Seat) -> SeatObservation:
 		_hand_number, _direction, _phase == Phase.PASSING
 	)
 	knowledge.with_public(_state, _tricks)
+	if _deal == null:
+		knowledge.with_partial_history()
 	if _exchange != null:
 		knowledge.with_pass(_exchange.given(seat), _exchange.received(seat))
 	var options: Array[RuleResult] = []

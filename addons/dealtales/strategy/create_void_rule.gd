@@ -15,4 +15,8 @@ func decide(observation: SeatObservation) -> PlayDecision:
 		return null
 	var chosen: PlayingCard = StrategyRule.lowest(singletons)
 	var supporting: Array[PlayingCard] = [chosen]
-	return PlayDecision.new(observation.seat, chosen, Hearts.StrategyReason.CREATE_VOID, supporting)
+	return (
+		PlayDecision
+		. new(observation.seat, chosen, Hearts.StrategyReason.CREATE_VOID, supporting)
+		. about_suit(chosen.suit)
+	)
