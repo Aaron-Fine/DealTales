@@ -1,12 +1,12 @@
 # DealTales
 
-Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+Created 2026-12-17 · Revised 2026-12-21 · Draft 0.4
 
 DealTales is a proposed Godot add-on for learning traditional card games through play, built to run as a mini-game inside a host story. In a face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
 
 ## Project status
 
-v0.1 is built and v0.2 is in progress: a full hand of Hearts against three bots, with the other hands open or concealed and every rule policy selectable. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. See [Run it](#run-it) and the [development guide](docs/tooling.md). No packaged build is published yet. Watching a new learner play is still to do.
+v0.1, v0.2 and v0.3 are built: a full hand of Hearts against three bots who play in three different ways and say why, with the rules explained as they come up, the other hands open or concealed and every rule policy selectable. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. See [Run it](#run-it) and the [development guide](docs/tooling.md). No packaged build is published yet. Watching a new learner play is still to do.
 
 ## Run it
 
@@ -15,7 +15,7 @@ You need Linux x86_64, Git, Python 3.11 or later, [just](https://github.com/case
 ```sh
 just setup        # once per checkout
 just verify       # lint, load every script and scene, run the headless tests
-just play         # the menu: a full hand, the rules settings, the lesson, the host story
+just play         # the menu: a full hand, the rules, the settings, the lesson, two host stories
 just play-hand    # straight to a full hand of Hearts under the standard rules
 just play-lesson  # the lesson: one face-up Hearts trick
 just play-host    # a short host story that starts the lesson and reacts to its result
@@ -25,13 +25,17 @@ The menu takes Up, Down and Enter or the pointer. Esc comes back to it from any 
 
 **A full hand.** You play one seat against three bots. Left and Right or the pointer choose a card. Home and End jump to the ends of the hand. Enter, Space or a click plays it. Cards you may play stand up with a gold edge and a pointer mark. The rest are veiled, and choosing one says which rule stops it. When the hand opens with a pass, Enter or a click chooses a card or puts it back, and P or the button passes the three you chose. S skips the other seats’ cards until your next turn. F switches between normal and fast. R deals the same hand again. Enter on the score goes on to the next hand, or plays again after the last. The table shows the hand number, the pass, whether hearts are broken, the seed of the deal and every rule that differs from the standard.
 
-**Rules settings.** One row per setting of `HeartsSettings.catalog()`: Up and Down choose a row, Left and Right change it, Shift or Page Up and Page Down step a number by ten. The other column sets what is shown (every hand or only yours), the length of the match, the seed and the speed. Leave the seed empty for a random deal, or type the seed a table showed to play that deal again. A combination the rules cannot play says why and cannot be started. Choices last until you quit. Nothing is written to disk.
+**The table talks.** A rule is explained the first time it matters, the bots say why they play a card, and now and then one of them praises a play of yours. Such a line stands in a balloon between the trick and your cards with its speaker named: William the patient teacher, Emily the card counter, James the easygoing one, or the table itself. The cards a line is about are raised. Enter, Space or a click goes on. Four small buttons along the top, each with its key, are yours at any moment: T shows the last trick again, H opens the rules of this match with a worked example for each, C steps how much is said (full, off, rules only) and S skips the talk and the other seats’ cards until your next turn. With hands concealed no bot explains a play, since that would speak of cards you cannot see.
+
+**Settings.** One row per setting of `HeartsSettings.catalog()`: Up and Down choose a row, Left and Right change it, Shift or Page Up and Page Down step a number by ten. The other column sets what is shown (every hand or only yours), the length of the match, the speed, how much the table says, whether the bots play in three ways or all alike, how many points a play must save to be praised, and the seed. “Rules reference” in the menu shows the rules as these settings make them. Leave the seed empty for a random deal, or type the seed a table showed to play that deal again. A combination the rules cannot play says why and cannot be started. Choices last until you quit. Nothing is written to disk.
+
+**Two host stories.** “One trick” starts the lesson and reacts to its result. “A whole hand” plays a match of two hands: after the first it frees the table, keeps the score sheet as plain data, chooses its next line from what happened in the hand, and resumes the match from the data when you choose to play on.
 
 In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. R starts the trick again. M mutes the sound. V reduces motion: cards move at once and the flight, deal, sparks and shake are left out. Both settings carry between the host story and the lesson.
 
 Cards fly to the trick, the taker’s count runs up and the table plays card and chip sounds. All of it is presentation under `examples/shared/fx/`. The rules, the session and what a test reads do not depend on it. The sounds are six CC0 clips from Kenney’s Casino Audio in `examples/shared/casino/`. See [provenance](docs/provenance.md#example-sounds).
 
-`just screenshot` plays the menu, the lesson, the host story and four full hands by script on a virtual display and saves checkpoints to `build/screenshots/`. `just test-scenes` runs the scene tests on the same kind of display. `just export-play` plays the same scripts in the exported build. `just export-linux` builds `build/linux/DealTales.x86_64` once the export templates are installed with `python3 tools/dev.py fetch-templates`.
+`just screenshot` plays the menu, the lesson, both host stories and six full hands by script on a virtual display and saves checkpoints to `build/screenshots/`. `just test-scenes` runs the scene tests on the same kind of display. `just export-play` plays the same scripts in the exported build. `just export-linux` builds `build/linux/DealTales.x86_64` once the export templates are installed with `python3 tools/dev.py fetch-templates`.
 
 ## Three pillars
 
