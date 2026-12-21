@@ -196,15 +196,22 @@ func commentary() -> Commentary.Level:
 ## taught: an explanation left out comes at its next occasion. A line
 ## already on screen still waits for its advance, and the score and what
 ## follows it are never skipped.
-func skip_to_learner() -> void:
+##
+## Returns true when the request was taken. It then lasts until the
+## learner is next asked for a pass or a card, whenever it was made: on
+## their own turn too. A table that hurries its animations for a skip
+## hurries for exactly as long. False means nothing is skipped: there is
+## no hand in play, or it is already scored.
+func skip_to_learner() -> bool:
 	if _game == null or _phase == HandObservation.Phase.CLOSED:
-		return
+		return false
 	# Once the hand is scored there is no turn left in it to hurry to.
 	# The score, the line about the hand and the next hand's opening are
 	# not talk between turns, so the request is not kept for them.
 	if _game.scored != null:
-		return
+		return false
 	_quiet = true
+	return true
 
 
 ## The concepts the learner has been through this session, in order.
@@ -513,12 +520,18 @@ func _is_still_wanted(request: TeachingRequest) -> bool:
 
 ## The learner advanced past a teaching line. Only now does it count as
 ## told.
+##
+## It is recorded before the next step is registered. A port that restarts
+## the hand from inside [method TableView.note_step_id] then deals a hand
+## that already knows the line was read, and does not say it again.
 func _after_teaching_line() -> void:
+	var told: TeachingRequest = _spoken
+	_spoken = null
+	if told != null:
+		_memory.note(told)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
-	_memory.note(_spoken)
-	_spoken = null
 	_current_line = null
 	_highlights.clear()
 	_lines.dismiss()

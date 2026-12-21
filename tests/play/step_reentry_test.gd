@@ -90,3 +90,37 @@ func test_m8_a_restart_during_any_step_registration_plays_on_soundly() -> void:
 		if result != null:
 			assert_int(result.hands.size()).override_failure_message(label).is_equal(2)
 		table.meddle = Callable()
+
+
+## U3 of the v0.3 review: a line the learner advanced past counts as told
+## before the next step is registered, so a restart from inside that
+## registration does not explain the same concept a second time.
+func test_a_concept_the_learner_answered_is_not_explained_again_by_a_restart() -> void:
+	var total: int = _notes_of_a_whole_match()
+	for at_note: int in range(1, mini(total, 48) + 1):
+		var table: MeddlingTableView = MeddlingTableView.new()
+		table.at_note = at_note
+		var harness: HandHarness = _harness(table, false)
+		var label: String = "restarted at registration %d" % at_note
+		var answered: Array[StringName] = []
+		var twice: Array[StringName] = []
+		var guard: int = 0
+		while harness.phase() != HandObservation.Phase.FINISHED and guard < 3000:
+			guard += 1
+			var line: LessonLine = harness.lines.current
+			if harness.phase() == HandObservation.Phase.TEACHING_LINE and line != null:
+				# A rule is explained once in a session. A tactic may come up again.
+				if String(line.concept).begins_with("hearts."):
+					if answered.has(line.concept):
+						twice.append(line.concept)
+					answered.append(line.concept)
+			if not harness.step() and not harness.act():
+				break
+		assert_bool(table.meddle.is_valid()).override_failure_message(label).is_false()
+		assert_array(answered).override_failure_message(label).is_not_empty()
+		(
+			assert_array(twice)
+			. override_failure_message("%s: explained twice: %s" % [label, twice])
+			. is_empty()
+		)
+		table.meddle = Callable()

@@ -232,11 +232,16 @@ func _present_objective() -> void:
 
 
 ## The learner advanced past the objective. It is not owed again.
+##
+## That is recorded before the next step is registered. A port that
+## restarts the lesson from inside [method TableView.note_step_id] then
+## starts a run that already knows the objective was read.
 func _leave_objective() -> void:
+	if not _introduced.has(LessonLine.CONCEPT_OBJECTIVE):
+		_introduced.append(LessonLine.CONCEPT_OBJECTIVE)
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
-	_introduced.append(LessonLine.CONCEPT_OBJECTIVE)
 	_current_line = null
 	_highlights.clear()
 	_table.clear_highlights()

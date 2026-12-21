@@ -98,3 +98,31 @@ func test_a_restart_during_any_step_registration_plays_on_soundly() -> void:
 		)
 		assert_int(harness.session.observe().cards_in_hands).is_equal(12)
 		table.meddle = Callable()
+
+
+## U3 of the v0.3 review: the advance past the objective is recorded before
+## the step that follows it is registered, so a restart from inside that
+## registration starts a run that already knows the objective was read.
+func test_an_objective_the_learner_answered_is_not_stated_again_by_a_restart() -> void:
+	var total: int = _notes_of_a_whole_lesson()
+	for at_note: int in range(1, total + 1):
+		var table: MeddlingLessonTable = MeddlingLessonTable.new()
+		table.at_note = at_note
+		var harness: LessonHarness = _harness(table, false)
+		var label: String = "restarted at registration %d" % at_note
+		var answered: int = 0
+		var guard: int = 0
+		while harness.results.is_empty() and guard < 200:
+			guard += 1
+			match harness.phase():
+				LessonObservation.Phase.INTRO_LINE:
+					answered += 1
+					harness.lines.advance()
+				LessonObservation.Phase.LEARNER_INPUT:
+					harness.play("5C")
+				_:
+					if not harness.step():
+						break
+		assert_int(harness.results.size()).override_failure_message(label).is_equal(1)
+		assert_int(answered).override_failure_message(label).is_equal(1)
+		table.meddle = Callable()
