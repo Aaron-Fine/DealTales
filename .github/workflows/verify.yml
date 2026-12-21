@@ -122,7 +122,9 @@ jobs:
         run: just screenshot 2>&1 | tee "$RUNNER_TEMP/screenshot.log"
 
       # One line per run: the resolution, the renderer and the adapter the
-      # engine reported. A run that did not report them fails the lane.
+      # engine reported. `just screenshot` has already failed any run that
+      # did not print exactly one such record at 1280x720. This step keeps
+      # the records and counts one for every run that was started.
       - name: Record the display and the renderer
         if: always()
         run: |
@@ -131,7 +133,12 @@ jobs:
             grep -h "drive: \(scene=\|display \)" "$RUNNER_TEMP/screenshot.log" || true
           } > "$RUNNER_TEMP/display.txt"
           cat "$RUNNER_TEMP/display.txt"
-          grep -q "1280x720 renderer=" "$RUNNER_TEMP/display.txt"
+          grep -q "^display 1280x720 " "$RUNNER_TEMP/display.txt"
+          runs=$(grep -c "drive: scene=" "$RUNNER_TEMP/display.txt")
+          records=$(grep -c "drive: display 1280x720 renderer=[^ ]\+ adapter=." "$RUNNER_TEMP/display.txt")
+          echo "runs=$runs records=$records"
+          test "$runs" -gt 0
+          test "$runs" -eq "$records"
 
       - name: Require a clean tree
         run: |

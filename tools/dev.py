@@ -588,7 +588,7 @@ def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, l
         raise DevError("xvfb-run is not installed. Rendered runs need Xvfb.")
     environment = dict(os.environ)
     environment.pop("WAYLAND_DISPLAY", None)
-    wrapped = ["xvfb-run", "-a", "-s", "-screen 0 1280x720x24", *command]
+    wrapped = ["xvfb-run", "-a", "-s", f"-screen 0 {DISPLAY_SIZE}x24", *command]
     process = subprocess.Popen(
         wrapped,
         stdout=subprocess.PIPE,
@@ -609,6 +609,28 @@ def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, l
     return process.returncode, [line for line in lines if not RENDER_NOISE.search(line)]
 
 
+# The virtual display every rendered run gets, and the one record of it a
+# scripted run must print: resolution, renderer and adapter.
+DISPLAY_SIZE = "1280x720"
+DRIVE_DISPLAY = re.compile(r"drive: display (\d+x\d+) renderer=(\S+) adapter=(\S.*)")
+
+
+def display_record(lines: list[str]) -> str:
+    """The one display record of a scripted run, or an error.
+
+    Every scripted run reports the resolution, the renderer and the adapter
+    the engine really used. A run that reports none, more than one or
+    another resolution did not run on the display the checkpoints assume.
+    """
+    records = [line.strip() for line in lines if DRIVE_DISPLAY.fullmatch(line.strip())]
+    if len(records) != 1:
+        raise DevError(f"expected one display record from the run, found {len(records)}.")
+    found = DRIVE_DISPLAY.fullmatch(records[0])
+    if found is None or found.group(1) != DISPLAY_SIZE:
+        raise DevError(f"the run was not drawn at {DISPLAY_SIZE}: {records[0]}")
+    return records[0]
+
+
 def run_rendered(command: list[str], label: str, timeout: int = 300) -> str:
     """Run a scripted drive on a private virtual display and return its output."""
     returncode, lines = run_on_display(command, label, timeout)
@@ -621,6 +643,10 @@ def run_rendered(command: list[str], label: str, timeout: int = 300) -> str:
                 print(f"  {line}")
     if not passed:
         raise DevError(f"{label} failed with exit code {returncode}: {' '.join(command)}")
+    try:
+        display_record(lines)
+    except DevError as error:
+        raise DevError(f"{label}: {error}") from error
     return "\n".join(lines)
 
 
@@ -783,6 +809,45 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
 
 
 DISPLAY_LINE = re.compile(r"OpenGL API .*|Vulkan .* - Using Device.*")
+# The scene tests start the engine with `--remote-debug tcp://127.0.0.1:0`,
+# our own argument: a port that is never bound keeps a script error from
+# dropping the engine into its interactive debugger. The engine answers
+# with exactly these two lines, in every run. Source: Godot's
+# core/io/stream_peer_tcp.cpp and core/debugger/remote_debugger_peer.cpp.
+# Nothing else is allowed: any other error, warning or leak report fails.
+SCENE_TEST_NOISE = (
+    re.compile(r"ERROR: The remote port number must be between 1 and 65535 \(inclusive\)\."),
+    re.compile(r"ERROR: Remote Debugger: Unable to connect to host '127\.0\.0\.1:0'\."),
+)
+SCENE_TEST_LOG = "engine.log"
+
+
+def scene_test_problems(returncode: int, lines: list[str]) -> list[str]:
+    """What is wrong with a scene-test run on a display. Empty when clean.
+
+    The same policy as a scripted run: a nonzero exit, a failed test and any
+    engine error, warning or leak report are failures, whatever the exit
+    code and the test report say.
+    """
+    kept = [line for line in lines if not any(p.fullmatch(line) for p in SCENE_TEST_NOISE)]
+    problems = [line.strip() for line in diagnostics(kept)]
+    if returncode != 0:
+        problems.insert(0, f"the engine exited with code {returncode}")
+    return problems
+
+
+def check_scene_tests(returncode: int, lines: list[str], reports: Path) -> None:
+    """Keep the whole log of a scene-test run and fail on any problem in it."""
+    log = reports / SCENE_TEST_LOG
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    problems = scene_test_problems(returncode, lines)
+    for line in problems[:60]:
+        print(f"  {line}")
+    if problems:
+        raise DevError(
+            f"scene tests on a display: {len(problems)} problems, exit code {returncode}. "
+            f"Full log: {log}"
+        )
 
 
 def cmd_test_scenes(args: argparse.Namespace) -> None:
@@ -815,18 +880,15 @@ def cmd_test_scenes(args: argparse.Namespace) -> None:
         600,
     )
     renderer = next((line.strip() for line in lines if DISPLAY_LINE.match(line.strip())), "")
-    failed = [line for line in lines if " FAILED" in line or "SCRIPT ERROR" in line]
-    for line in failed[:60]:
-        print(f"  {line.strip()}")
-    if returncode != 0 or failed:
-        raise DevError(f"scene tests on a display failed with exit code {returncode}.")
+    check_scene_tests(returncode, lines, reports)
     if not renderer:
         raise DevError("the scene tests did not report a renderer. Did they run headless?")
     totals = summarize_reports(reports)
-    print(f"display  1280x720 under Xvfb, {renderer}")
+    print(f"display  {DISPLAY_SIZE} under Xvfb, {renderer}")
     print(
         f"test-scenes: {totals['tests']} tests on a display, failures: 0, errors: 0, "
-        f"skipped: {totals['skipped']}, report: {relative}"
+        f"skipped: {totals['skipped']}, no engine error, warning or leak, "
+        f"report: {relative}, log: {relative / SCENE_TEST_LOG}"
     )
 
 
@@ -835,20 +897,36 @@ def templates_directory() -> Path:
     return Path.home() / ".local/share/godot/export_templates" / folder
 
 
+def templates_state(target: Path, spec: dict) -> str:
+    """Whether a templates folder holds the pinned templates: "pinned" or why not.
+
+    The folder counts only when every file is there and its record names the
+    pinned archive. A folder with no record, an empty one or another digest
+    was not installed from the archive the manifest pins, as far as anyone
+    can tell, so it is a cache miss and is installed again.
+    """
+    if not all((target / name).is_file() for name in spec["files"]):
+        return "incomplete"
+    marker = target / PIN_MARKER
+    recorded = marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
+    if not recorded:
+        return "have no record of the archive they came from"
+    if recorded != spec["sha512"]:
+        return "are from another archive"
+    return "pinned"
+
+
 def cmd_fetch_templates(_args: argparse.Namespace) -> None:
     """Download, verify and install the pinned Linux x86_64 export templates."""
     spec = manifest()["godot"]["export_templates"]
     target = templates_directory()
     marker = target / PIN_MARKER
-    if all((target / name).is_file() for name in spec["files"]):
-        # A restored cache carries the digest of the archive it came from.
-        # A folder without a record was installed by an earlier version.
-        recorded = marker.read_text(encoding="utf-8").strip() if marker.is_file() else ""
-        if recorded in ("", spec["sha512"]):
-            checked = "from the pinned archive" if recorded else "pin not recorded"
-            print(f"export templates already installed in {target} ({checked})")
-            return
-        print(f"export templates in {target} are from another archive. Installing again.")
+    state = templates_state(target, spec)
+    if state == "pinned":
+        print(f"export templates already installed in {target} (from the pinned archive)")
+        return
+    if state != "incomplete":
+        print(f"export templates in {target} {state}. Installing again.")
     CACHE.mkdir(parents=True, exist_ok=True)
     archive = CACHE / spec["archive"]
     if not archive.is_file():

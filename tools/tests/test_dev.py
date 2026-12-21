@@ -408,6 +408,145 @@ class HandOutcomeTest(unittest.TestCase):
         self.assertEqual(set(dev.DRIVE_SCRIPTS), on_disk)
 
 
+SCENE_RUN = [
+    "ERROR: The remote port number must be between 1 and 65535 (inclusive).",
+    "   at: connect_to_host (core/io/stream_peer_tcp.cpp:69)",
+    "ERROR: Remote Debugger: Unable to connect to host '127.0.0.1:0'.",
+    "   at: create_tcp (core/debugger/remote_debugger_peer.cpp:247)",
+    "Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org",
+    "OpenGL API 4.6 (Core Profile) Mesa - Compatibility - Using Device: Mesa - llvmpipe",
+    "  res://tests/examples/hand_scene_test.gd > test_a_full_hand PASSED 2s 125ms",
+    "Overall Summary: 87 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |",
+    "Exit code: 0",
+]
+
+
+class SceneTestDiagnosticsTest(unittest.TestCase):
+    """`just test-scenes` fails on engine output the test report cannot see."""
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.reports = Path(self.temporary.name)
+
+    def check(self, returncode: int, extra: list[str]) -> None:
+        dev.check_scene_tests(returncode, SCENE_RUN + extra, self.reports)
+
+    def test_a_clean_run_passes_and_keeps_the_whole_log(self) -> None:
+        self.check(0, [])
+        kept = (self.reports / dev.SCENE_TEST_LOG).read_text(encoding="utf-8").splitlines()
+        self.assertEqual(kept, SCENE_RUN)
+
+    def test_exit_zero_with_an_engine_error_fails(self) -> None:
+        error = "ERROR: Condition \"!is_inside_tree()\" is true. Returning: Transform2D()"
+        with self.assertRaisesRegex(dev.DevError, "1 problems"):
+            self.check(0, [error, "   at: get_global_transform (scene/main/canvas_item.cpp:497)"])
+        self.assertEqual(dev.scene_test_problems(0, SCENE_RUN + [error]), [error])
+
+    def test_exit_zero_with_a_script_error_fails(self) -> None:
+        with self.assertRaises(dev.DevError):
+            self.check(0, ["SCRIPT ERROR: Invalid call. Nonexistent function 'nope' in base 'Nil'."])
+
+    def test_exit_zero_with_a_warning_fails(self) -> None:
+        with self.assertRaises(dev.DevError):
+            self.check(0, ["WARNING: Node 'Trick' was modified from inside an instance."])
+
+    def test_exit_zero_with_a_leak_report_fails(self) -> None:
+        for leak in IMPORT_NOISE[::2]:
+            with self.subTest(leak=leak), self.assertRaises(dev.DevError):
+                self.check(0, [leak])
+        with self.assertRaises(dev.DevError):
+            self.check(0, ["WARNING: 3 orphan nodes were detected in the test suite."])
+
+    def test_a_failed_test_and_a_nonzero_exit_fail(self) -> None:
+        failed = "  res://tests/examples/hand_scene_test.gd > test_a_full_hand FAILED 2s"
+        self.assertEqual(dev.scene_test_problems(0, SCENE_RUN + [failed]), [failed.strip()])
+        self.assertEqual(
+            dev.scene_test_problems(100, SCENE_RUN), ["the engine exited with code 100"]
+        )
+
+    def test_the_failing_log_is_kept_too(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, dev.SCENE_TEST_LOG):
+            self.check(0, ["WARNING: something"])
+        log = (self.reports / dev.SCENE_TEST_LOG).read_text(encoding="utf-8")
+        self.assertIn("WARNING: something", log)
+
+    def test_only_the_exact_debugger_lines_are_allowed(self) -> None:
+        self.assertEqual(dev.scene_test_problems(0, SCENE_RUN), [])
+        near = "ERROR: Remote Debugger: Unable to connect to host '127.0.0.1:6007'."
+        self.assertEqual(dev.scene_test_problems(0, [near]), [near])
+        prefixed = "x " + SCENE_RUN[0]
+        self.assertEqual(dev.scene_test_problems(0, [prefixed]), [prefixed])
+
+
+def display(size: str = "1280x720") -> str:
+    return f"drive: display {size} renderer=gl_compatibility adapter=llvmpipe (LLVM 23.1.6, 256 bits)"
+
+
+class DisplayRecordTest(unittest.TestCase):
+    """Every scripted run reports the display it was drawn on, once."""
+
+    def test_one_record_is_returned(self) -> None:
+        lines = ["drive: scene=play route=open input=pointer", "  " + display(), "DRIVE OK"]
+        self.assertEqual(dev.display_record(lines), display())
+
+    def test_a_run_without_a_record_fails(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, "found 0"):
+            dev.display_record(["drive: scene=play route=open input=pointer", "DRIVE OK"])
+
+    def test_two_records_fail(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, "found 2"):
+            dev.display_record([display(), display()])
+
+    def test_another_resolution_fails(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, "1280x720"):
+            dev.display_record([display("1024x768")])
+
+    def test_a_record_without_a_renderer_does_not_count(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, "found 0"):
+            dev.display_record(["drive: display 1280x720 renderer= adapter="])
+
+    def test_the_virtual_display_is_the_size_the_record_must_name(self) -> None:
+        self.assertEqual(dev.DISPLAY_SIZE, "1280x720")
+
+
+class TemplatesPinTest(unittest.TestCase):
+    """Installed export templates count only with a record of the pinned archive."""
+
+    SPEC = {"files": ["linux_release.x86_64", "version.txt"], "sha512": "a" * 128}
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.target = Path(self.temporary.name)
+        for name in self.SPEC["files"]:
+            (self.target / name).write_text("template", encoding="utf-8")
+        self.marker = self.target / dev.PIN_MARKER
+
+    def test_a_record_of_the_pinned_archive_is_accepted(self) -> None:
+        self.marker.write_text("a" * 128 + "\n", encoding="utf-8")
+        self.assertEqual(dev.templates_state(self.target, self.SPEC), "pinned")
+
+    def test_a_missing_record_is_a_cache_miss(self) -> None:
+        self.assertNotEqual(dev.templates_state(self.target, self.SPEC), "pinned")
+        self.assertIn("no record", dev.templates_state(self.target, self.SPEC))
+
+    def test_an_empty_record_is_a_cache_miss(self) -> None:
+        for text in ("", "\n", "   \n"):
+            self.marker.write_text(text, encoding="utf-8")
+            with self.subTest(text=text):
+                self.assertIn("no record", dev.templates_state(self.target, self.SPEC))
+
+    def test_a_record_of_another_archive_is_a_cache_miss(self) -> None:
+        self.marker.write_text("b" * 128 + "\n", encoding="utf-8")
+        self.assertIn("another archive", dev.templates_state(self.target, self.SPEC))
+
+    def test_a_missing_template_is_a_cache_miss_whatever_the_record(self) -> None:
+        self.marker.write_text("a" * 128 + "\n", encoding="utf-8")
+        (self.target / "version.txt").unlink()
+        self.assertEqual(dev.templates_state(self.target, self.SPEC), "incomplete")
+
+
 class TypingProbeTest(unittest.TestCase):
     """V02: the three probe runs, judged from output the pinned engine printed."""
 
