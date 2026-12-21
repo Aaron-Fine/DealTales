@@ -133,7 +133,7 @@ jobs:
             grep -h "drive: \(scene=\|display \)" "$RUNNER_TEMP/screenshot.log" || true
           } > "$RUNNER_TEMP/display.txt"
           cat "$RUNNER_TEMP/display.txt"
-          grep -q "^display 1280x720 " "$RUNNER_TEMP/display.txt"
+          grep -q "^display  *1280x720 " "$RUNNER_TEMP/display.txt"
           runs=$(grep -c "drive: scene=" "$RUNNER_TEMP/display.txt")
           records=$(grep -c "drive: display 1280x720 renderer=[^ ]\+ adapter=." "$RUNNER_TEMP/display.txt")
           echo "runs=$runs records=$records"
