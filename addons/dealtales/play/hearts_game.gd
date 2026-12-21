@@ -93,6 +93,15 @@ var _standing: MatchStanding = MatchStanding.new()
 var _ledger: Array[StringName] = []
 var _fresh: Array[NarrativeCue] = []
 var _unreleased: Array[NarrativeCue] = []
+var _seed_value: int = 0
+var _resumable: bool = false
+## Hands completed before this run began, from a resumed snapshot.
+var _hands_before: int = 0
+var _commentary: Commentary.Level = Commentary.Level.OFF
+var _introduced: Array[StringName] = []
+var _trick_reasons: Array[Hearts.RuleReason] = []
+var _trick_decisions: Array[PlayDecision] = []
+var _previous: TrickView
 
 
 ## Validates the setup and takes session-owned copies. Deals nothing. When
@@ -132,15 +141,34 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_deal = null
 	_position = null
 	_random_state = 0
+	_seed_value = setup.seed_value
+	_resumable = setup.source == HandSetup.Source.SEED
+	_hands_before = 0
+	_commentary = setup.commentary
+	_introduced = setup.introduced_concepts.duplicate()
 	match setup.source:
 		HandSetup.Source.SEED:
 			_prefix = StringName(SEED_PREFIX % setup.seed_value)
 			_random_state = DealRandom.from_seed(setup.seed_value).state
+			if setup.resume_from != null:
+				_resume(setup.resume_from)
 		HandSetup.Source.DEAL:
 			_deal = setup.deal
 		HandSetup.Source.FIXTURE:
 			_position = report.initial_state.duplicate_state()
 	return report
+
+
+## Takes up a match where a snapshot left it: the totals, the next deal's
+## random state and what the score cues remember. The rules, the profiles
+## and the rest came through the setup, which was built from the snapshot.
+func _resume(mark: HandBoundary) -> void:
+	_totals = mark.totals.duplicate()
+	_random_state = mark.random_state
+	_hands_before = mark.hands_played
+	_standing = MatchStanding.new()
+	_standing.last_sole_leader = mark.standing.last_sole_leader
+	_standing.deepest = mark.standing.deepest.duplicate()
 
 
 ## Starts the current hand from its deal. The first call of a seeded hand
@@ -158,6 +186,9 @@ func begin_hand() -> void:
 	_fresh.clear()
 	_unreleased.clear()
 	_pass_decisions.clear()
+	_trick_reasons.clear()
+	_trick_decisions.clear()
+	_previous = null
 	_broke_hearts = false
 	_scored = null
 
@@ -205,12 +236,16 @@ func pass_decisions() -> Array[PassDecision]:
 
 ## Plays a card in the current hand when the rules allow it. A refused
 ## play changes nothing. The session and the runner both play through
-## here, so both record the same facts about a play.
-func play(seat: Hearts.Seat, card: PlayingCard) -> RuleResult:
+## here, so both record the same facts about a play. [param decision] is
+## the bot's own account of the card, kept for the look back at the trick.
+func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -> RuleResult:
 	var was_broken: bool = _round.hearts_broken
 	var number: int = _round.tricks().size() + 1
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
+	if verdict.allowed:
+		_trick_reasons.append(verdict.reason)
+		_trick_decisions.append(decision)
 	var restricted: bool = (
 		_rules.snapshot.policies.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
 	)
@@ -231,6 +266,14 @@ func settle_trick() -> TrickResult:
 	var trick: TrickResult = _round.capture()
 	if trick == null:
 		return null
+	# A bot's reason rests on its hand. It is kept only for an open table.
+	var open: bool = _visibility == Hearts.Visibility.OPEN
+	var none: Array[PlayDecision] = []
+	_previous = TrickView.new(
+		_hand_id, number, trick, _trick_reasons, _trick_decisions if open else none
+	)
+	_trick_reasons.clear()
+	_trick_decisions.clear()
 	if trick.queen_of_spades_taken():
 		_add_cue(
 			NarrativeCue.new(
@@ -248,6 +291,12 @@ func settle_trick() -> TrickResult:
 			_add_cue(cue)
 		_scored = HandRecord.new(_hand_id, _round, _hand_cues, _totals)
 	return trick
+
+
+## The last settled trick of the current hand, or null before the first
+## is settled. Reading it changes nothing.
+func previous_trick() -> TrickView:
+	return _previous
 
 
 ## The cues of the current hand so far.
@@ -289,7 +338,7 @@ func is_match_over() -> bool:
 		MatchLength.Kind.ONE_HAND:
 			return true
 		MatchLength.Kind.FIXED_HANDS:
-			return _records.size() + 1 >= _length.hand_count
+			return _hands_before + _records.size() + 1 >= _length.hand_count
 	var highest: int = _scored.totals_after.max()
 	return highest >= _rules.snapshot.policies.target_score
 
@@ -314,19 +363,39 @@ func result() -> MatchResult:
 		return null
 	var played: Array[HandRecord] = _records.duplicate()
 	played.append(_scored)
-	var boundary: HandBoundary = HandBoundary.new()
-	boundary.next_hand_number = _hand_number + 1
-	boundary.hands_played = played.size()
-	boundary.totals = _scored.totals_after
-	boundary.random_state = _deal.random_after if _deal != null else 0
-	boundary.ruleset_id = _rules.snapshot.ruleset_id
-	boundary.rules_revision = _rules.snapshot.revision
-	boundary.settings = HeartsSettingsText.summary_keys(_rules.snapshot)
-	boundary.visibility = _visibility
-	for record: HandRecord in played:
-		for cue: NarrativeCue in record.cues:
-			boundary.consumed_cue_ids.append(cue.id)
-	return MatchResult.new(played, _length, _start_totals, boundary)
+	return MatchResult.new(played, _length, _start_totals, boundary())
+
+
+## Where the match stands for a host that wants to go on later: at the
+## start of the current hand, or after the last hand once the match is
+## over. A match resumed from it deals the current hand again from the
+## same random state. Host side only: it names the seed.
+func boundary() -> HandBoundary:
+	var over: bool = is_match_over()
+	var mark: HandBoundary = HandBoundary.new()
+	mark.rules = _rules.snapshot
+	mark.match_id = _match_id
+	mark.resumable = _resumable
+	mark.seed_value = _seed_value
+	mark.length = _length
+	mark.starting_totals = _start_totals.duplicate()
+	mark.totals = _scored.totals_after if over else _totals.duplicate()
+	mark.hands_played = _hands_before + _records.size() + (1 if over else 0)
+	mark.next_hand_number = _hand_number + (1 if over else 0)
+	mark.random_state = _random_state
+	if over:
+		mark.random_state = _deal.random_after if _deal != null else 0
+	mark.match_over = over
+	mark.visibility = _visibility
+	mark.profiles = _profiles
+	mark.commentary = _commentary
+	mark.introduced_concepts = _introduced.duplicate()
+	mark.standing = _standing.after(mark.totals)
+	mark.cue_thresholds = _thresholds.duplicate_thresholds()
+	# The whole ledger, the cues of a hand still in play included: when
+	# that hand is dealt again after a resume, they are not fresh.
+	mark.consumed_cue_ids = _ledger.duplicate()
+	return mark
 
 
 ## The whole match as one line, for comparing state before and after.

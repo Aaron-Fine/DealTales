@@ -1,29 +1,130 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name HandBoundary
 extends RefCounted
-## Where a match stands between hands. Read-only.
+## Where a match stands between two hands: everything a host must keep to
+## go on later with the same match. The session hands one out after every
+## completed hand.
 ##
-## A summary for the host in v0.2. The saved snapshot of v0.3 grows from
-## it. Nothing reads it back in yet, so it is not a save format.
+## It is for the host alone. It holds the seed and the random state of
+## the next deal, which decide every hidden card to come, so it must never
+## be shown to an audience or passed to a port.
+##
+## A snapshot restores from its own values. The rules are the resolved
+## values the match was started with, not the installed defaults, so a
+## later change of defaults cannot reach a stored match. A snapshot this
+## version cannot read is refused with a reason and never repaired:
+## [member problems] lists why, and a setup built from it is not valid.
+##
+## [method to_data] and [method from_data] turn it into plain data and
+## back, for a host to store however it likes. No file format is defined.
 
+## The version of the plain-data form.
+const SCHEMA: int = 1
+## The version of the code that wrote the snapshot. Informative: a
+## snapshot of another version is restored from its own values.
+const IMPLEMENTATION: String = "0.3.0"
+
+var schema: int = SCHEMA
+var implementation: String = IMPLEMENTATION
+## The resolved rule values of the match.
+var rules: HeartsRulesSnapshot
+var match_id: StringName = HandSetup.DEFAULT_MATCH_ID
+## True when the match was dealt from a seed, so its next deal can be
+## drawn again. A written-out deal or a scenario is one hand and is not.
+var resumable: bool = false
+## The seed the match started from. It names the deals, privately.
+var seed_value: int = 0
+var length: MatchLength = MatchLength.one_hand()
+## The totals the match started from, before its first hand.
+var starting_totals: Array[int] = [0, 0, 0, 0]
 ## The number the next hand would carry.
 var next_hand_number: int = 1
+## Hands completed since the match began, across every resume.
 var hands_played: int = 0
 ## Match totals, indexed by [enum Hearts.Seat].
-var totals: Array[int] = []
+var totals: Array[int] = [0, 0, 0, 0]
 ## The random state the next deal would start from. Zero when the match
 ## was not dealt from a seed.
 var random_state: int = 0
-var ruleset_id: StringName = &""
-var rules_revision: int = 0
-## The active settings as stable keys, from
-## [method HeartsSettingsText.summary_keys].
-var settings: PackedStringArray = PackedStringArray()
+## True when the last hand of the match has been played.
+var match_over: bool = false
 var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var profiles: ProfileAssignment = ProfileAssignment.all_casual()
+var commentary: Commentary.Level = Commentary.Level.OFF
+## The [TeachingConcept] IDs the learner has been through.
+var introduced_concepts: Array[StringName] = []
 ## Every cue ID the match has handed out.
 var consumed_cue_ids: Array[StringName] = []
+## What the score cues remember: the last sole leader and each seat's
+## deepest deficit.
+var standing: MatchStanding = MatchStanding.new()
+var cue_thresholds: CueThresholds = CueThresholds.new()
+## Why this snapshot cannot be resumed as read. Empty for a snapshot the
+## game wrote. Filled by [method from_data].
+var problems: Array[Hearts.SetupError] = []
+## The fields at fault, for the host's log.
+var problem_fields: PackedStringArray = PackedStringArray()
+
+var ruleset_id: StringName:
+	get:
+		return rules.ruleset_id if rules != null else &""
+
+var rules_revision: int:
+	get:
+		return rules.revision if rules != null else 0
+
+## The active settings as stable keys, from
+## [method HeartsSettingsText.summary_keys].
+var settings: PackedStringArray:
+	get:
+		if rules == null:
+			return PackedStringArray()
+		return HeartsSettingsText.summary_keys(rules)
 
 
+## The rules of the match as a ruleset a setup can take, built from the
+## snapshot's own values.
+func ruleset() -> HeartsRuleset:
+	var built: HeartsRuleset = HeartsRuleset.new()
+	if rules == null:
+		return built
+	built.ruleset_id = rules.ruleset_id
+	built.revision = rules.revision
+	built.heart_points = rules.heart_points
+	built.queen_of_spades_points = rules.queen_of_spades_points
+	built.opening_lead = rules.policies.opening_lead
+	built.first_trick = rules.policies.first_trick
+	built.hearts_breaking = rules.policies.hearts_breaking
+	built.moon = rules.policies.moon
+	built.pass_cycle = rules.policies.pass_cycle
+	built.ties = rules.policies.ties
+	built.target_score = rules.policies.target_score
+	return built
+
+
+## The snapshot as plain data: text, whole numbers, true or false, lists
+## and dictionaries with text keys.
+func to_data() -> Dictionary:
+	return BoundaryData.write(self)
+
+
+## Reads plain data, checking every field. The result always exists. When
+## [member problems] is not empty it must not be resumed, and a setup
+## built from it reports the same problems.
+static func from_data(data: Dictionary) -> HandBoundary:
+	return BoundaryData.read(data)
+
+
+## Notes a problem once.
+func add_problem(problem: Hearts.SetupError, field: String) -> void:
+	if not problems.has(problem):
+		problems.append(problem)
+	if not problem_fields.has(field):
+		problem_fields.append(field)
+
+
+## The facts of the game as one line: two runs of the same match agree on
+## it whatever was said along the way.
 func fingerprint() -> String:
 	return (
 		"next=%d played=%d totals=%s random=%d rules=%s@%d [%s] visibility=%d cues=%s"
@@ -37,5 +138,20 @@ func fingerprint() -> String:
 			",".join(settings),
 			visibility,
 			consumed_cue_ids,
+		]
+	)
+
+
+## What the snapshot holds beyond the game's facts: who plays how, what
+## was taught and how the score cues stand.
+func teaching_fingerprint() -> String:
+	return (
+		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s"
+		% [
+			profiles.fingerprint(),
+			commentary,
+			introduced_concepts,
+			standing.fingerprint(),
+			cue_thresholds.fingerprint(),
 		]
 	)

@@ -51,6 +51,8 @@ var cue_thresholds: CueThresholds = CueThresholds.new()
 ## The cue IDs this match has already handed out, from a stored snapshot.
 ## A cue raised again under one of them is not fresh.
 var consumed_cue_ids: Array[StringName] = []
+## Set by [method resuming]: the snapshot the match goes on from.
+var resume_from: HandBoundary
 
 
 ## A match dealt from a seed under a complete ruleset.
@@ -66,6 +68,34 @@ static func seeded(
 	setup.seed_value = first_seed
 	setup.visibility = shown
 	setup.length = match_length
+	return setup
+
+
+## The rest of a match a host stored as a [HandBoundary]. Everything comes
+## from the snapshot: its own resolved rules, the totals, the next deal,
+## the profiles, the commentary level, what was taught and the cue ledger.
+## The hand that was due is dealt again exactly as it would have been. A
+## host may change [member commentary] or [member profiles] before it
+## starts. A snapshot that cannot be resumed makes the setup invalid, with
+## the reason in the report.
+static func resuming(mark: HandBoundary) -> HandSetup:
+	var setup: HandSetup = HandSetup.new()
+	setup.source = Source.SEED
+	setup.resume_from = mark
+	if mark == null:
+		return setup
+	setup.ruleset = mark.ruleset()
+	setup.seed_value = mark.seed_value
+	setup.visibility = mark.visibility
+	setup.length = mark.length
+	setup.first_hand_number = mark.next_hand_number
+	setup.match_id = mark.match_id
+	setup.starting_totals = mark.starting_totals.duplicate()
+	setup.profiles = mark.profiles
+	setup.commentary = mark.commentary
+	setup.introduced_concepts = mark.introduced_concepts.duplicate()
+	setup.cue_thresholds = mark.cue_thresholds.duplicate_thresholds()
+	setup.consumed_cue_ids = mark.consumed_cue_ids.duplicate()
 	return setup
 
 
@@ -103,6 +133,12 @@ static func from_fixture(scenario: HeartsFixture, shown: Hearts.Visibility) -> H
 ## position, as in the lesson.
 func validate() -> SetupReport:
 	var report: SetupReport = SetupReport.new()
+	if resume_from != null and not resume_from.problems.is_empty():
+		# A snapshot that could not be read is refused for that reason
+		# alone. Its other fields mean nothing.
+		for problem: Hearts.SetupError in resume_from.problems:
+			report.add_error(problem)
+		return report
 	if source == Source.FIXTURE:
 		report = HeartsSetup.validate(fixture)
 		if fixture != null and ruleset != fixture.ruleset:
@@ -131,9 +167,27 @@ func validate() -> SetupReport:
 		elif deal.hand_number != first_hand_number:
 			report.add_error(Hearts.SetupError.INVALID_HAND_NUMBER)
 	_check_length(report)
+	_check_resume(report)
 	if report.is_ok() and source != Source.FIXTURE:
 		report.accept_rules(HeartsSetup.snapshot_of(ruleset))
 	return report
+
+
+## A snapshot that ends a match or that has no seed to deal from cannot be
+## resumed. Nothing is repaired.
+func _check_resume(report: SetupReport) -> void:
+	if resume_from == null:
+		return
+	if resume_from.match_over:
+		report.add_error(Hearts.SetupError.SNAPSHOT_MATCH_OVER)
+	if not resume_from.resumable or source != Source.SEED:
+		report.add_error(Hearts.SetupError.SNAPSHOT_NOT_RESUMABLE)
+	var sized: bool = (
+		resume_from.totals.size() == Hearts.SEAT_COUNT
+		and resume_from.standing.deepest.size() == Hearts.SEAT_COUNT
+	)
+	if not sized or resume_from.rules == null or resume_from.schema != HandBoundary.SCHEMA:
+		report.add_error(Hearts.SetupError.SNAPSHOT_INVALID)
 
 
 func _check_length(report: SetupReport) -> void:

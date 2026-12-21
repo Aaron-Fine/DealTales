@@ -45,6 +45,10 @@ signal finished(result: MatchResult)
 ## score is shown. One beat per moment, whatever the commentary level. A
 ## host that restarts or closes from here is obeyed.
 signal cues_released(beat: CueBeat)
+## A hand is complete and added to the match. The snapshot is what the
+## host stores to go on later, also after the last hand. It names the seed
+## and the next deal's random state: keep it on the host's side.
+signal hand_completed(boundary: HandBoundary)
 
 ## What happens once the queued teaching lines have been advanced past.
 enum Next { PASS = 1, TURN = 2, COMMIT = 3, PLAYED = 4, COLLECT = 5, HAND_DONE = 6 }
@@ -89,6 +93,7 @@ var _queue: Array[TeachingRequest] = []
 var _spoken: TeachingRequest
 var _next: Next = Next.TURN
 var _pending_play: TrickPlay
+var _pending_decision: PlayDecision
 var _pending_trick: TrickResult
 var _last_verdict: RuleResult
 var _prompt_concept: StringName = &""
@@ -184,6 +189,27 @@ func introduced_concepts() -> Array[StringName]:
 ## The result of the finished match, or null while play is in progress.
 func result() -> MatchResult:
 	return _result
+
+
+## Where the current hand starts, as a snapshot a host can store at any
+## moment. A match resumed from it deals this hand again from the same
+## deal. Null before start. Host side only.
+func boundary() -> HandBoundary:
+	return _stamp(_game.boundary()) if _game != null else null
+
+
+## The last settled trick of the hand in play, or null before the first.
+## Reading it changes nothing and asks nothing of a port. With hands
+## concealed it holds the four cards everyone saw and no bot's reason.
+func previous_trick() -> TrickView:
+	return _game.previous_trick() if _game != null else null
+
+
+## The effective rules of this match with a worked example each, for a
+## rules page. Empty before start.
+func rules_reference() -> Array[RuleReferenceEntry]:
+	var none: Array[RuleReferenceEntry] = []
+	return HeartsRulesReference.entries(_game.rules.snapshot) if _game != null else none
 
 
 ## A fresh read-only picture, filtered as the table is. Reading it changes
@@ -366,6 +392,7 @@ func _begin_hand(release_first: bool) -> void:
 	_queue.clear()
 	_spoken = null
 	_pending_play = null
+	_pending_decision = null
 	_pending_trick = null
 	_last_verdict = null
 	_prompt_concept = &""
@@ -443,7 +470,7 @@ func _continue() -> void:
 		Next.TURN:
 			_begin_turn()
 		Next.COMMIT:
-			_commit(_pending_play.seat, _pending_play.card)
+			_commit(_pending_play.seat, _pending_play.card, _pending_decision)
 		Next.PLAYED:
 			_after_play_said()
 		Next.COLLECT:
@@ -530,6 +557,7 @@ func _begin_turn() -> void:
 	if not Hearts.is_learner(seat):
 		var decision: PlayDecision = _game.bot_play(seat)
 		_pending_play = TrickPlay.new(seat, decision.card)
+		_pending_decision = decision
 		_say(
 			TeachingPlanner.before_bot_play(_context(), decision, hand.observation(seat)),
 			Next.COMMIT
@@ -602,8 +630,8 @@ func _refuse(verdict: RuleResult) -> void:
 
 ## The one place a card is played. The rules check it again before the
 ## state changes.
-func _commit(seat: Hearts.Seat, card: PlayingCard) -> void:
-	var verdict: RuleResult = _game.play(seat, card)
+func _commit(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -> void:
+	var verdict: RuleResult = _game.play(seat, card, decision)
 	if not verdict.allowed:
 		return
 	_last_verdict = verdict
@@ -762,20 +790,35 @@ func _leave_score() -> void:
 		_say(requests, Next.HAND_DONE)
 
 
-## Deal the next hand or finish.
+## Deal the next hand or finish. The host gets its snapshot first.
 func _finish_hand() -> void:
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _game.is_match_over():
 		_game.advance()
-		_begin_hand(true)
+		hand_completed.emit(_stamp(_game.boundary()))
+		if _is_current(step_id):
+			_begin_hand(true)
 		return
-	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	_current_line = null
 	_highlights.clear()
 	if not _release_presentation(step_id):
 		return
+	var outcome: MatchResult = _game.result()
+	_stamp(outcome.boundary)
+	hand_completed.emit(outcome.boundary)
+	if not _is_current(step_id):
+		return
 	_phase = HandObservation.Phase.FINISHED
-	_result = _game.result()
+	_result = outcome
 	finished.emit(_result)
+
+
+## Writes what only the session knows into a snapshot: the commentary
+## level now and the concepts the learner has been through.
+func _stamp(mark: HandBoundary) -> HandBoundary:
+	mark.commentary = _commentary
+	mark.introduced_concepts = _memory.introduced()
+	return mark
 
 
 ## Raises the line's evidence, then presents the line under the current

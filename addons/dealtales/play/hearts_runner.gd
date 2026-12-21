@@ -14,6 +14,9 @@ extends RefCounted
 var failure: String = ""
 ## The setup report of the last run.
 var report: SetupReport
+## The host's snapshot after each hand of the last run, the last one
+## after the match. Host side only.
+var boundaries: Array[HandBoundary] = []
 
 
 ## Returns null for an invalid setup or a refused scripted action, and
@@ -26,13 +29,19 @@ func run(setup: HandSetup, learner_actions: Array[HandAction] = []) -> MatchResu
 		failure = "invalid setup: %s" % str(report.issues)
 		return null
 	var script: Array[HandAction] = learner_actions.duplicate()
+	boundaries.clear()
 	game.begin_hand()
 	while failure == "":
 		_play_hand(game, script)
 		if failure != "" or game.is_match_over():
 			break
 		game.advance()
-	return game.result() if failure == "" else null
+		boundaries.append(game.boundary())
+	if failure != "":
+		return null
+	var outcome: MatchResult = game.result()
+	boundaries.append(outcome.boundary)
+	return outcome
 
 
 func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
@@ -54,14 +63,16 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 	while hand.phase == HeartsRound.Phase.PLAYING:
 		var seat: Hearts.Seat = hand.turn
 		var card: PlayingCard = null
+		var decision: PlayDecision = null
 		if Hearts.is_learner(seat) and not script.is_empty():
 			var scripted_play: HandAction = script.pop_front()
 			if not _fits(game, scripted_play, HandAction.Kind.PLAY):
 				return
 			card = scripted_play.cards[0]
 		else:
-			card = game.bot_play(seat).card
-		var result: RuleResult = game.play(seat, card)
+			decision = game.bot_play(seat)
+			card = decision.card
+		var result: RuleResult = game.play(seat, card, decision)
 		if not result.allowed:
 			failure = "%s: %s refused, %s" % [game.hand_id, card, _reason(result.reason)]
 			return
