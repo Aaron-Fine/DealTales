@@ -101,6 +101,8 @@ func close() -> void:
 		return
 	var was_started: bool = _initial != null
 	var step_id: int = _take_step(LessonObservation.Phase.CLOSED)
+	if not _is_current(step_id):
+		return
 	_table.card_chosen.disconnect(_on_card_chosen)
 	_table.play_animated.disconnect(_on_play_animated)
 	_lines.advanced.disconnect(_on_advanced)
@@ -161,12 +163,20 @@ func observe() -> LessonObservation:
 ## Takes a step ID no session has used on either port, makes it current
 ## and enters the given phase. Whatever was waiting on the old step is now
 ## stale.
+##
+## The step and the phase are set before the ports are told, and the ID
+## returned is the one taken here. A port that closes or restarts the
+## session from inside [method TableView.note_step_id] has then moved the
+## session on, and the caller finds its own step stale: every caller checks
+## [method _is_current] before it does anything else.
 func _take_step(phase: LessonObservation.Phase) -> int:
-	_step_id = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
-	_table.note_step_id(_step_id)
-	_lines.note_step_id(_step_id)
+	var taken: int = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
+	_step_id = taken
 	_phase = phase
-	return _step_id
+	_table.note_step_id(taken)
+	if _is_current(taken):
+		_lines.note_step_id(taken)
+	return taken
 
 
 ## False once a port call has restarted, closed or advanced the session.
@@ -176,6 +186,8 @@ func _is_current(step_id: int) -> bool:
 
 func _begin_run(release_first: bool) -> void:
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_state = _initial.duplicate_state()
 	_decision = null
 	_pending_lines.clear()
@@ -215,13 +227,15 @@ func _present_objective() -> void:
 	line.rule_text = HeartsRuleText.objective_text(
 		snapshot.heart_points, snapshot.queen_of_spades_points
 	)
-	_take_step(LessonObservation.Phase.BUSY)
-	_show_line(line, LessonObservation.Phase.INTRO_LINE)
+	if _is_current(_take_step(LessonObservation.Phase.BUSY)):
+		_show_line(line, LessonObservation.Phase.INTRO_LINE)
 
 
 ## The learner advanced past the objective. It is not owed again.
 func _leave_objective() -> void:
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_introduced.append(LessonLine.CONCEPT_OBJECTIVE)
 	_current_line = null
 	_highlights.clear()
@@ -273,8 +287,8 @@ func _begin_npc_turn(seat: Hearts.Seat) -> void:
 
 func _present_next_npc_line() -> void:
 	var line: LessonLine = _pending_lines.pop_front()
-	_take_step(LessonObservation.Phase.BUSY)
-	_show_line(line, LessonObservation.Phase.NPC_LINE)
+	if _is_current(_take_step(LessonObservation.Phase.BUSY)):
+		_show_line(line, LessonObservation.Phase.NPC_LINE)
 
 
 func _begin_learner_turn() -> void:
@@ -289,6 +303,8 @@ func _begin_learner_turn() -> void:
 	if _state.has_lead():
 		prompt.with_led_suit(_state.led_suit())
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _show_line(prompt, LessonObservation.Phase.BUSY):
 		return
 	_phase = LessonObservation.Phase.LEARNER_INPUT
@@ -376,6 +392,8 @@ func _commit(card: PlayingCard) -> void:
 	if not verdict.allowed:
 		return
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	var play: TrickPlay = TrickPlay.new(seat, card)
 	_table_trick.append(play)
 	_decision = null
@@ -401,7 +419,8 @@ func _commit(card: PlayingCard) -> void:
 func _on_play_animated(step_id: int) -> void:
 	if step_id != _step_id or _phase != LessonObservation.Phase.ANIMATING:
 		return
-	_take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(_take_step(LessonObservation.Phase.BUSY)):
+		return
 	if _state.is_trick_complete():
 		_settle()
 	else:
@@ -430,8 +449,8 @@ func _settle() -> void:
 	line.about_seat(trick.winner)
 	line.with_led_suit(trick.led_suit)
 	_pending_result = LessonResult.new(_state.fixture_id, trick, _score_deltas(), _cues)
-	_take_step(LessonObservation.Phase.BUSY)
-	_show_line(line, LessonObservation.Phase.RESULT_LINE)
+	if _is_current(_take_step(LessonObservation.Phase.BUSY)):
+		_show_line(line, LessonObservation.Phase.RESULT_LINE)
 
 
 ## The ledger admits each cue ID once.
@@ -451,6 +470,8 @@ func _score_deltas() -> Array[int]:
 
 func _finish() -> void:
 	var step_id: int = _take_step(LessonObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	var finished_result: LessonResult = _pending_result
 	_pending_result = null
 	_table_trick.clear()
