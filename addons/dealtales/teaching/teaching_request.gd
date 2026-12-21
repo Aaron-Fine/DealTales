@@ -35,6 +35,12 @@ var bases: Array[ReasonEntry.Ground]:
 	get:
 		return _bases.duplicate()
 
+## The number of the hand this line calls a hand with no pass, or zero.
+var hold_hand: int:
+	get:
+		return _hold_hand
+
+var _hold_hand: int = 0
 var _kind: Kind = Kind.CONCEPT
 var _line: LessonLine
 var _concepts: Array[StringName] = []
@@ -48,6 +54,11 @@ func _init(request_kind: Kind, request_line: LessonLine, taught: Array[StringNam
 	_concepts = taught.duplicate()
 	if _concepts.size() > 0:
 		_line.concept = _concepts[0]
+
+
+func about_hold(hand_number: int) -> TeachingRequest:
+	_hold_hand = hand_number
+	return self
 
 
 func saying(key: String, rests_on: Array[ReasonEntry.Ground]) -> TeachingRequest:

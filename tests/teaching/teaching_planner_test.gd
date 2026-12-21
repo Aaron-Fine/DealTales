@@ -109,7 +109,7 @@ func test_a_hand_starts_with_the_objective_and_the_pass_once_each() -> void:
 	# Concealed: only the learner's own penalty card is raised.
 	assert_str(HandTestSupport.ids(objective.cards)).is_equal("8H")
 	assert_array(requests[0].concepts).is_equal([TeachingConcept.OBJECTIVE])
-	assert_str(requests[1].line.rule_text).contains("passes 3 cards to the left")
+	assert_str(requests[1].line.rule_text).contains("This hand they go to the left.")
 	# Planning records nothing. Only delivery does.
 	assert_array(_memory.introduced()).is_empty()
 	_memory.note(requests[0])
@@ -120,7 +120,7 @@ func test_a_hand_starts_with_the_objective_and_the_pass_once_each() -> void:
 		)
 		. is_empty()
 	)
-	# A hand with no pass says nothing about passing.
+	# A hand with no pass explains no passing. It says that it has none.
 	_memory = TeachingMemory.new()
 	(
 		assert_array(
@@ -130,7 +130,7 @@ func test_a_hand_starts_with_the_objective_and_the_pass_once_each() -> void:
 				)
 			)
 		)
-		. is_equal(["intro_objective"])
+		. is_equal(["intro_objective", "note_no_pass"])
 	)
 
 

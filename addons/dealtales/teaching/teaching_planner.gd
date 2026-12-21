@@ -50,14 +50,46 @@ static func hand_start(
 		)
 		requests.append(_concept(objective, TeachingConcept.OBJECTIVE))
 	var passes: bool = direction != Hearts.PassDirection.HOLD
+	var none: Array[PlayingCard] = []
+	var later: Array[Hearts.PassDirection] = _later_passes(rules, view.hand_number)
 	if passes and not context.memory.knows(TeachingConcept.PASSING):
-		var none: Array[PlayingCard] = []
 		var passing: LessonLine = LessonLine.new(
 			LessonLine.EXPLAIN_PASSING, Hearts.Speaker.TABLE, true, none
 		)
-		passing.rule_text = HeartsReasonText.passing_text(direction, rules.policies.pass_count)
+		passing.rule_text = HeartsReasonText.passing_text(
+			direction, rules.policies.pass_count, later
+		)
 		requests.append(_concept(passing, TeachingConcept.PASSING))
+	elif not passes and not later.is_empty() and not context.memory.told_no_pass(view.hand_number):
+		# A passing hand's prompt names its direction. A hand with no pass
+		# has no prompt, so it is told once that nothing is passed.
+		var hold: LessonLine = LessonLine.new(
+			LessonLine.NOTE_NO_PASS, Hearts.Speaker.TABLE, true, none
+		)
+		hold.rule_text = HeartsReasonText.no_pass_text(later[0])
+		var taught: Array[StringName] = []
+		requests.append(
+			TeachingRequest.new(TeachingRequest.Kind.CONCEPT, hold, taught).about_hold(
+				view.hand_number
+			)
+		)
 	return requests
+
+
+## The pass of each of the next three hands, or nothing when the direction
+## is the same in every hand. Read from the rules in play.
+static func _later_passes(
+	snapshot: HeartsRulesSnapshot, hand_number: int
+) -> Array[Hearts.PassDirection]:
+	var rules: HeartsRules = HeartsRules.new(snapshot)
+	var later: Array[Hearts.PassDirection] = []
+	var changes: bool = false
+	for step: int in range(1, 4):
+		later.append(rules.pass_direction(hand_number + step))
+		changes = changes or later[step - 1] != rules.pass_direction(hand_number)
+	if not changes:
+		later.clear()
+	return later
 
 
 ## After the exchange is shown: at most one bot explains its pass, the

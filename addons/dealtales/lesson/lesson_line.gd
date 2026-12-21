@@ -65,6 +65,8 @@ const RESULT_MATCH_OVER: StringName = &"result_match_over"
 ## with commentary on. Each waits for the learner. [member concept] names
 ## what it teaches and [member rule_text] holds the factual wording.
 const EXPLAIN_PASSING: StringName = &"explain_passing"
+## Said at the start of a hand that has no pass in a match that has them.
+const NOTE_NO_PASS: StringName = &"note_no_pass"
 const EXPLAIN_OPENING_LEAD: StringName = &"explain_opening_lead"
 const EXPLAIN_VOID_DISCARD: StringName = &"explain_void_discard"
 const EXPLAIN_HEARTS_BROKEN: StringName = &"explain_hearts_broken"

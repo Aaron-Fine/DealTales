@@ -28,9 +28,9 @@ const EVERY_SEAT_FIRST: String = "Every seat chooses before any passed card arri
 const PASSING_TEXTS: Dictionary[HeartsPolicies.PassCycle, String] = {
 	HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS_HOLD:
 	(
-		"Before play each seat gives away %d cards. The pass goes to the left on the first"
-		+ " hand, to the right on the second and across the table on the third. The fourth"
-		+ " hand has no pass, and then the round starts again. "
+		"Before play each seat gives away %d cards. The direction changes with each hand,"
+		+ " in a round of four: to the left, to the right, across the table, and then a"
+		+ " hand with no pass. The number of the hand decides which. "
 		+ EVERY_SEAT_FIRST
 	),
 	HeartsPolicies.PassCycle.ALWAYS_LEFT:
@@ -65,6 +65,20 @@ const BREAKING_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
 	HeartsPolicies.HeartsBreaking.ANY_TIME: "A heart may be led at any time.",
 }
 
+## What the hearts example says has not happened yet, for each policy
+## that bars a heart lead until something has.
+const UNBROKEN_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
+	HeartsPolicies.HeartsBreaking.HEART_PLAYED: " and no heart has been played",
+	HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED:
+	" and neither a heart nor the queen of spades has been played",
+}
+
+const VOID_ANY: String = "A seat with no card of the suit led may play any card."
+const VOID_LIMITED: String = (
+	"A seat with no card of the suit led may play a card of any other suit."
+	+ " The first trick limits this, as described below."
+)
+
 const MOON_TEXTS: Dictionary[HeartsPolicies.Moon, String] = {
 	HeartsPolicies.Moon.ADD_TO_OTHERS:
 	(
@@ -79,38 +93,64 @@ const MOON_TEXTS: Dictionary[HeartsPolicies.Moon, String] = {
 }
 
 
-## The rules in the order a hand meets them.
-static func entries(snapshot: HeartsRulesSnapshot) -> Array[RuleReferenceEntry]:
+## The rules in the order a hand meets them. A policy the snapshot leaves
+## unset has no entry: a scenario states only the rules it plays under.
+## [param whole_deck] is false for a scenario, whose hands are written out
+## and need not hold thirteen cards.
+static func entries(
+	snapshot: HeartsRulesSnapshot, whole_deck: bool = true
+) -> Array[RuleReferenceEntry]:
 	var rules: HeartsRules = HeartsRules.new(snapshot)
 	var policies: HeartsPolicies = snapshot.policies
-	var heart: String = HeartsRuleText.points_text(snapshot.heart_points)
-	var queen: String = HeartsRuleText.points_text(snapshot.queen_of_spades_points)
-	var whole: String = HeartsRuleText.points_text(snapshot.hand_total())
+	var listed: Array[RuleReferenceEntry] = []
+	if whole_deck:
+		(
+			listed
+			. append(
+				(
+					RuleReferenceEntry
+					. of(
+						&"deal",
+						Hearts.RuleId.DEAL,
+						"The deal",
+						"Four seats play, each for itself. Every seat is dealt 13 cards from one deck of 52."
+					)
+				)
+			)
+		)
+	listed.append_array(_before_play(rules, policies))
+	listed.append_array(_play(rules, policies))
+	listed.append_array(_scoring(rules, snapshot))
+	return listed
+
+
+static func _before_play(rules: HeartsRules, policies: HeartsPolicies) -> Array[RuleReferenceEntry]:
+	var listed: Array[RuleReferenceEntry] = []
 	var passing: String = PASSING_TEXTS.get(policies.pass_cycle, "")
 	if passing.contains("%d"):
 		passing = passing % policies.pass_count
-	var moon: String = MOON_TEXTS.get(policies.moon, "")
-	if moon.contains("%s"):
-		moon = moon % whole
-	var first_trick: String = FIRST_TRICK_TEXTS.get(policies.first_trick, "")
-	var breaking: String = BREAKING_TEXTS.get(policies.hearts_breaking, "")
+	if passing != "":
+		listed.append(
+			RuleReferenceEntry.of(
+				&"passing", Hearts.RuleId.PASSING, "Passing", passing, _passing_example(rules)
+			)
+		)
+	if policies.opening_lead == HeartsPolicies.OpeningLead.TWO_OF_CLUBS:
+		listed.append(
+			RuleReferenceEntry.of(
+				&"opening_lead",
+				Hearts.RuleId.OPENING_LEAD,
+				"The first card",
+				"The seat that holds the two of clubs starts the hand by leading it.",
+				_choice(rules, "2C 9C KD 4S 7H", "", true, false)
+			)
+		)
+	return listed
+
+
+static func _play(rules: HeartsRules, policies: HeartsPolicies) -> Array[RuleReferenceEntry]:
+	var bars: bool = policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
 	var listed: Array[RuleReferenceEntry] = [
-		RuleReferenceEntry.of(
-			&"deal",
-			Hearts.RuleId.DEAL,
-			"The deal",
-			"Four seats play, each for itself. Every seat is dealt 13 cards from one deck of 52."
-		),
-		RuleReferenceEntry.of(
-			&"passing", Hearts.RuleId.PASSING, "Passing", passing, _passing_example(rules)
-		),
-		RuleReferenceEntry.of(
-			&"opening_lead",
-			Hearts.RuleId.OPENING_LEAD,
-			"The first card",
-			"The seat that holds the two of clubs starts the hand by leading it.",
-			_choice(rules, "2C 9C KD 4S 7H", "", true, false)
-		),
 		RuleReferenceEntry.of(
 			&"follow_suit",
 			Hearts.RuleId.FOLLOW_SUIT,
@@ -125,26 +165,33 @@ static func entries(snapshot: HeartsRulesSnapshot) -> Array[RuleReferenceEntry]:
 			&"void_discard",
 			Hearts.RuleId.FOLLOW_SUIT,
 			"With none of the suit led",
-			(
-				"A seat with no card of the suit led may play any card."
-				+ " A card of another suit never wins the trick."
-			),
+			(VOID_LIMITED if bars else VOID_ANY) + " A card of another suit never wins the trick.",
 			_choice(rules, "5C QS 8H 2S", "9D", false, true)
 		),
-		RuleReferenceEntry.of(
-			&"first_trick",
-			Hearts.RuleId.FIRST_TRICK,
-			"The first trick",
-			first_trick,
-			_choice(rules, "QS 8H 4D KD", "2C", true, false)
-		),
-		RuleReferenceEntry.of(
-			&"breaking_hearts",
-			Hearts.RuleId.BREAKING_HEARTS,
-			"Leading hearts",
-			breaking,
-			_choice(rules, "7H 3H 6S JD", "", false, false)
-		),
+	]
+	var first_trick: String = FIRST_TRICK_TEXTS.get(policies.first_trick, "")
+	if first_trick != "":
+		listed.append(
+			RuleReferenceEntry.of(
+				&"first_trick",
+				Hearts.RuleId.FIRST_TRICK,
+				"The first trick",
+				first_trick,
+				_choice(rules, "QS 8H 4D KD", "2C", true, false)
+			)
+		)
+	var breaking: String = BREAKING_TEXTS.get(policies.hearts_breaking, "")
+	if breaking != "":
+		listed.append(
+			RuleReferenceEntry.of(
+				&"breaking_hearts",
+				Hearts.RuleId.BREAKING_HEARTS,
+				"Leading hearts",
+				breaking,
+				_choice(rules, "7H 3H 6S JD", "", false, false)
+			)
+		)
+	listed.append(
 		RuleReferenceEntry.of(
 			&"trick_winner",
 			Hearts.RuleId.TRICK_WINNER,
@@ -154,7 +201,19 @@ static func entries(snapshot: HeartsRulesSnapshot) -> Array[RuleReferenceEntry]:
 				+ " played it takes the four cards and leads to the next trick."
 			),
 			_trick_example(rules, "9D KD AS 3D")
-		),
+		)
+	)
+	return listed
+
+
+static func _scoring(
+	rules: HeartsRules, snapshot: HeartsRulesSnapshot
+) -> Array[RuleReferenceEntry]:
+	var policies: HeartsPolicies = snapshot.policies
+	var heart: String = HeartsRuleText.points_text(snapshot.heart_points)
+	var queen: String = HeartsRuleText.points_text(snapshot.queen_of_spades_points)
+	var whole: String = HeartsRuleText.points_text(snapshot.hand_total())
+	var listed: Array[RuleReferenceEntry] = [
 		RuleReferenceEntry.of(
 			&"penalties",
 			Hearts.RuleId.PENALTIES,
@@ -168,27 +227,37 @@ static func entries(snapshot: HeartsRulesSnapshot) -> Array[RuleReferenceEntry]:
 			),
 			_trick_example(rules, "5C QS 8C 4H")
 		),
-		RuleReferenceEntry.of(
-			&"shooting_the_moon",
-			Hearts.RuleId.SHOOTING_THE_MOON,
-			"Shooting the moon",
-			moon,
-			_moon_example(rules)
-		),
-		RuleReferenceEntry.of(
-			&"match_end",
-			Hearts.RuleId.MATCH_END,
-			"The end of a match",
-			(
-				(
-					"A match played to a target ends after the hand in which a seat reaches %s."
-					+ " The lowest total wins. Seats level on the lowest total share the win."
-				)
-				% HeartsRuleText.points_text(policies.target_score)
-			),
-			_end_example(policies.target_score)
-		),
 	]
+	var moon: String = MOON_TEXTS.get(policies.moon, "")
+	if moon.contains("%s"):
+		moon = moon % whole
+	if moon != "":
+		listed.append(
+			RuleReferenceEntry.of(
+				&"shooting_the_moon",
+				Hearts.RuleId.SHOOTING_THE_MOON,
+				"Shooting the moon",
+				moon,
+				_moon_example(rules)
+			)
+		)
+	if policies.target_score > 0:
+		listed.append(
+			RuleReferenceEntry.of(
+				&"match_end",
+				Hearts.RuleId.MATCH_END,
+				"The end of a match",
+				(
+					(
+						"A match played to a target ends after the hand in which a seat"
+						+ " reaches %s. The lowest total wins. Seats level on the lowest"
+						+ " total share the win."
+					)
+					% HeartsRuleText.points_text(policies.target_score)
+				),
+				_end_example(snapshot)
+			)
+		)
 	return listed
 
 
@@ -270,7 +339,9 @@ static func _choice(
 			example.illegal.append(option.card)
 	var first: String = " on the first trick" if opening else ""
 	if led == "":
-		var unbroken: String = "" if broken or opening else " and no heart has been played"
+		var unbroken: String = ""
+		if not broken and not opening:
+			unbroken = UNBROKEN_TEXTS.get(rules.snapshot.policies.hearts_breaking, "")
 		example.caption = (
 			"Emily holds %s and leads%s%s." % [card_list(example.hand), first, unbroken]
 		)
@@ -340,9 +411,18 @@ static func _moon_example(rules: HeartsRules) -> RuleExample:
 	return example
 
 
-static func _end_example(target: int) -> RuleExample:
+## Totals a match can really reach. In every hand William takes the
+## queen of spades and seven hearts and the learner the other six, until
+## William is at the target. No hand is a moon, so the totals are whole
+## hands under any moon rule. Null when such a hand costs William nothing.
+static func _end_example(snapshot: HeartsRulesSnapshot) -> RuleExample:
+	var target: int = snapshot.policies.target_score
+	var william: int = snapshot.queen_of_spades_points + 7 * snapshot.heart_points
+	if william <= 0:
+		return null
+	var hands: int = ceili(float(target) / float(william))
 	var example: RuleExample = RuleExample.new()
-	example.totals = [target + 1, target - 40, target - 12, target - 40]
+	example.totals = [hands * william, 0, hands * 6 * snapshot.heart_points, 0]
 	var lowest: int = example.totals.min()
 	var names: PackedStringArray = PackedStringArray()
 	for seat: Hearts.Seat in Hearts.seats():
@@ -350,8 +430,15 @@ static func _end_example(target: int) -> RuleExample:
 			example.winners.append(seat)
 			names.append(_start(seat_name(seat)))
 	example.caption = (
-		"After a hand the totals are William %d, Emily %d, the learner %d and James %d."
-		% example.totals
+		"After %d %s the totals are William %d, Emily %d, the learner %d and James %d."
+		% [
+			hands,
+			"hand" if hands == 1 else "hands",
+			example.totals[0],
+			example.totals[1],
+			example.totals[2],
+			example.totals[3],
+		]
 	)
 	example.outcome = (
 		"William has reached %d, so the match is over. %s share the win on %d."

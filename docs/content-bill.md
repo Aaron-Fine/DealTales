@@ -25,12 +25,13 @@ The keys come from the [reason catalogue](../addons/dealtales/teaching/reason_ca
 
 ## Table lines
 
-The table speaks these. Each is said once per session and waits for the learner. All twelve already read correctly as fallback, since the table has no voice of its own.
+The table speaks these. Each is said once per session and waits for the learner. All thirteen already read correctly as fallback, since the table has no voice of its own.
 
 | Key | When | Fallback text, as shipped |
 |---|---|---|
 | `intro_objective` | Start of the first hand | Lowest score wins. Each heart costs 1 point. The queen of spades costs 13 points. |
-| `explain_passing` | Start of the first hand with a pass | Before play, each seat passes 3 cards to the left. Every seat chooses before any passed card arrives. |
+| `explain_passing` | Start of the first hand with a pass | Before play, each seat passes 3 cards. This hand they go to the left. The direction changes each hand: the next hand passes to the right, the one after it passes across the table and the one after that has no pass. Then the round starts again. Every seat chooses before any passed card arrives. |
+| `note_no_pass` | Start of each hand with no pass, in a match whose direction changes. Said once per such hand, not once per session | Nobody passes cards this hand. The next hand passes to the left. |
 | `explain_opening_lead` | A bot has led the two of clubs | The two of clubs starts every hand. William held it and led. |
 | `explain_void_discard` | A seat has played off suit for the first time | James has no clubs, so James may play another suit. A card of another suit cannot win the trick. |
 | `explain_hearts_broken` | The play that opens hearts | A heart has been played, so a heart may now be led. |

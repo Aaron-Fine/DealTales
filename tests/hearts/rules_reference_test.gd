@@ -59,9 +59,9 @@ func test_the_standard_rules_read_as_the_standard_game() -> void:
 	var entries: Dictionary[String, RuleReferenceEntry] = _entries()
 	assert_str(entries["passing"].text).is_equal(
 		(
-			"Before play each seat gives away 3 cards. The pass goes to the left on the first"
-			+ " hand, to the right on the second and across the table on the third. The fourth"
-			+ " hand has no pass, and then the round starts again."
+			"Before play each seat gives away 3 cards. The direction changes with each hand,"
+			+ " in a round of four: to the left, to the right, across the table, and then a"
+			+ " hand with no pass. The number of the hand decides which."
 			+ " Every seat chooses before any passed card arrives."
 		)
 	)
@@ -167,10 +167,10 @@ func test_t03_the_examples_of_a_trick_a_moon_and_an_ending_are_worked_out() -> v
 		)
 	)
 	var ending: RuleExample = entries["match_end"].example
-	assert_array(ending.totals).is_equal([101, 60, 88, 60])
+	assert_array(ending.totals).is_equal([100, 0, 30, 0])
 	assert_array(ending.winners).is_equal([Hearts.Seat.EMILY, Hearts.Seat.JAMES])
 	assert_str(ending.outcome).is_equal(
-		"William has reached 100, so the match is over. Emily and James share the win on 60."
+		"William has reached 100, so the match is over. Emily and James share the win on 0."
 	)
 
 
@@ -230,7 +230,7 @@ func test_r03_every_changed_value_changes_the_words_and_the_example() -> void:
 	assert_int(none["passing"].example.directions[0]).is_equal(Hearts.PassDirection.HOLD)
 	var short: Dictionary[String, RuleReferenceEntry] = _with(&"target_score", 50)
 	assert_str(short["match_end"].text).contains("reaches 50 points")
-	assert_array(short["match_end"].example.totals).is_equal([51, 10, 38, 10])
+	assert_array(short["match_end"].example.totals).is_equal([60, 0, 18, 0])
 
 
 func test_every_policy_combination_yields_a_complete_reference() -> void:

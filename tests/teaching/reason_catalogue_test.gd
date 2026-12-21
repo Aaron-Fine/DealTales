@@ -150,9 +150,10 @@ func test_fallback_text_for_a_pass_names_the_cards_and_the_plan() -> void:
 
 
 func test_table_explanations_read_the_event_they_follow() -> void:
-	assert_str(HeartsReasonText.passing_text(Hearts.PassDirection.ACROSS, 3)).is_equal(
+	var same: Array[Hearts.PassDirection] = []
+	assert_str(HeartsReasonText.passing_text(Hearts.PassDirection.ACROSS, 3, same)).is_equal(
 		(
-			"Before play, each seat passes 3 cards across the table."
+			"Before every hand, each seat passes 3 cards across the table."
 			+ " Every seat chooses before any passed card arrives."
 		)
 	)

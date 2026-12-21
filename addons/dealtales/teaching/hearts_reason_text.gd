@@ -12,9 +12,18 @@ extends RefCounted
 ## cards played in the open, or what the seat prefers. A preference is
 ## worded as a choice, never as the best play.
 
-
 ## Why a seat chose its card. [param seen] is the observation the choice
 ## was made from.
+const PASS_VERBS: Dictionary[Hearts.PassDirection, String] = {
+	Hearts.PassDirection.LEFT: "passes to the left",
+	Hearts.PassDirection.RIGHT: "passes to the right",
+	Hearts.PassDirection.ACROSS: "passes across the table",
+	Hearts.PassDirection.HOLD: "has no pass",
+}
+
+const COMING_HANDS: Array[String] = ["the next hand", "the one after it", "the one after that"]
+
+
 static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 	var seat: Hearts.Seat = decision.seat
 	var card: String = HeartsRuleText.card_phrase(decision.card)
@@ -157,15 +166,45 @@ static func pass_text(decision: PassDecision, target: Hearts.Seat) -> String:
 	return given
 
 
-## "Before play, each seat passes 3 cards to the left."
-static func passing_text(direction: Hearts.PassDirection, count: int) -> String:
+## What is said of the pass the first time a hand has one. [param later]
+## holds the directions of the hands that follow, when they differ from
+## this one: then the line names this hand's direction and the round.
+## With [param later] empty the direction never changes.
+static func passing_text(
+	direction: Hearts.PassDirection, count: int, later: Array[Hearts.PassDirection]
+) -> String:
+	var chooses: String = "Every seat chooses before any passed card arrives."
+	if later.is_empty():
+		return (
+			"Before every hand, each seat passes %d cards %s. %s"
+			% [count, HandText.DIRECTION_TEXTS[direction], chooses]
+		)
 	return (
 		(
-			"Before play, each seat passes %d cards %s. Every seat"
-			+ " chooses before any passed card arrives."
+			"Before play, each seat passes %d cards. This hand they go %s."
+			+ " The direction changes each hand: %s. Then the round starts again. %s"
 		)
-		% [count, HandText.DIRECTION_TEXTS[direction]]
+		% [count, HandText.DIRECTION_TEXTS[direction], _coming_hands(later), chooses]
 	)
+
+
+## Said at the start of a hand with no pass. [param next] is the direction
+## of the hand after it.
+static func no_pass_text(next: Hearts.PassDirection) -> String:
+	return "Nobody passes cards this hand. The next hand %s." % PASS_VERBS[next]
+
+
+## "the next hand passes to the right, the one after it passes across the
+## table and the one after that has no pass".
+static func _coming_hands(later: Array[Hearts.PassDirection]) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for index: int in range(mini(later.size(), COMING_HANDS.size())):
+		parts.append("%s %s" % [COMING_HANDS[index], PASS_VERBS[later[index]]])
+	if parts.size() < 2:
+		return ", ".join(parts)
+	var last: String = parts[parts.size() - 1]
+	parts.remove_at(parts.size() - 1)
+	return "%s and %s" % [", ".join(parts), last]
 
 
 static func opening_lead_text(seat: Hearts.Seat) -> String:
