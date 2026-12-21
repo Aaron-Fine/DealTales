@@ -28,6 +28,13 @@ extends RefCounted
 ## [method restart] plays the current hand again from its recorded deal.
 ## Earlier hands, their totals and their cues stay.
 ##
+## Commentary is planned by [TeachingPlanner] and delivered here with the
+## lesson's discipline: raise the evidence, present the line, wait for the
+## learner to advance, then go on. A bot's reason comes after its card is
+## chosen and before it is played, so it cannot change the choice. At
+## [constant Commentary.Level.OFF], the default, no such line exists and a
+## hand makes exactly the port calls it made in v0.2.
+##
 ## What reaches the ports is filtered by the visibility chosen at setup. A
 ## concealed seat is sent as a count. The bots decide from their own
 ## observations in both modes, so the mode cannot change a decision.
@@ -35,7 +42,17 @@ extends RefCounted
 ## The match ended. Emitted once per run of its last hand.
 signal finished(result: MatchResult)
 
+## What happens once the queued teaching lines have been advanced past.
+enum Next { PASS = 1, TURN = 2, COMMIT = 3, PLAYED = 4, COLLECT = 5, HAND_DONE = 6 }
+
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
+
+## What a prompt has told the learner once they have acted on it.
+const PROMPT_CONCEPTS: Dictionary[StringName, StringName] = {
+	LessonLine.PROMPT_OPENING_LEAD: TeachingConcept.OPENING_LEAD,
+	LessonLine.PROMPT_FOLLOW_SUIT: TeachingConcept.FOLLOW_SUIT,
+	LessonLine.PROMPT_VOID: TeachingConcept.VOID_DISCARD,
+}
 
 ## The one phase in which each kind of report is an answer.
 const AWAITED_IN: Dictionary[PortEvent.Kind, HandObservation.Phase] = {
@@ -61,6 +78,16 @@ var _input_enabled: bool = false
 var _table_trick: Array[TrickPlay] = []
 var _refusal_count: int = 0
 var _result: MatchResult
+var _memory: TeachingMemory = TeachingMemory.new()
+var _commentary: Commentary.Level = Commentary.Level.OFF
+var _quiet: bool = false
+var _queue: Array[TeachingRequest] = []
+var _spoken: TeachingRequest
+var _next: Next = Next.TURN
+var _pending_play: TrickPlay
+var _pending_trick: TrickResult
+var _last_verdict: RuleResult
+var _prompt_concept: StringName = &""
 
 
 func _init(table: HandTableView, lines: LinePresenter) -> void:
@@ -84,6 +111,8 @@ func start(setup: HandSetup) -> SetupReport:
 		return report
 	var had_run: bool = _game != null
 	_game = game
+	_commentary = setup.commentary
+	_memory = TeachingMemory.knowing(setup.introduced_concepts)
 	_game.begin_hand()
 	_run_hand(had_run)
 	return report
@@ -120,6 +149,32 @@ func close() -> void:
 		_release_presentation(step_id)
 
 
+## Changes how much the table says, from the next line on. It changes
+## nothing else: not what is legal, not what a bot plays, not a score.
+func set_commentary(level: Commentary.Level) -> void:
+	if Commentary.is_level(level):
+		_commentary = level
+
+
+func commentary() -> Commentary.Level:
+	return _commentary
+
+
+## The learner hurries to their turn. Until they must act again no
+## teaching line is planned, so nothing waits. Nothing skipped counts as
+## taught: an explanation left out comes at its next occasion. A line
+## already on screen still waits for its advance, and the score and what
+## follows it are never skipped.
+func skip_to_learner() -> void:
+	if _game != null and _phase != HandObservation.Phase.CLOSED:
+		_quiet = true
+
+
+## The concepts the learner has been through this session, in order.
+func introduced_concepts() -> Array[StringName]:
+	return _memory.introduced()
+
+
 ## The result of the finished match, or null while play is in progress.
 func result() -> MatchResult:
 	return _result
@@ -141,6 +196,11 @@ func observe() -> HandObservation:
 	observation.has_active_seat = (
 		_phase == HandObservation.Phase.LEARNER_INPUT or _phase == HandObservation.Phase.ANIMATING
 	)
+	if _phase == HandObservation.Phase.TEACHING_LINE and _next == Next.COMMIT:
+		observation.has_active_seat = true
+		observation.active_seat = _pending_play.seat
+	observation.commentary = _commentary
+	observation.introduced_concepts = _memory.introduced()
 	if _phase == HandObservation.Phase.LEARNER_INPUT:
 		observation.active_seat = hand.turn
 		observation.options = _options.duplicate()
@@ -230,7 +290,11 @@ func _drain() -> void:
 ## True when the report carries the current step and the session is in the
 ## phase that asked for this kind of report.
 func _is_awaited(event: PortEvent) -> bool:
-	return event.step_id == _step_id and _phase == AWAITED_IN[event.kind]
+	if event.step_id != _step_id:
+		return false
+	if event.kind == PortEvent.Kind.ADVANCED and _phase == HandObservation.Phase.TEACHING_LINE:
+		return true
+	return _phase == AWAITED_IN[event.kind]
 
 
 ## Called only for a report [method _is_awaited] accepted.
@@ -244,11 +308,19 @@ func _handle(event: PortEvent) -> void:
 			_after_play()
 		PortEvent.Kind.PASS_ANIMATED:
 			_take_step(HandObservation.Phase.BUSY)
-			_begin_turn()
+			_say(
+				TeachingPlanner.after_pass(
+					_context(), _game.pass_decisions(), _game.current_round.pass_direction
+				),
+				Next.TURN
+			)
 		PortEvent.Kind.TRICK_COLLECTED:
 			_after_trick()
 		PortEvent.Kind.ADVANCED:
-			_leave_score()
+			if _phase == HandObservation.Phase.TEACHING_LINE:
+				_after_teaching_line()
+			else:
+				_leave_score()
 
 
 func _on_card_chosen(step_id: int, card_id: StringName) -> void:
@@ -285,15 +357,91 @@ func _begin_hand(release_first: bool) -> void:
 	_current_line = null
 	_highlights.clear()
 	_input_enabled = false
+	_queue.clear()
+	_spoken = null
+	_pending_play = null
+	_pending_trick = null
+	_last_verdict = null
+	_prompt_concept = &""
+	_quiet = false
+	_memory.begin_hand()
 	if release_first and not _release_presentation(step_id):
 		return
-	_table.show_table(_audience_view())
+	var view: TableSnapshot = _audience_view()
+	_table.show_table(view)
 	if not _is_current(step_id):
 		return
-	if _game.current_round.phase == HeartsRound.Phase.PASSING:
-		_begin_pass()
-	else:
-		_begin_turn()
+	var hand: HeartsRound = _game.current_round
+	var passing: bool = hand.phase == HeartsRound.Phase.PASSING
+	_say(
+		TeachingPlanner.hand_start(_context(), view, hand.pass_direction),
+		Next.PASS if passing else Next.TURN
+	)
+
+
+func _context() -> TeachingContext:
+	var context: TeachingContext = TeachingContext.new(
+		_commentary, _game.visibility, _game.rules.snapshot, _memory
+	)
+	context.quiet = _quiet
+	return context
+
+
+## Delivers the planned lines one at a time, then goes on with
+## [param next]. With nothing to say it goes on at once and takes no step,
+## so a silent hand makes the port calls it always made. Called with the
+## phase BUSY and no line up.
+func _say(requests: Array[TeachingRequest], next: Next) -> void:
+	_queue = requests
+	_next = next
+	_say_next()
+
+
+func _say_next() -> void:
+	if _quiet:
+		# The learner asked to hurry. What was still queued is dropped
+		# unsaid and stays untold.
+		_queue.clear()
+	if _queue.is_empty():
+		_spoken = null
+		_continue()
+		return
+	_spoken = _queue.pop_front()
+	_take_step(HandObservation.Phase.BUSY)
+	_show_line(_spoken.line, HandObservation.Phase.TEACHING_LINE)
+
+
+## The learner advanced past a teaching line. Only now does it count as
+## told.
+func _after_teaching_line() -> void:
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_memory.note(_spoken)
+	_spoken = null
+	_current_line = null
+	_highlights.clear()
+	_lines.dismiss()
+	if not _is_current(step_id):
+		return
+	_table.clear_highlights()
+	if not _is_current(step_id):
+		return
+	_say_next()
+
+
+func _continue() -> void:
+	match _next:
+		Next.PASS:
+			_begin_pass()
+		Next.TURN:
+			_begin_turn()
+		Next.COMMIT:
+			_commit(_pending_play.seat, _pending_play.card)
+		Next.PLAYED:
+			_after_play_said()
+		Next.COLLECT:
+			_collect(_pending_trick)
+		Next.HAND_DONE:
+			_finish_hand()
 
 
 ## Clears the line, the input and the highlights. Returns false when a port
@@ -332,6 +480,7 @@ func _begin_pass() -> void:
 		return
 	_phase = HandObservation.Phase.PASS_INPUT
 	_input_enabled = true
+	_quiet = false
 	_table.enable_pass_input(step_id, request)
 
 
@@ -371,7 +520,12 @@ func _begin_turn() -> void:
 	var hand: HeartsRound = _game.current_round
 	var seat: Hearts.Seat = hand.turn
 	if not Hearts.is_learner(seat):
-		_commit(seat, _game.bot_play(seat).card)
+		var decision: PlayDecision = _game.bot_play(seat)
+		_pending_play = TrickPlay.new(seat, decision.card)
+		_say(
+			TeachingPlanner.before_bot_play(_context(), decision, hand.observation(seat)),
+			Next.COMMIT
+		)
 		return
 	_options = hand.evaluate(seat)
 	var legal: Array[PlayingCard] = []
@@ -381,6 +535,7 @@ func _begin_turn() -> void:
 	var prompt: LessonLine = LessonLine.new(
 		_prompt_key(_options), Hearts.Speaker.TABLE, false, legal
 	)
+	_prompt_concept = PROMPT_CONCEPTS.get(prompt.key, &"")
 	prompt.about_seat(seat)
 	if not _table_trick.is_empty():
 		prompt.with_led_suit(_table_trick[0].card.suit)
@@ -389,6 +544,7 @@ func _begin_turn() -> void:
 		return
 	_phase = HandObservation.Phase.LEARNER_INPUT
 	_input_enabled = true
+	_quiet = false
 	# The table gets its own array. The results in it cannot be changed.
 	_table.enable_input(step_id, _options.duplicate())
 
@@ -439,8 +595,14 @@ func _refuse(verdict: RuleResult) -> void:
 ## The one place a card is played. The rules check it again before the
 ## state changes.
 func _commit(seat: Hearts.Seat, card: PlayingCard) -> void:
-	if not _game.current_round.play(seat, card).allowed:
+	var verdict: RuleResult = _game.play(seat, card)
+	if not verdict.allowed:
 		return
+	_last_verdict = verdict
+	if Hearts.is_learner(seat):
+		# The learner acted on the prompt, so what it said counts as told.
+		_memory.introduce(_prompt_concept)
+		_prompt_concept = &""
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	var play: TrickPlay = TrickPlay.new(seat, card)
 	_table_trick.append(play)
@@ -473,6 +635,14 @@ func _leave_input(step_id: int) -> bool:
 
 func _after_play() -> void:
 	_take_step(HandObservation.Phase.BUSY)
+	var play: TrickPlay = _table_trick[_table_trick.size() - 1]
+	_say(
+		TeachingPlanner.after_play(_context(), play, _last_verdict, _game.last_play_broke_hearts()),
+		Next.PLAYED
+	)
+
+
+func _after_play_said() -> void:
 	if not _game.current_round.is_trick_complete():
 		_begin_turn()
 		return
@@ -481,18 +651,33 @@ func _after_play() -> void:
 	for card: PlayingCard in trick.penalty_cards:
 		if not evidence.has(card):
 			evidence.append(card)
+	# The first trick, and the first that costs points, wait to be read.
+	var concepts: Array[StringName] = TeachingPlanner.trick_concepts(_context(), trick)
 	var line: LessonLine = LessonLine.new(
-		LessonLine.RESULT_TRICK_TAKEN, Hearts.Speaker.TABLE, false, evidence
+		LessonLine.RESULT_TRICK_TAKEN, Hearts.Speaker.TABLE, not concepts.is_empty(), evidence
 	)
 	line.trick_result = trick
 	line.rule_text = HeartsRuleText.trick_summary(trick)
 	line.about_seat(trick.winner)
 	line.with_led_suit(trick.led_suit)
+	if not concepts.is_empty():
+		_pending_trick = trick
+		var waiting: Array[TeachingRequest] = [TeachingPlanner.trick_request(line, concepts)]
+		_say(waiting, Next.COLLECT)
+		return
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _show_line(line, HandObservation.Phase.BUSY):
 		return
 	_table_trick.clear()
 	_phase = HandObservation.Phase.COLLECTING
+	_table.collect_trick(step_id, trick, _audience_view())
+
+
+## Collects a trick whose result line the learner has already advanced
+## past.
+func _collect(trick: TrickResult) -> void:
+	var step_id: int = _take_step(HandObservation.Phase.COLLECTING)
+	_table_trick.clear()
 	_table.collect_trick(step_id, trick, _audience_view())
 
 
@@ -527,13 +712,19 @@ func _present_score() -> void:
 	if over:
 		line.rule_text += " " + HandText.match_result(board)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_quiet = false
 	_table.show_scores(board)
 	if _is_current(step_id):
 		_show_line(line, HandObservation.Phase.HAND_RESULT_LINE)
 
 
-## The learner advanced past the score. Deal the next hand or finish.
+## The learner advanced past the score.
 func _leave_score() -> void:
+	_finish_hand()
+
+
+## Deal the next hand or finish.
+func _finish_hand() -> void:
 	if not _game.is_match_over():
 		_game.advance()
 		_begin_hand(true)

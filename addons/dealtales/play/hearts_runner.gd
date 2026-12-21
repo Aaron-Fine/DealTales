@@ -61,7 +61,7 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 			card = scripted_play.cards[0]
 		else:
 			card = game.bot_play(seat).card
-		var result: RuleResult = hand.play(seat, card)
+		var result: RuleResult = game.play(seat, card)
 		if not result.allowed:
 			failure = "%s: %s refused, %s" % [game.hand_id, card, _reason(result.reason)]
 			return

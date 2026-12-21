@@ -1,0 +1,218 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name TeachingPlanner
+extends RefCounted
+## Decides what may be said about an action, once the action is chosen.
+## Every function is a question with no side effect: it reads the context
+## and the event and returns the lines to deliver, possibly none. It never
+## changes a decision, a state or the [TeachingMemory]. The session delivers
+## the lines and records them.
+##
+## The rules, in the order they are applied:
+## [br]1. Level. OFF plans nothing. RULES plans the table's explanations.
+## FULL adds the bots' reasons.
+## [br]2. Skip. While the learner hurries to their turn nothing is planned,
+## and nothing counts as taught.
+## [br]3. Visibility. A bot's reason rests on its own cards, so it is voiced
+## only when every hand is face up. With hands concealed no reason, no
+## private card and no private highlight is planned at all. What is left is
+## public: a void is explained only after an off-suit card shows it.
+## [br]4. New concepts. A table explanation is given once per session. A
+## reason whose concept is new is voiced.
+## [br]5. Repetition. Once its concept is known, a ROUTINE reason is not
+## voiced again and a NOTABLE one is voiced once per hand for each seat and
+## subject, the subject being the suit or seat the reason is about. A
+## SILENT reason, a forced play or the plain lowest card, is never voiced,
+## so no choice is invented where there was none.
+## [br]6. Evidence. A line raises only cards the audience can see now, and
+## its text comes from [HeartsReasonText], which claims no more than the
+## decision's own evidence.
+
+
+## Before the first action of a hand: the objective, then the pass.
+static func hand_start(
+	context: TeachingContext, view: TableSnapshot, direction: Hearts.PassDirection
+) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if not context.explains_rules():
+		return requests
+	var rules: HeartsRulesSnapshot = context.rules
+	if not context.memory.knows(TeachingConcept.OBJECTIVE):
+		var objective: LessonLine = LessonLine.new(
+			LessonLine.INTRO_OBJECTIVE, Hearts.Speaker.TABLE, true, view.penalty_cards(rules)
+		)
+		objective.with_points(rules.heart_points, rules.queen_of_spades_points)
+		objective.rule_text = HeartsRuleText.objective_text(
+			rules.heart_points, rules.queen_of_spades_points
+		)
+		requests.append(_concept(objective, TeachingConcept.OBJECTIVE))
+	var passes: bool = direction != Hearts.PassDirection.HOLD
+	if passes and not context.memory.knows(TeachingConcept.PASSING):
+		var none: Array[PlayingCard] = []
+		var passing: LessonLine = LessonLine.new(
+			LessonLine.EXPLAIN_PASSING, Hearts.Speaker.TABLE, true, none
+		)
+		passing.rule_text = HeartsReasonText.passing_text(direction, rules.policies.pass_count)
+		requests.append(_concept(passing, TeachingConcept.PASSING))
+	return requests
+
+
+## After the exchange is shown: at most one bot explains its pass, the
+## first in table order with something worth saying.
+static func after_pass(
+	context: TeachingContext, decisions: Array[PassDecision], direction: Hearts.PassDirection
+) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if not context.voices_reasons():
+		return requests
+	for decision: PassDecision in decisions:
+		var entry: ReasonEntry = ReasonCatalogue.strategy(decision.reason)
+		var subject: int = decision.subject_suit if decision.has_subject_suit else -1
+		var said_key: String = _said_key(decision.seat, entry, subject, -1)
+		if Hearts.is_learner(decision.seat) or not _is_worth_saying(context, entry, said_key):
+			continue
+		var line: LessonLine = LessonLine.new(
+			entry.key, Hearts.speaker_for(decision.seat), true, decision.cards
+		)
+		line.pass_decision = decision
+		line.about_seat(decision.seat)
+		line.rule_text = HeartsReasonText.pass_text(
+			decision, Hearts.pass_target(decision.seat, direction)
+		)
+		requests.append(_reason(line, entry, said_key))
+		break
+	return requests
+
+
+## A bot has chosen its card and has not played it yet. [param seen] is the
+## observation it chose from.
+static func before_bot_play(
+	context: TeachingContext, decision: PlayDecision, seen: SeatObservation
+) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if not context.voices_reasons() or Hearts.is_learner(decision.seat):
+		return requests
+	var entry: ReasonEntry = ReasonCatalogue.strategy(decision.reason)
+	var suit: int = decision.subject_suit if decision.has_subject_suit else -1
+	var about: int = decision.subject_seat if decision.has_subject_seat else -1
+	var said_key: String = _said_key(decision.seat, entry, suit, about)
+	if not _is_worth_saying(context, entry, said_key):
+		return requests
+	var line: LessonLine = LessonLine.new(
+		entry.key, Hearts.speaker_for(decision.seat), true, _visible(decision, seen)
+	)
+	line.decision = decision
+	line.card = decision.card
+	line.about_seat(decision.seat)
+	if seen.has_lead():
+		line.with_led_suit(seen.led_suit())
+	for option: RuleResult in seen.options:
+		if option.card == decision.card:
+			line.rule_result = option
+	line.rule_text = HeartsReasonText.play_text(decision, seen)
+	requests.append(_reason(line, entry, said_key))
+	return requests
+
+
+## A card has been played and shown. Only what the play made public is
+## explained: the opening lead, a void, hearts opened.
+static func after_play(
+	context: TeachingContext, play: TrickPlay, verdict: RuleResult, broke_hearts: bool
+) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if not context.explains_rules():
+		return requests
+	var shown: Array[PlayingCard] = [play.card]
+	var memory: TeachingMemory = context.memory
+	var leads_two: bool = verdict.reason == Hearts.RuleReason.LEADS_TWO_OF_CLUBS
+	if leads_two and not memory.knows(TeachingConcept.OPENING_LEAD):
+		var opening: LessonLine = LessonLine.new(
+			LessonLine.EXPLAIN_OPENING_LEAD, Hearts.Speaker.TABLE, true, shown
+		)
+		opening.rule_text = HeartsReasonText.opening_lead_text(play.seat)
+		requests.append(_about(opening, play, TeachingConcept.OPENING_LEAD))
+	var off_suit: bool = verdict.has_led_suit and play.card.suit != verdict.led_suit
+	if off_suit and not memory.knows(TeachingConcept.VOID_DISCARD):
+		var void_line: LessonLine = LessonLine.new(
+			LessonLine.EXPLAIN_VOID_DISCARD, Hearts.Speaker.TABLE, true, shown
+		)
+		void_line.with_led_suit(verdict.led_suit)
+		void_line.rule_text = HeartsReasonText.void_discard_text(play.seat, verdict.led_suit)
+		requests.append(_about(void_line, play, TeachingConcept.VOID_DISCARD))
+	var may_always_lead: bool = (
+		context.rules.policies.hearts_breaking == HeartsPolicies.HeartsBreaking.ANY_TIME
+	)
+	var explains_break: bool = broke_hearts and not may_always_lead
+	if explains_break and not memory.knows(TeachingConcept.BREAKING_HEARTS):
+		var broken: LessonLine = LessonLine.new(
+			LessonLine.EXPLAIN_HEARTS_BROKEN, Hearts.Speaker.TABLE, true, shown
+		)
+		broken.rule_text = HeartsReasonText.hearts_broken_text(play.card)
+		requests.append(_about(broken, play, TeachingConcept.BREAKING_HEARTS))
+	return requests
+
+
+## The concepts a settled trick teaches when its result line waits for the
+## learner: who wins a trick, the first time, and what points cost, the
+## first time a trick holds any. Empty means the line does not wait.
+static func trick_concepts(context: TeachingContext, trick: TrickResult) -> Array[StringName]:
+	var concepts: Array[StringName] = []
+	if not context.explains_rules():
+		return concepts
+	if not context.memory.knows(TeachingConcept.TRICK_WINNER):
+		concepts.append(TeachingConcept.TRICK_WINNER)
+	if trick.points > 0 and not context.memory.knows(TeachingConcept.PENALTIES):
+		concepts.append(TeachingConcept.PENALTIES)
+	return concepts
+
+
+## The request for a trick's result line that waits.
+static func trick_request(line: LessonLine, concepts: Array[StringName]) -> TeachingRequest:
+	return TeachingRequest.new(TeachingRequest.Kind.CONCEPT, line, concepts)
+
+
+static func _is_worth_saying(context: TeachingContext, entry: ReasonEntry, said: String) -> bool:
+	if entry.voice == ReasonEntry.Voice.SILENT:
+		return false
+	if not context.memory.knows(entry.concept):
+		return true
+	return entry.voice == ReasonEntry.Voice.NOTABLE and not context.memory.has_said(said)
+
+
+## The seat, the reason and what the reason is about. A second line with
+## the same key in one hand would add nothing.
+static func _said_key(seat: Hearts.Seat, entry: ReasonEntry, suit: int, about: int) -> String:
+	return "%d/%s/%d/%d" % [seat, entry.key, suit, about]
+
+
+## The supporting cards the audience can see now: the seat's own, which are
+## face up, and the cards on the table. A card from an earlier trick stays
+## in the decision for the text and is not raised.
+static func _visible(decision: PlayDecision, seen: SeatObservation) -> Array[PlayingCard]:
+	var held: Array[PlayingCard] = seen.hand
+	var on_table: Array[PlayingCard] = []
+	for play: TrickPlay in seen.trick:
+		on_table.append(play.card)
+	var cards: Array[PlayingCard] = []
+	for card: PlayingCard in decision.supporting_cards:
+		if held.has(card) or on_table.has(card):
+			cards.append(card)
+	return cards
+
+
+static func _concept(line: LessonLine, concept: StringName) -> TeachingRequest:
+	var concepts: Array[StringName] = [concept]
+	var rule: Array[ReasonEntry.Ground] = [ReasonEntry.Ground.RULE]
+	return TeachingRequest.new(TeachingRequest.Kind.CONCEPT, line, concepts).saying("", rule)
+
+
+static func _about(line: LessonLine, play: TrickPlay, concept: StringName) -> TeachingRequest:
+	line.card = play.card
+	line.about_seat(play.seat)
+	return _concept(line, concept)
+
+
+static func _reason(line: LessonLine, entry: ReasonEntry, said_key: String) -> TeachingRequest:
+	var concepts: Array[StringName] = [entry.concept]
+	return TeachingRequest.new(TeachingRequest.Kind.REASON, line, concepts).saying(
+		said_key, entry.bases
+	)

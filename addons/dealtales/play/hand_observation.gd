@@ -21,6 +21,8 @@ enum Phase {
 	HAND_RESULT_LINE = 7,
 	FINISHED = 8,
 	CLOSED = 9,
+	## A line that teaches is up and waits for the learner to advance.
+	TEACHING_LINE = 10,
 }
 
 const PHASE_KEYS: Dictionary[Phase, StringName] = {
@@ -34,6 +36,7 @@ const PHASE_KEYS: Dictionary[Phase, StringName] = {
 	Phase.HAND_RESULT_LINE: &"hand_result_line",
 	Phase.FINISHED: &"finished",
 	Phase.CLOSED: &"closed",
+	Phase.TEACHING_LINE: &"teaching_line",
 }
 
 var phase: Phase = Phase.IDLE
@@ -62,6 +65,10 @@ var tricks_settled: int = 0
 var points_taken: Array[int] = []
 var totals: Array[int] = []
 var cue_ids: Array[StringName] = []
+## How much the table says now.
+var commentary: Commentary.Level = Commentary.Level.OFF
+## The concepts the learner has been through, in order.
+var introduced_concepts: Array[StringName] = []
 ## Refused learner picks in this hand.
 var refusal_count: int = 0
 

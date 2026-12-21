@@ -13,11 +13,22 @@ const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 const SEEDS: Array[int] = [3, 7, 19, 40]
 const OPPONENTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 
+## The N02 tests run their checks twice: as v0.2 played, and with a
+## profile per character and every kind of commentary switched on.
+var _talking: bool = false
+
+
+func _with(setup: HandSetup) -> HandSetup:
+	if _talking:
+		setup.profiles = ProfileAssignment.teaching()
+		setup.commentary = Commentary.Level.FULL
+	return setup
+
 
 func _played(seed_value: int, visibility: Hearts.Visibility, hands: int = 1) -> HandHarness:
 	var length: MatchLength = MatchLength.fixed_hands(hands)
 	var harness: HandHarness = HandHarness.started(
-		HandTestSupport.seeded(seed_value, length, visibility)
+		_with(HandTestSupport.seeded(seed_value, length, visibility))
 	)
 	harness.play_out()
 	return harness
@@ -25,10 +36,14 @@ func _played(seed_value: int, visibility: Hearts.Visibility, hands: int = 1) -> 
 
 func _played_deal(deal: HeartsDeal, visibility: Hearts.Visibility) -> HandHarness:
 	var harness: HandHarness = HandHarness.started(
-		HandSetup.from_deal(HandTestSupport.standard_ruleset(), deal, visibility)
+		_with(HandSetup.from_deal(HandTestSupport.standard_ruleset(), deal, visibility))
 	)
 	harness.play_out()
 	return harness
+
+
+func after_test() -> void:
+	_talking = false
 
 
 ## The cards the learner was passed in one hand, read from its actions.
@@ -147,6 +162,15 @@ func test_p10_open_run_shows_every_hand_and_every_pass() -> void:
 
 
 func test_p10_no_payload_holds_a_card_the_learner_could_not_know_yet() -> void:
+	_check_p10_no_payload_holds_a_card_the_learner_could_not_know_yet()
+
+
+func test_n02_no_payload_holds_a_card_the_learner_could_not_know_yet_with_full_commentary() -> void:
+	_talking = true
+	_check_p10_no_payload_holds_a_card_the_learner_could_not_know_yet()
+
+
+func _check_p10_no_payload_holds_a_card_the_learner_could_not_know_yet() -> void:
 	for seed_value: int in SEEDS:
 		var harness: HandHarness = _played(seed_value, Hearts.Visibility.CONCEALED)
 		assert_int(harness.audience.entries.size()).is_greater(150)
@@ -198,6 +222,15 @@ func test_the_detector_counts_received_cards_as_unknown_before_the_pass_is_shown
 
 
 func test_p10_h1_no_private_replay_identity_reaches_the_audience() -> void:
+	_check_p10_h1_no_private_replay_identity_reaches_the_audience()
+
+
+func test_n02_h1_no_private_replay_identity_reaches_the_audience_with_full_commentary() -> void:
+	_talking = true
+	_check_p10_h1_no_private_replay_identity_reaches_the_audience()
+
+
+func _check_p10_h1_no_private_replay_identity_reaches_the_audience() -> void:
 	for seed_value: int in [987654321, 123456789, 55555555]:
 		var seeded: HandHarness = _played(seed_value, Hearts.Visibility.CONCEALED, 2)
 		var result: MatchResult = seeded.results[0]
@@ -317,6 +350,15 @@ func test_p10_h2_the_leader_is_published_with_the_pass_and_at_once_on_a_hold_han
 
 
 func test_p10_runs_that_differ_only_in_hidden_cards_look_alike_until_play_shows_it() -> void:
+	_check_hidden_twins_look_alike()
+
+
+func test_n02_hidden_twins_look_alike_until_play_shows_it_with_full_commentary() -> void:
+	_talking = true
+	_check_hidden_twins_look_alike()
+
+
+func _check_hidden_twins_look_alike() -> void:
 	var two: PlayingCard = PlayingCard.from_id(&"2C")
 	var compared_entries: int = 0
 	var pairs: int = 0
@@ -367,7 +409,8 @@ func test_p10_runs_that_differ_only_in_hidden_cards_look_alike_until_play_shows_
 			late += 1
 	assert_int(pairs).is_greater(18)
 	assert_int(late).is_greater(5)
-	assert_int(compared_entries).is_greater(800)
+	# The three profiles part ways sooner than four casual seats do.
+	assert_int(compared_entries).is_greater(600 if _talking else 800)
 
 
 func test_p10_focus_text_is_built_from_the_learners_own_cards_only() -> void:

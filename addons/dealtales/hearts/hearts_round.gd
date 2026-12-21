@@ -32,6 +32,10 @@ var turn: Hearts.Seat:
 	get:
 		return _state.turn
 
+var hearts_broken: bool:
+	get:
+		return _state.hearts_broken
+
 ## False while seats are still passing. The opening leader is the seat
 ## that holds the two of clubs after the exchange, and until then nobody
 ## may know who that is, so nothing is worked out.

@@ -38,6 +38,13 @@ var starting_totals: Array[int] = [0, 0, 0, 0]
 ## casual, the v0.2 bots. [method ProfileAssignment.teaching] gives each
 ## character a different one. It changes how the bots play, nothing else.
 var profiles: ProfileAssignment = ProfileAssignment.all_casual()
+## How much the table says. OFF is v0.2: prompts, refusals, trick results
+## and scores. It never changes legality, a decision or a score. The
+## learner may change it during play.
+var commentary: Commentary.Level = Commentary.Level.OFF
+## The [TeachingConcept] IDs the learner has already been through, so they
+## are not explained again. A resumed match brings them in its snapshot.
+var introduced_concepts: Array[StringName] = []
 
 
 ## A match dealt from a seed under a complete ruleset.
@@ -108,6 +115,8 @@ func validate() -> SetupReport:
 		report.add_error(Hearts.SetupError.MISSING_MATCH_ID)
 	if profiles == null or not profiles.is_valid():
 		report.add_error(Hearts.SetupError.INVALID_PROFILE)
+	if not Commentary.is_level(commentary):
+		report.add_error(Hearts.SetupError.INVALID_COMMENTARY)
 	if source == Source.DEAL:
 		if deal == null or not deal.is_complete():
 			report.add_error(Hearts.SetupError.INVALID_DEAL)

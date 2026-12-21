@@ -65,6 +65,8 @@ var _hand_id: StringName
 var _round: HeartsRound
 var _hand_cues: Array[NarrativeCue] = []
 var _scored: HandRecord
+var _pass_decisions: Array[PassDecision] = []
+var _broke_hearts: bool = false
 
 
 ## Validates the setup and takes session-owned copies. Deals nothing. When
@@ -122,6 +124,8 @@ func begin_hand() -> void:
 		_hand_id = StringName(HAND_ID % [_match_id, _hand_number])
 		_round = HeartsRound.from_deal(_rules, _deal, _hand_id)
 	_hand_cues.clear()
+	_pass_decisions.clear()
+	_broke_hearts = false
 	_scored = null
 
 
@@ -155,7 +159,29 @@ func submit_bot_passes(seats: Array[Hearts.Seat]) -> void:
 		if not _round.has_passed(seat):
 			decisions.append(bot_pass(seat))
 	for decision: PassDecision in decisions:
-		_round.submit_pass(decision.seat, decision.cards)
+		if _round.submit_pass(decision.seat, decision.cards).allowed:
+			_pass_decisions.append(decision)
+
+
+## The passes the bots chose this hand, with their reasons, in the order
+## they were fixed. They name hidden cards: host side only.
+func pass_decisions() -> Array[PassDecision]:
+	return _pass_decisions.duplicate()
+
+
+## Plays a card in the current hand when the rules allow it. A refused
+## play changes nothing. The session and the runner both play through
+## here, so both record the same facts about a play.
+func play(seat: Hearts.Seat, card: PlayingCard) -> RuleResult:
+	var was_broken: bool = _round.hearts_broken
+	var verdict: RuleResult = _round.play(seat, card)
+	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
+	return verdict
+
+
+## True when the last accepted play was the one that opened hearts.
+func last_play_broke_hearts() -> bool:
+	return _broke_hearts
 
 
 ## What a bot would play, decided from its own observation alone.

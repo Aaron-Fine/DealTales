@@ -47,7 +47,7 @@ func step() -> bool:
 			table.finish_animation()
 		HandObservation.Phase.COLLECTING:
 			table.finish_collect()
-		HandObservation.Phase.HAND_RESULT_LINE:
+		HandObservation.Phase.HAND_RESULT_LINE, HandObservation.Phase.TEACHING_LINE:
 			lines.advance()
 		_:
 			return false
@@ -59,6 +59,19 @@ func run() -> void:
 	var guard: int = 0
 	while step() and guard < GUARD:
 		guard += 1
+
+
+## Answers animations and lines until a line with the given key is up.
+## Returns false when the learner must act or play ends first.
+func run_to_line(key: StringName) -> bool:
+	var guard: int = 0
+	while guard < GUARD:
+		guard += 1
+		if lines.current != null and lines.current.key == key:
+			return true
+		if not step():
+			return false
+	return false
 
 
 ## Answers animations until the given phase. Stops at learner input too.

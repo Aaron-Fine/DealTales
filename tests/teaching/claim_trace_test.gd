@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: MPL-2.0
+extends GdUnitTestSuite
+## Verification row 4, "Teachers invent reasons": every claim a reason's
+## text makes is checked against the whole table, hidden hands included,
+## for every decision of many played hands. The checks here read cards and
+## call no strategy rule, so a rule that fires where its claim is false is
+## caught. N01: a forced play gets the forced reason and no tactic.
+
+const SEEDS: int = 60
+const QUEEN: StringName = &"QS"
+
+var _counts: Dictionary[Hearts.StrategyReason, int] = {}
+var _problems: Array[String] = []
+
+
+func _own(hand: HeartsRound, seat: Hearts.Seat, suit: PlayingCard.Suit) -> Array[PlayingCard]:
+	var found: Array[PlayingCard] = []
+	for card: PlayingCard in hand.hand(seat):
+		if card.suit == suit:
+			found.append(card)
+	return found
+
+
+func _legal(hand: HeartsRound, seat: Hearts.Seat) -> Array[PlayingCard]:
+	var legal: Array[PlayingCard] = []
+	for option: RuleResult in hand.evaluate(seat):
+		if option.allowed:
+			legal.append(option.card)
+	return legal
+
+
+func _winner(trick: Array[TrickPlay]) -> PlayingCard:
+	var best: PlayingCard = trick[0].card
+	for play: TrickPlay in trick:
+		if play.card.suit == best.suit and play.card.rank > best.rank:
+			best = play.card
+	return best
+
+
+func _has_penalty(trick: Array[TrickPlay]) -> bool:
+	for play: TrickPlay in trick:
+		if play.card.is_penalty_card():
+			return true
+	return false
+
+
+## True when another seat still holds the queen of spades.
+func _queen_elsewhere(hand: HeartsRound, seat: Hearts.Seat) -> bool:
+	for other: Hearts.Seat in Hearts.seats():
+		if other != seat and hand.hand(other).has(PlayingCard.from_id(QUEEN)):
+			return true
+	return false
+
+
+func _top(cards: Array[PlayingCard]) -> PlayingCard.Rank:
+	var best: PlayingCard.Rank = PlayingCard.Rank.TWO
+	for card: PlayingCard in cards:
+		best = maxi(best, card.rank) as PlayingCard.Rank
+	return best
+
+
+## The seat that played [param card] to a settled trick led in
+## [param suit], or -1.
+func _showed_void_with(hand: HeartsRound, card: PlayingCard, suit: PlayingCard.Suit) -> int:
+	for trick: TrickResult in hand.tricks():
+		for play: TrickPlay in trick.plays:
+			if play.card == card and trick.led_suit == suit and card.suit != suit:
+				return play.seat
+	return -1
+
+
+## Whether a card led by [param seat] can win, read from all four hands.
+func _cannot_win(hand: HeartsRound, seat: Hearts.Seat, card: PlayingCard) -> bool:
+	var higher: bool = false
+	for other: Hearts.Seat in Hearts.seats():
+		if other == seat:
+			continue
+		for held: PlayingCard in _own(hand, other, card.suit):
+			if held.rank < card.rank:
+				return false
+			higher = true
+	return higher
+
+
+func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
+	var seat: Hearts.Seat = decision.seat
+	var card: PlayingCard = decision.card
+	var trick: Array[TrickPlay] = hand.position().trick()
+	var leads: bool = trick.is_empty()
+	var legal: Array[PlayingCard] = _legal(hand, seat)
+	var void_now: bool = not leads and _own(hand, seat, trick[0].card.suit).is_empty()
+	var follows: bool = not leads and not void_now
+	var same_suit: Array[PlayingCard] = _own(hand, seat, card.suit)
+	var holds_queen: bool = hand.hand(seat).has(PlayingCard.from_id(QUEEN))
+	var holds: bool = false
+	match decision.reason:
+		Hearts.StrategyReason.FORCED_PLAY:
+			holds = legal.size() == 1
+		Hearts.StrategyReason.CREATE_VOID:
+			holds = same_suit.size() == 1 and not card.is_penalty_card()
+		Hearts.StrategyReason.SHORTEN_SUIT:
+			var short: bool = same_suit.size() >= 2 and same_suit.size() <= 3
+			holds = leads and short and decision.supporting_cards == same_suit
+		Hearts.StrategyReason.PRESERVE_LOW:
+			var losing: int = 0
+			var higher_loser: bool = false
+			for held: PlayingCard in same_suit:
+				if held.rank < _winner(trick).rank:
+					losing += 1
+					higher_loser = higher_loser or held.rank > card.rank
+			holds = follows and losing >= 2 and not higher_loser
+			holds = holds and card.rank < _winner(trick).rank
+		Hearts.StrategyReason.DUCK_UNDER:
+			holds = follows and card.rank < _winner(trick).rank
+		Hearts.StrategyReason.LOWEST_LEGAL:
+			holds = true
+			for other: PlayingCard in legal:
+				holds = holds and other.rank >= card.rank
+		Hearts.StrategyReason.DISCARD_QUEEN:
+			holds = void_now and card.is_queen_of_spades()
+		Hearts.StrategyReason.DISCARD_HEART:
+			holds = void_now and card.is_heart() and card.rank == _top(same_suit)
+		Hearts.StrategyReason.DISCARD_HIGH:
+			holds = void_now and card.rank == _top(legal)
+		Hearts.StrategyReason.TAKE_SAFE_TRICK:
+			var wins: bool = follows and card.rank > _winner(trick).rank
+			holds = trick.size() == 3 and not _has_penalty(trick) and wins
+		Hearts.StrategyReason.KEEP_QUEEN:
+			holds = holds_queen and not card.is_queen_of_spades()
+		Hearts.StrategyReason.UNLOAD_QUEEN:
+			var under: bool = follows and _winner(trick).rank > PlayingCard.Rank.QUEEN
+			holds = under and card.is_queen_of_spades()
+		Hearts.StrategyReason.FLUSH_QUEEN:
+			var low: bool = _top(same_suit) < PlayingCard.Rank.QUEEN
+			var spade: bool = card.suit == PlayingCard.Suit.SPADES
+			holds = leads and spade and low and _queen_elsewhere(hand, seat)
+		Hearts.StrategyReason.SHED_HIGH_SPADE:
+			var high: bool = card.suit == PlayingCard.Suit.SPADES and card.rank > 12
+			holds = void_now and high and _queen_elsewhere(hand, seat)
+		Hearts.StrategyReason.AVOID_SHOWN_VOID:
+			var suit: PlayingCard.Suit = decision.subject_suit
+			var shown_by: int = _showed_void_with(hand, decision.supporting_cards[0], suit)
+			var truly_void: bool = _own(hand, decision.subject_seat, suit).is_empty()
+			var stays_out: bool = leads and card.suit != suit
+			holds = shown_by == decision.subject_seat and truly_void and stays_out
+		Hearts.StrategyReason.SAFE_LOW_LEAD:
+			holds = leads and _cannot_win(hand, seat, card)
+	return holds
+
+
+## Plays one hand and checks every bot decision before it is made.
+func _trace(seed_value: int, profiles: ProfileAssignment) -> void:
+	var setup: HandSetup = HandTestSupport.seeded(seed_value)
+	setup.first_hand_number = 1 + seed_value % 4
+	setup.profiles = profiles
+	var game: HeartsGame = HandTestSupport.begun_game(setup)
+	var hand: HeartsRound = game.current_round
+	if hand.phase == HeartsRound.Phase.PASSING:
+		for seat: Hearts.Seat in Hearts.seats():
+			var passed: PassDecision = game.bot_pass(seat)
+			_counts[passed.reason] = _counts.get(passed.reason, 0) + 1
+			var whole_suit: bool = true
+			if passed.reason == Hearts.StrategyReason.PASS_SHORT_SUIT:
+				# Every card of the suit, and all of them passed.
+				var suit_cards: Array[PlayingCard] = _own(hand, seat, passed.subject_suit)
+				whole_suit = passed.supporting_cards.size() == suit_cards.size()
+				for card: PlayingCard in suit_cards:
+					whole_suit = whole_suit and passed.cards.has(card)
+			if not whole_suit or passed.cards.size() != 3:
+				_problems.append("seed %d: %s passes without its claim" % [seed_value, seat])
+		for seat: Hearts.Seat in Hearts.seats():
+			hand.submit_pass(seat, game.bot_pass(seat).cards)
+		hand.exchange()
+	while hand.phase == HeartsRound.Phase.PLAYING:
+		var seat: Hearts.Seat = hand.turn
+		var decision: PlayDecision = game.bot_play(seat)
+		_counts[decision.reason] = _counts.get(decision.reason, 0) + 1
+		var text: String = HeartsReasonText.play_text(decision, hand.observation(seat))
+		var worded: bool = (
+			text.contains(HeartsRuleText.card_phrase(decision.card)) and not text.contains("%")
+		)
+		if not _claims_hold(hand, decision) or not worded:
+			(
+				_problems
+				. append(
+					(
+						"seed %d trick %d: %s plays %s for %s, which does not hold: %s"
+						% [
+							seed_value,
+							hand.tricks().size() + 1,
+							Hearts.seat_key(seat),
+							decision.card,
+							Hearts.strategy_reason_key(decision.reason),
+							text,
+						]
+					)
+				)
+			)
+		game.play(seat, decision.card)
+		if hand.is_trick_complete():
+			game.settle_trick()
+
+
+func test_every_claim_of_every_decision_holds_on_the_whole_table() -> void:
+	_counts.clear()
+	_problems.clear()
+	var tables: Array[ProfileAssignment] = [
+		ProfileAssignment.teaching(),
+		ProfileAssignment.uniform(StrategyProfile.Kind.CARD_TRACKING),
+		ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL),
+		ProfileAssignment.all_casual(),
+	]
+	for seed_value: int in range(SEEDS):
+		_trace(seed_value, tables[seed_value % tables.size()])
+	assert_array(_problems.slice(0, 5)).is_empty()
+	# Every reason fired, so every claim was put to the test.
+	var missing: Array[String] = []
+	for reason: Hearts.StrategyReason in Hearts.StrategyReason.values():
+		if _counts.get(reason, 0) == 0:
+			missing.append(String(Hearts.strategy_reason_key(reason)))
+	assert_array(missing).is_empty()
+	assert_int(_counts[Hearts.StrategyReason.FORCED_PLAY]).is_greater(100)
+
+
+func test_the_check_notices_a_claim_that_does_not_hold() -> void:
+	var game: HeartsGame = HandTestSupport.begun_game(
+		HandSetup.from_deal(
+			HandTestSupport.standard_ruleset(), HandTestSupport.moon_deal(), Hearts.Visibility.OPEN
+		)
+	)
+	var hand: HeartsRound = game.current_round
+	var two: PlayingCard = PlayingCard.from_id(&"2C")
+	var forced: PlayDecision = game.bot_play(Hearts.Seat.EMILY)
+	assert_int(forced.reason).is_equal(Hearts.StrategyReason.FORCED_PLAY)
+	assert_bool(_claims_hold(hand, forced)).is_true()
+	# The two of clubs cannot win a trick, and the check knows it.
+	assert_bool(_cannot_win(hand, Hearts.Seat.EMILY, two)).is_true()
+	# The same card under a reason it has not earned: Emily holds twelve clubs.
+	var support: Array[PlayingCard] = [two]
+	for reason: Hearts.StrategyReason in [
+		Hearts.StrategyReason.CREATE_VOID,
+		Hearts.StrategyReason.KEEP_QUEEN,
+		Hearts.StrategyReason.DISCARD_QUEEN,
+		Hearts.StrategyReason.FLUSH_QUEEN,
+		Hearts.StrategyReason.TAKE_SAFE_TRICK,
+	]:
+		var invented: PlayDecision = PlayDecision.new(Hearts.Seat.EMILY, two, reason, support)
+		assert_bool(_claims_hold(hand, invented)).is_false()

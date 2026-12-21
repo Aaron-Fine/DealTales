@@ -59,6 +59,18 @@ const REFUSAL_HEARTS_NOT_BROKEN: StringName = &"refusal_hearts_not_broken"
 const RESULT_HAND_SCORED: StringName = &"result_hand_scored"
 const RESULT_MATCH_OVER: StringName = &"result_match_over"
 
+## The table explains a rule the first time it matters, in a full hand
+## with commentary on. Each waits for the learner. [member concept] names
+## what it teaches and [member rule_text] holds the factual wording.
+const EXPLAIN_PASSING: StringName = &"explain_passing"
+const EXPLAIN_OPENING_LEAD: StringName = &"explain_opening_lead"
+const EXPLAIN_VOID_DISCARD: StringName = &"explain_void_discard"
+const EXPLAIN_HEARTS_BROKEN: StringName = &"explain_hearts_broken"
+## A bot explains its pass: "reason_pass_danger" or "reason_pass_short_suit",
+## with [member pass_decision]. [member cards] are the cards it passed.
+const REASON_PASS_DANGER: StringName = &"reason_pass_danger"
+const REASON_PASS_SHORT_SUIT: StringName = &"reason_pass_short_suit"
+
 const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.MUST_FOLLOW: REFUSAL_MUST_FOLLOW,
 	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: REFUSAL_OPENING_LEAD,
@@ -101,6 +113,10 @@ var heart_points: int = 0
 var queen_points: int = 0
 var has_points: bool = false
 var decision: PlayDecision
+## Set on a bot's pass reason line.
+var pass_decision: PassDecision
+## The [TeachingConcept] this line introduces, or empty.
+var concept: StringName = &""
 var rule_result: RuleResult
 var trick_result: TrickResult
 ## Set on [constant PROMPT_PASS]: who passes how many cards to whom.
