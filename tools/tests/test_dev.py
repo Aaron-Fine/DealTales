@@ -363,13 +363,17 @@ class HandOutcomeTest(unittest.TestCase):
     runner, and end the same with hands open and concealed."""
 
     def setUp(self) -> None:
-        self.lines = ["noise", *(hand_outcome(route) for route in dev.HAND_ROUTES)]
+        routes = dev.HAND_ROUTES + dev.TEACH_ROUTES
+        self.lines = ["noise", *(hand_outcome(route) for route in routes)]
 
     def test_matching_outcomes_pass(self) -> None:
-        self.assertEqual(sorted(dev.compare_hand_outcomes(self.lines)), sorted(dev.HAND_ROUTES))
+        self.assertEqual(
+            sorted(dev.compare_hand_outcomes(self.lines)),
+            sorted(dev.HAND_ROUTES + dev.TEACH_ROUTES),
+        )
 
     def test_a_route_that_never_finished_fails(self) -> None:
-        for route in dev.HAND_ROUTES:
+        for route in dev.HAND_ROUTES + dev.TEACH_ROUTES:
             lines = [line for line in self.lines if f"route={route} " not in line]
             with self.assertRaisesRegex(dev.DevError, f"the {route} hand was not played"):
                 dev.compare_hand_outcomes(lines)
@@ -394,6 +398,14 @@ class HandOutcomeTest(unittest.TestCase):
         self.assertEqual(routes, set(dev.HAND_ROUTES))
         self.assertIn("menu", {scene for scene, _route, _method in dev.DRIVES})
         methods = {method for scene, _route, method in dev.DRIVES if scene == "play"}
+        self.assertEqual(methods, {"pointer", "keyboard"})
+
+    def test_the_drives_play_the_talking_table_and_the_host_story(self) -> None:
+        printed = {
+            f"{scene}-{route}" for scene, route, _method in dev.DRIVES if scene in ("teach", "story")
+        }
+        self.assertEqual(printed, set(dev.TEACH_ROUTES))
+        methods = {method for scene, _route, method in dev.DRIVES if scene == "teach"}
         self.assertEqual(methods, {"pointer", "keyboard"})
 
     def test_one_run_can_be_chosen_by_scene_or_by_route(self) -> None:

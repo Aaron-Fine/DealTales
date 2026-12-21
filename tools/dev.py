@@ -525,7 +525,14 @@ def cmd_fetch_godot(args: argparse.Namespace) -> None:
 
 DRIVE_FOLDER = ROOT / "tools" / "drive"
 # The driver scripts an exported build loads as loose files beside its pack.
-DRIVE_SCRIPTS = ("driver.gd", "drive_kit.gd", "hand_driver.gd", "shown_faces.gd")
+DRIVE_SCRIPTS = (
+    "driver.gd",
+    "drive_kit.gd",
+    "hand_driver.gd",
+    "menu_driver.gd",
+    "shown_faces.gd",
+    "teach_driver.gd",
+)
 # One rendered run per entry: scene, the learner's first club, input method.
 # The method does not follow from the club. A lesson run plays its first
 # club, restarts and plays the other club by the same method, so the two
@@ -539,10 +546,20 @@ DRIVES = [
     ("play", "concealed", "keyboard"),
     ("play", "moon", "keyboard"),
     ("play", "match", "pointer"),
+    ("teach", "open", "pointer"),
+    ("teach", "concealed", "keyboard"),
+    ("story", "resume", "keyboard"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
 HAND_ROUTES = ("open", "concealed", "moon", "match")
+# The runs of v0.3 print the same kind of line: the talking table with the
+# other hands open and concealed, and the host story that stores a hand and
+# resumes the match. Each must agree with the headless runner, which is
+# H01 with the commentary on. The open and the concealed table are not
+# compared with each other: the standout judge sees less of a concealed
+# table, so its cue may differ by design.
+TEACH_ROUTES = ("teach-open", "teach-concealed", "story-resume")
 HAND_OUTCOME = re.compile(r"drive: hand outcome route=(\S+) (.+) runner=(\S+)")
 DRIVE_CARDS = ("5C", "KC")
 DRIVE_METHODS = ("pointer", "keyboard")
@@ -699,7 +716,7 @@ def compare_hand_outcomes(lines: list[str]) -> dict[str, str]:
             if route in outcomes and outcomes[route] != rest:
                 raise DevError(f"the {route} hand ended two ways: {outcomes[route]} and {rest}")
             outcomes[route] = rest
-    for route in HAND_ROUTES:
+    for route in HAND_ROUTES + TEACH_ROUTES:
         if route not in outcomes:
             raise DevError(f"the {route} hand was not played to its end in the rendered runs.")
     if outcomes["open"] != outcomes["concealed"]:
@@ -715,7 +732,7 @@ def report_outcomes(lines: list[str]) -> None:
         print(f"{card} by pointer and by keyboard: {result}")
     hands = compare_hand_outcomes(lines)
     print(f"full hand, open and concealed: {hands['open']}")
-    for route in HAND_ROUTES[2:]:
+    for route in HAND_ROUTES[2:] + TEACH_ROUTES:
         print(f"full hand, {route}: {hands[route]}")
 
 

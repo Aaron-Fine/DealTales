@@ -159,8 +159,12 @@ func _shot(checkpoint: String) -> void:
 	await RenderingServer.frame_post_draw
 	for found: Node in get_tree().root.find_children("*", "LessonBalloon", true, false):
 		var balloon: LessonBalloon = found as LessonBalloon
-		if balloon.is_visible_in_tree():
-			var box: Rect2 = balloon.get_global_rect()
+		# The low balloon of a full hand stands over the cards, not under
+		# the table. Its place is checked where it is driven.
+		if balloon.is_visible_in_tree() and not balloon.compact:
+			# Its resting place: a line that arrives in the frame of the
+			# shot is still sliding in, a few pixels lower.
+			var box: Rect2 = balloon.home_rect()
 			_check(
 				box.position.y >= BALLOON_TOP_LIMIT and box.end.y <= 720.0,
 				"the balloon stays under the table at %s: %s" % [checkpoint, box]

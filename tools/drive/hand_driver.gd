@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 extends "drive_kit.gd"
-## Scripted rendered run of the menu, the settings chooser and the full
-## hand. Started by tools/drive/driver.gd for `--scene=menu` and
-## `--scene=play`.
+## Scripted rendered run of the full hand. Started by tools/drive/driver.gd
+## for `--scene=play`. menu_driver.gd drives the menu and teach_driver.gd
+## the talking table, both on top of this one.
 ##
 ## Routes of `--scene=play`:
 ##   open, concealed  one hand from a fixed seed with every check: the deal,
@@ -18,11 +18,10 @@ extends "drive_kit.gd"
 ## requires the open and the concealed run to print the same one.
 
 const ShownFaces := preload("shown_faces.gd")
-const MENU_PATH: String = "res://examples/menu/menu.tscn"
 const PLAY_PATH: String = "res://examples/play/play.tscn"
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 const MINIMUM_CHECKS: Dictionary[String, int] = {
-	"tour": 40, "open": 150, "concealed": 150, "moon": 30, "match": 40
+	"open": 150, "concealed": 150, "moon": 30, "match": 40
 }
 const HAND_SEED: int = 11
 const MOON_SEEDS: int = 400
@@ -62,9 +61,7 @@ func _run() -> void:
 	_check(method in ["pointer", "keyboard"], "--input is pointer or keyboard, not %s" % method)
 	_check(MINIMUM_CHECKS.has(route), "unknown route %s" % route)
 	_announce(scene_name, route, method)
-	if scene_name == "menu":
-		await _drive_menu()
-	elif route == "moon":
+	if route == "moon":
 		await _drive_moon()
 	elif route == "match":
 		await _drive_match()
@@ -74,153 +71,11 @@ func _run() -> void:
 	await _finish(minimum)
 
 
-#region Menu and settings
-
-
-func _drive_menu() -> void:
-	var menu: MainMenu = _open(MENU_PATH) as MainMenu
-	await _pause(0.4)
-	_check(menu.button(&"play").has_focus(), "the menu opens with focus on Play a hand")
-	for key: StringName in [&"play", &"lesson", &"host", &"settings", &"quit"]:
-		_check(menu.button(key) != null and menu.button(key).visible, "the menu offers %s" % key)
-	_check(menu.summary_text().contains("Standard rules."), "the menu states the rules in play")
-	await _shot("00-menu")
-	# Keyboard: down to Rules settings and open it.
-	for _index: int in range(3):
-		await _key(KEY_DOWN)
-	_check(menu.button(&"settings").has_focus(), "Down reaches Rules settings")
-	await _key(KEY_ENTER)
-	var screen: SettingsScreen = menu.current as SettingsScreen
-	_check(screen != null, "Enter opens the settings")
-	if screen == null:
-		return
-	await _pause(0.3)
-	var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
-	_check(screen.rule_ids().size() == catalog.size(), "one row per catalog setting")
-	for setting: HeartsSetting in catalog:
-		var row: SettingRow = screen.rule_row(setting.id)
-		_check(
-			row != null and row.title == HeartsSettingsText.label(setting), "row %s" % setting.id
-		)
-		var shown: String = HeartsSettingsText.value_text(setting, setting.default_value)
-		_check(row != null and row.shown_value() == shown, "%s starts at its default" % setting.id)
-	_check(screen.can_start(), "the default rules can be played")
-	await _shot("01-settings")
-	await _change_rules(menu, screen)
-
-
-func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
-	# Keyboard on the first row that offers a choice: Right changes it.
-	var first: HeartsSetting = _first_choice()
-	var row: SettingRow = screen.rule_row(first.id)
-	row.grab_focus()
-	await _key(KEY_RIGHT)
-	var second: int = first.option_values()[1]
-	_check(menu.settings.value(first) == second, "Right steps %s by keyboard" % first.id)
-	_check(row.shown_value() == HeartsSettingsText.value_text(first, second), "the row shows it")
-	_check(row.note_text() == "changed", "a changed row says so")
-	await _key(KEY_LEFT)
-	_check(menu.settings.is_default(first), "Left steps it back")
-	# A combination the setup refuses: a match to a target with no points.
-	for setting_id: StringName in [HeartsSettings.HEART_POINTS, HeartsSettings.QUEEN_POINTS]:
-		screen.rule_row(setting_id).grab_focus()
-		for _index: int in range(2):
-			await _key(KEY_PAGEDOWN)
-		_check(menu.settings.values[setting_id] == 0, "Page Down takes %s to zero" % setting_id)
-	_check(screen.can_start(), "worthless cards alone can still be played for one hand")
-	var length: SettingRow = screen.session_row(1)
-	var forward: Button = length.find_children("*", "Button", true, false)[1] as Button
-	for _index: int in range(2):
-		await _click(forward.global_position + forward.size * 0.5)
-	_check(menu.settings.length_kind == MatchLength.Kind.TO_TARGET, "the arrow steps by pointer")
-	var problems: PackedStringArray = menu.settings.issue_texts()
-	_check(problems.size() == 1, "the setup refuses an endless match: %s" % str(problems))
-	_check(not screen.can_start(), "an invalid combination blocks the start")
-	_check(
-		problems.size() == 1 and screen.issues_text().contains(problems[0]),
-		"the typed issue is worded on screen: %s" % screen.issues_text()
-	)
-	await _shot("02-settings-invalid")
-	await _click(screen.start_button().global_position + screen.start_button().size * 0.5)
-	_check(menu.current == screen, "a blocked start opens nothing")
-	screen.rule_row(HeartsSettings.HEART_POINTS).grab_focus()
-	await _key(KEY_RIGHT)
-	_check(screen.can_start(), "a heart worth a point makes the match playable again")
-	# The sitting: concealed hands by keyboard and a typed seed.
-	screen.session_row(0).grab_focus()
-	await _key(KEY_RIGHT)
-	_check(menu.settings.visibility == Hearts.Visibility.CONCEALED, "hands are set to concealed")
-	await _click(screen.seed_field().global_position + screen.seed_field().size * 0.5)
-	for keycode: Key in [KEY_4, KEY_X, KEY_2]:
-		await _type(keycode)
-	_check(
-		menu.settings.seed_text == "42", "the seed takes digits only: %s" % screen.seed_field().text
-	)
-	await _shot("03-settings-changed")
-	await _click(screen.start_button().global_position + screen.start_button().size * 0.5)
-	var stage: HandStage = menu.current as HandStage
-	_check(stage != null, "Play with these opens the table")
-	if stage == null:
-		return
-	await _until(func() -> bool: return _phase(stage) == HandObservation.Phase.PASS_INPUT)
-	var rules: HeartsRulesSnapshot = HeartsSetup.snapshot_of(stage.setup.ruleset)
-	_check(
-		rules.heart_points == 1 and rules.queen_of_spades_points == 0, "the values reach the table"
-	)
-	_check(stage.setup.seed_value == 42, "the typed seed deals the hand")
-	_check(stage.setup.visibility == Hearts.Visibility.CONCEALED, "the table is concealed")
-	_check(stage.hud.facts_text().contains("Hands concealed"), "the table says so")
-	_check(
-		not _all_text(stage).contains("Seed"),
-		"a concealed table does not show the seed during play"
-	)
-	_check(
-		stage.hud.rules_text().contains("Points for the queen of spades: 0"),
-		"the table names the changed rule: %s" % stage.hud.rules_text()
-	)
-	await _pause(0.9)
-	await _shot("04-table-from-settings")
-	await _key(KEY_ESCAPE)
-	await _pause(0.3)
-	_check(menu.current == null, "Esc at the table comes back to the menu")
-	_check(
-		get_tree().root.find_children("*", "HandStage", true, false).is_empty(), "no table is left"
-	)
-	_check(menu.summary_text().contains("Changed rules."), "the menu states the changed rules")
-	await _shot("05-menu-changed")
-	await _key(KEY_DOWN)
-	await _key(KEY_ENTER)
-	_check(menu.current is LessonStage, "Teaching trick opens the lesson")
-	await _pause(0.5)
-	await _shot("06-lesson-from-menu")
-	await _key(KEY_ESCAPE)
-	_check(menu.current == null, "Esc leaves the lesson")
-	await _click(menu.button(&"host").global_position + Vector2(40.0, 20.0))
-	_check(menu.current is HostStory, "Host story opens by pointer")
-	await _pause(0.5)
-	await _key(KEY_ESCAPE)
-	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "the menu is back with focus")
-	_check(
-		get_tree().root.find_children("*", "LessonStage", true, false).is_empty(),
-		"no lesson is left"
-	)
-
-
-func _first_choice() -> HeartsSetting:
-	for setting: HeartsSetting in HeartsSettings.catalog():
-		if setting.is_choice() and setting.option_values().size() > 1:
-			return setting
-	return null
-
-
-#endregion
-
 #region One hand with every check
 
 
 func _drive_hand(route: String) -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = str(HAND_SEED)
 	if route == "concealed":
 		settings.visibility = Hearts.Visibility.CONCEALED
@@ -521,7 +376,7 @@ func _restart_in_flight() -> void:
 
 
 func _drive_moon() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	var script: Array[HandAction] = []
 	for seed_value: int in range(1, MOON_SEEDS):
 		settings.seed_text = str(seed_value)
@@ -553,7 +408,7 @@ func _drive_moon() -> void:
 
 
 func _drive_match() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = "21"
 	settings.length_kind = MatchLength.Kind.FIXED_HANDS
 	settings.hand_count = 2
@@ -630,6 +485,7 @@ func _score_and_compare(route: String) -> void:
 		await _shot("11-hand-score")
 	# Enter on the panel: the match ends with one result and a new one starts.
 	await _key(KEY_ENTER)
+	await _after_score()
 	await _until(func() -> bool: return not _results.is_empty())
 	_check(_results.size() == 1, "one result for the match")
 	if _results.is_empty():
@@ -677,6 +533,12 @@ func _score_and_compare(route: String) -> void:
 	_check(not _stage.hud.is_score_shown(), "the score panel is gone after Play again")
 
 
+## What the table says once the score is answered. A quiet table says
+## nothing. A driver of a talking table answers it here.
+func _after_score() -> void:
+	await get_tree().process_frame
+
+
 ## What must hold of the table at any moment, and in a concealed run the
 ## whole of P10: card backs only, no word about a card nobody has seen and
 ## no face of one drawn anywhere, an effect's copy included.
@@ -699,7 +561,17 @@ func _check_table(when: String, note_hand: bool = true) -> void:
 		_check(
 			_stage.board.hand_card_ids(seat).is_empty(), "%s: seat %d shows no face" % [when, seat]
 		)
-	var words: String = _all_text(_stage)
+	# The rules page shows the rules' own examples, whatever was dealt.
+	# It is held to the reference built again from the rules alone, and
+	# left out of the search for unseen cards.
+	var rules: RulesScreen = _stage.rules_screen
+	if rules != null:
+		var fresh: Array[RuleReferenceEntry] = HeartsRulesReference.entries(
+			_stage.setup.validate().rules
+		)
+		var strays: PackedStringArray = rules.strays(fresh)
+		_check(strays.is_empty(), "%s: the rules page is the rules' own: %s" % [when, strays])
+	var words: String = _all_text(_stage, rules)
 	for card: PlayingCard in PlayingCard.deck():
 		if _seen.has(card.id):
 			continue
@@ -713,6 +585,8 @@ func _check_table(when: String, note_hand: bool = true) -> void:
 	for found: Node in _stage.find_children("*", "", true, false):
 		# A node freed with the old table is gone before the next frame is drawn.
 		if found.is_queued_for_deletion():
+			continue
+		if rules != null and (found == rules or rules.is_ancestor_of(found)):
 			continue
 		var data: LessonCardData = null
 		if found is Card:
@@ -782,9 +656,11 @@ func _check_seed_shown(when: String) -> void:
 
 
 ## Every text a person or an assistive tool could read under a node.
-func _all_text(top: Node) -> String:
+func _all_text(top: Node, skip: Node = null) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for node: Node in top.find_children("*", "", true, false):
+		if skip != null and (node == skip or skip.is_ancestor_of(node)):
+			continue
 		parts.append(String(node.name))
 		var control: Control = node as Control
 		if control == null:
@@ -814,11 +690,18 @@ func _start(settings: PlaySettings) -> void:
 	_stage.board.card_played.connect(_on_card_played)
 	_stage.board.table_rebuilt.connect(_on_table_rebuilt)
 	_stage.hud.hearts_broke.connect(_on_hearts_broke)
+	_on_stage_made()
 	_check(_stage.begin().is_ok(), "the setup is accepted")
 	_concealed = _stage.setup.visibility == Hearts.Visibility.CONCEALED
 	_check(_concealed == (settings.visibility == Hearts.Visibility.CONCEALED), "as chosen")
 	_check_seed_shown("the start")
 	_check(not _stage.hud.rules_text().is_empty(), "the goal and the rules are shown")
+
+
+## The stage is in the tree and has dealt nothing yet: the moment for a
+## driver to listen to more of it.
+func _on_stage_made() -> void:
+	pass
 
 
 ## The hook fires before the card starts to move, so the pace set here is
