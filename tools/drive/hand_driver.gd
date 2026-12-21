@@ -681,10 +681,14 @@ func _score_and_compare(route: String) -> void:
 ## no face of one drawn anywhere, an effect's copy included.
 ##
 ## [param note_hand] is false while the exchange is in the air: the session
-## holds the received cards by then and the table has not shown them.
+## holds the received cards by then and the table may not have shown them.
+## A received card counts as seen from the frame the table puts it in the
+## learner's own hand, which can be a frame before the session hears that
+## the exchange has been shown.
 func _check_table(when: String, note_hand: bool = true) -> void:
-	if note_hand:
-		for card: PlayingCard in _learner_cards():
+	var in_hand: Array[StringName] = _learner_ids()
+	for card: PlayingCard in _learner_cards():
+		if note_hand or in_hand.has(card.id):
 			_seen[card.id] = true
 	if not _concealed:
 		return
