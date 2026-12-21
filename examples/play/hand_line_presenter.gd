@@ -1,15 +1,22 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name HandLinePresenter
 extends LinePresenter
-## [LinePresenter] adapter for a full hand. The table is the only speaker,
-## so a line goes to the status strip of the [HandHud] and a line that waits
-## for the learner wakes the score panel.
+## [LinePresenter] adapter for a full hand.
 ##
-## Each line is one cue in a .dialogue file, resolved through Dialogue
-## Manager 4 by the line key. A line nobody authored falls back to the
-## session's factual rule text. A trick's result is always that text, made
-## short. Nothing in the dialogue file can raise a card or name one: the
-## values a cue may print all come from the line.
+## Three places take a line. A line that does not wait, a prompt, a
+## refusal or a trick's short result, goes to the status strip of the
+## [HandHud]. The score of a hand wakes the score panel. Every other line
+## that waits for the learner is commentary and goes to the balloon over
+## the table with its speaker named: a rule explained, a bot's reason, a
+## reaction to the score or praise.
+##
+## A character's words are one cue of character_lines.dialogue, found by
+## [CharacterLines] for the line's key and speaker. A line no character
+## has is the table's: a cue of hand_lines.dialogue when one is written
+## for the key, else the session's factual rule text. So a bot's reason
+## nobody authored is said by the table, in the third person it is worded
+## in. Nothing in a dialogue file can raise a card or name one: every
+## value a cue may print comes from the line.
 
 signal dismissed
 
@@ -17,37 +24,66 @@ signal dismissed
 signal line_shown(step_id: int, line: LessonLine)
 
 const LINES_PATH: String = "res://examples/play/hand_lines.dialogue"
+const TABLE: String = "Table"
+const SCORE_KEYS: Array[StringName] = [LessonLine.RESULT_HAND_SCORED, LessonLine.RESULT_MATCH_OVER]
+
+## Who said the line on screen, as the balloon names them. Empty when the
+## balloon is down.
+var speaker_shown: String:
+	get:
+		return _balloon.speaker_text()
+
+## The words of the line in the balloon. Empty when it is down.
+var text_shown: String:
+	get:
+		return _balloon.line_text()
+
+var characters: CharacterLines:
+	get:
+		return _characters
 
 var _hud: HandHud
+var _balloon: LessonBalloon
 var _resource: DialogueResource
+var _characters: CharacterLines = CharacterLines.new()
 var _step_id: int = -1
 var _serial: int = 0
 
 
-func _init(hand_hud: HandHud) -> void:
+func _init(hand_hud: HandHud, talk: LessonBalloon) -> void:
 	_hud = hand_hud
+	_balloon = talk
 	_resource = load(LINES_PATH) as DialogueResource
-	_hud.advance_pressed.connect(advance)
+	_hud.advance_pressed.connect(_on_score_pressed)
+	_balloon.advance_requested.connect(advance)
 
 
 func present_line(step_id: int, line: LessonLine) -> void:
 	_serial += 1
 	var serial: int = _serial
 	_step_id = step_id if line.awaits_advance else -1
-	var text: String = _trick_text(line) if line.trick_result != null else line.rule_text
-	if line.score_board == null and _resource.get_cues().has(String(line.key)):
-		var authored: DialogueLine = await DialogueManager.get_next_dialogue_line(
-			_resource, String(line.key), [_arguments(line)]
-		)
-		# A newer line or a dismissal may have arrived while this one resolved.
-		if serial != _serial:
-			return
-		if authored != null:
-			text = authored.text
-	if line.awaits_advance:
+	if SCORE_KEYS.has(line.key):
+		_balloon.clear()
 		_hud.set_line("")
 		_hud.ready_scores()
+		line_shown.emit(step_id, line)
+		return
+	var speaker: String = TABLE
+	var text: String = await _characters.resolve(line)
+	# A newer line or a dismissal may have arrived while this one resolved.
+	if serial != _serial:
+		return
+	if not text.is_empty():
+		speaker = BalloonLinePresenter.SPEAKER_NAMES[line.speaker]
 	else:
+		text = await _table_text(line)
+		if serial != _serial:
+			return
+	if line.awaits_advance:
+		_hud.set_line("")
+		_balloon.show_text(speaker, text, "", "", true)
+	else:
+		_balloon.clear()
 		_hud.set_line(text)
 	line_shown.emit(step_id, line)
 
@@ -56,6 +92,7 @@ func dismiss() -> void:
 	_serial += 1
 	_step_id = -1
 	_hud.set_line("")
+	_balloon.clear()
 	dismissed.emit()
 
 
@@ -64,7 +101,8 @@ func is_waiting() -> bool:
 	return _step_id >= 0
 
 
-## Answers the waiting line, once. The score panel's button calls this.
+## Answers the waiting line, once: the balloon's press and the score
+## panel's button both end here.
 func advance() -> void:
 	var step_id: int = _step_id
 	_step_id = -1
@@ -72,8 +110,29 @@ func advance() -> void:
 		report_advanced(step_id)
 
 
-## "James takes the trick. The king of clubs was the highest club. The
-## trick costs 14 points." from the settlement the session sent.
+## The score panel's button answers the score, never a line in the balloon.
+func _on_score_pressed() -> void:
+	if not _balloon.is_waiting():
+		advance()
+
+
+## What the table says: its own cue for the key, the short form of a
+## trick's result, or the session's factual text.
+func _table_text(line: LessonLine) -> String:
+	if line.trick_result != null:
+		return _trick_text(line)
+	if line.speaker == Hearts.Speaker.TABLE and _resource.get_cues().has(String(line.key)):
+		var authored: DialogueLine = await DialogueManager.get_next_dialogue_line(
+			_resource, String(line.key), [_arguments(line)]
+		)
+		if authored != null:
+			return authored.text
+	return line.rule_text
+
+
+## "James takes the trick. The king of clubs was the highest club. It
+## costs 14 points." from the settlement the session sent. A result the
+## learner is asked to read also says who bears the points.
 func _trick_text(line: LessonLine) -> String:
 	var trick: TrickResult = line.trick_result
 	var taker: String = "You take the trick."
@@ -82,6 +141,8 @@ func _trick_text(line: LessonLine) -> String:
 	var text: String = "%s %s" % [taker, HeartsRuleText.winner_text(trick)]
 	if trick.points > 0:
 		text += " It costs %s." % HeartsRuleText.points_text(trick.points)
+		if line.awaits_advance:
+			text += " %s" % HeartsRuleText.POINTS_COUNT_AGAINST
 	return text
 
 

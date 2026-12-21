@@ -334,7 +334,7 @@ func _count(card_ids: Array[StringName], card_id: StringName) -> int:
 
 
 func _settings(seed_value: int, visibility: Hearts.Visibility) -> PlaySettings:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = str(seed_value)
 	settings.visibility = visibility
 	return settings

@@ -180,15 +180,16 @@ func _build_session() -> void:
 	speed.value_text = func() -> String: return "Fast" if settings.fast else "Normal"
 	speed.is_default = func() -> bool: return not settings.fast
 	speed.step = func(_steps: int) -> void: settings.fast = not settings.fast
+	_build_teaching()
 	var y: float = TOP
 	for row: SettingRow in _session_rows:
 		_place(row, RIGHT, y, RIGHT_WIDTH)
 		y += ROW_HEIGHT
 	_build_seed(y)
-	_issues = ExampleStyle.label("", 16)
+	_issues = ExampleStyle.label("", 15)
 	_issues.name = "Issues"
-	_issues.position = Vector2(RIGHT, y + ROW_HEIGHT + 10.0)
-	_issues.size = Vector2(RIGHT_WIDTH, 250.0)
+	_issues.position = Vector2(RIGHT, y + ROW_HEIGHT + 2.0)
+	_issues.size = Vector2(RIGHT_WIDTH, 84.0)
 	_issues.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_issues)
 	_back = ExampleStyle.button("Back to menu (Esc)", 18)
@@ -201,6 +202,40 @@ func _build_session() -> void:
 	_start.custom_minimum_size = Vector2(200.0, 0.0)
 	_start.pressed.connect(start_requested.emit)
 	add_child(_start)
+
+
+## How much the table says, who plays how and what earns praise.
+func _build_teaching() -> void:
+	var talk: SettingRow = _session_row(
+		"Commentary", "How much the table explains. C changes it during play."
+	)
+	talk.value_text = func() -> String: return PlaySettings.COMMENTARY_TEXTS[settings.commentary]
+	talk.is_default = func() -> bool: return settings.commentary == Commentary.Level.FULL
+	talk.step = func(steps: int) -> void:
+		var levels: Array[Commentary.Level] = Commentary.levels()
+		var index: int = posmod(levels.find(settings.commentary) + signi(steps), levels.size())
+		settings.commentary = levels[index]
+	var bots: SettingRow = _session_row(
+		"Other seats", "Teaching: each plays in their own way. Casual: all alike."
+	)
+	bots.value_text = func() -> String: return PlaySettings.BOTS_TEXTS[settings.bots]
+	bots.is_default = func() -> bool: return settings.bots == PlaySettings.Bots.TEACHING
+	bots.step = func(_steps: int) -> void:
+		var teaching: bool = settings.bots == PlaySettings.Bots.TEACHING
+		settings.bots = PlaySettings.Bots.ALL_CASUAL if teaching else PlaySettings.Bots.TEACHING
+	var praise: SettingRow = _session_row(
+		"Praise from", "Points a play of yours must avoid to be praised. 0 is never."
+	)
+	praise.value_text = func() -> String:
+		if settings.standout_points == 0:
+			return "Never"
+		return HeartsRuleText.points_text(settings.standout_points)
+	praise.is_default = func() -> bool:
+		return settings.standout_points == CueThresholds.DEFAULT_STANDOUT_POINTS
+	praise.step = func(steps: int) -> void:
+		settings.standout_points = clampi(
+			settings.standout_points + steps, 0, PlaySettings.MAX_STANDOUT_POINTS
+		)
 
 
 func _session_row(title: String, description: String) -> SettingRow:

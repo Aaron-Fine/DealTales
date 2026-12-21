@@ -33,6 +33,20 @@ const MIN_READ_SECONDS: float = 0.25
 @export var min_read_seconds: float = MIN_READ_SECONDS
 
 var reduced_motion: bool = false
+## True at a table a host story runs: the score is answered with
+## "Continue" and the panel offers no menu, since the host decides what
+## comes next.
+var hosted: bool = false
+
+## The small buttons along the top: last trick, rules, commentary, skip.
+var tools: TableTools:
+	get:
+		return _tools
+
+## What the button under the score says.
+var advance_text: String:
+	get:
+		return _advance.text
 
 ## Read by tests and the scripted run. The total each seat's plate shows,
 ## as written, by [enum Hearts.Seat]. Empty where a plate shows none.
@@ -88,6 +102,7 @@ var _strip: PanelContainer
 var _cells: Array[Label] = []
 var _advance: Button
 var _menu: Button
+var _tools: TableTools = TableTools.new()
 var _board: ScoreBoard
 var _count: Tween
 var _guard: Tween
@@ -102,7 +117,8 @@ func _ready() -> void:
 	_goal.add_theme_color_override("font_color", ExampleStyle.ACCENT)
 	_rules = _text("", 14, false, Rect2(20.0, 88.0, 282.0, 96.0))
 	_rules.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	_help = _text("", 14, false, Rect2(700.0, 8.0, 560.0, 40.0))
+	_help = _text("", 13, false, Rect2(600.0, 40.0, 660.0, 20.0))
+	_help.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	_facts = _text("", 16, false, Rect2(960.0, 62.0, 300.0, 110.0))
@@ -116,6 +132,7 @@ func _ready() -> void:
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 			if right:
 				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_build_tools()
 	_build_strip()
 	_build_panel()
 
@@ -200,8 +217,13 @@ func set_caption(text: String) -> void:
 
 func set_help(muted: bool, reduced: bool, fast: bool) -> void:
 	_help.text = (
-		"R  Restart hand   ·   S  Skip to my turn   ·   F  Speed: %s   ·   Esc  Menu\n%s"
-		% ["fast" if fast else "normal", ExampleStyle.controls(muted, reduced)]
+		"R  Restart hand   ·   F  Speed: %s   ·   M  %s   ·   V  %s   ·   Esc  %s"
+		% [
+			"fast" if fast else "normal",
+			"Unmute" if muted else "Mute",
+			"Full motion" if reduced else "Reduce motion",
+			"Leave" if hosted else "Menu"
+		]
 	)
 
 
@@ -224,6 +246,9 @@ func show_scores(board: ScoreBoard) -> void:
 	for seat: Hearts.Seat in Hearts.seats():
 		_plate_hand[seat] = board.taken[seat]
 	_advance.text = "Play again (Enter)" if board.match_over else "Next hand (Enter)"
+	if hosted:
+		_advance.text = "Continue (Enter)"
+	_menu.visible = not hosted
 	_advance.disabled = true
 	_menu.disabled = true
 	_fill_cells(0.0)
@@ -408,6 +433,12 @@ func _text(text: String, font_size: int, bold: bool, box: Rect2) -> Label:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(label)
 	return label
+
+
+func _build_tools() -> void:
+	_tools.position = Vector2(560.0, 6.0)
+	_tools.size = Vector2(700.0, 30.0)
+	add_child(_tools)
 
 
 func _build_strip() -> void:

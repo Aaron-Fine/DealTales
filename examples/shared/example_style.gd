@@ -74,6 +74,25 @@ static func button(text: String, font_size: int = 20) -> Button:
 	return made
 
 
+## A low button for a row of tools along an edge.
+static func small_button(text: String) -> Button:
+	var made: Button = button(text, 14)
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = made.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		box.set_content_margin_all(4)
+		box.content_margin_left = 9
+		box.content_margin_right = 9
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(6)
+		made.add_theme_stylebox_override(state, box)
+	var off: StyleBoxFlat = made.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+	off.bg_color = Color(0.12, 0.16, 0.19, 0.6)
+	off.border_color = Color(PANEL_BORDER, 0.3)
+	made.add_theme_stylebox_override("disabled", off)
+	made.add_theme_color_override("font_disabled_color", Color(TEXT_MUTED, 0.6))
+	return made
+
+
 static func dress(surface: ColorRect) -> void:
 	var felt: ShaderMaterial = ShaderMaterial.new()
 	felt.shader = preload("res://examples/shared/fx/felt.gdshader")

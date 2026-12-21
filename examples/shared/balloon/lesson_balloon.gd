@@ -14,17 +14,36 @@ extends PanelContainer
 ##
 ## The balloon never takes keyboard focus and ignores the mouse, because
 ## Simple Cards moves focus on hover.
+##
+## The speaker's name carries the mark and the colour of [SpeakerStyle].
+## With [member compact] set before the balloon enters the tree it is a
+## low strip, the name to the left of the words, for a table with thirteen
+## cards under it. A click on a control in [member exempt] is left to that
+## control, and while [member paused] is true no press advances the line:
+## a panel shown over the table takes the input then.
 
 ## The learner pressed advance on a waiting line. Emitted once per line.
 signal advance_requested
 
 const CONTINUE_HINT: String = "Enter, Space or click to continue"
+const COMPACT_HINT: String = "Enter or click"
+const COMPACT_SIZE: int = 20
+const COMPACT_SMALL_SIZE: int = 17
+const SIDE_WIDTH: float = 126.0
+const SIDE_GAP: int = 14
 ## A line taller than the balloon's set height may use this much room under
 ## it before the balloon starts to grow upward.
 const FLOOR_SLACK: float = 6.0
 
 ## Presses this soon after a line appears are swallowed.
 @export var min_read_seconds: float = 0.25
+## A low strip with the name beside the words. Set before entering the tree.
+@export var compact: bool = false
+
+## Controls whose clicks are theirs: a click inside one never advances.
+var exempt: Array[Control] = []
+## True while something else on screen takes the input.
+var paused: bool = false
 
 var reduced_motion: bool = false:
 	set(value):
@@ -32,6 +51,7 @@ var reduced_motion: bool = false:
 		if value and is_node_ready():
 			reset_transition()
 var _speaker: Label
+var _badge: SpeakerBadge = SpeakerBadge.new()
 var _text: RichTextLabel
 var _footer: Label
 var _hint: Label
@@ -57,14 +77,20 @@ func _ready() -> void:
 	minimum_size_changed.connect(_fit_height)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	focus_mode = Control.FOCUS_NONE
-	add_theme_stylebox_override("panel", ExampleStyle.panel_box())
-	var column: VBoxContainer = VBoxContainer.new()
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
-	add_child(column)
-	_speaker = ExampleStyle.label("", 21, true)
+	var box: StyleBoxFlat = ExampleStyle.panel_box()
+	if compact:
+		box.set_content_margin_all(5)
+		box.content_margin_left = 14
+		box.content_margin_right = 14
+	add_theme_stylebox_override("panel", box)
+	_speaker = ExampleStyle.label("", 18 if compact else 21, true)
 	_speaker.add_theme_color_override("font_color", ExampleStyle.ACCENT)
-	column.add_child(_speaker)
+	var plate: HBoxContainer = HBoxContainer.new()
+	plate.name = "NamePlate"
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_theme_constant_override("separation", 8)
+	plate.add_child(_badge)
+	plate.add_child(_speaker)
 	_text = RichTextLabel.new()
 	_text.bbcode_enabled = true
 	_text.fit_content = true
@@ -73,17 +99,28 @@ func _ready() -> void:
 	_text.focus_mode = Control.FOCUS_NONE
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_text.add_theme_font_override("normal_font", ExampleStyle.DIALOGUE_FONT)
-	_text.add_theme_font_size_override("normal_font_size", 25)
+	_text.add_theme_font_size_override("normal_font_size", COMPACT_SIZE if compact else 25)
 	_text.add_theme_color_override("default_color", ExampleStyle.TEXT)
-	column.add_child(_text)
 	_footer = ExampleStyle.label("", 18)
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_footer)
-	_hint = ExampleStyle.label("", 16)
+	_hint = ExampleStyle.label("", 13 if compact else 16)
 	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	column.add_child(_hint)
+	if compact:
+		_build_compact(plate)
+	else:
+		_build_tall(plate)
 	hide()
+
+
+## Moves the balloon: [param box] is where it stands when it holds one
+## line. Its lower edge stays there and a longer line grows upward.
+func place(box: Rect2) -> void:
+	custom_minimum_size = box.size
+	_home = box.position
+	_floor = box.end.y
+	size = box.size
+	position = _home + Vector2(0.0, _slide)
+	_fit_height()
 
 
 ## Shows one line, replacing the one on screen. With [param wait] the
@@ -104,10 +141,24 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 			_speaker.modulate = Color(1.0, 1.35, 2.0)
 			_transition.tween_property(_speaker, "modulate", Color.WHITE, 0.35)
 	_speaker.text = speaker
+	_speaker.add_theme_color_override("font_color", SpeakerStyle.color(speaker))
+	_badge.shape = SpeakerStyle.shape(speaker)
+	_badge.color = SpeakerStyle.color(speaker)
+	# The words are measured at the width they will have. A label that has
+	# not been laid out yet would measure them a letter to the line, and
+	# the balloon would stand a frame at many times its height.
+	_text.custom_minimum_size.x = _text_width()
+	_text.size.x = _text_width()
+	_text.add_theme_font_size_override("normal_font_size", COMPACT_SIZE if compact else 25)
 	_text.text = text
+	# A low balloon has room for two lines between the trick and the
+	# learner's cards. Words that need a third are set smaller.
+	if compact and _text.get_line_count() > 2:
+		_text.add_theme_font_size_override("normal_font_size", COMPACT_SMALL_SIZE)
 	_footer.text = footer
 	_footer.visible = not footer.is_empty()
-	_hint.text = CONTINUE_HINT if wait and hint.is_empty() else hint
+	var keep_on: String = COMPACT_HINT if compact else CONTINUE_HINT
+	_hint.text = keep_on if wait and hint.is_empty() else hint
 	_hint.visible = not _hint.text.is_empty()
 	_waiting = wait
 	_shown_seconds = 0.0
@@ -140,6 +191,16 @@ func reset_transition() -> void:
 
 ## Keeps the panel exactly as tall as its line needs. A panel on its own
 ## grows with its content and never shrinks back.
+## How wide the words are: the balloon less its margins, and in a low
+## balloon less the name beside them.
+func _text_width() -> float:
+	var box: StyleBox = get_theme_stylebox("panel")
+	var room: float = maxf(size.x, custom_minimum_size.x) - box.get_minimum_size().x
+	if compact:
+		room -= SIDE_WIDTH + SIDE_GAP
+	return maxf(room, 1.0)
+
+
 func _fit_height() -> void:
 	size.y = get_combined_minimum_size().y
 	_keep_floor()
@@ -154,8 +215,59 @@ func _exit_tree() -> void:
 	reset_transition()
 
 
+## Where the balloon stands once it has finished sliding in or out. A
+## check of its place reads this: for a few frames of a transition the
+## balloon itself is up to nine pixels lower.
+func home_rect() -> Rect2:
+	return Rect2(get_global_rect().position - Vector2(0.0, _slide), size)
+
+
 func is_waiting() -> bool:
 	return _waiting and visible
+
+
+## The name of the shape beside the speaker's name, or nothing.
+func badge_text() -> String:
+	return SpeakerStyle.SHAPE_NAMES[_badge.shape] if _active and visible else ""
+
+
+## The name above the words, the words under it, then the footer and the
+## hint: the balloon of the lesson and the host story.
+func _build_tall(plate: HBoxContainer) -> void:
+	var column: VBoxContainer = VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_theme_constant_override("separation", 4)
+	add_child(column)
+	column.add_child(plate)
+	column.add_child(_text)
+	column.add_child(_footer)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	column.add_child(_hint)
+
+
+## The name and the hint in a narrow column, the words beside them.
+func _build_compact(plate: HBoxContainer) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", SIDE_GAP)
+	add_child(row)
+	var side: VBoxContainer = VBoxContainer.new()
+	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0.0)
+	side.add_theme_constant_override("separation", 2)
+	side.add_child(plate)
+	side.add_child(_hint)
+	row.add_child(side)
+	var words: VBoxContainer = VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", 2)
+	_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_child(_text)
+	_footer.add_theme_font_size_override("font_size", 15)
+	words.add_child(_footer)
+	row.add_child(words)
 
 
 func speaker_text() -> String:
@@ -181,9 +293,11 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_waiting() or not is_visible_in_tree():
+	if paused or not is_waiting() or not is_visible_in_tree():
 		return
 	if not _is_advance_press(event):
+		return
+	if _is_on_exempt(event):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_echo():
@@ -192,6 +306,18 @@ func _input(event: InputEvent) -> void:
 		return
 	_waiting = false
 	advance_requested.emit()
+
+
+## True for a click that lands on a control the balloon leaves alone.
+func _is_on_exempt(event: InputEvent) -> bool:
+	var click: InputEventMouseButton = event as InputEventMouseButton
+	if click == null:
+		return false
+	for control: Control in exempt:
+		if is_instance_valid(control) and control.is_visible_in_tree():
+			if control.get_global_rect().has_point(click.position):
+				return true
+	return false
 
 
 func _is_advance_press(event: InputEvent) -> bool:

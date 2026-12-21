@@ -10,6 +10,7 @@ const INPUT_PHASES: Array[HandObservation.Phase] = [
 	HandObservation.Phase.PASS_INPUT,
 	HandObservation.Phase.LEARNER_INPUT,
 	HandObservation.Phase.HAND_RESULT_LINE,
+	HandObservation.Phase.TEACHING_LINE,
 	HandObservation.Phase.FINISHED,
 ]
 
@@ -25,6 +26,11 @@ var seen: Dictionary[StringName, bool] = {}
 var lines: Array[LessonLine] = []
 ## How many of those lines were shown before the table was last dealt.
 var lines_before_deal: int = 0
+## When not empty, the learner's passes and plays, oldest first: the
+## actions of a headless run of the same setup, so the bots answer alike.
+var todo: Array[HandAction] = []
+## Every commentary line answered, as "Speaker: words", oldest first.
+var talk: Array[String] = []
 ## How many times each learner turn or pass was answered by a commit.
 var plays_started: Array[StringName] = []
 
@@ -40,6 +46,16 @@ func make(play_settings: PlaySettings = null) -> HandStage:
 	stage.ready.connect(_tune, CONNECT_ONE_SHOT)
 	stage.match_finished.connect(results.append)
 	return stage
+
+
+## Takes over a stage somebody else made and added, a host's table: its
+## waits are switched off and its hooks are heard from now on.
+func adopt(made: HandStage) -> void:
+	stage = made
+	stage.match_finished.connect(results.append)
+	_tune()
+	seen.clear()
+	lines_before_deal = lines.size()
 
 
 func phase() -> HandObservation.Phase:
@@ -84,15 +100,49 @@ func act() -> void:
 	var observation: HandObservation = stage.session.observe()
 	match observation.phase:
 		HandObservation.Phase.PASS_INPUT:
-			await pass_cards(highest(learner_cards(), 3))
+			if todo.is_empty():
+				await pass_cards(highest(learner_cards(), 3))
+			else:
+				var passed: HandAction = todo.pop_front()
+				var chosen: Array[StringName] = []
+				for card: PlayingCard in passed.cards:
+					chosen.append(card.id)
+				await pass_cards(chosen)
 		HandObservation.Phase.LEARNER_INPUT:
-			await pick(lowest(observation.legal_cards))
+			if todo.is_empty():
+				await pick(lowest(observation.legal_cards))
+			else:
+				var played: HandAction = todo.pop_front()
+				await pick(played.cards[0].id)
 		HandObservation.Phase.HAND_RESULT_LINE:
 			await until(stage.hud.is_score_ready)
 			stage.lines.advance()
 			await frames()
+		HandObservation.Phase.TEACHING_LINE:
+			await advance_talk()
 		_:
 			await frames()
+
+
+## Answers the commentary line on screen with Enter, as a person would.
+func advance_talk() -> void:
+	if await until(stage.talk.is_waiting, 10.0):
+		talk.append("%s: %s" % [stage.talk.speaker_text(), stage.talk.line_text()])
+		await press(KEY_ENTER)
+	await frames()
+
+
+## Answers the score on screen, then whatever the table says about it,
+## until the next hand is dealt, the match is over or the table is gone.
+func answer_score() -> void:
+	stage.hud.press_advance()
+	await frames()
+	var guard: int = 0
+	while guard < 20 and is_instance_valid(stage) and stage.is_inside_tree():
+		guard += 1
+		if phase() != HandObservation.Phase.TEACHING_LINE:
+			break
+		await advance_talk()
 
 
 ## Plays hands until the match ends. Returns the result, or null.
@@ -109,7 +159,7 @@ func play_out(limit: int = 400) -> MatchResult:
 
 
 ## Plays the hand on the table until its score waits for the learner.
-func play_to_score(limit: int = 60) -> bool:
+func play_to_score(limit: int = 400) -> bool:
 	var guard: int = 0
 	while guard < limit and await to_input():
 		if phase() == HandObservation.Phase.HAND_RESULT_LINE:
@@ -151,7 +201,7 @@ static func learner_actions(result: MatchResult) -> Array[HandAction]:
 
 ## Notes the cards the audience may know: all the learner holds now. Played
 ## cards are added as they are played.
-func note_seen() -> void:
+func _note_seen() -> void:
 	for card: PlayingCard in learner_cards():
 		seen[card.id] = true
 
@@ -167,7 +217,7 @@ func note_seen() -> void:
 ## so they do not count as known a moment early.
 func leaks(note_hand: bool = true) -> PackedStringArray:
 	if note_hand:
-		note_seen()
+		_note_seen()
 	var found: PackedStringArray = PackedStringArray()
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
 		for node: Card in stage.board.hand_nodes(seat):
@@ -175,9 +225,17 @@ func leaks(note_hand: bool = true) -> PackedStringArray:
 				found.append("seat %d holds a node that is not a bare card back" % seat)
 			if node.accessibility_name != "Face-down card" or not node.tooltip_text.is_empty():
 				found.append("a card back of seat %d is described" % seat)
+	var rules: RulesScreen = stage.rules_screen
+	if rules != null:
+		# The rules page may show any card: its examples are the rules'
+		# own. It is held to the reference built again from the rules.
+		found.append_array(rules.strays(HeartsRulesReference.entries(stage.setup.validate().rules)))
 	for node: Node in stage.find_children("*", "", true, false):
 		# A node freed with the old table is gone before the next frame is drawn.
 		if node.is_queued_for_deletion():
+			continue
+		# The rules page shows the rules' own examples, checked above.
+		if rules != null and (node == rules or rules.is_ancestor_of(node)):
 			continue
 		var data: LessonCardData = null
 		var what: String = "exists as a node"
@@ -188,7 +246,7 @@ func leaks(note_hand: bool = true) -> PackedStringArray:
 			what = "is drawn by a face"
 		if data != null and data.playing_card != null and not seen.has(data.playing_card.id):
 			found.append("%s %s" % [data.playing_card.id, what])
-	var words: String = all_text(stage)
+	var words: String = all_text(stage, rules)
 	var lower: String = words.to_lower()
 	for card: PlayingCard in PlayingCard.deck():
 		if seen.has(card.id):
@@ -206,10 +264,13 @@ func leaks(note_hand: bool = true) -> PackedStringArray:
 	return found
 
 
-## Every string a person or an assistive tool could read under a node.
-static func all_text(top: Node) -> String:
+## Every string a person or an assistive tool could read under a node,
+## leaving out one subtree.
+static func all_text(top: Node, skip: Node = null) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	for node: Node in top.find_children("*", "", true, false):
+		if skip != null and (node == skip or skip.is_ancestor_of(node)):
+			continue
 		parts.append(String(node.name))
 		var control: Control = node as Control
 		if control == null:
@@ -259,3 +320,4 @@ static func still(tuned: HandStage) -> void:
 	tuned.board.settle_seconds = 0.0
 	tuned.hud.count_seconds = 0.0
 	tuned.hud.min_read_seconds = 0.0
+	tuned.talk.min_read_seconds = 0.0

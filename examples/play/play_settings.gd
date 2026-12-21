@@ -8,10 +8,30 @@ extends RefCounted
 ## The rules come from [method HeartsSettings.catalog] and nothing here
 ## names one of them. Whether a combination may be played is asked of
 ## [method HandSetup.validate], never decided here.
+##
+## A new one holds what the example project offers a person who opens it:
+## the table talks at the full level and the three characters each play
+## their own way. [method plain] gives the quiet table of v0.2 instead.
+
+## Who plays how. TEACHING seats William as the positional player, Emily
+## as the card tracker and James as the casual one.
+enum Bots { TEACHING = 1, ALL_CASUAL = 2 }
 
 const MAX_SEED: int = 999999
 const MIN_HANDS: int = 2
 const MAX_HANDS: int = 20
+## The most points a standout threshold can ask for: the whole of a hand
+## under the shipped values. Zero turns the cue and its praise off.
+const MAX_STANDOUT_POINTS: int = 26
+const BOTS_TEXTS: Dictionary[Bots, String] = {
+	Bots.TEACHING: "Teaching table",
+	Bots.ALL_CASUAL: "All casual",
+}
+const COMMENTARY_TEXTS: Dictionary[Commentary.Level, String] = {
+	Commentary.Level.OFF: "Off",
+	Commentary.Level.RULES: "Rules only",
+	Commentary.Level.FULL: "Full",
+}
 
 ## The settings on offer. A test may hand in another catalog.
 var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
@@ -24,6 +44,11 @@ var hand_count: int = 4
 ## The seed as typed. Empty deals a new random hand every time.
 var seed_text: String = ""
 var fast: bool = false
+## How much the table says. It can be changed at the table too.
+var commentary: Commentary.Level = Commentary.Level.FULL
+var bots: Bots = Bots.TEACHING
+## The fewest points a play must certainly avoid or shed to be praised.
+var standout_points: int = CueThresholds.DEFAULT_STANDOUT_POINTS
 ## The seed of the last setup made, so the table can show it.
 var last_seed: int = 0
 
@@ -32,6 +57,15 @@ func _init(settings: Array[HeartsSetting] = []) -> void:
 	if not settings.is_empty():
 		catalog = settings
 	reset_rules()
+
+
+## The quiet table of v0.2: no commentary and three casual bots, which is
+## also what a [HandSetup] holds when nobody chooses.
+static func plain(settings: Array[HeartsSetting] = []) -> PlaySettings:
+	var quiet: PlaySettings = PlaySettings.new(settings)
+	quiet.commentary = Commentary.Level.OFF
+	quiet.bots = Bots.ALL_CASUAL
+	return quiet
 
 
 ## Puts every rule back to the value the shipped convention uses.
@@ -75,12 +109,37 @@ func has_fixed_seed() -> bool:
 ## new one is drawn, and [member last_seed] remembers it either way.
 func make_setup() -> HandSetup:
 	last_seed = seed_text.strip_edges().to_int() if has_fixed_seed() else randi_range(1, MAX_SEED)
-	return HandSetup.seeded(ruleset(), last_seed, visibility, length())
+	return _teach(HandSetup.seeded(ruleset(), last_seed, visibility, length()))
 
 
 ## What the session would say to these choices, without dealing.
 func validate() -> SetupReport:
-	return HandSetup.seeded(ruleset(), 0, visibility, length()).validate()
+	return _teach(HandSetup.seeded(ruleset(), 0, visibility, length())).validate()
+
+
+func profiles() -> ProfileAssignment:
+	if bots == Bots.TEACHING:
+		return ProfileAssignment.teaching()
+	return ProfileAssignment.all_casual()
+
+
+## The rules as they would be played, for a rules page shown before any
+## deal. Empty while the chosen values cannot be played together.
+func rules_reference() -> Array[RuleReferenceEntry]:
+	var none: Array[RuleReferenceEntry] = []
+	var report: SetupReport = validate()
+	if not report.is_ok():
+		return none
+	return HeartsRulesReference.entries(report.rules)
+
+
+## Adds the choices that are not rules: who plays how, how much is said
+## and what earns praise.
+func _teach(setup: HandSetup) -> HandSetup:
+	setup.profiles = profiles()
+	setup.commentary = commentary
+	setup.cue_thresholds.standout_points = standout_points
+	return setup
 
 
 ## One sentence per problem, in the rules' own words.
@@ -151,4 +210,14 @@ func session_line() -> String:
 	elif length_kind == MatchLength.Kind.TO_TARGET:
 		long = "to the target score"
 	var deal: String = "seed %s" % seed_text.strip_edges() if has_fixed_seed() else "random deal"
-	return "Hands %s  ·  %s  ·  %s  ·  %s speed" % [shown, long, deal, "fast" if fast else "normal"]
+	return (
+		"Hands %s  ·  %s  ·  %s  ·  %s speed  ·  commentary %s  ·  %s"
+		% [
+			shown,
+			long,
+			deal,
+			"fast" if fast else "normal",
+			COMMENTARY_TEXTS[commentary].to_lower(),
+			BOTS_TEXTS[bots].to_lower()
+		]
+	)

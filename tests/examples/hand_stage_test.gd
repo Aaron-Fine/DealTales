@@ -262,7 +262,7 @@ func _last_board() -> ScoreBoard:
 
 
 func _settings(seed_text: String, visibility: Hearts.Visibility) -> PlaySettings:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = seed_text
 	settings.visibility = visibility
 	return settings

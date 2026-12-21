@@ -354,7 +354,7 @@ func _begin(seed_value: int, visibility: Hearts.Visibility) -> void:
 ## A stage in the tree that has not begun, so a test can set its pace.
 func _make(seed_value: int, visibility: Hearts.Visibility, hands: int = 1) -> void:
 	_driver = HandSceneDriver.new(get_tree())
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = str(seed_value)
 	settings.visibility = visibility
 	if hands > 1:

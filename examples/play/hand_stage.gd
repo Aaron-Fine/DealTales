@@ -9,16 +9,31 @@ extends Control
 ## order and the score. The typed result arrives through
 ## [signal match_finished], whatever the length.
 ##
-## Keys: R deals the current hand again, S skips to the learner's turn, F
-## switches the pace, M mutes, V reduces motion and Esc asks to leave. A
-## host or the menu listens to [signal exit_requested].
+## Commentary is the session's. A line that waits for the learner, a rule
+## explained, a bot's reason, a reaction to the score or praise, shows in
+## a balloon between the trick and the learner's cards with its speaker
+## named, while the session raises the cards it is about. Enter, Space or
+## a click goes on.
+##
+## Keys: R deals the current hand again, S skips the talk until the
+## learner's turn, C changes how much the table says, T looks back at the
+## last trick, H opens the rules of this match, F switches the pace, M
+## mutes, V reduces motion and Esc asks to leave. The four in the middle
+## are also small buttons along the top. A host or the menu listens to
+## [signal exit_requested].
 
 ## The match ended. Emitted once per run of its last hand.
 signal match_finished(result: MatchResult)
 ## The learner asked to leave the table.
 signal exit_requested
+## At a hosted table: the learner answered the score of the last hand.
+signal continue_requested
 
-const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE]
+const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H]
+const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
+## The balloon fills the band between the trick and the learner's cards
+## and grows upward from its lower edge when a line needs more room.
+const BALLOON_BOX: Rect2 = Rect2(40.0, 480.0, 1200.0, 66.0)
 const MOVING: Array[HandObservation.Phase] = [
 	HandObservation.Phase.ANIMATING,
 	HandObservation.Phase.COLLECTING,
@@ -28,6 +43,10 @@ const MOVING: Array[HandObservation.Phase] = [
 
 ## When false the stage waits for [method begin].
 @export var autostart: bool = true
+## True when a host story runs the table: the score is answered with
+## "Continue" and the stage starts no match of its own after the last.
+## Set before the stage enters the tree.
+@export var hosted: bool = false
 
 @export var reduced_motion: bool = false:
 	set(value):
@@ -35,6 +54,7 @@ const MOVING: Array[HandObservation.Phase] = [
 		if _board != null:
 			_board.reduced_motion = value
 			_hud.reduced_motion = value
+			_balloon.reduced_motion = value
 			_update_help()
 
 ## The choices a new match is made from. The menu hands its own in.
@@ -67,6 +87,20 @@ var lines: HandLinePresenter:
 	get:
 		return _lines
 
+## The balloon commentary is shown in.
+var talk: LessonBalloon:
+	get:
+		return _balloon
+
+var trick_panel: TrickPanel:
+	get:
+		return _trick_panel
+
+## The rules page while it is open over the table, else null.
+var rules_screen: RulesScreen:
+	get:
+		return _rules
+
 var session: HandSession:
 	get:
 		return _session
@@ -83,6 +117,10 @@ var setup: HandSetup:
 
 var _board: HandBoard
 var _hud: HandHud
+var _balloon: LessonBalloon
+var _trick_panel: TrickPanel
+var _rules: RulesScreen
+var _focus_before_rules: Control
 var _table: HandTable
 var _lines: HandLinePresenter
 var _session: HandSession
@@ -98,11 +136,21 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
+	_hud.hosted = hosted
 	_table = HandTable.new(_board, _hud)
-	_lines = HandLinePresenter.new(_hud)
+	_lines = HandLinePresenter.new(_hud, _balloon)
 	_session = HandSession.new(_table, _lines)
 	_lines.line_shown.connect(_board.react)
+	_lines.line_shown.connect(_on_line_shown)
 	_lines.dismissed.connect(_on_dismissed)
+	_balloon.advance_requested.connect(_board.sound.click)
+	_balloon.exempt = _hud.tools.controls()
+	_board.table_rebuilt.connect(_update_tools)
+	_hud.tools.trick_pressed.connect(show_previous_trick)
+	_hud.tools.rules_pressed.connect(open_rules)
+	_hud.tools.talk_pressed.connect(cycle_commentary)
+	_hud.tools.skip_pressed.connect(skip_to_turn)
+	_trick_panel.closed.connect(_on_overlay_closed)
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
 	_hud.menu_pressed.connect(exit_requested.emit)
@@ -148,6 +196,7 @@ func begin(hand_setup: HandSetup = null) -> SetupReport:
 	# A listener to a hook may have begun another match meanwhile.
 	if mine == _begins and report.is_ok():
 		_show_setup(chosen, report.rules)
+		_update_tools()
 	return report
 
 
@@ -162,22 +211,116 @@ func restart() -> void:
 	_session.restart()
 
 
-## Stops waiting: the bots' cards and the sweeps happen at once until the
-## learner must act or the score is up.
+## Hurries to the learner's turn: the bots' cards and the sweeps happen at
+## once and the session plans no commentary until the learner must act or
+## the score is up. As the session defines it, a line already on screen
+## still waits for its advance, and nothing skipped counts as taught.
 func skip_to_turn() -> void:
-	if MOVING.has(_session.observe().phase):
+	if is_overlay_open():
+		return
+	var phase: HandObservation.Phase = _session.observe().phase
+	if MOVING.has(phase) or phase == HandObservation.Phase.TEACHING_LINE:
 		_board.skipping = true
+	_session.skip_to_learner()
+
+
+## How much the table says now.
+func commentary() -> Commentary.Level:
+	return _session.commentary()
+
+
+## Changes how much the table says, from the next line on. The line on
+## screen still waits. Nothing else changes: not a card, not a score, not
+## the rules page. A match made from [member settings] keeps the level
+## for the next one.
+func set_commentary(level: Commentary.Level) -> void:
+	_session.set_commentary(level)
+	if _host_setup == null:
+		settings.commentary = _session.commentary()
+	_update_tools()
+
+
+## Off, rules only, full, and round again.
+func cycle_commentary() -> void:
+	if is_overlay_open():
+		return
+	var levels: Array[Commentary.Level] = Commentary.levels()
+	set_commentary(levels[(levels.find(commentary()) + 1) % levels.size()])
+
+
+## Shows the last finished trick of the hand in play. Reading it asks
+## nothing of the session, and closing it gives the keyboard back to the
+## card that had it.
+func show_previous_trick() -> void:
+	if is_overlay_open() or is_closed():
+		return
+	var view: TrickView = _session.previous_trick()
+	if view == null:
+		return
+	_balloon.paused = true
+	_trick_panel.open(view)
+
+
+## Opens the rules of the match in play over the table.
+func open_rules() -> void:
+	if is_overlay_open() or is_closed() or _setup == null:
+		return
+	_rules = RulesScreen.new()
+	_rules.name = "RulesScreen"
+	_rules.entries = _session.rules_reference()
+	_rules.subtitle = "The rules of the match on the table. Up and Down choose a rule."
+	_rules.z_index = 400
+	_rules.back_requested.connect(close_overlay)
+	_focus_before_rules = get_viewport().gui_get_focus_owner()
+	_balloon.paused = true
+	add_child(_rules)
+
+
+## True while the last trick or the rules page covers the table.
+func is_overlay_open() -> bool:
+	return _rules != null or _trick_panel.is_open()
+
+
+## Takes down whatever covers the table and gives the input back.
+func close_overlay() -> void:
+	if _trick_panel.is_open():
+		_trick_panel.close()
+	if _rules == null:
+		return
+	var screen: RulesScreen = _rules
+	_rules = null
+	remove_child(screen)
+	screen.queue_free()
+	var back: Control = _focus_before_rules
+	_focus_before_rules = null
+	if is_instance_valid(back) and back.is_visible_in_tree():
+		if back.focus_mode != Control.FOCUS_NONE:
+			back.grab_focus()
+	_on_overlay_closed()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
+	if is_overlay_open():
+		# The panel over the table has the keyboard. Esc and its own key
+		# close it. No other key reaches the table under it.
+		get_viewport().set_input_as_handled()
+		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
+			close_overlay()
+		return
 	if not KEYS.has(key.keycode):
 		return
 	# Handled first: leaving the table frees it, viewport and all.
 	get_viewport().set_input_as_handled()
 	match key.keycode:
+		KEY_C:
+			cycle_commentary()
+		KEY_T:
+			show_previous_trick()
+		KEY_H:
+			open_rules()
 		KEY_V:
 			reduced_motion = not reduced_motion
 		KEY_M:
@@ -196,8 +339,26 @@ func _unhandled_key_input(event: InputEvent) -> void:
 ## nothing to press: no score button can start a match on it.
 func _on_dismissed() -> void:
 	if is_closed():
+		close_overlay()
 		_board.cancel_motion()
 		_hud.hide_scores()
+		_hud.tools.shut()
+
+
+func _on_overlay_closed() -> void:
+	_balloon.paused = false
+
+
+func _on_line_shown(_step_id: int, _line: LessonLine) -> void:
+	_update_tools()
+
+
+func _update_tools() -> void:
+	if is_closed():
+		_hud.tools.shut()
+		return
+	var has_trick: bool = _session.previous_trick() != null
+	_hud.tools.update(PlaySettings.COMMENTARY_TEXTS[_session.commentary()].to_lower(), has_trick)
 
 
 func _on_session_finished(match_result: MatchResult) -> void:
@@ -208,7 +369,11 @@ func _on_session_finished(match_result: MatchResult) -> void:
 ## The score of the last hand is answered by a new match of the same kind.
 ## Earlier hands are answered by the session dealing the next one.
 func _on_advance_pressed() -> void:
-	if _result != null and not is_closed():
+	if _result == null or is_closed():
+		return
+	if hosted:
+		continue_requested.emit()
+	else:
 		begin(_host_setup)
 
 
@@ -243,5 +408,14 @@ func _build() -> void:
 	_hud = HandHud.new()
 	_hud.name = "HandHud"
 	add_child(_hud)
+	_balloon = BALLOON_SCENE.instantiate() as LessonBalloon
+	_balloon.name = "TalkBalloon"
+	_balloon.compact = true
+	add_child(_balloon)
+	_balloon.place(BALLOON_BOX)
+	_trick_panel = TrickPanel.new()
+	_trick_panel.name = "TrickPanel"
+	add_child(_trick_panel)
 	_board.reduced_motion = reduced_motion
 	_hud.reduced_motion = reduced_motion
+	_balloon.reduced_motion = reduced_motion

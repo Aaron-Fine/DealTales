@@ -14,7 +14,7 @@ var _baseline: Array[Tween] = []
 func before_test() -> void:
 	_baseline = get_tree().get_processed_tweens()
 	_driver = HandSceneDriver.new(get_tree())
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = "11"
 	settings.visibility = Hearts.Visibility.OPEN
 	_stage = _driver.make(settings)

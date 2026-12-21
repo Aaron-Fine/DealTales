@@ -16,11 +16,11 @@ func after_test() -> void:
 
 
 func test_the_default_rules_match_the_runner() -> void:
-	await _compare(PlaySettings.new(), 11)
+	await _compare(PlaySettings.plain(), 11)
 
 
 func test_a_concealed_two_hand_match_matches_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.visibility = Hearts.Visibility.CONCEALED
 	settings.length_kind = MatchLength.Kind.FIXED_HANDS
 	settings.hand_count = 2
@@ -28,7 +28,7 @@ func test_a_concealed_two_hand_match_matches_the_runner() -> void:
 
 
 func test_changed_first_trick_breaking_and_moon_match_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.values[HeartsSettings.FIRST_TRICK] = HeartsPolicies.FirstTrick.ANY_CARD
 	settings.values[HeartsSettings.HEARTS_BREAKING] = HeartsPolicies.HeartsBreaking.ANY_TIME
 	settings.values[HeartsSettings.MOON] = HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
@@ -37,7 +37,7 @@ func test_changed_first_trick_breaking_and_moon_match_the_runner() -> void:
 
 
 func test_no_pass_changed_points_and_queen_breaking_match_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.NONE
 	settings.values[HeartsSettings.HEART_POINTS] = 2
 	settings.values[HeartsSettings.QUEEN_POINTS] = 20
@@ -50,7 +50,7 @@ func test_no_pass_changed_points_and_queen_breaking_match_the_runner() -> void:
 
 
 func test_always_left_to_a_low_target_matches_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.ALWAYS_LEFT
 	settings.values[HeartsSettings.TARGET_SCORE] = 30
 	settings.length_kind = MatchLength.Kind.TO_TARGET

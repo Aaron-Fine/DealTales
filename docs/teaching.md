@@ -123,6 +123,23 @@ The line comes after the trick's result line and before the next card. It waits 
 
 In 1,600 sampled hands with the casual stand-in in the learner's seat, 13% of hands earned a standout at the default threshold. See the [content bill](content-bill.md#how-often-a-play-stands-out).
 
+## On the table as built • v0.3
+
+The example project shows all of the above at the full-hand table, `examples/play/`.
+
+- **Where a line goes.** `HandLinePresenter` sends a line that waits for the learner to a low balloon between the trick and the learner's cards. A prompt, a refusal and a trick's short result stay in the status strip, and the score keeps its panel. The balloon holds two lines of text at 1280×720. Longer words are set smaller, and the scripted runs check at every line that the balloon covers no card of the trick and none of the learner's.
+- **Who says it.** `CharacterLines` looks up the cue `<key>_<speaker>` in `examples/play/character_lines.dialogue` and fills its slots from the typed line. A cue is used only when the line supplies every slot it asks for. A bot's reason with no cue of its own is said by the table in the factual words of `rule_text`, which are in the third person. Every balloon names its speaker and carries the speaker's mark from `SpeakerStyle`: a circle for William, a diamond for Emily, a triangle for James and a square for the table, each in its own colour.
+- **What is authored.** The 32 lines of the [content bill](content-bill.md#the-authored-set): 23 reasons and reactions and nine of praise, in three tones. `tests/examples/character_lines_test.gd` holds the file to the planner's catalogue, plays 48 seeded matches and requires each of the 32 to resolve wherever it comes up with no brace left, no article or plural wrong, and no word of judgment outside praise.
+- **The level.** The chooser sets it before the deal. At the table C, or the button that shows the level, steps it: full, off, rules only. It takes effect from the next line and moves no card (H02). A match made from the settings keeps the level for the next one.
+- **Skip.** S, or its button, calls `skip_to_learner()` and plays the other seats' cards at once.
+- **The last trick.** T, or its button, opens `TrickPanel`: the four cards where their seats played them, the order, who took the trick, what it cost and the rule's sentence about it. It is drawn from `previous_trick()` alone, so it is the same with hands open and concealed.
+- **The rules.** H at the table, or “Rules reference” in the menu, opens `RulesScreen`, built from `rules_reference()` for the match in play or from the settings chosen in the menu. Each rule has its worked example drawn with card faces: what is on the table, what a seat holds, which cards it may play and which card wins.
+- **A new project talks.** `PlaySettings` now starts at full commentary with the teaching bots. `PlaySettings.plain()` is the quiet table of v0.2, and a `HandSetup` nobody touches is as quiet as before.
+
+With hands concealed the characters say little by design: no bot explains a play from a hand nobody sees, so the table explains the rules and a character speaks only to praise.
+
+`examples/host/host_hand.tscn` is the host's side of it: a story beat, a hand started with the teaching bots, a beat chosen from the cues of the hand, the `HandBoundary` kept as plain data and the match resumed from it on a second table. See [narrative events](narrative-events.md).
+
 ## Four small fixtures
 
 - **Hearts.** Clubs led, J♣ currently high, last seat holds 3♣ and 9♣. Both lose this trick. A teacher can justify preserving the three. An evaluator looking only at the winner must report a tie.
