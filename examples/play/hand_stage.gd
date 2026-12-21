@@ -87,7 +87,11 @@ var _table: HandTable
 var _lines: HandLinePresenter
 var _session: HandSession
 var _setup: HandSetup
+## The setup a host handed to [method begin], or null for a match made
+## from [member settings].
+var _host_setup: HandSetup
 var _result: MatchResult
+var _begins: int = 0
 
 
 func _ready() -> void:
@@ -115,17 +119,41 @@ func _exit_tree() -> void:
 
 
 ## Starts a match. With no setup, one is made from [member settings]. When
-## the report is not ok nothing was dealt.
+## the report is not ok nothing was dealt, and a closed session starts
+## nothing.
+##
+## The table describes the match it was given: the rules line and the facts
+## are written from the setup and the rules snapshot the session accepted,
+## not from [member settings]. "Play again" starts the same kind of match.
+## A host's setup is played again as it is, so the same seed or deal comes
+## back. A match made from the settings is made from them again: a typed
+## seed deals the same hand and an empty one draws a new seed.
 func begin(hand_setup: HandSetup = null) -> SetupReport:
 	var chosen: HandSetup = hand_setup if hand_setup != null else settings.make_setup()
-	var report: SetupReport = _session.start(chosen)
-	if not report.is_ok():
-		push_error("HandStage: the setup is not valid: %s" % str(report.issues))
-		return report
+	var check: SetupReport = chosen.validate()
+	if not check.is_ok():
+		push_error("HandStage: the setup is not valid: %s" % str(check.issues))
+		return check
+	if is_closed():
+		return check
+	_begins += 1
+	var mine: int = _begins
 	_setup = chosen
+	_host_setup = hand_setup
 	_result = null
-	_hud.show_setup(chosen, HeartsSetup.snapshot_of(chosen.ruleset), settings.rules_line())
+	# Written before the first card is shown, then again from the snapshot
+	# the session itself accepted.
+	_show_setup(chosen, check.rules)
+	var report: SetupReport = _session.start(chosen)
+	# A listener to a hook may have begun another match meanwhile.
+	if mine == _begins and report.is_ok():
+		_show_setup(chosen, report.rules)
 	return report
+
+
+## True once the session was closed. The stage then starts nothing more.
+func is_closed() -> bool:
+	return _session.observe().phase == HandObservation.Phase.CLOSED
 
 
 ## Deals the current hand again from its recorded deal.
@@ -164,10 +192,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			exit_requested.emit()
 
 
+## A closed session leaves the table as it stood, with nothing running and
+## nothing to press: no score button can start a match on it.
 func _on_dismissed() -> void:
-	if _session.observe().phase == HandObservation.Phase.CLOSED:
+	if is_closed():
 		_board.cancel_motion()
-		_hud.halt()
+		_hud.hide_scores()
 
 
 func _on_session_finished(match_result: MatchResult) -> void:
@@ -175,11 +205,15 @@ func _on_session_finished(match_result: MatchResult) -> void:
 	match_finished.emit(match_result)
 
 
-## The score of the last hand is answered by a new match. Earlier hands are
-## answered by the session dealing the next one.
+## The score of the last hand is answered by a new match of the same kind.
+## Earlier hands are answered by the session dealing the next one.
 func _on_advance_pressed() -> void:
-	if _result != null:
-		begin()
+	if _result != null and not is_closed():
+		begin(_host_setup)
+
+
+func _show_setup(shown: HandSetup, rules: HeartsRulesSnapshot) -> void:
+	_hud.show_setup(shown, rules, PlaySettings.snapshot_line(rules, settings.catalog))
 
 
 func _update_help() -> void:
@@ -200,8 +234,8 @@ func _build() -> void:
 	box.bg_color = Color(0.0, 0.0, 0.0, 0.2)
 	box.set_corner_radius_all(48)
 	mat.add_theme_stylebox_override("panel", box)
-	mat.position = Vector2(446.0, 140.0)
-	mat.size = Vector2(388.0, 354.0)
+	mat.position = Vector2(446.0, 134.0)
+	mat.size = Vector2(388.0, 340.0)
 	add_child(mat)
 	_board = HandBoard.new()
 	_board.name = "HandBoard"

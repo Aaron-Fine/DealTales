@@ -140,6 +140,15 @@ func launch(stage: LessonStage, card_id: StringName) -> Card:
 	return stage.board.card_node(card_id) if started.has(card_id) else null
 
 
+## Runs every tween the scene started since [param baseline] to its end
+## now, however long it was set to take. A test that held a flight with
+## [constant LONG_FLIGHT] lets it land this way, without waiting.
+func finish_tweens(baseline: Array[Tween]) -> void:
+	for tween: Tween in tweens_since(baseline):
+		if tween.is_valid() and tween.is_running():
+			tween.custom_step(LONG_FLIGHT * 1000.0)
+
+
 ## The tweens the tree is running now that were not in [param baseline].
 ## Take the baseline before the scene under test exists, so the result
 ## holds only what that scene started.

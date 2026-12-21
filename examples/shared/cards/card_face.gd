@@ -58,6 +58,13 @@ var tag: String = "":
 		tag = value
 		queue_redraw()
 
+## A card in an overlapping hand, where only a strip of it shows: the big
+## suit moves to the lower right corner, clear of the rank and suit index.
+var fanned: bool = false:
+	set(value):
+		fanned = value
+		queue_redraw()
+
 ## A highlight that does not pulse, for a hand where many cards are marked.
 var calm: bool = false
 var still: bool = false
@@ -246,6 +253,9 @@ func _draw_face(card: PlayingCard, k: float) -> void:
 		SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 9.0, size.y * 0.68), 11.0, ink)
 		return
 	SuitArt.draw(self, card.suit, Vector2(23.0, baseline + 20.0), 11.0, ink)
+	if fanned:
+		SuitArt.draw(self, card.suit, size - Vector2(31.0, 34.0), 23.0, ink)
+		return
 	SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 8.0, size.y * 0.64), 27.0, ink)
 
 

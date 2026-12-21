@@ -176,12 +176,9 @@ func test_legal_cards_are_told_apart_without_colour() -> void:
 
 
 func test_one_press_commits_one_card_at_fast_speed_and_with_skips() -> void:
+	var baseline: Array[Tween] = get_tree().get_processed_tweens()
 	_start(_settings(9, Hearts.Visibility.CONCEALED))
 	_stage.fast = true
-	_stage.board.move_seconds = 0.05
-	_stage.board.beat_seconds = 0.05
-	_stage.board.hold_seconds = 0.05
-	_stage.board.sweep_seconds = 0.05
 	await _driver.to_input()
 	await _driver.act()
 	var turns: int = 0
@@ -189,15 +186,36 @@ func test_one_press_commits_one_card_at_fast_speed_and_with_skips() -> void:
 		turns += 1
 		var held: int = _stage.board.hand_card_ids(LEARNER).size()
 		var settled: int = _stage.session.observe().tricks_settled
+		var started: int = _driver.plays_started.size()
 		var chosen: StringName = HandSceneDriver.lowest(_stage.session.observe().legal_cards)
 		await _driver.focus(chosen)
-		# A press, a held key, a second press and the skip key, all at once.
+		# The learner's own card is held in the air, so every further press
+		# arrives while its play is still being shown.
+		_stage.board.move_seconds = ExampleDriver.LONG_FLIGHT
+		# A press with a held key. A card is played when the key comes up.
 		await _driver.key_down(KEY_ENTER)
 		await _driver.key_echo(KEY_ENTER)
 		await _driver.key_up(KEY_ENTER)
+		assert_int(_driver.phase()).is_equal(HandObservation.Phase.ANIMATING)
+		assert_str(String(_stage.board.flying_card_id)).is_equal(String(chosen))
+		var committed: String = _stage.session.state_digest()
+		# Two more presses, another held key and the skip key, all during
+		# that play.
 		await _driver.press(KEY_ENTER)
+		await _driver.key_down(KEY_ENTER)
+		await _driver.key_echo(KEY_ENTER)
+		await _driver.key_up(KEY_ENTER)
+		await _driver.press(KEY_SPACE)
 		await _driver.press(KEY_S)
 		await _driver.press(KEY_S)
+		assert_int(_driver.phase()).is_equal(HandObservation.Phase.ANIMATING)
+		assert_str(String(_stage.board.flying_card_id)).is_equal(String(chosen))
+		assert_str(_stage.session.state_digest()).is_equal(committed)
+		assert_int(_driver.plays_started.size()).is_equal(started + 1)
+		assert_int(_stage.board.hand_card_ids(LEARNER).size()).is_equal(held - 1)
+		# The card lands and the other seats play at once.
+		_stage.board.move_seconds = 0.0
+		_driver.finish_tweens(baseline)
 		await _driver.to_input()
 		assert_int(_stage.board.hand_card_ids(LEARNER).size()).is_equal(held - 1)
 		assert_int(_stage.session.observe().tricks_settled - settled).is_less_equal(1)
@@ -205,6 +223,32 @@ func test_one_press_commits_one_card_at_fast_speed_and_with_skips() -> void:
 	assert_int(turns).is_equal(13)
 	assert_int(_driver.plays_started.size()).is_equal(52)
 	assert_int(_stage.session.observe().phase).is_equal(HandObservation.Phase.HAND_RESULT_LINE)
+
+
+func test_the_turn_after_a_held_play_takes_one_press_for_one_card() -> void:
+	var baseline: Array[Tween] = get_tree().get_processed_tweens()
+	_start(_settings(9, Hearts.Visibility.OPEN))
+	await _driver.to_input()
+	await _driver.act()
+	await _driver.to_input()
+	_stage.board.move_seconds = ExampleDriver.LONG_FLIGHT
+	var earlier: int = _driver.plays_started.size()
+	await _driver.pick(HandSceneDriver.lowest(_stage.session.observe().legal_cards))
+	await _driver.press(KEY_ENTER)
+	assert_int(_driver.plays_started.size()).is_equal(earlier + 1)
+	_stage.board.move_seconds = 0.0
+	_driver.finish_tweens(baseline)
+	# The next turn is a turn like any other: one press plays one card.
+	await _driver.to_input()
+	assert_int(_driver.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
+	var held: int = _stage.board.hand_card_ids(LEARNER).size()
+	var started: int = _driver.plays_started.size()
+	var next: StringName = HandSceneDriver.lowest(_stage.session.observe().legal_cards)
+	await _driver.pick(next)
+	await _driver.to_input()
+	assert_int(_stage.board.hand_card_ids(LEARNER).size()).is_equal(held - 1)
+	assert_int(_count(_driver.plays_started, next)).is_equal(1)
+	assert_bool(_driver.plays_started.size() > started).is_true()
 
 
 func test_a_hand_with_no_pass_goes_straight_to_the_opening_lead() -> void:
@@ -241,6 +285,7 @@ func test_a_match_of_four_hands_holds_on_the_fourth_and_can_be_played_again() ->
 		assert_str(_stage.hud.score_text().split("\n")[seat + 1]).ends_with(
 			str(result.totals[seat])
 		)
+		assert_str(_stage.hud.score_totals[seat]).is_equal(str(result.totals[seat]))
 	# Enter on the last score starts a new match from the same settings.
 	await _driver.press(KEY_ENTER)
 	await _driver.to_input()

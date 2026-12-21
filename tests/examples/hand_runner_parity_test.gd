@@ -84,6 +84,6 @@ func _compare(settings: PlaySettings, seed_value: int) -> void:
 	for index: int in range(result.hands.size()):
 		assert_str(result.hands[index].fingerprint()).is_equal(headless.hands[index].fingerprint())
 	# The panel shows the result's own totals.
-	var rows: PackedStringArray = _stage.hud.score_text().split("\n")
 	for seat: Hearts.Seat in Hearts.seats():
-		assert_str(rows[seat + 1]).ends_with(str(result.totals[seat]))
+		assert_str(_stage.hud.score_totals[seat]).is_equal(str(result.totals[seat]))
+		assert_str(_stage.hud.plate_totals[seat]).is_equal(str(result.totals[seat]))

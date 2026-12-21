@@ -113,7 +113,25 @@ static func value_text_of(setting: HeartsSetting, setting_value: int) -> String:
 	return text
 
 
-## The rules that differ from the shipped convention, as one line.
+## The rules of an accepted snapshot that differ from the shipped
+## convention, as one line. A table shows this: it describes the match on
+## it, whatever the chooser holds now. A setting the snapshot leaves unset,
+## as a scenario's may, is not listed.
+static func snapshot_line(rules: HeartsRulesSnapshot, settings: Array[HeartsSetting]) -> String:
+	var changed: PackedStringArray = PackedStringArray()
+	for setting: HeartsSetting in settings:
+		# A setting the rules do not know cannot have changed them.
+		if HeartsSettings.find(setting.id) == null:
+			continue
+		var chosen: int = HeartsSettingsText.value_in_snapshot(setting, rules)
+		if chosen != setting.default_value and setting.accepts(chosen):
+			changed.append("%s: %s" % [label_of(setting), value_text_of(setting, chosen)])
+	if changed.is_empty():
+		return "Standard rules."
+	return "Changed rules. %s." % ". ".join(changed)
+
+
+## The chosen rules that differ from the shipped convention, as one line.
 func rules_line() -> String:
 	var changed: PackedStringArray = PackedStringArray()
 	for setting: HeartsSetting in catalog:

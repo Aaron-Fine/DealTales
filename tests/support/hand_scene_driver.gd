@@ -16,10 +16,15 @@ const INPUT_PHASES: Array[HandObservation.Phase] = [
 var stage: HandStage
 ## Every result the stage has emitted, oldest first.
 var results: Array[MatchResult] = []
-## Cards the audience has seen: held by the learner at some point or played.
+## Cards the audience has seen in the hand on the table: held by the
+## learner at some point or played. Emptied whenever the table is dealt
+## anew, so a card of an earlier hand or of the hand before a restart does
+## not count as known.
 var seen: Dictionary[StringName, bool] = {}
 ## Every line the stage has shown, oldest first.
 var lines: Array[LessonLine] = []
+## How many of those lines were shown before the table was last dealt.
+var lines_before_deal: int = 0
 ## How many times each learner turn or pass was answered by a commit.
 var plays_started: Array[StringName] = []
 
@@ -152,11 +157,17 @@ func note_seen() -> void:
 
 
 ## Everything on a concealed table that gives a hidden card away: a node
-## under a hidden seat that is not a card back, a card node anywhere for a
-## card nobody has seen, or a name, text, tooltip or accessibility string
-## that names one. Empty when the table keeps its secrets.
-func leaks() -> PackedStringArray:
-	note_seen()
+## under a hidden seat that is not a card back, a card node or a drawn face
+## anywhere for a card nobody has seen, an effect's copy included, or a
+## name, text, tooltip or accessibility string that names one. Empty when
+## the table keeps its secrets.
+##
+## While the exchange is in the air the session already holds the cards the
+## learner will receive, but the table has not shown them. Pass false then,
+## so they do not count as known a moment early.
+func leaks(note_hand: bool = true) -> PackedStringArray:
+	if note_hand:
+		note_seen()
 	var found: PackedStringArray = PackedStringArray()
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
 		for node: Card in stage.board.hand_nodes(seat):
@@ -164,10 +175,19 @@ func leaks() -> PackedStringArray:
 				found.append("seat %d holds a node that is not a bare card back" % seat)
 			if node.accessibility_name != "Face-down card" or not node.tooltip_text.is_empty():
 				found.append("a card back of seat %d is described" % seat)
-	for node: Node in stage.find_children("*", "Card", true, false):
-		var data: LessonCardData = (node as Card).card_data as LessonCardData
+	for node: Node in stage.find_children("*", "", true, false):
+		# A node freed with the old table is gone before the next frame is drawn.
+		if node.is_queued_for_deletion():
+			continue
+		var data: LessonCardData = null
+		var what: String = "exists as a node"
+		if node is Card:
+			data = (node as Card).card_data as LessonCardData
+		elif node is CardLayout:
+			data = (node as CardLayout).card_resource as LessonCardData
+			what = "is drawn by a face"
 		if data != null and data.playing_card != null and not seen.has(data.playing_card.id):
-			found.append("%s exists as a node" % data.playing_card.id)
+			found.append("%s %s" % [data.playing_card.id, what])
 	var words: String = all_text(stage)
 	var lower: String = words.to_lower()
 	for card: PlayingCard in PlayingCard.deck():
@@ -210,12 +230,18 @@ func _wants_input() -> bool:
 func _tune() -> void:
 	still(stage)
 	stage.board.card_played.connect(_on_card_played)
+	stage.board.table_rebuilt.connect(_on_table_rebuilt)
 	stage.lines.line_shown.connect(_on_line_shown)
 
 
 func _on_card_played(card_id: StringName, _seat: Hearts.Seat) -> void:
 	seen[card_id] = true
 	plays_started.append(card_id)
+
+
+func _on_table_rebuilt() -> void:
+	seen.clear()
+	lines_before_deal = lines.size()
 
 
 func _on_line_shown(_step_id: int, line: LessonLine) -> void:

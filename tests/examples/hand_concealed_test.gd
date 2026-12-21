@@ -45,7 +45,8 @@ func test_hidden_seats_hold_card_backs_and_a_count() -> void:
 		assert_array(_stage.board.hand_card_ids(seat)).is_empty()
 		assert_str(_stage.hud.plate_text(seat)).contains("13 cards")
 	assert_int(_stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
-	assert_str(_stage.hud.facts_text()).contains("hands concealed")
+	assert_str(_stage.hud.facts_text()).contains("Hands concealed")
+	assert_str(_stage.hud.facts_text()).not_contains("Seed")
 
 
 func test_the_scan_finds_a_card_that_is_shown_or_named() -> void:
@@ -65,6 +66,88 @@ func test_the_scan_finds_a_card_that_is_shown_or_named() -> void:
 	_stage.hud.set_caption("")
 	_stage.board.hand_nodes(Hearts.Seat.EMILY)[0].tooltip_text = "x"
 	assert_array(_driver.leaks()).contains(["a card back of seat 1 is described"])
+	_stage.board.hand_nodes(Hearts.Seat.EMILY)[0].tooltip_text = ""
+	assert_array(_driver.leaks()).is_empty()
+	# A face an effect draws for a moment is a card on the table too.
+	var planted: LessonCardFace = _plant(hidden)
+	assert_array(_driver.leaks()).contains(["%s is drawn by a face" % hidden.id])
+	planted.free()
+	assert_array(_driver.leaks()).is_empty()
+
+
+func test_the_scan_holds_while_cards_are_in_the_air() -> void:
+	# Every duration this test turns on is one no test outlives. Each
+	# checkpoint is reached by a condition and left by a restart.
+	_make(11, Hearts.Visibility.CONCEALED)
+	var board: HandBoard = _stage.board
+	# The deal, with the cards still arriving.
+	board.deal_stagger = ExampleDriver.LONG_FLIGHT
+	assert_bool(_stage.begin().is_ok()).is_true()
+	await _driver.frames()
+	assert_bool(board.dealing).is_true()
+	assert_array(_driver.leaks()).is_empty()
+	assert_int(_driver.seen.size()).is_equal(13)
+	board.deal_stagger = 0.0
+	await _driver.press(KEY_R)
+	# The exchange, with the learner's cards and the card backs in flight.
+	await _driver.to_input()
+	assert_array(_driver.leaks()).is_empty()
+	board.sweep_seconds = ExampleDriver.LONG_FLIGHT
+	await _driver.pass_cards(HandSceneDriver.highest(_driver.learner_cards(), 3))
+	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_ANIMATING)
+	assert_int(board.fx.get_child_count()).is_equal(12)
+	assert_array(_driver.leaks(false)).is_empty()
+	assert_int(_driver.seen.size()).is_equal(13)
+	var hidden: PlayingCard = _hidden_card()
+	var planted: LessonCardFace = _plant(hidden)
+	assert_array(_driver.leaks(false)).contains(["%s is drawn by a face" % hidden.id])
+	planted.free()
+	# A restart in the middle of it, with the new deal arriving slowly.
+	board.deal_stagger = ExampleDriver.LONG_FLIGHT
+	await _driver.press(KEY_R)
+	assert_bool(board.dealing).is_true()
+	assert_bool(board.fx.is_idle()).is_true()
+	assert_array(_driver.leaks()).is_empty()
+	assert_int(_driver.seen.size()).is_equal(13)
+	board.deal_stagger = 0.0
+	board.sweep_seconds = 0.0
+	await _driver.press(KEY_R)
+	# The sweep of a finished trick to its taker.
+	await _driver.to_input()
+	await _driver.act()
+	await _driver.to_input()
+	board.sweep_seconds = ExampleDriver.LONG_FLIGHT
+	await _driver.act()
+	await _driver.until(func() -> bool: return not board.fx.is_idle())
+	assert_int(_driver.phase()).is_equal(HandObservation.Phase.COLLECTING)
+	assert_int(board.fx.get_child_count()).is_equal(4)
+	assert_array(_driver.leaks()).is_empty()
+	# And a restart in the middle of that. The swept cards are unknown again.
+	board.deal_stagger = ExampleDriver.LONG_FLIGHT
+	await _driver.press(KEY_R)
+	assert_bool(board.dealing).is_true()
+	assert_bool(board.fx.is_idle()).is_true()
+	assert_array(_driver.leaks()).is_empty()
+	assert_int(_driver.seen.size()).is_equal(13)
+
+
+func test_a_two_hand_concealed_match_is_scanned_hand_by_hand() -> void:
+	_make(21, Hearts.Visibility.CONCEALED, 2)
+	assert_bool(_stage.begin().is_ok()).is_true()
+	var points: int = 0
+	var first_of_second: int = -1
+	while await _driver.to_input() and _driver.results.is_empty():
+		points += 1
+		assert_array(_driver.leaks()).is_empty()
+		_check_payloads()
+		if _stage.session.observe().hand_number == 2 and first_of_second < 0:
+			# The ledger starts again with the deal: thirteen cards are known.
+			first_of_second = _driver.seen.size()
+		await _driver.act()
+	assert_int(first_of_second).is_equal(13)
+	# Two passes or one, thirteen turns and a score for each hand.
+	assert_bool(points >= 29).is_true()
+	assert_int(_driver.results[0].hands_played).is_equal(2)
 
 
 func test_a_hand_plays_the_same_open_and_concealed() -> void:
@@ -86,8 +169,9 @@ func test_a_hand_plays_the_same_open_and_concealed() -> void:
 
 
 func test_h1_nothing_the_table_is_given_names_the_seed_or_the_deal() -> void:
-	# The strip shows the seed because the host knows it. Nothing the
-	# session hands the table or the lines may carry it, or the deal's ID.
+	# Nothing the session hands the table or the lines may carry the seed or
+	# the deal's ID. The host knows the seed, and a concealed table keeps it
+	# to itself while a hand is in play: it is given once, with the score.
 	var seed_value: int = 987654321
 	_begin(seed_value, Hearts.Visibility.CONCEALED)
 	var private: Array[String] = [
@@ -101,15 +185,26 @@ func test_h1_nothing_the_table_is_given_names_the_seed_or_the_deal() -> void:
 			assert_str(given).not_contains(text)
 		assert_str(String(_stage.session.observe().table.fixture_id)).is_equal("hearts.match/hand1")
 		var shown: String = HandSceneDriver.all_text(_stage)
-		assert_int(shown.count(str(seed_value))).is_equal(1)
+		var at_score: bool = _driver.phase() == HandObservation.Phase.HAND_RESULT_LINE
+		assert_int(shown.count(str(seed_value))).is_equal(1 if at_score else 0)
+		assert_str(_stage.hud.score_seed_text).is_equal("Seed 987654321" if at_score else "")
 		assert_str(shown).not_contains("hearts.seed")
+		assert_str(_stage.hud.facts_text()).not_contains("Seed")
 		await _driver.act()
 	assert_int(points).is_equal(15)
 	# The host's result is where the private identity lives.
 	var result: MatchResult = _driver.results[0]
 	assert_str(String(result.hands[0].deal.deal_id)).is_equal("hearts.seed.987654321/hand1")
 	assert_str(String(result.hands[0].hand_id)).is_equal("hearts.match/hand1")
-	assert_str(_stage.hud.facts_text()).contains("Seed 987654321")
+	# The match is over and its score is still up: the seed is there, once.
+	assert_str(_stage.hud.score_seed_text).is_equal("Seed 987654321")
+	assert_int(HandSceneDriver.all_text(_stage).count(str(seed_value))).is_equal(1)
+	assert_str(_stage.hud.facts_text()).not_contains("Seed")
+	# "Play again" deals: the seed is off the table again.
+	await _driver.press(KEY_ENTER)
+	await _driver.to_input()
+	assert_int(_stage.session.observe().tricks_settled).is_equal(0)
+	assert_int(HandSceneDriver.all_text(_stage).count(str(seed_value))).is_equal(0)
 
 
 func test_h1_the_scan_finds_a_seed_that_is_given() -> void:
@@ -225,7 +320,8 @@ func _check_payloads() -> void:
 		if not Hearts.is_learner(seat_view.seat):
 			assert_bool(seat_view.face_up).is_false()
 			assert_array(seat_view.cards).is_empty()
-	for line: LessonLine in _driver.lines:
+	# The lines of this deal. A card of an earlier deal is unknown again.
+	for line: LessonLine in _driver.lines.slice(_driver.lines_before_deal):
 		for card: PlayingCard in line.cards:
 			assert_bool(_driver.seen.has(card.id)).is_true()
 		if line.card != null:
@@ -241,11 +337,28 @@ func _hidden_card() -> PlayingCard:
 	return null
 
 
+## A face as an effect makes one: a bare drawing with a card's data, under
+## the board's effect layer.
+func _plant(card: PlayingCard) -> LessonCardFace:
+	var face: LessonCardFace = LessonCardFace.new()
+	face.card_resource = LessonCardData.new().show_card(card)
+	_stage.board.fx.add_child(face)
+	return face
+
+
 func _begin(seed_value: int, visibility: Hearts.Visibility) -> void:
+	_make(seed_value, visibility)
+	assert_bool(_stage.begin().is_ok()).is_true()
+
+
+## A stage in the tree that has not begun, so a test can set its pace.
+func _make(seed_value: int, visibility: Hearts.Visibility, hands: int = 1) -> void:
 	_driver = HandSceneDriver.new(get_tree())
 	var settings: PlaySettings = PlaySettings.new()
 	settings.seed_text = str(seed_value)
 	settings.visibility = visibility
+	if hands > 1:
+		settings.length_kind = MatchLength.Kind.FIXED_HANDS
+		settings.hand_count = hands
 	_stage = _driver.make(settings)
 	add_child(_stage)
-	assert_bool(_stage.begin().is_ok()).is_true()

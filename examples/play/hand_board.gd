@@ -15,9 +15,12 @@ extends Control
 ## audience may not see is ever made. The card such a seat plays is made
 ## when the session announces the play.
 ##
-## The learner's cards stand a little below the bottom edge and the focused
-## card rises fully into view. A card that rises under the pointer therefore
-## stays under the pointer, and focus cannot flicker.
+## The learner's cards stand whole above the bottom edge, each showing its
+## rank and suit in the strip its neighbour leaves free. A card rises when
+## it may be played, is chosen or has focus, and it rises in its place:
+## Simple Cards would lift the focused card over its neighbours, and the
+## board puts it back in its layer, so no card ever covers the index of
+## the next. A card that rises under the pointer stays under the pointer.
 ##
 ## Pace: bots play one card at a time. [member fast] shortens every wait,
 ## [member skipping] removes them until the learner must act, and
@@ -35,7 +38,13 @@ signal pass_finished(token: int)
 ## The sweep started by [method collect] has ended.
 signal collect_finished(token: int)
 ## Hook: a committed card leaves a hand for the trick. It is public now.
+## Emitted before the card starts to move, so a listener may still set the
+## pace of this flight. A listener may also restart or close the session:
+## the board then drops the play it was starting.
 signal card_played(card_id: StringName, seat: Hearts.Seat)
+## Hook: the table was cleared and dealt anew, by a start, a next hand or a
+## restart. Nothing of the hand before is on it.
+signal table_rebuilt
 ## The sentence about the focused card changed. Empty when there is none.
 signal caption_changed(text: String)
 
@@ -49,7 +58,7 @@ const MINI_SPACING: float = 21.0
 const HAND_ORIGINS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.WILLIAM: Vector2(490.0, 58.0),
 	Hearts.Seat.EMILY: Vector2(960.0, 252.0),
-	Hearts.Seat.LEARNER: Vector2(208.0, 612.0),
+	Hearts.Seat.LEARNER: Vector2(208.0, 582.0),
 	Hearts.Seat.JAMES: Vector2(20.0, 252.0),
 }
 ## Where a seat's tricks go and its effects appear.
@@ -59,10 +68,10 @@ const SEAT_ANCHORS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.LEARNER: Vector2(640.0, 650.0),
 	Hearts.Seat.JAMES: Vector2(170.0, 286.0),
 }
-const TRICK_CENTER: Vector2 = Vector2(640.0, 318.0)
-const RAISE_LEGAL: float = -14.0
-const RAISE_CHOSEN: float = -20.0
-const RAISE_FOCUS: float = -26.0
+const TRICK_CENTER: Vector2 = Vector2(640.0, 310.0)
+const RAISE_LEGAL: float = -12.0
+const RAISE_CHOSEN: float = -18.0
+const RAISE_FOCUS: float = -24.0
 const FAST_FACTOR: float = 0.4
 const CAPTION_PLAY: String = "Left and Right choose a card. Enter or Space plays it."
 const CAPTION_PASS: String = "Enter or Space chooses a card, again to put it back. P passes."
@@ -110,6 +119,12 @@ var reduced_motion: bool = false:
 			_reset_card(card)
 		_update_durations()
 
+## Read by tests and the scripted run. The card that is on its way to the
+## trick, or an empty name.
+var flying_card_id: StringName:
+	get:
+		return _flying_id
+
 var _stopped: bool = false
 var _generation: int = 0
 var _waits: Array[Tween] = []
@@ -124,6 +139,10 @@ var _received: Array[StringName] = []
 var _focus_id: StringName = &""
 var _last_focus_id: StringName = &""
 var _pass_button: Button
+## The card a play has taken out of its hand and not yet sent on its way.
+## It exists only while [signal card_played] is being emitted.
+var _launching: Card
+var _flying_id: StringName = &""
 
 
 func _ready() -> void:
@@ -159,6 +178,12 @@ func rebuild(view: TableSnapshot) -> void:
 	skipping = false
 	_fill(view)
 	_deal_in()
+	# A listener may rebuild the table again. Each emit is then the last
+	# thing this call does.
+	var generation: int = _generation
+	caption_changed.emit("")
+	if generation == _generation:
+		table_rebuilt.emit()
 
 
 ## Marks exactly these cards. A marked card in the learner's hand rises.
@@ -191,8 +216,8 @@ func enable_play_input(options: Array[RuleResult]) -> void:
 func enable_pass_input() -> void:
 	_selected.clear()
 	_pass_button.show()
-	_open(Mode.PASS)
 	_describe_pass()
+	_open(Mode.PASS)
 
 
 func lock_input() -> void:
@@ -229,14 +254,24 @@ func play_card(token: int, seat: Hearts.Seat, card: PlayingCard) -> void:
 		return
 	_face(node).highlighted = false
 	_face(node).tag = ""
+	_face(node).fanned = false
 	node.position_offset = Vector2.ZERO
 	_reset_card(node)
 	sound.play(TableSound.SLIDE, -11.0, randf_range(0.94, 1.08))
 	_trick_shape.seats.append(seat)
+	# A listener may restart or close the session from the hook. The table
+	# was then halted, and maybe rebuilt, and this play is over: the card
+	# was freed with the old table or put down by [method cancel_motion].
+	var generation: int = _generation
+	_launching = node
 	card_played.emit(card.id, seat)
+	if generation != _generation:
+		return
+	_launching = null
+	_flying_id = card.id
 	var config: Card.MoveConfig = Card.MoveConfig.new(_motion(move_seconds))
 	config.position_callable = CardFlight.travel
-	node.move_completed.connect(_on_play_landed.bind(token, _generation), CONNECT_ONE_SHOT)
+	node.move_completed.connect(_on_play_landed.bind(token, generation), CONNECT_ONE_SHOT)
 	node.move_to(_trick, config)
 
 
@@ -321,6 +356,10 @@ func react(_step_id: int, line: LessonLine) -> void:
 ## quiet until it is rebuilt.
 func cancel_motion() -> void:
 	_halt()
+	# A card caught between its hand and the trick was already played.
+	if is_instance_valid(_launching) and not _launching.is_queued_for_deletion():
+		_put(_launching, _trick)
+	_launching = null
 	for hand: CardHand in _hands.values():
 		hand.arrange(0.0)
 	_trick.arrange(0.0)
@@ -403,6 +442,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _halt() -> void:
 	_stopped = true
 	_generation += 1
+	_flying_id = &""
 	dealing = false
 	for wait: Tween in _waits:
 		wait.kill()
@@ -420,6 +460,8 @@ func _all_cards() -> Array[Card]:
 		found.append_array(hand.get_cards())
 	if _trick != null:
 		found.append_array(_trick.get_cards())
+	if is_instance_valid(_launching) and _launching.get_parent() == self:
+		found.append(_launching)
 	return found
 
 
@@ -459,6 +501,12 @@ func _fill(view: TableSnapshot) -> void:
 	_pass_button.hide()
 	_trick.clear_and_free()
 	_trick_shape.seats.clear()
+	# A card of the old table that was in no hand and not yet in the trick.
+	_launching = null
+	for stray: Node in get_children():
+		if stray is Card:
+			remove_child(stray)
+			stray.queue_free()
 	for seat_view: TableSeatView in view.seats:
 		var hand: CardHand = _hands[seat_view.seat]
 		hand.clear_and_free()
@@ -467,7 +515,11 @@ func _fill(view: TableSnapshot) -> void:
 			layout = LessonCardData.FACE_LAYOUT
 		if seat_view.face_up:
 			for card: PlayingCard in seat_view.cards:
-				_put(_make_card(card, layout), hand)
+				var node: Card = _make_card(card, layout)
+				_put(node, hand)
+				if Hearts.is_learner(seat_view.seat):
+					_face(node).fanned = true
+					_watch_focus(node)
 		else:
 			for _index: int in range(seat_view.card_count):
 				_put(_make_back(), hand)
@@ -475,7 +527,6 @@ func _fill(view: TableSnapshot) -> void:
 		_trick_shape.seats.append(play.seat)
 		_put(_make_card(play.card, LessonCardData.FACE_LAYOUT), _trick)
 	_set_interactive(false)
-	caption_changed.emit("")
 
 
 func _deal_in() -> void:
@@ -512,8 +563,10 @@ func _open(mode: Mode) -> void:
 	if dealing:
 		return
 	_set_interactive(true)
+	# Focus changes the caption, and a listener to that may rebuild the table.
+	var generation: int = _generation
 	_focus_learner_card()
-	if get_viewport().gui_get_focus_owner() == null:
+	if generation == _generation and get_viewport().gui_get_focus_owner() == null:
 		caption_changed.emit(_idle_caption())
 
 
@@ -565,7 +618,10 @@ func _show_received(token: int, view: PassView) -> void:
 	_refresh_offsets()
 	if not _received.is_empty():
 		sound.play(TableSound.PLACE, -8.0, 1.1)
-	_after(_wait(received_seconds), pass_finished.emit.bind(token))
+	var generation: int = _generation
+	caption_changed.emit("")
+	if generation == _generation:
+		_after(_wait(received_seconds), pass_finished.emit.bind(token))
 
 
 func _sweep(token: int, winner: Hearts.Seat) -> void:
@@ -608,11 +664,23 @@ func _leave_fan(seat: Hearts.Seat, held: Card, card: PlayingCard) -> Card:
 func _on_play_landed(_card: Card, token: int, generation: int) -> void:
 	if generation != _generation:
 		return
+	_flying_id = &""
 	sound.play(TableSound.PLACE, -10.0, randf_range(0.95, 1.05))
 	_after(_wait(beat_seconds), play_finished.emit.bind(token))
 
 
+## Connected once the card is in the hand, so this runs after the hand's
+## own focus handling and can undo the lift it gives the focused card.
+func _watch_focus(card: Card) -> void:
+	card.focus_entered.connect(_on_card_focus_entered.bind(card.card_id))
+	card.focus_exited.connect(_on_card_focus_exited.bind(card.card_id))
+
+
 func _on_card_focus_entered(card_id: StringName) -> void:
+	var focused: Card = _cards.get(card_id)
+	var hand: CardHand = _hands[Hearts.Seat.LEARNER]
+	if focused != null and focused.get_parent() == hand:
+		focused.z_index = hand.get_cards().find(focused)
 	if input_mode == Mode.LOCKED:
 		return
 	_focus_id = card_id
@@ -708,8 +776,6 @@ func _make_card(card: PlayingCard, layout: StringName) -> Card:
 	node.card_id = card.id
 	node.accessibility_name = HeartsRuleText.card_name(card)
 	node.card_clicked.connect(_on_card_clicked)
-	node.focus_entered.connect(_on_card_focus_entered.bind(card.id))
-	node.focus_exited.connect(_on_card_focus_exited.bind(card.id))
 	_cards[card.id] = node
 	return node
 

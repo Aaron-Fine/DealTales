@@ -34,6 +34,33 @@ const MIN_READ_SECONDS: float = 0.25
 
 var reduced_motion: bool = false
 
+## Read by tests and the scripted run. The total each seat's plate shows,
+## as written, by [enum Hearts.Seat]. Empty where a plate shows none.
+var plate_totals: Array[String]:
+	get:
+		return _plate_total.duplicate()
+
+## The total the score panel shows for each seat, as written, by
+## [enum Hearts.Seat]. Empty strings while the panel is down.
+var score_totals: Array[String]:
+	get:
+		var shown: Array[String] = []
+		for seat: Hearts.Seat in Hearts.seats():
+			var cell: Label = _cells[seat * COLUMNS.size() + 3]
+			shown.append(cell.text if _panel.visible else "")
+		return shown
+
+## The seed as the score panel gives it, "Seed 11". Empty while the panel
+## is down and for a match that was not dealt from a seed.
+var score_seed_text: String:
+	get:
+		return _panel_seed.text if _panel.visible else ""
+
+## True while the strip under the table is on screen.
+var strip_shown: bool:
+	get:
+		return _strip.visible
+
 var _goal: Label
 var _rules: Label
 var _help: Label
@@ -43,6 +70,11 @@ var _caption: Label
 var _names: Dictionary[Hearts.Seat, Label] = {}
 var _points: Dictionary[Hearts.Seat, Label] = {}
 var _setup_text: String = ""
+## "Seed 11" for a seeded match, else empty. Shown with the score.
+var _seed_text: String = ""
+var _plate_hand: Array[int] = [0, 0, 0, 0]
+var _plate_total: Array[String] = ["", "", "", ""]
+var _plate_cards: Array[int] = [0, 0, 0, 0]
 var _length_text: String = ""
 var _pass_text: String = ""
 var _hand_number: int = 0
@@ -51,6 +83,8 @@ var _panel: PanelContainer
 var _panel_title: Label
 var _panel_note: Label
 var _panel_result: Label
+var _panel_seed: Label
+var _strip: PanelContainer
 var _cells: Array[Label] = []
 var _advance: Button
 var _menu: Button
@@ -89,13 +123,21 @@ func _ready() -> void:
 #region What the adapter and the stage set
 
 
-## The facts that hold for the whole match: the deal's seed, what is shown,
-## how long the match runs and the rules in play.
+## The facts that hold for the whole match: what is shown, how long the
+## match runs and the rules in play, as the session accepted them.
+##
+## A seed names every card of the deal, so a concealed table does not show
+## it while a hand is in play. It is given with the score, where the deal
+## can be noted and played again. An open table shows it all along.
 func show_setup(setup: HandSetup, rules: HeartsRulesSnapshot, changed_rules: String) -> void:
-	var shown: String = "open" if setup.visibility == Hearts.Visibility.OPEN else "concealed"
+	var open: bool = setup.visibility == Hearts.Visibility.OPEN
+	var shown: String = "open" if open else "concealed"
 	_setup_text = "Hands %s" % shown
+	_seed_text = ""
 	if setup.source == HandSetup.Source.SEED:
-		_setup_text = "Seed %d  ·  hands %s" % [setup.seed_value, shown]
+		_seed_text = "Seed %d" % setup.seed_value
+		if open:
+			_setup_text = "%s  ·  hands %s" % [_seed_text, shown]
 	match setup.length.kind:
 		MatchLength.Kind.ONE_HAND:
 			_length_text = "One hand"
@@ -117,14 +159,10 @@ func show_view(view: TableSnapshot) -> void:
 	var scores: Array[int] = view.scores
 	for seat_view: TableSeatView in view.seats:
 		var seat: Hearts.Seat = seat_view.seat
-		var text: String = "Hand %d" % scores[seat]
-		if seat < totals.size():
-			text += "  ·  Total %d" % totals[seat]
-		if not seat_view.face_up and seat_view.card_count > 0:
-			# The top plate is narrow: its count goes on a line of its own.
-			var joint: String = "\n" if seat == Hearts.Seat.WILLIAM else "  ·  "
-			text += "%s%d cards" % [joint, seat_view.card_count]
-		_points[seat].text = text
+		_plate_hand[seat] = scores[seat]
+		_plate_total[seat] = str(totals[seat]) if seat < totals.size() else ""
+		_plate_cards[seat] = 0 if seat_view.face_up else seat_view.card_count
+		_write_plate(seat)
 	var broke: bool = view.hearts_broken and not _hearts_broken
 	_hearts_broken = view.hearts_broken
 	_refresh_facts()
@@ -152,10 +190,12 @@ func set_pass_text(text: String) -> void:
 
 func set_line(text: String) -> void:
 	_line.text = text
+	_fit_strip()
 
 
 func set_caption(text: String) -> void:
 	_caption.text = text
+	_fit_strip()
 
 
 func set_help(muted: bool, reduced: bool, fast: bool) -> void:
@@ -180,6 +220,9 @@ func show_scores(board: ScoreBoard) -> void:
 	_panel_note.visible = board.has_shooter
 	_panel_result.text = HandText.match_result(board) if board.match_over else ""
 	_panel_result.visible = board.match_over
+	_panel_seed.text = _seed_text
+	for seat: Hearts.Seat in Hearts.seats():
+		_plate_hand[seat] = board.taken[seat]
 	_advance.text = "Play again (Enter)" if board.match_over else "Next hand (Enter)"
 	_advance.disabled = true
 	_menu.disabled = true
@@ -206,12 +249,16 @@ func ready_scores() -> void:
 	_guard.tween_callback(_wake)
 
 
+## Takes the score panel down. Its buttons take no press and hold no focus
+## until a score is shown and woken again.
 func hide_scores() -> void:
 	halt()
 	for button: Button in [_advance, _menu]:
 		if button.has_focus():
 			button.release_focus()
+		button.disabled = true
 	_panel.hide()
+	_panel_seed.text = ""
 	_board = null
 
 
@@ -270,8 +317,8 @@ func score_text() -> String:
 		for column: int in range(COLUMNS.size()):
 			cells.append(_cells[row * COLUMNS.size() + column].text)
 		lines.append(" ".join(cells))
-	for label: Label in [_panel_note, _panel_result]:
-		if label.visible:
+	for label: Label in [_panel_note, _panel_result, _panel_seed]:
+		if label.visible and not label.text.is_empty():
 			lines.append(label.text)
 	return "\n".join(lines)
 
@@ -289,6 +336,8 @@ func _exit_tree() -> void:
 
 
 func _wake() -> void:
+	if not _panel.visible:
+		return
 	_advance.disabled = false
 	_menu.disabled = false
 	_advance.grab_focus()
@@ -310,8 +359,25 @@ func _refresh_facts() -> void:
 	_facts.text = "\n".join(lines)
 
 
+## The strip is on screen only while it has something to say.
+func _fit_strip() -> void:
+	_strip.visible = not (_line.text.is_empty() and _caption.text.is_empty())
+
+
+func _write_plate(seat: Hearts.Seat) -> void:
+	var text: String = "Hand %d" % _plate_hand[seat]
+	if not _plate_total[seat].is_empty():
+		text += "  ·  Total %s" % _plate_total[seat]
+	if _plate_cards[seat] > 0:
+		# The top plate is narrow: its count goes on a line of its own.
+		var joint: String = "\n" if seat == Hearts.Seat.WILLIAM else "  ·  "
+		text += "%s%d cards" % [joint, _plate_cards[seat]]
+	_points[seat].text = text
+
+
 ## The score table with the totals [param progress] of the way from where
-## they stood to where the board puts them.
+## they stood to where the board puts them. The seat plates run with it,
+## so the table never shows two totals for one seat.
 func _fill_cells(progress: float) -> void:
 	if _board == null:
 		return
@@ -324,6 +390,8 @@ func _fill_cells(progress: float) -> void:
 		_cells[row + 1].text = str(_board.taken[seat])
 		_cells[row + 2].text = "%+d" % _board.points[seat] if _board.points[seat] != 0 else "0"
 		_cells[row + 3].text = str(before + roundi((after - before) * progress))
+		_plate_total[seat] = _cells[row + 3].text
+		_write_plate(seat)
 		var leads: bool = progress >= 1.0 and _board.leaders.has(seat)
 		for column: int in range(width):
 			_cells[row + column].add_theme_color_override(
@@ -344,13 +412,14 @@ func _text(text: String, font_size: int, bold: bool, box: Rect2) -> Label:
 
 func _build_strip() -> void:
 	var strip: PanelContainer = PanelContainer.new()
+	_strip = strip
 	strip.name = "StatusStrip"
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
 	box.bg_color = Color(0.05, 0.07, 0.09, 0.72)
 	box.set_content_margin_all(6)
 	strip.add_theme_stylebox_override("panel", box)
-	strip.position = Vector2(170.0, 500.0)
+	strip.position = Vector2(170.0, 480.0)
 	strip.custom_minimum_size = Vector2(940.0, 62.0)
 	strip.size = Vector2(940.0, 62.0)
 	var column: VBoxContainer = VBoxContainer.new()
@@ -365,6 +434,7 @@ func _build_strip() -> void:
 		label.clip_text = true
 		label.custom_minimum_size = Vector2(920.0, 24.0)
 		column.add_child(label)
+	strip.hide()
 	add_child(strip)
 
 
@@ -413,11 +483,19 @@ func _build_panel() -> void:
 	row.add_theme_constant_override("separation", 16)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(row)
+	_panel_seed = ExampleStyle.label("", 16)
+	# Named for what it is for. The table scans its node names for a seed.
+	_panel_seed.name = "ScoreReplay"
+	_panel_seed.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_panel_seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_panel_seed)
 	_menu = ExampleStyle.button("Menu (Esc)", 18)
 	_menu.pressed.connect(menu_pressed.emit)
+	_menu.disabled = true
 	row.add_child(_menu)
 	_advance = ExampleStyle.button("Next hand (Enter)", 18)
 	_advance.pressed.connect(advance_pressed.emit)
+	_advance.disabled = true
 	row.add_child(_advance)
 	_panel.hide()
 	add_child(_panel)
