@@ -29,6 +29,10 @@ Aunt Clara: I have written the scores down. We can go on whenever you like.
 Aunt Clara: Here is the sheet, just as we left it. Same seats, and the pass goes the other way now.
 => END
 
+~ unreadable
+Aunt Clara: I cannot make head or tail of my own score sheet. We shall have to leave the match where it stands, I am afraid.
+=> END
+
 ~ ending
 if result == "won"
 	Aunt Clara: {{learner_total}} for you, and nobody lower. The cake is yours. Do not tell William I helped.

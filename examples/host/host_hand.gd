@@ -11,14 +11,18 @@ extends Control
 ##   hands with the teaching bots and full commentary.
 ## - It listens to [signal HandSession.cues_released] while the hand is
 ##   played and chooses its next line from the cues. What it says follows
-##   every cue of the hand. What it rewards, a biscuit here, follows only
-##   a cue in [member CueBeat.fresh], so a hand played again earns nothing
-##   twice.
+##   every cue of the hand. What it rewards, a biscuit here, it pays
+##   once per hand: for a cue in [member CueBeat.fresh] that its own
+##   record of rewards paid does not hold yet. The record is the host's
+##   and outlives every table and every stored snapshot, so neither a hand
+##   dealt again nor a hand left unfinished and resumed is paid twice.
 ## - On [signal HandSession.hand_completed] it keeps the snapshot as plain
 ##   data, [method HandBoundary.to_data], frees the table and tells its
 ##   story. "Play the next hand" reads the data back and resumes the
 ##   match from it on a new table. What the learner was taught travels in
 ##   the snapshot, so the second table does not explain the aim again.
+##   Data that cannot be read or resumed opens no table: the story says
+##   so, [member refusal] says why, and the way out is still offered.
 ##
 ## The snapshot holds the seed, so it stays in the host and is never shown.
 
@@ -31,7 +35,17 @@ signal hand_returned(stored: Dictionary)
 ## The learner left the table.
 signal story_ended
 
-enum Beat { INTRO = 0, HAND = 1, BETWEEN = 2, CHOICE = 3, RESUMED = 4, ENDING = 5, ENDED = 6 }
+enum Beat {
+	INTRO = 0,
+	HAND = 1,
+	BETWEEN = 2,
+	CHOICE = 3,
+	RESUMED = 4,
+	ENDING = 5,
+	ENDED = 6,
+	## The stored match could not be gone on with, and the story says so.
+	REFUSED = 7,
+}
 
 const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
@@ -49,9 +63,9 @@ var stage: HandStage
 ## The snapshot of the last completed hand as plain data, the way a host
 ## would write it to its save. Empty before the first hand is done.
 var stored: Dictionary = {}
-## How many tables this story has opened.
 ## Why the last [method resume_match] started nothing. Empty when it did.
 var refusal: String = ""
+## How many tables this story has opened.
 var hands_started: int = 0
 ## Biscuits handed out: one for each fresh cue that earned one.
 var biscuits: int = 0
@@ -63,6 +77,11 @@ var muted: bool = false
 var balloon: LessonBalloon:
 	get:
 		return _balloon
+
+## The window with the rain, for a capture to hold still.
+var rain: RainWindow:
+	get:
+		return _window
 
 var _balloon: LessonBalloon
 var _sound: TableSound = TableSound.new()
@@ -78,8 +97,12 @@ var _ending: Label
 var _help: Label
 ## The cues of the hand on the table, by kind, as last released.
 var _cues: Dictionary[StringName, NarrativeCue] = {}
-## The kinds among them that were fresh when they were first released.
-var _fresh: Dictionary[StringName, bool] = {}
+## The kinds among them that earned their reward in this run of the hand.
+var _rewarded: Dictionary[StringName, bool] = {}
+## Every reward of the match in play, by what it was for, a hand's public
+## ID and a cue's kind, with the ID of the cue that earned it. The host's
+## own record: it is no part of a snapshot and no table can change it.
+var _paid: Dictionary[String, StringName] = {}
 
 
 func _ready() -> void:
@@ -114,10 +137,19 @@ func stored_concepts() -> Array[StringName]:
 	return HandBoundary.from_data(stored).introduced_concepts
 
 
-## Opens a table for a new match of two hands.
+## Opens a table for a new match of two hands. Nothing of a match played
+## before is kept: not its snapshot, its result, its rewards or what the
+## story knew of it.
 func start_match() -> void:
 	if stage != null:
 		return
+	stored = {}
+	result = null
+	refusal = ""
+	biscuits = 0
+	_paid.clear()
+	_next_button.disabled = false
+	_reset_state()
 	var chosen: int = match_seed if match_seed > 0 else randi_range(1, PlaySettings.MAX_SEED)
 	_open_table(make_setup(chosen, visibility))
 
@@ -134,20 +166,36 @@ static func make_setup(seed_value: int, shown: Hearts.Visibility) -> HandSetup:
 
 
 ## Reads the stored snapshot back and goes on with the match it describes.
-## A snapshot that cannot be read starts nothing: [member refusal] says
-## why, as a host would tell its own save system.
+## A snapshot that cannot be read or resumed starts nothing and opens no
+## table: [member refusal] says why, as a host would tell its own save
+## system.
 func resume_match() -> void:
-	if stage != null or stored.is_empty():
+	if stage != null:
 		return
-	var mark: HandBoundary = HandBoundary.from_data(stored)
+	var setup: HandSetup = _read_stored()
+	if setup != null:
+		_open_table(setup)
+
+
+## The setup that goes on from the stored snapshot, or null with
+## [member refusal] saying why there is none.
+func _read_stored() -> HandSetup:
 	refusal = ""
+	if stored.is_empty():
+		refusal = "there is no stored match"
+		return null
+	var mark: HandBoundary = HandBoundary.from_data(stored)
 	if not mark.problems.is_empty():
 		refusal = "the stored match cannot be read"
-	elif mark.match_over:
+		return null
+	if mark.match_over:
 		refusal = "the stored match is over"
-	if not refusal.is_empty():
-		return
-	_open_table(HandSetup.resuming(mark))
+		return null
+	var setup: HandSetup = HandSetup.resuming(mark)
+	if not setup.validate().is_ok():
+		refusal = "the stored match cannot be resumed"
+		return null
+	return setup
 
 
 func leave_table() -> void:
@@ -159,7 +207,12 @@ func leave_table() -> void:
 	story_ended.emit()
 
 
+## Opens a table and starts the setup on it. A setup the rules refuse
+## opens nothing: no table is made, counted or announced.
 func _open_table(setup: HandSetup) -> void:
+	if not setup.validate().is_ok():
+		refusal = "the match cannot be set up"
+		return
 	_window.set_process(false)
 	beat = Beat.HAND
 	_serial += 1
@@ -167,7 +220,7 @@ func _open_table(setup: HandSetup) -> void:
 	_balloon.clear()
 	_choice_panel.hide()
 	_cues.clear()
-	_fresh.clear()
+	_rewarded.clear()
 	hands_started += 1
 	stage = PLAY_SCENE.instantiate() as HandStage
 	stage.autostart = false
@@ -182,25 +235,41 @@ func _open_table(setup: HandSetup) -> void:
 	stage.continue_requested.connect(_on_continue_requested)
 	stage.exit_requested.connect(_on_exit_requested)
 	hand_started.emit(stage)
-	if stage != null:
-		stage.begin(setup)
+	if stage == null:
+		return
+	# The table's own answer is the last word on whether a match began.
+	if not stage.begin(setup).is_ok():
+		hands_started -= 1
+		refusal = "the table did not take the match"
+		_close_table()
 
 
-## A hand dealt anew is a hand nothing has happened in yet. What was
-## fresh in its first run stays noted, so a second run earns nothing.
+## A hand dealt anew is a hand nothing has happened in yet. What the host
+## has paid for stays paid, so a second run earns nothing twice.
 func _on_table_rebuilt() -> void:
 	_cues.clear()
+	_rewarded.clear()
 
 
 ## The one place the host hears what happened at the table.
+##
+## A reward needs two things. The session calls the cue fresh: it has not
+## handed this cue out before in the match as the snapshot knows it. And
+## the host has not paid for this hand's queen before, by its own record.
+## The second covers what the first cannot: a table opened again from an
+## older snapshot, whose ledger has forgotten the hand left unfinished.
 func _on_cues_released(released: CueBeat) -> void:
 	for cue: NarrativeCue in released.cues:
 		_cues[cue.kind] = cue
 	for cue: NarrativeCue in released.fresh:
-		if cue.kind == NarrativeCue.QUEEN_TAKEN and not Hearts.is_learner(cue.recipient):
-			if not _fresh.has(cue.kind):
-				biscuits += 1
-		_fresh[cue.kind] = true
+		if cue.kind != NarrativeCue.QUEEN_TAKEN or Hearts.is_learner(cue.recipient):
+			continue
+		var owed: String = "%s %s" % [stage.session.observe().hand_id, cue.kind]
+		if _paid.has(owed):
+			continue
+		_paid[owed] = cue.id
+		_rewarded[cue.kind] = true
+		biscuits += 1
 
 
 ## The hand is added to the match. The snapshot goes into the host's own
@@ -264,7 +333,8 @@ func _close_table() -> void:
 func _note_hand(mark: HandBoundary) -> void:
 	_state["queen_taker"] = ""
 	_state["queen_name"] = ""
-	_state["queen_fresh"] = _fresh.has(NarrativeCue.QUEEN_TAKEN)
+	# True when the queen cue the story tells of is the one just paid for.
+	_state["queen_fresh"] = _rewarded.has(NarrativeCue.QUEEN_TAKEN)
 	_state["moon_shooter"] = ""
 	_state["moon_name"] = ""
 	if _cues.has(NarrativeCue.QUEEN_TAKEN):
@@ -319,10 +389,19 @@ func _on_cue_ended() -> void:
 			start_match()
 		Beat.RESUMED:
 			resume_match()
+			# The data may have gone bad while the line was up.
+			if stage == null:
+				_refuse()
 		Beat.BETWEEN:
 			beat = Beat.CHOICE
 			_choice_panel.show()
 			_next_button.grab_focus()
+		Beat.REFUSED:
+			# The match cannot go on. Leaving is the one choice left.
+			beat = Beat.CHOICE
+			_next_button.disabled = true
+			_choice_panel.show()
+			_leave_button.grab_focus()
 		Beat.ENDING:
 			leave_table()
 
@@ -331,8 +410,20 @@ func _on_next_pressed() -> void:
 	if beat != Beat.CHOICE:
 		return
 	_choice_panel.hide()
+	# Read before anything is promised: the host does not say the sheet is
+	# as it was left and then find it cannot read it.
+	if _read_stored() == null:
+		_refuse()
+		return
 	beat = Beat.RESUMED
 	_say("resumed")
+
+
+## The stored match cannot be gone on with. The story says so and then
+## offers the way out, so nobody is left with no table and no choice.
+func _refuse() -> void:
+	beat = Beat.REFUSED
+	_say("unreadable")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

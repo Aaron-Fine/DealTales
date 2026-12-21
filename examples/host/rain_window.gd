@@ -9,6 +9,17 @@ extends Node2D
 const FRAME: Color = Color("211c2a")
 const BRASS: Color = Color("c6a777")
 
+## A moment for the rain to stand still at, in seconds of its fall, or a
+## negative number to let it fall. The rain is drawn from its time alone,
+## so a capture that sets this shows the same drops in the same places
+## every time, on any machine and at any frame rate.
+var held_at: float = -1.0:
+	set(value):
+		held_at = value
+		if value >= 0.0:
+			_rain.time = value
+			_rain.queue_redraw()
+
 var _rain: Rain = Rain.new()
 var _bars: Bars = Bars.new()
 
@@ -19,6 +30,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if held_at >= 0.0:
+		return
 	_rain.time += delta
 	_rain.queue_redraw()
 
