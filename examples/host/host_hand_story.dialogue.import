@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://db8nwrsbv2m3q"
+path="res://.godot/imported/host_hand_story.dialogue-90d3d0e63fb84317b4a41510c7d6f7b1.tres"
+
+[deps]
+
+source_file="res://examples/host/host_hand_story.dialogue"
+dest_files=["res://.godot/imported/host_hand_story.dialogue-90d3d0e63fb84317b4a41510c7d6f7b1.tres"]
+
+[params]
+
+defaults=true

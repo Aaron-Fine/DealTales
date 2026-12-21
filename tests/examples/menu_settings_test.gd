@@ -21,7 +21,7 @@ func after_test() -> void:
 
 
 func test_the_chooser_has_one_row_per_catalog_setting() -> void:
-	_open_screen(PlaySettings.new())
+	_open_screen(PlaySettings.plain())
 	var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
 	assert_int(_screen.rule_ids().size()).is_equal(catalog.size())
 	for setting: HeartsSetting in catalog:
@@ -44,7 +44,7 @@ func test_a_setting_added_to_the_catalog_gets_a_row_of_its_own() -> void:
 	fake.choosing({"PLAIN": 1, "FANCY_DRESS": 2})
 	catalog.append(fake)
 	catalog.append(HeartsSetting.new(&"house_number", Hearts.RuleId.PENALTIES, 5).ranging(1, 9))
-	var settings: PlaySettings = PlaySettings.new(catalog)
+	var settings: PlaySettings = PlaySettings.plain(catalog)
 	_open_screen(settings)
 	assert_int(_screen.rule_ids().size()).is_equal(HeartsSettings.catalog().size() + 2)
 	var row: SettingRow = _screen.rule_row(&"house_rule")
@@ -65,7 +65,7 @@ func test_a_setting_added_to_the_catalog_gets_a_row_of_its_own() -> void:
 
 
 func test_every_row_is_reached_and_changed_by_keyboard() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	_open_screen(settings)
 	await _driver.frames(4)
 	var first: HeartsSetting = settings.catalog[0]
@@ -92,7 +92,7 @@ func test_every_row_is_reached_and_changed_by_keyboard() -> void:
 
 
 func test_a_number_stays_inside_its_range() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	_open_screen(settings)
 	for setting: HeartsSetting in settings.catalog:
 		if setting.is_choice():
@@ -109,7 +109,7 @@ func test_a_number_stays_inside_its_range() -> void:
 
 
 func test_an_invalid_combination_shows_the_typed_issue_and_blocks_the_start() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	_open_screen(settings)
 	var started: Array[bool] = []
 	_screen.start_requested.connect(func() -> void: started.append(true))
@@ -134,7 +134,7 @@ func test_an_invalid_combination_shows_the_typed_issue_and_blocks_the_start() ->
 
 
 func test_every_value_of_every_setting_reaches_the_table() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = "4"
 	var packed: PackedScene = load(HandSceneDriver.PLAY_PATH)
 	var stage: HandStage = auto_free(packed.instantiate())
@@ -173,7 +173,7 @@ func test_every_value_of_every_setting_reaches_the_table() -> void:
 
 
 func test_the_sitting_options_shape_the_setup() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	_open_screen(settings)
 	_screen.session_row(0).nudge(1)
 	assert_int(settings.visibility).is_equal(Hearts.Visibility.CONCEALED)
@@ -200,7 +200,9 @@ func test_the_sitting_options_shape_the_setup() -> void:
 func test_the_menu_is_walked_by_keyboard() -> void:
 	_open_menu()
 	await _driver.frames(4)
-	var order: Array[StringName] = [&"play", &"lesson", &"host", &"settings", &"quit"]
+	var order: Array[StringName] = [
+		&"play", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
+	]
 	assert_bool(_menu.button(order[0]).has_focus()).is_true()
 	for index: int in range(1, order.size()):
 		await _driver.press(KEY_DOWN)
@@ -281,7 +283,7 @@ func test_the_menu_will_not_play_rules_that_cannot_be_played() -> void:
 
 
 func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
-	var settings: PlaySettings = PlaySettings.new()
+	var settings: PlaySettings = PlaySettings.plain()
 	_open_screen(settings)
 	await _driver.frames(4)
 	# Every value of every setting in turn, so the longest label is tried.
@@ -294,7 +296,7 @@ func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
 			_screen.refresh()
 			await _driver.frames()
 			_check_row(_screen.rule_row(setting.id), SettingsScreen.LEFT_WIDTH)
-	for index: int in range(4):
+	for index: int in range(7):
 		for _step: int in range(3):
 			_screen.session_row(index).nudge(1)
 			await _driver.frames()
@@ -304,7 +306,7 @@ func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
 	var boxes: Array[Rect2] = []
 	for found: Node in _screen.find_children("*", "PanelContainer", true, false):
 		boxes.append((found as Control).get_global_rect())
-	assert_int(boxes.size()).is_equal(settings.catalog.size() + 5)
+	assert_int(boxes.size()).is_equal(settings.catalog.size() + 8)
 	for found: Node in _screen.find_children("*", "Button", false, false):
 		boxes.append((found as Control).get_global_rect())
 	for index: int in range(boxes.size()):

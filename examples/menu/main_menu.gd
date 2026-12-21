@@ -2,7 +2,8 @@
 class_name MainMenu
 extends Control
 ## The front door of the example project: play a hand under the chosen
-## rules, run the teaching trick or the host story, or change the rules.
+## rules, read those rules, run the teaching trick or one of the two host
+## stories, or change the settings.
 ##
 ## The menu owns one [PlaySettings] for the run and hands it to the table
 ## and to the chooser. A scene it opens is its child. Esc, or the scene's
@@ -17,6 +18,7 @@ signal returned
 const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
 const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
 const HOST_SCENE: PackedScene = preload("res://examples/host/host.tscn")
+const HOST_HAND_SCENE: PackedScene = preload("res://examples/host/host_hand.tscn")
 const FAN: Array[String] = ["TH", "JH", "QS", "KH", "AH"]
 
 var settings: PlaySettings = PlaySettings.new()
@@ -61,6 +63,24 @@ func open_lesson() -> void:
 
 func open_host() -> void:
 	_open(HOST_SCENE.instantiate())
+
+
+## The second host story: a whole hand between two story beats.
+func open_host_hand() -> void:
+	var story: HostHandStory = HOST_HAND_SCENE.instantiate() as HostHandStory
+	story.reduced_motion = _reduced
+	story.muted = _muted
+	_open(story)
+
+
+## The rules as the chosen settings make them, each with its example.
+func open_rules() -> void:
+	var screen: RulesScreen = RulesScreen.new()
+	screen.name = "Rules"
+	screen.entries = settings.rules_reference()
+	screen.subtitle = "The rules as chosen in the settings. Up and Down choose a rule."
+	screen.back_requested.connect(close_current)
+	_open(screen)
 
 
 func open_settings() -> void:
@@ -125,7 +145,7 @@ func _open(scene: Node) -> void:
 	add_child(scene)
 	# The lesson and the host story are shown as they are. The way back is
 	# written in a corner they leave empty.
-	_hint.visible = scene is LessonStage or scene is HostStory
+	_hint.visible = scene is LessonStage or scene is HostStory or scene is HostHandStory
 	move_child(_hint, -1)
 	opened.emit(scene)
 
@@ -163,19 +183,21 @@ func _build() -> void:
 	about.position = Vector2(124.0, 142.0)
 	_panel.add_child(about)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.position = Vector2(120.0, 200.0)
+	column.position = Vector2(120.0, 186.0)
 	column.custom_minimum_size = Vector2(380.0, 0.0)
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 8)
 	_panel.add_child(column)
 	_add_button(column, &"play", "Play a hand", open_play)
 	_add_button(column, &"lesson", "Teaching trick", open_lesson)
-	_add_button(column, &"host", "Host story", open_host)
-	_add_button(column, &"settings", "Rules settings", open_settings)
+	_add_button(column, &"host", "Host story: one trick", open_host)
+	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
+	_add_button(column, &"rules", "Rules reference", open_rules)
+	_add_button(column, &"settings", "Settings", open_settings)
 	_add_button(column, &"quit", "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
 	_summary.name = "Summary"
-	_summary.position = Vector2(120.0, 556.0)
-	_summary.size = Vector2(1040.0, 120.0)
+	_summary.position = Vector2(120.0, 590.0)
+	_summary.size = Vector2(1040.0, 90.0)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(_summary)
 	var keys: Label = ExampleStyle.label(
@@ -193,7 +215,7 @@ func _build() -> void:
 
 
 func _add_button(column: VBoxContainer, key: StringName, text: String, action: Callable) -> void:
-	var made: Button = ExampleStyle.button(text, 24)
+	var made: Button = ExampleStyle.button(text, 21)
 	made.name = "Menu_%s" % key
 	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	made.pressed.connect(action)

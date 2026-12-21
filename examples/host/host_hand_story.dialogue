@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# A host story around a whole hand of Hearts, and then a second one. The
+# host script fills the state from what the session told it: the cues
+# released during the hand and the snapshot handed over when it was done.
+# Nothing here is read from a card.
+
+~ intro
+Aunt Clara: The rain has settled in, so we are playing properly today. Two hands, and the lower score takes the last slice of cake.
+Aunt Clara: William will explain as he goes, Emily will count every card, and James will be James. Stop them whenever you have heard enough.
+=> END
+
+~ between
+if moon_shooter == "learner"
+	Aunt Clara: Every heart and the queen besides, and all of it on purpose? The others pay for that, not you. I should not have lent you my chair.
+elif moon_shooter != ""
+	Aunt Clara: {{moon_name}} took every penalty card on the table, and so the rest of you pay for it. It does not happen often. Watch for it next time.
+elif queen_taker == "learner"
+	Aunt Clara: The queen of spades went home with you. It happens to everyone once. You have {{learner_total}} on the sheet after one hand.
+elif queen_taker != "" and queen_fresh
+	Aunt Clara: {{queen_name}} was left holding the queen of spades, and you were not. Have a biscuit for that. You have {{learner_total}} on the sheet.
+elif queen_taker != ""
+	Aunt Clara: {{queen_name}} took the queen of spades again. You have had your biscuit for that hand already. You have {{learner_total}} on the sheet.
+else
+	Aunt Clara: Nobody was caught with the queen this time. You have {{learner_total}} on the sheet after one hand.
+Aunt Clara: I have written the scores down. We can go on whenever you like.
+=> END
+
+~ resumed
+Aunt Clara: Here is the sheet, just as we left it. Same seats, and the pass goes the other way now.
+=> END
+
+~ ending
+if result == "won"
+	Aunt Clara: {{learner_total}} for you, and nobody lower. The cake is yours. Do not tell William I helped.
+elif result == "tied"
+	Aunt Clara: Level on the lowest score, at {{learner_total}}. You will have to share the cake.
+else
+	Aunt Clara: {{winner_name}} has the lowest score, so {{winner_name}} has the cake. You finished on {{learner_total}}. Lower is better, remember.
+=> END
