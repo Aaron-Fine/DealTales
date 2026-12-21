@@ -35,6 +35,12 @@ var profiles: ProfileAssignment:
 	get:
 		return _profiles
 
+## True for a scenario: a position written out card by card, which need
+## not be a whole deal.
+var is_scenario: bool:
+	get:
+		return _position != null
+
 ## The record of the current hand once its last trick is settled.
 var scored: HandRecord:
 	get:

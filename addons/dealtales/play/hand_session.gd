@@ -162,6 +162,8 @@ func close() -> void:
 		return
 	var was_started: bool = _game != null
 	var step_id: int = _take_step(HandObservation.Phase.CLOSED)
+	if not _is_current(step_id):
+		return
 	_events.clear()
 	_table.card_chosen.disconnect(_on_card_chosen)
 	_table.play_animated.disconnect(_on_play_animated)
@@ -195,8 +197,14 @@ func commentary() -> Commentary.Level:
 ## already on screen still waits for its advance, and the score and what
 ## follows it are never skipped.
 func skip_to_learner() -> void:
-	if _game != null and _phase != HandObservation.Phase.CLOSED:
-		_quiet = true
+	if _game == null or _phase == HandObservation.Phase.CLOSED:
+		return
+	# Once the hand is scored there is no turn left in it to hurry to.
+	# The score, the line about the hand and the next hand's opening are
+	# not talk between turns, so the request is not kept for them.
+	if _game.scored != null:
+		return
+	_quiet = true
 
 
 ## The concepts the learner has been through this session, in order.
@@ -227,7 +235,9 @@ func previous_trick() -> TrickView:
 ## rules page. Empty before start.
 func rules_reference() -> Array[RuleReferenceEntry]:
 	var none: Array[RuleReferenceEntry] = []
-	return HeartsRulesReference.entries(_game.rules.snapshot) if _game != null else none
+	if _game == null:
+		return none
+	return HeartsRulesReference.entries(_game.rules.snapshot, not _game.is_scenario)
 
 
 ## A fresh read-only picture, filtered as the table is. Reading it changes
@@ -286,12 +296,20 @@ func state_digest() -> String:
 ## Takes a step ID no session has used on either port, makes it current
 ## and enters the given phase. Whatever was waiting on the old step is now
 ## stale.
+##
+## The step and the phase are set before the ports are told, and the ID
+## returned is the one taken here. A port that closes or restarts the
+## session from inside [method TableView.note_step_id] has then moved the
+## session on, and the caller finds its own step stale: every caller checks
+## [method _is_current] before it does anything else.
 func _take_step(phase: HandObservation.Phase) -> int:
-	_step_id = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
-	_table.note_step_id(_step_id)
-	_lines.note_step_id(_step_id)
+	var taken: int = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
+	_step_id = taken
 	_phase = phase
-	return _step_id
+	_table.note_step_id(taken)
+	if _is_current(taken):
+		_lines.note_step_id(taken)
+	return taken
 
 
 ## False once a port call has restarted, closed or advanced the session.
@@ -357,13 +375,13 @@ func _handle(event: PortEvent) -> void:
 		PortEvent.Kind.PLAY_ANIMATED:
 			_after_play()
 		PortEvent.Kind.PASS_ANIMATED:
-			_take_step(HandObservation.Phase.BUSY)
-			_say(
-				TeachingPlanner.after_pass(
-					_context(), _game.pass_decisions(), _game.current_round.pass_direction
-				),
-				Next.TURN
-			)
+			if _is_current(_take_step(HandObservation.Phase.BUSY)):
+				_say(
+					TeachingPlanner.after_pass(
+						_context(), _game.pass_decisions(), _game.current_round.pass_direction
+					),
+					Next.TURN
+				)
 		PortEvent.Kind.TRICK_COLLECTED:
 			_after_trick()
 		PortEvent.Kind.ADVANCED:
@@ -400,6 +418,8 @@ func _on_advanced(step_id: int) -> void:
 
 func _begin_hand(release_first: bool) -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_options.clear()
 	_table_trick.clear()
 	_refusal_count = 0
@@ -466,8 +486,8 @@ func _say_next() -> void:
 		_continue()
 		return
 	_spoken = _queue.pop_front()
-	_take_step(HandObservation.Phase.BUSY)
-	_show_line(_spoken.line, HandObservation.Phase.TEACHING_LINE)
+	if _is_current(_take_step(HandObservation.Phase.BUSY)):
+		_show_line(_spoken.line, HandObservation.Phase.TEACHING_LINE)
 
 
 ## True when the commentary level in force still allows a planned line:
@@ -495,6 +515,8 @@ func _is_still_wanted(request: TeachingRequest) -> bool:
 ## told.
 func _after_teaching_line() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_memory.note(_spoken)
 	_spoken = null
 	_current_line = null
@@ -558,6 +580,8 @@ func _begin_pass() -> void:
 	prompt.rule_text = HandText.pass_prompt(request)
 	prompt.about_seat(Hearts.Seat.LEARNER)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _show_line(prompt, HandObservation.Phase.BUSY):
 		return
 	_phase = HandObservation.Phase.PASS_INPUT
@@ -576,9 +600,15 @@ func _choose_pass(card_ids: Array[StringName]) -> void:
 		_refuse_pass(verdict)
 		return
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
-	var exchange: PassExchange = hand.exchange()
+	if not _is_current(step_id):
+		return
+	# The ports are told to let go of the input first. A port that looks
+	# at the session from inside one of those calls still sees the hand as
+	# dealt and no leader: the exchange is made only now, and the pass
+	# animation is what shows it.
 	if not _leave_input(step_id):
 		return
+	var exchange: PassExchange = hand.exchange()
 	_phase = HandObservation.Phase.PASS_ANIMATING
 	_table.animate_pass(step_id, PassView.new(exchange, _game.visibility, _audience_view()))
 
@@ -623,6 +653,8 @@ func _begin_turn() -> void:
 	if not _table_trick.is_empty():
 		prompt.with_led_suit(_table_trick[0].card.suit)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _show_line(prompt, HandObservation.Phase.BUSY):
 		return
 	_phase = HandObservation.Phase.LEARNER_INPUT
@@ -687,6 +719,8 @@ func _commit(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null
 		_memory.introduce(_prompt_concept)
 		_prompt_concept = &""
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	var play: TrickPlay = TrickPlay.new(seat, card)
 	_table_trick.append(play)
 	_options.clear()
@@ -718,6 +752,8 @@ func _leave_input(step_id: int) -> bool:
 
 func _after_play() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _release(NarrativeCue.Release.AFTER_PLAY, step_id):
 		return
 	var play: TrickPlay = _table_trick[_table_trick.size() - 1]
@@ -751,6 +787,8 @@ func _after_play_said() -> void:
 		_say(waiting, Next.COLLECT)
 		return
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _show_line(line, HandObservation.Phase.BUSY):
 		return
 	_table_trick.clear()
@@ -762,12 +800,16 @@ func _after_play_said() -> void:
 ## past.
 func _collect(trick: TrickResult) -> void:
 	var step_id: int = _take_step(HandObservation.Phase.COLLECTING)
+	if not _is_current(step_id):
+		return
 	_table_trick.clear()
 	_table.collect_trick(step_id, trick, _audience_view())
 
 
 func _after_trick() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_current_line = null
 	_highlights.clear()
 	_lines.dismiss()
@@ -820,6 +862,8 @@ func _present_score() -> void:
 	if over:
 		line.rule_text += " " + HandText.match_result(board)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_quiet = false
 	_score_board = board
 	_table.show_scores(board)
@@ -840,6 +884,8 @@ func _leave_score() -> void:
 		_finish_hand()
 		return
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	_current_line = null
 	_lines.dismiss()
 	if _is_current(step_id):
@@ -849,6 +895,8 @@ func _leave_score() -> void:
 ## Deal the next hand or finish. The host gets its snapshot first.
 func _finish_hand() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
+		return
 	if not _game.is_match_over():
 		_game.advance()
 		_memory.next_hand()
