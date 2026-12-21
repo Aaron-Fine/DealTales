@@ -1,8 +1,17 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Draft 0.1 · For the owner to decide
+Created 2026-12-20 · Draft 0.2 · Size decided, lines not yet authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **No character line has been authored.** The drafts at the end are proposals for the owner to edit or discard. The authored `.dialogue` files are the next phase's work once a size is chosen.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **No character line has been authored.** The drafts at the end are proposals for the owner to edit or discard. The authored `.dialogue` files are the next phase's work.
+
+## Decided by the owner • 2026-12-20
+
+1. **Size: moderate.** The 23 authored reason lines drafted below.
+2. **Praise is added.** Nine lines, three for each bot. A bot may hold from two to four, and the count per bot is data on the setup.
+3. **Praise only through the judge.** A character praises the learner only for a play the [standout judge](narrative-events.md#the-standout-judge--v03) accepts. No other line says a play is good.
+4. **One tone per character,** each unlike the others. See [the character note](#three-tones).
+
+That makes **32 lines to write**: 23 reasons and reactions, and 9 of praise.
 
 ## What the product says with nothing authored
 
@@ -82,11 +91,12 @@ That is **12** cue combinations. The reversal and the comeback need a threshold,
 | Table lines the planner requests | 12 |
 | Bot reasons under the teaching assignment | 32 |
 | Bot reactions to the score | 12 |
-| **Everything the planner can request as shipped** | **56** |
+| Bot praise for a standout play (3 variations × 3 bots) | 9 |
+| **Everything the planner can request as shipped** | **65** |
 | Bot reasons under any assignment of profiles (16 reasons × 3 bots, less the two pass lines only William can reach) | 46 |
-| **Everything under any assignment** | **70** |
+| **Everything under any assignment** | **79** |
 
-The table's twelve need no voice. The authoring question is the bot lines: 44 as shipped, 58 under any assignment.
+The table's twelve need no voice. The authoring question is the bot lines: 44 reasons and reactions as shipped, 58 under any assignment, and 9 of praise either way.
 
 ## Three sizes of authored set
 
@@ -96,10 +106,69 @@ Each line is one sentence or two with slots for cards and suits. Coverage is the
 |---|---|---|---|
 | None | 0 | Fallback only, attributed to the table. | 0% |
 | Minimal | 9 | Three signature reasons per character. | 64% |
-| **Moderate, proposed** | **23** | Minimal, plus eleven more reasons and each bot's lead change. | 96% |
+| **Moderate, chosen** | **23** | Minimal, plus eleven more reasons and each bot's lead change. | 96% |
 | Full | 44 | Every combination under the teaching assignment. 58 if profiles may be reassigned and still speak in character. | 100% |
 
-Moderate is the proposal. It covers nearly every reason heard, gives each character a voice for the tactic the [profiles table](teaching.md) assigns it, and leaves the rare lines to the factual fallback. Changing which profile plays which seat keeps working: a combination with no authored line falls back.
+Moderate was proposed and the owner chose it. It covers nearly every reason heard, gives each character a voice for the tactic the [profiles table](teaching.md) assigns it, and leaves the rare lines to the factual fallback. Changing which profile plays which seat keeps working: a combination with no authored line falls back.
+
+## Praise lines
+
+A bot speaks one of these at the full commentary level, after a trick in which the learner's play earned a `standout_play` cue. The planner asks for key `praise_standout_<n>` with a speaker, so a presenter finds `praise_standout_2_emily`. The bots take turns through the session and each takes its own variations in order.
+
+The keys are `praise_standout_1`, `praise_standout_2` and `praise_standout_3` for each of William, Emily and James. The fallback text depends on what the judge found, not on the variation:
+
+| Case | Fallback text, as shipped |
+|---|---|
+| `duck_under` | You played the five of clubs under the jack of clubs. The king of clubs would have taken the trick and the 13 points already in it. |
+| `discard_penalty` | You had no hearts and discarded the queen of spades. A discard cannot win the trick, so its 13 points went to another seat. |
+| `under_higher` | You played the queen of spades under the king of spades. The higher spade was winning, so its 13 points went to another seat. |
+
+With hands concealed the first reads “A higher club in your hand would have taken the trick and the 13 points already in it.”, since the card compared with is still held.
+
+That is **9** combinations.
+
+## How often a play stands out
+
+The same 1,600 hands: 400 four-hand matches, seeds 0 to 399, standard rules, teaching assignment. **Nobody played the learner's seat.** The first table has the casual profile there, as the runner does. That stand-in ducks and discards the queen whenever its rules allow, so it is close to a learner who already plays well. The second has a seat that picks any legal card at random. A real learner is expected to fall between the two. `just sample-standout` prints both.
+
+Each row counts the verdicts that meet a threshold: the fewest points a play must certainly avoid or shed.
+
+Casual stand-in, 20,800 plays of which 4,861 were forced:
+
+| At least | Standouts | Per hand | Hands with one or more | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1,527 | 0.95 | 869 (54%) | 403 (25%) | 6 | 423 | 1,101 | 3 | 901 |
+| 2 | 286 | 0.18 | 260 (16%) | 24 (2%) | 3 | 197 | 86 | 3 | 204 |
+| **3** | **217** | **0.14** | **206 (13%)** | **11 (1%)** | **2** | **128** | **86** | **3** | **185** |
+| 4 | 126 | 0.08 | 126 (8%) | 0 | 1 | 37 | 86 | 3 | 169 |
+| 5 | 126 | 0.08 | 126 (8%) | 0 | 1 | 37 | 86 | 3 | 169 |
+| 13 | 120 | 0.07 | 120 (8%) | 0 | 1 | 37 | 80 | 3 | 168 |
+| 14 | 5 | 0.00 | 5 (0%) | 0 | 1 | 5 | 0 | 0 | 7 |
+
+Random legal card, 20,800 plays of which 4,498 were forced:
+
+| At least | Standouts | Per hand | Hands with one or more | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 777 | 0.49 | 553 (35%) | 167 (10%) | 5 | 214 | 559 | 4 | 337 |
+| 2 | 122 | 0.08 | 113 (7%) | 9 (1%) | 2 | 97 | 21 | 4 | 58 |
+| **3** | **79** | **0.05** | **77 (5%)** | **2 (0%)** | **2** | **54** | **21** | **4** | **51** |
+| 4 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 21 | 4 | 42 |
+| 5 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 21 | 4 | 42 |
+| 13 | 33 | 0.02 | 33 (2%) | 0 | 1 | 12 | 17 | 4 | 42 |
+| 14 | 1 | 0.00 | 1 (0%) | 0 | 1 | 1 | 0 | 0 | 4 |
+
+“Held back by the moon” counts plays that met every other test and were declined because one seat could still take every penalty card. At a threshold of 3 that guard removes almost as many as it lets through.
+
+**Default threshold: 3 points.** `CueThresholds.DEFAULT_STANDOUT_POINTS`.
+
+- At 1, more than half of all hands earn one and a quarter earn two or more. Most are a single heart discarded, which is routine.
+- At 3, a play stands out about once in seven or eight hands for a learner who plays well, and once in twenty for one who plays at random. It is the queen of spades shed or ducked, or three hearts or more ducked.
+- At 4 and above every standout in the sample involves the queen of spades, and the count barely moves up to 13. Choosing 4 would make praise mean “the queen” and nothing else, in 8% of hands.
+- Zero switches the cue off, as for the other thresholds.
+
+**Rate limit: one praise line a hand.** `PraiseVoices.per_hand`. At 3 only 11 hands in 1,600 held a second standout, so the limit drops 11 of 217 praise lines, about 5%, and guarantees that no hand hears two. A wider limit, such as one in every N tricks, would change nothing measurable at this threshold. The cue itself is not limited: a second standout in a hand is still raised and may still be rewarded by the host.
+
+With three variations each and praise in about one hand in eight, a bot repeats a line after about seventy hands of good play.
 
 ## Drafts for the proposed set
 
@@ -135,7 +204,7 @@ The first nine are the minimal set.
 
 Notes on safety, for whoever edits these:
 
-- **No praise and no ranking.** No line says a play is good, best or clever. A reason is a preference or a fact. The [narrative rules](narrative-events.md) forbid skill credit, and the cue lines state the score only.
+- **No praise except through the standout judge.** None of these 23 lines says a play is good, best or clever. A reason is a preference or a fact, and the cue lines state the score only. Praise has its own nine lines below and is requested only on a verdict of the [standout judge](narrative-events.md#the-standout-judge--v03).
 - **Line 1 and 15** say “free to discard”, not “free to play anything”: the first-trick rule can still bar a penalty card.
 - **Line 3** says what was passed. It does not promise a void, because the cards that arrive in the pass may hold that suit.
 - **Line 4** is the card tracker’s deduction. It holds because every card of the suit not played and not in her hand is in another hand.
@@ -145,9 +214,47 @@ Notes on safety, for whoever edits these:
 - **Lines 21 to 23** fire only when the speaker leads alone and no weightier cue shares the beat.
 - A reason line is planned only with every hand face up. With hands concealed no bot reason is requested at all, so no draft can leak a hidden card.
 
-## What the owner decides
+## Three tones
 
-1. The size: none, minimal, moderate or full.
-2. Whether unauthored bot lines are shown as table narration, as proposed above.
-3. Whether a lead change and a tie stay at the full level only.
-4. The thresholds for a major reversal and a comeback win, which are off until someone sets them from real matches.
+The owner asked that each character have one tone, unlike the other two. The nine praise drafts are written to these, and **the 23 drafts above must be brought to them too** when they are authored. They have not been rewritten here.
+
+| Character | Role | Tone |
+|---|---|---|
+| William | Patient teacher | Warm and measured. Full sentences. Explains and encourages. |
+| Emily | Card counter | Dry, exact and sparing. Short statements of fact. Rarely an adjective. |
+| James | Easygoing | Breezy, teasing and self-deprecating. Jokes at his own expense. |
+
+## Drafts for the praise lines
+
+**These are drafts. Nothing below has been put into a dialogue file.** A praise line can follow any of the three cases the judge accepts, so each must be true for all three: the learner ducked under a card and left points already on the table to another seat, discarded a penalty card when void, or followed with the queen of spades under a higher spade.
+
+| # | Speaker | Key | Draft | True in every case? |
+|---|---|---|---|---|
+| 24 | William | `praise_standout_1` | “Nicely played. That was the card to choose.” | **No.** See the first flag. |
+| 25 | William | `praise_standout_2` | “Well done. That’s the kind of play that keeps points off your score.” | Yes. |
+| 26 | William | `praise_standout_3` | “Good. I’d have played the same.” | **No.** See the second flag. |
+| 27 | Emily | `praise_standout_1` | “Correct card.” | **No.** See the first flag. |
+| 28 | Emily | `praise_standout_2` | “I counted that one through. You got it right.” | **Not with hands concealed.** See the third flag. |
+| 29 | Emily | `praise_standout_3` | “Good. Do that again.” | Yes. |
+| 30 | James | `praise_standout_1` | “Ooh, nice one.” | Yes. |
+| 31 | James | `praise_standout_2` | “Okay, who’s been teaching you? That was good.” | Yes. |
+| 32 | James | `praise_standout_3` | “Hey, that was sharp. I’d clap, but I’m holding cards.” | Yes. |
+
+Flags, for the owner to settle before these are authored:
+
+- **“The card to choose” and “Correct card” claim more than the judge proves** (24 and 27). The verdict says the card was certainly better than at least one other legal card. It does not say it was the only good one. A learner holding the three and the five under a winning jack is praised for either. “That was a good card to choose” and “Sound card.” would be true in every case. The alternative is to keep the wording and have the judge demand that every other legal card was certainly worse, which would make praise rarer.
+- **“I’d have played the same” is not checked** (26). William's profile preserves low cards: under a winning jack he plays his highest losing card, and the learner is praised for any losing card. The two can differ in rank. “I’d have ducked that one too” fits a duck only. The line is true as drafted only if the planner compares the play with William's own decision from the learner's cards, which is not built and would need the learner's hand to be open to him.
+- **With hands concealed a bot cannot have seen the choice** (28, and in a weaker form every line). Praise is requested in both modes. “I counted that one through” says Emily knew which cards the learner held. In the discard and under-a-higher-spade cases the play itself shows the learner had a choice of some kind, but in a duck nothing public shows that the learner held a higher card. Three ways out: voice praise only with hands open, give the concealed lines to the table, or accept it as the characters' convention. A presenter knows the visibility it was set up with, so it can already choose.
+- **“Do that again” (29)** is true advice for these three cases while a moon is out of reach, which the judge requires.
+- **“Keeps points off your score” (25)** is true of the trick. The judge makes no claim about the hand as a whole.
+- **“I’m holding cards” (32)** is always true. A verdict needs the learner to have held two legal cards, so every seat still holds at least one after the trick.
+- **The speaker may be the seat that just took the points.** The bots take turns whoever won the trick, so James can say “Ooh, nice one” after the learner's queen landed on him. That reads as good-natured from James and less so from Emily. The line carries the trick's cues, so an author can branch on who took the queen.
+
+## What the owner still decides
+
+1. Whether unauthored bot lines are shown as table narration, as proposed above.
+2. Whether a lead change and a tie stay at the full level only.
+3. The thresholds for a major reversal and a comeback win, which are off until someone sets them from real matches.
+4. The three flags on the praise drafts above.
+5. The standout threshold of 3 points and the limit of one praise line a hand, both proposed from the sample.
+6. Whether praise is voiced with hands concealed.

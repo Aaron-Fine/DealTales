@@ -74,6 +74,14 @@ test-random count="10000" start="0":
     timeout 1800 {{ godot }} --headless --path . --script res://tools/random_runs.gd \
         -- --count={{ count }} --start={{ start }}
 
+# Underlying call: `$GODOT --headless --path . --script
+# res://tools/standout_sample.gd -- --count=N --start=N`. Four hands a
+# match under the standard rules, as counted in docs/content-bill.md.
+# Print how often the standout judge fires for the learner's seat.
+sample-standout count="400" start="0":
+    timeout 1800 {{ godot }} --headless --path . --script res://tools/standout_sample.gd \
+        -- --count={{ count }} --start={{ start }}
+
 # Prove an untyped declaration fails the check and add-ons are left alone.
 check-typing:
     {{ dev }} check-typing

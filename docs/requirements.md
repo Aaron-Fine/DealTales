@@ -56,7 +56,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | T01 | Three profiles demonstrate different tactics on fixtures and explain their own choices accurately. |
 | T02 | Changing visibility at setup changes authorized presentation only. Swapping undisclosed cards leaves the acting player's ordinary decision unchanged. |
 | T03 | Explain legal restrictions at the decision, highlight playable cards, and provide an illustrated or worked example for each core rule. Never invent a choice on a forced play. |
-| N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. |
+| N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. Praise is requested only for a `standout_play` cue, which the [standout judge](narrative-events.md#the-standout-judge--v03) raises from the acting seat's own view before the play, with two legal cards and a certain difference. It reads no result and no other hand. |
 | N02 | No private information escapes through speech, highlights, history or delayed cues. |
 | S02 | Review the previous trick’s plays, winner and penalties without advancing the session or exposing private hands. |
 | S03 | After each completed hand the host receives a snapshot of scores, hand number, seed state, taught concepts and consumed cue IDs. Resuming from it replays no reward. Leaving mid-hand restarts that hand from the same deal. |

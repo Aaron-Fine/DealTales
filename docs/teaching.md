@@ -1,6 +1,6 @@
 # Teaching profiles and game boundaries
 
-Created 2026-12-17 · Revised 2026-12-20 · Draft 0.4
+Created 2026-12-17 · Revised 2026-12-20 · Draft 0.5
 
 A player’s strategic knowledge, memory, calculation budget, risk preference and teaching style vary independently. Start with named presets and explicit capabilities. Add numeric sliders only when their behavioral effects are measurable.
 
@@ -91,6 +91,36 @@ Four positions in `tests/strategy/strategy_profile_test.gd` show the three choos
 - **Skip and speed.** `HandSession.skip_to_learner()` plans nothing until the learner must act and drops lines still queued. Nothing skipped counts as taught, so it comes at its next occasion. A line already on screen still waits, and the score is never skipped. Animation speed is the table's business and does not touch commentary.
 
 In 1,600 sampled hands at `FULL` with the teaching assignment a bot voiced a reason about 6.8 times in a hand of 39 bot plays. The rest stay line-free.
+
+## Praise as built • v0.3
+
+A character praises the learner only when the [standout judge](narrative-events.md#the-standout-judge--v03) has given a verdict. Nothing else earns praise: not a score, not a trick avoided by luck, not a forced card.
+
+`TeachingPlanner.after_trick(context, beat)` is asked once a trick has settled and its cues are released. It returns one request when all of these hold, and none otherwise:
+
+- The level is `FULL`. `OFF` and `RULES` say no praise. The cue is raised at every level.
+- The beat holds a `standout_play` about the learner that is fresh. A hand played again or a match resumed does not praise the same play twice.
+- The hand has not had its share. `PraiseVoices.per_hand` is 1 by default.
+- The learner is not skipping ahead.
+
+The line is a `LessonLine` of kind `PRAISE`:
+
+| Field | Value |
+|---|---|
+| `key` | `praise_standout_<n>`, where n is the variation from 1. A presenter that looks up `<key>_<speaker>` finds `praise_standout_2_emily`. |
+| `speaker` | William, Emily or James, in turn through the session. A bot with no variation is passed over. |
+| `variant` | The same n as a number. A bot takes its variations in order and starts again after the last, so it never says the one it said last time. |
+| `standout` | The `StandoutVerdict`: the case, the objective, the points and the cards. |
+| `card` | The card the learner played. |
+| `cards` | The card it was compared with, to raise. Empty with hands concealed, since that card is still in the learner's hand. |
+| `cues` | The cues of the trick's beat, so a line can also react to the queen landing. |
+| `rule_text` | The factual fallback, with no adjective. For example: “You played the five of clubs under the jack of clubs. The king of clubs would have taken the trick and the 13 points already in it.” With hands concealed the held card is not named: “A higher club in your hand would have taken the trick and the 13 points already in it.” |
+
+`PraiseVoices` on `HandSetup.praise_voices` holds the number of variations per bot, three each by default. Each is 0 or from 2 to 4, so one bot can be given more lines than another, or none. Whose turn it is and each bot's last variation are counted when the learner advances past the line, and they travel in the hand-boundary snapshot, so a resumed match goes on with the next bot. A praise line dropped by a skip is not counted.
+
+The line comes after the trick's result line and before the next card. It waits for the learner like any teaching line. With the queen taken on the same trick there is still one beat and one praise line.
+
+In 1,600 sampled hands with the casual stand-in in the learner's seat, 13% of hands earned a standout at the default threshold. See the [content bill](content-bill.md#how-often-a-play-stands-out).
 
 ## Four small fixtures
 

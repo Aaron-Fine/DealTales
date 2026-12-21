@@ -1,14 +1,14 @@
 # Narrative events for writers and implementers
 
-Created 2026-12-17 · Revised 2026-12-20 · Draft 0.4
+Created 2026-12-17 · Revised 2026-12-20 · Draft 0.5
 
 ## First delivery
 
-Emit one factual `queen_taken` cue after trick settlement with the recipient, penalty and stable trick ID. The host chooses a reaction from the recipient. In v0.1 the host example proves this by branching its closing line on the cue. In the MVP add hearts broken, moon shot and lead change. The wider catalog below describes future options. Skill grading, simulation and counterfactual review are outside the POC and MVP.
+Emit one factual `queen_taken` cue after trick settlement with the recipient, penalty and stable trick ID. The host chooses a reaction from the recipient. In v0.1 the host example proves this by branching its closing line on the cue. In the MVP add hearts broken, moon shot and lead change. The wider catalog below describes future options. Simulation and counterfactual review are outside the POC and MVP. The one skill judgment built is the exact [standout judge](#the-standout-judge--v03) below.
 
 ## As built • v0.3
 
-`NarrativeCue` carries the host contract and `to_data()` gives it as plain data with `skill_credit` always null. Every Hearts cue is read from public facts, so every cue is public and none exists that would tell of a hidden card.
+`NarrativeCue` carries the host contract and `to_data()` gives it as plain data. `skill_credit` is null for every cue but `standout_play`. The seven score and outcome cues are read from public facts, so each is public and none tells of a hidden card. `standout_play` is read from the learner's own view and is described under [the standout judge](#the-standout-judge--v03).
 
 | Cue | Raised when | Released | ID |
 |---|---|---|---|
@@ -19,14 +19,64 @@ Emit one factual `queen_taken` cue after trick settlement with the recipient, pe
 | `tie` | The seats sharing the lead are not those that shared it before the hand | After the score | `<hand>/settle/tie` |
 | `major_reversal` | The new sole leader trailed before the hand and its margin moved by the threshold or more | After the score | `<hand>/settle/major_reversal/<seat>` |
 | `comeback_win` | The match is over, one seat won, and it once trailed by the threshold or more | After the score | `<hand>/settle/comeback_win/<seat>` |
+| `standout_play` | The learner's card was certainly better than another legal card on a named objective, by the threshold or more | After the trick | `<hand>/trick<n>/standout_play` |
 
-`ScoreCues.resolve` follows the calibration below: progress is the negative score, margin is against the best other seat, the last sole leader is kept through ties, and a tie at either end is no reversal. Three choices are this implementation's own. A `major_reversal` replaces the `lead_change` it implies. The first sole leader of a match is a `lead_change`. The hand that ends the match raises no `lead_change` and no `tie`, since the match result names the winners. Both thresholds are `CueThresholds` on the setup and are zero, which is off, until someone sets them from real matches.
+`ScoreCues.resolve` follows the calibration below: progress is the negative score, margin is against the best other seat, the last sole leader is kept through ties, and a tie at either end is no reversal. Three choices are this implementation's own. A `major_reversal` replaces the `lead_change` it implies. The first sole leader of a match is a `lead_change`. The hand that ends the match raises no `lead_change` and no `tie`, since the match result names the winners. Both thresholds are `CueThresholds` on the setup and are zero, which is off, until someone sets them from real matches. The third threshold, `standout_points`, is 3 by default.
 
-`HandSession.cues_released(beat: CueBeat)` hands the host the cues due at a moment as one beat. `beat.headline` is the weightiest: a comeback win, then a major reversal, then a moon shot, then the routine kinds. `beat.fresh` holds the cues whose ID the match has not handed out before. A cue raised again under the same ID, after a restart of the hand or a resume, is in `beat.cues` and not in `beat.fresh`, so a reward tied to `fresh` is granted once. The ledger is `HandBoundary.consumed_cue_ids`.
+`HandSession.cues_released(beat: CueBeat)` hands the host the cues due at a moment as one beat. `beat.headline` is the weightiest: a comeback win, then a major reversal, then a moon shot or a standout play, then the routine kinds. A standout shares its trick's beat with a `queen_taken` on the same trick, leads it and names the queen's cue as related. `beat.fresh` holds the cues whose ID the match has not handed out before. A cue raised again under the same ID, after a restart of the hand or a resume, is in `beat.cues` and not in `beat.fresh`, so a reward tied to `fresh` is granted once. The ledger is `HandBoundary.consumed_cue_ids`.
 
-At `RULES` and `FULL` the session also says one line for the score cues of a hand, keyed by the headline. A beat of only routine news is said at `FULL` alone. `standout_play` and `missed_opportunity` are not built.
+At `RULES` and `FULL` the session also says one line for the score cues of a hand, keyed by the headline. A beat of only routine news is said at `FULL` alone. `missed_opportunity` is not built.
 
-`tests/play/narrative_cue_test.gd` holds the worked fixture and the Hearts rows of the regression matrix. It also rebuilds every cue of concealed matches from the plays animated and the scores displayed.
+### The standout judge • v0.3
+
+`StandoutJudge.judge(observation, chosen, rules, threshold)` answers the first question below for one play and returns a `StandoutVerdict`. It is side-effect free. Its whole input is the acting seat's `SeatObservation` before the play: its hand, the open trick, the legal cards of the shared rule evaluation and the public course of the hand. Nothing is simulated or sampled, no other hand is read, and nothing that happened after the play is read. A lucky result is judged exactly like an unlucky one.
+
+One objective is judged, penalty points in the current trick. A verdict needs two legal cards, a chosen card that certainly cannot win the trick, and an alternative whose outcome was certainly worse by the threshold or more.
+
+| Case | Objective | The chosen card | The alternative it is compared with | Points counted |
+|---|---|---|---|---|
+| `duck_under` | `trick_points_avoided` | Follows suit below the winning card on a trick that already holds points | A legal card that certainly takes the trick: the seat plays last, or every higher card of the suit has been played or is in its own hand | The points already on the table |
+| `discard_penalty` | `penalty_points_shed` | A discard worth points. No legal card is worth more. At the default threshold that is the queen of spades. | A legal card that certainly sheds fewer: one worth nothing, one worth less that cannot win, or a certain winner | The difference in points shed |
+| `under_higher` | `penalty_points_shed` | A card worth points followed under a higher card already winning. Under the standard values that is the queen of spades under the king or ace. | As above | As above |
+
+What is never a standout, each with a typed reason on the verdict:
+
+- **Forced.** One legal card. `forced`.
+- **A lead.** Nothing on the table is certain yet. `on_lead`.
+- **A card that may win.** A card above the current winner can still take the trick. `risks_trick`.
+- **Equal outcomes.** No legal card was certainly worse. `no_worse_choice`.
+- **An uncertain alternative.** The only worse card is one that beats the current winner with seats still to play and a higher card unaccounted for. `uncertain`. In a hand begun mid-way cards cannot be counted, so only the last seat to play has a certain winner.
+- **Below the threshold.** `below_threshold`. Point values come from the rules in play, so a queen worth 0 is never shed for credit and never counts on the table.
+- **A moon still possible.** While one seat could take every penalty card, taking points is not plainly bad and giving them away is not plainly good. The judge declines unless the rules score no moon, two seats already hold penalty cards, or one other seat does and this trick's penalty cards certainly go to a third. `moon_open`.
+- **The first-trick bar.** Where the rules bar penalty cards on the first trick, a barred card is not a legal alternative, and a seat left with one legal card is forced.
+- **Points the alternative would add itself.** Keeping the queen of spades off a trick the seat would win is not counted. Only points already on the table are avoided.
+
+Two things the judge does not claim. It does not say the card was the only good one: another legal card may have done as well. It does not say the play was best for the hand or the match, only for the points of this trick.
+
+`HeartsGame` judges the learner's plays only, in the session and in the headless runner alike. A bot's play raises no `standout_play`. The cue is released after the trick settles, which is after commitment. It goes through the ledger like every cue, so a hand restarted or a match resumed tells it again without it being fresh.
+
+`skill_credit` for a standout:
+
+```json
+{
+  "basis": "exact",
+  "objective": "penalty_points_shed",
+  "case": "discard_penalty",
+  "points": 13,
+  "threshold": 3,
+  "chosen": "QS",
+  "compared_count": 4,
+  "compared_with": ["KC", "7D", "JD", "AS"]
+}
+```
+
+`basis` is always `exact`, the only kind of evidence built. The cards compared with are still in the learner's hand. With every hand face up the cue's audience is `public` and they are listed. With hands concealed the audience is `learner`, `compared_with` is empty and only the count is given, so the plain data names no unplayed card. `cards` holds the chosen card and the card that was winning, both already played face up. A host must not show a `learner` cue to anyone who may not see the learner's hand. The typed `NarrativeCue.verdict` holds the full evidence for the host and for a later review screen.
+
+At `FULL` the planner asks one bot for a praise line when the beat holds a fresh standout. See [teaching](teaching.md#praise-as-built--v03).
+
+`tests/teaching/standout_judge_test.gd` holds a fixture for each case and each refusal. `tests/strategy/hidden_information_test.gd` swaps hidden cards among the other seats and requires the same verdict on every legal card. The random runs compare the judge with a separately written check at every play of every seat.
+
+`tests/play/narrative_cue_test.gd` holds the worked fixture and the Hearts rows of the regression matrix. It also rebuilds every cue of concealed matches from the plays animated, the scores displayed and, for a standout, the learner's own cards as the table showed them.
 
 ## Two questions, two clocks
 
