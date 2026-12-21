@@ -836,6 +836,15 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
 
 BASELINES = ROOT / "tests" / "baselines"
 BASELINE_REVIEW = "REVIEW.toml"
+# The checkpoints that must have a kept image, by file name. The images
+# are not their own inventory: one deleted by mistake would otherwise just
+# stop being compared.
+BASELINE_MANIFEST = "MANIFEST.toml"
+BASELINE_REVIEW_TEXT = (
+    "# Name the person who looked at every image in this folder after\n"
+    "# its last change. Empty means nobody has.\n"
+    'reviewed_by = ""\n'
+)
 # A pixel counts as changed when a channel moves by more than this, and
 # an image as changed when more than this share of its pixels did. Text
 # is drawn by FreeType and the scene by llvmpipe, whose rounding may
@@ -950,17 +959,50 @@ def baseline_review(directory: Path) -> str:
         return str(tomllib.load(handle).get("reviewed_by", "")).strip()
 
 
-def compare_baselines(shots: Path, baselines: Path) -> tuple[list[str], list[str]]:
-    """Compare every baseline with the checkpoint of the same name.
+def baseline_manifest(directory: Path) -> list[str]:
+    """The checkpoints that must have a baseline. Empty when no manifest is kept."""
+    record = directory / BASELINE_MANIFEST
+    if not record.is_file():
+        return []
+    with record.open("rb") as handle:
+        return [str(name) for name in tomllib.load(handle).get("checkpoints", [])]
 
-    Returns the lines of the report and the problems among them.
+
+def write_baseline_manifest(directory: Path, names: list[str]) -> None:
+    lines = [
+        "# The checkpoints of `just screenshot` that must have a kept image here.",
+        "# `just baselines` fails when one is missing or an image is not listed.",
+        "# `python3 tools/dev.py baselines build/screenshots --update` restores them.",
+        "checkpoints = [",
+        *[f'    "{name}",' for name in sorted(names)],
+        "]",
+    ]
+    (directory / BASELINE_MANIFEST).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def compare_baselines(shots: Path, baselines: Path) -> tuple[list[str], list[str]]:
+    """Compare every checkpoint the manifest requires with its baseline.
+
+    Returns the lines of the report and the problems among them. A required
+    checkpoint with no baseline is a problem, and so is an image the
+    manifest does not list.
     """
     report: list[str] = []
     problems: list[str] = []
-    names = sorted(path.name for path in baselines.glob("*.png"))
+    names = baseline_manifest(baselines)
     if not names:
-        problems.append(f"no baseline image under {baselines}.")
-    for name in names:
+        problems.append(f"{baselines / BASELINE_MANIFEST} lists no required checkpoint.")
+        return report, problems
+    for name in sorted(path.name for path in baselines.glob("*.png")):
+        if name not in names:
+            problems.append(f"{name}: a baseline image that {BASELINE_MANIFEST} does not list.")
+    for name in sorted(names):
+        if not (baselines / name).is_file():
+            problems.append(
+                f"{name}: required by {BASELINE_MANIFEST}, but no baseline image. "
+                "Restore it from git, or with --update."
+            )
+            continue
         fresh = shots / name
         if not fresh.is_file():
             problems.append(f"{name}: no such checkpoint in {shots}.")
@@ -973,24 +1015,53 @@ def compare_baselines(shots: Path, baselines: Path) -> tuple[list[str], list[str
     return report, problems
 
 
+def update_baselines(shots: Path, baselines: Path) -> int:
+    """Replace every baseline the manifest requires, one deleted included.
+
+    Everything is checked before anything is written: each checkpoint must
+    exist, and neither the folder nor any file written may be a symbolic
+    link, which is never followed. Then the review is cleared first and the
+    images are replaced one by one, each written beside its place and moved
+    in whole. A run that fails half way therefore leaves no signature on
+    replaced images and no half-written image.
+    """
+    names = baseline_manifest(baselines)
+    if not names:
+        raise DevError(f"{baselines / BASELINE_MANIFEST} lists no required checkpoint.")
+    if baselines.is_symlink() or Path(os.path.realpath(baselines)) != Path(
+        os.path.abspath(baselines)
+    ):
+        raise DevError(f"{baselines} is a symbolic link. Refusing to write baselines through it.")
+    written = [BASELINE_REVIEW, *names]
+    for name in written + [f"{name}.tmp" for name in written]:
+        if Path(name).name != name:
+            raise DevError(f"{name}: a baseline is a file name, not a path.")
+        if (baselines / name).is_symlink():
+            raise DevError(f"{baselines / name} is a symbolic link. Nothing was replaced.")
+    for name in names:
+        if not (shots / name).is_file():
+            raise DevError(f"{name}: no such checkpoint in {shots}. Nothing was replaced.")
+    review = baselines / f"{BASELINE_REVIEW}.tmp"
+    review.write_text(BASELINE_REVIEW_TEXT, encoding="utf-8")
+    os.replace(review, baselines / BASELINE_REVIEW)
+    for name in names:
+        partial = baselines / f"{name}.tmp"
+        try:
+            shutil.copyfile(shots / name, partial)
+            os.replace(partial, baselines / name)
+        finally:
+            partial.unlink(missing_ok=True)
+    return len(names)
+
+
 def cmd_baselines(args: argparse.Namespace) -> None:
     """Compare checkpoints with the kept baselines, or replace the baselines."""
     shots = Path(args.directory)
     if not shots.is_absolute():
         shots = ROOT / shots
-    names = sorted(path.name for path in BASELINES.glob("*.png"))
     if args.update:
-        for name in names:
-            if not (shots / name).is_file():
-                raise DevError(f"{name}: no such checkpoint in {shots}.")
-            shutil.copyfile(shots / name, BASELINES / name)
-        (BASELINES / BASELINE_REVIEW).write_text(
-            "# Name the person who looked at every image in this folder after\n"
-            "# its last change. Empty means nobody has.\n"
-            'reviewed_by = ""\n',
-            encoding="utf-8",
-        )
-        print(f"baselines: {len(names)} images replaced from {shots}. The review is cleared.")
+        count = update_baselines(shots, BASELINES)
+        print(f"baselines: {count} images replaced from {shots}. The review is cleared.")
         return
     report, problems = compare_baselines(shots, BASELINES)
     for line in report:
@@ -1008,7 +1079,6 @@ def cmd_baselines(args: argparse.Namespace) -> None:
             " images reviewed."
         )
     print(f"baselines: {len(report)} checkpoints match")
-
 
 
 DISPLAY_LINE = re.compile(r"OpenGL API .*|Vulkan .* - Using Device.*")

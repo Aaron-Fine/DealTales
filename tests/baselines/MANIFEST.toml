@@ -1,0 +1,19 @@
+# The checkpoints of `just screenshot` that must have a kept image here.
+# `just baselines` fails when one is missing or an image is not listed.
+# `python3 tools/dev.py baselines build/screenshots --update` restores them.
+checkpoints = [
+    "menu-tour-00-menu.png",
+    "menu-tour-01-settings.png",
+    "menu-tour-07-rules-follow_suit.png",
+    "menu-tour-07-rules-penalties.png",
+    "menu-tour-07-rules-trick_winner.png",
+    "story-resume-04-choice.png",
+    "teach-concealed-04-last-trick.png",
+    "teach-open-01-says-emily.png",
+    "teach-open-01-says-james.png",
+    "teach-open-01-says-william.png",
+    "teach-open-03-praise.png",
+    "teach-open-04-last-trick.png",
+    "teach-open-05-rules-shooting_the_moon.png",
+    "teach-open-11-hand-score.png",
+]

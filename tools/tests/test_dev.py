@@ -708,7 +708,13 @@ class BaselineTest(unittest.TestCase):
         write_png(path, 1, 1, [bytes([10, 90, 40])], [0])
         self.assertEqual(dev.image_difference(first, dev.read_png(path)), 1.0)
 
+    def listed(self, *names: str) -> None:
+        """Writes the manifest of the baselines folder."""
+        (self.folder / "base").mkdir(exist_ok=True)
+        dev.write_baseline_manifest(self.folder / "base", list(names))
+
     def test_matching_checkpoints_pass(self) -> None:
+        self.listed("table.png")
         self.flat("base/table.png", (10, 90, 40))
         self.flat("shots/table.png", (10, 90, 40))
         report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
@@ -716,6 +722,7 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual(problems, [])
 
     def test_a_changed_checkpoint_fails(self) -> None:
+        self.listed("table.png")
         self.flat("base/table.png", (10, 90, 40))
         self.flat("shots/table.png", (10, 90, 40), changed=1)
         _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
@@ -723,6 +730,7 @@ class BaselineTest(unittest.TestCase):
         self.assertIn("table.png", problems[0])
 
     def test_a_missing_checkpoint_fails(self) -> None:
+        self.listed("table.png")
         self.flat("base/table.png", (10, 90, 40))
         (self.folder / "shots").mkdir()
         _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
@@ -734,6 +742,124 @@ class BaselineTest(unittest.TestCase):
         (self.folder / "shots").mkdir()
         _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
         self.assertEqual(len(problems), 1)
+
+    def test_a_deleted_baseline_fails_by_the_manifest(self) -> None:
+        # V12: the images are not their own inventory.
+        self.listed("table.png", "menu.png")
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (10, 90, 40))
+        self.flat("shots/menu.png", (10, 90, 40))
+        report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(report), 1)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("menu.png", problems[0])
+        self.assertIn("no baseline image", problems[0])
+
+    def test_a_baseline_the_manifest_does_not_list_fails(self) -> None:
+        self.listed("table.png")
+        for name in ("table.png", "extra.png"):
+            self.flat(f"base/{name}", (10, 90, 40))
+            self.flat(f"shots/{name}", (10, 90, 40))
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("extra.png", problems[0])
+
+    def test_baselines_with_no_manifest_fail(self) -> None:
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (10, 90, 40))
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(problems), 1)
+        self.assertIn(dev.BASELINE_MANIFEST, problems[0])
+
+    def signed(self) -> Path:
+        record = self.folder / "base" / dev.BASELINE_REVIEW
+        record.write_text('reviewed_by = "A person"\n', encoding="utf-8")
+        return record
+
+    def test_an_update_restores_a_deleted_baseline_and_clears_the_review(self) -> None:
+        self.listed("table.png", "menu.png")
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (1, 2, 3))
+        self.flat("shots/menu.png", (4, 5, 6))
+        self.signed()
+        self.assertEqual(dev.update_baselines(self.folder / "shots", self.folder / "base"), 2)
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(problems, [])
+        self.assertEqual(dev.baseline_review(self.folder / "base"), "")
+
+    def test_an_update_refuses_a_symlinked_destination(self) -> None:
+        # V3: a link planted where a baseline goes is not written through.
+        self.listed("table.png", "menu.png")
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (1, 2, 3))
+        self.flat("shots/menu.png", (4, 5, 6))
+        victim = self.folder / "victim.txt"
+        victim.write_text("keep me", encoding="utf-8")
+        (self.folder / "base" / "menu.png").symlink_to(victim)
+        record = self.signed()
+        before = (self.folder / "base" / "table.png").read_bytes()
+        with self.assertRaises(dev.DevError) as raised:
+            dev.update_baselines(self.folder / "shots", self.folder / "base")
+        self.assertIn("symbolic link", str(raised.exception))
+        self.assertEqual(victim.read_text(encoding="utf-8"), "keep me")
+        # Refused before anything was replaced, so the signature still holds.
+        self.assertEqual((self.folder / "base" / "table.png").read_bytes(), before)
+        self.assertEqual(dev.baseline_review(self.folder / "base"), "A person")
+        # The review record and the folder itself are held to the same rule.
+        (self.folder / "base" / "menu.png").unlink()
+        record.unlink()
+        record.symlink_to(victim)
+        with self.assertRaises(dev.DevError):
+            dev.update_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "keep me")
+        (self.folder / "link").symlink_to(self.folder / "base", target_is_directory=True)
+        with self.assertRaises(dev.DevError):
+            dev.update_baselines(self.folder / "shots", self.folder / "link")
+
+    def test_an_update_with_a_checkpoint_missing_replaces_nothing(self) -> None:
+        self.listed("table.png", "menu.png")
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (1, 2, 3))
+        self.signed()
+        before = (self.folder / "base" / "table.png").read_bytes()
+        with self.assertRaises(dev.DevError):
+            dev.update_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual((self.folder / "base" / "table.png").read_bytes(), before)
+        self.assertEqual(dev.baseline_review(self.folder / "base"), "A person")
+
+    def test_an_update_that_fails_half_way_leaves_no_signature(self) -> None:
+        # V11: the review is cleared before the first image is replaced.
+        self.listed("table.png", "menu.png")
+        for name in ("table.png", "menu.png"):
+            self.flat(f"base/{name}", (10, 90, 40))
+            self.flat(f"shots/{name}", (1, 2, 3))
+        self.signed()
+        real = dev.shutil.copyfile
+        copied: list[str] = []
+
+        def failing(source: Path, target: Path) -> None:
+            if copied:
+                raise OSError("the disk is full")
+            copied.append(str(source))
+            real(source, target)
+
+        dev.shutil.copyfile = failing
+        try:
+            with self.assertRaises(OSError):
+                dev.update_baselines(self.folder / "shots", self.folder / "base")
+        finally:
+            dev.shutil.copyfile = real
+        self.assertEqual(len(copied), 1)
+        self.assertEqual(dev.baseline_review(self.folder / "base"), "")
+        # No half-written image is left under a baseline's name.
+        for name in ("table.png", "menu.png"):
+            dev.read_png(self.folder / "base" / name)
+        self.assertEqual(sorted(p.name for p in (self.folder / "base").glob("*.tmp")), [])
+
+    def test_the_kept_manifest_lists_the_kept_images(self) -> None:
+        listed = dev.baseline_manifest(dev.BASELINES)
+        self.assertEqual(sorted(listed), sorted(p.name for p in dev.BASELINES.glob("*.png")))
+        self.assertGreaterEqual(len(listed), 14)
 
     def test_the_review_is_empty_until_someone_signs(self) -> None:
         base = self.folder / "base"
