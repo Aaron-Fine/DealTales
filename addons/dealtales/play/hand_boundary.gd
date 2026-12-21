@@ -121,6 +121,32 @@ static func from_data(data: Dictionary) -> HandBoundary:
 	return BoundaryData.read(data)
 
 
+## True when the snapshot's own length, hands played and totals say its
+## last hand has been played. [member match_over] must say the same.
+func is_over_by_its_own_account() -> bool:
+	if length == null or hands_played < 1:
+		return false
+	match length.kind:
+		MatchLength.Kind.ONE_HAND:
+			return true
+		MatchLength.Kind.FIXED_HANDS:
+			return hands_played >= length.hand_count
+	if rules == null or totals.is_empty():
+		return false
+	var highest: int = totals.max()
+	return highest >= rules.policies.target_score
+
+
+## The fields that contradict one another, each named once. Empty for a
+## snapshot the game wrote. A field is judged against the others only:
+## the check finds damage, it does not prove the snapshot was ever played.
+func inconsistent_fields() -> PackedStringArray:
+	var fields: PackedStringArray = PackedStringArray()
+	if match_over != is_over_by_its_own_account():
+		fields.append("match_over")
+	return fields
+
+
 ## Notes a problem once.
 func add_problem(problem: Hearts.SetupError, field: String) -> void:
 	if not problems.has(problem):

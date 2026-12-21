@@ -112,6 +112,10 @@ func _read() -> HandBoundary:
 	_read_teaching()
 	_read_standing()
 	_read_praise(_part("praise"))
+	# Each field is sound on its own. Now they are held against each other.
+	if _mark.problems.is_empty():
+		for field: String in _mark.inconsistent_fields():
+			_fail(field)
 	return _mark
 
 

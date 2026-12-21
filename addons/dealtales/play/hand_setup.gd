@@ -203,7 +203,9 @@ func _praise_is_valid() -> bool:
 func _check_resume(report: SetupReport) -> void:
 	if resume_from == null:
 		return
-	if resume_from.match_over:
+	# Whether the match is over is never taken on trust: the snapshot's
+	# own length, hands played and totals decide it as well as its flag.
+	if resume_from.match_over or resume_from.is_over_by_its_own_account():
 		report.add_error(Hearts.SetupError.SNAPSHOT_MATCH_OVER)
 	if not resume_from.resumable or source != Source.SEED:
 		report.add_error(Hearts.SetupError.SNAPSHOT_NOT_RESUMABLE)
@@ -212,6 +214,11 @@ func _check_resume(report: SetupReport) -> void:
 		and resume_from.standing.deepest.size() == Hearts.SEAT_COUNT
 	)
 	if not sized or resume_from.rules == null or resume_from.schema != HandBoundary.SCHEMA:
+		report.add_error(Hearts.SetupError.SNAPSHOT_INVALID)
+		return
+	# A snapshot changed in memory is held to the same account as one read
+	# from plain data.
+	if not resume_from.inconsistent_fields().is_empty():
 		report.add_error(Hearts.SetupError.SNAPSHOT_INVALID)
 
 

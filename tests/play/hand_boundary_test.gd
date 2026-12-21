@@ -24,6 +24,11 @@ func _stored(mark: HandBoundary) -> HandBoundary:
 	return HandBoundary.from_data(parsed)
 
 
+func _stored_data(data: Dictionary) -> HandBoundary:
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(data))
+	return HandBoundary.from_data(parsed)
+
+
 func _hands(result: MatchResult, from_index: int = 0) -> Array[String]:
 	var lines: Array[String] = []
 	for record: HandRecord in result.hands.slice(from_index):
@@ -434,3 +439,57 @@ func test_a_host_may_restart_or_close_from_inside_the_snapshot_signal() -> void:
 	assert_int(harness.phase()).is_equal(HandObservation.Phase.CLOSED)
 	assert_array(harness.results).is_empty()
 	assert_int(harness.table.shown.size()).is_equal(1)
+
+
+## H3 of the v0.3 review. Whether a match is over follows from its length,
+## the hands played and the totals. A flag that says otherwise is damage.
+func test_h3_a_finished_match_is_not_reopened_by_a_flipped_flag() -> void:
+	var runner: HeartsRunner = HeartsRunner.new()
+	var whole: MatchResult = runner.run(_setup(5, MatchLength.fixed_hands(3)))
+	var data: Dictionary = runner.boundaries[2].to_data()
+	assert_bool(data["match_over"]).is_true()
+	data["match_over"] = false
+	var mark: HandBoundary = _stored_data(data)
+	assert_array(mark.problems).contains_exactly([Hearts.SetupError.SNAPSHOT_INVALID])
+	assert_array(Array(mark.problem_fields)).contains_exactly(["match_over"])
+	var harness: HandHarness = HandHarness.started(HandSetup.resuming(mark))
+	assert_bool(harness.setup.is_ok()).is_false()
+	assert_array(harness.table.calls).is_empty()
+	assert_int(harness.phase()).is_equal(HandObservation.Phase.IDLE)
+	assert_object(HeartsRunner.new().run(HandSetup.resuming(mark))).is_null()
+	assert_int(whole.hands.size()).is_equal(3)
+	# The same for a snapshot changed in memory and never stored.
+	var held: HandBoundary = runner.boundaries[2]
+	held.match_over = false
+	assert_array(HandSetup.resuming(held).validate().errors).contains_exactly_in_any_order(
+		[Hearts.SetupError.SNAPSHOT_INVALID, Hearts.SetupError.SNAPSHOT_MATCH_OVER]
+	)
+	# And the other way: a match with a hand to go is not called over.
+	var early: Dictionary = runner.boundaries[0].to_data()
+	early["match_over"] = true
+	assert_array(_stored_data(early).problems).contains_exactly(
+		[Hearts.SetupError.SNAPSHOT_INVALID]
+	)
+
+
+func test_h3_the_flag_is_checked_for_every_length() -> void:
+	# One hand: over once it is played.
+	var one: HeartsRunner = HeartsRunner.new()
+	one.run(_setup(5, MatchLength.one_hand()))
+	var done: Dictionary = one.boundaries[0].to_data()
+	done["match_over"] = false
+	assert_array(_stored_data(done).problems).contains([Hearts.SetupError.SNAPSHOT_INVALID])
+	# To a target: over once a hand is played and a total has reached it.
+	var setup: HandSetup = _setup(5, MatchLength.to_target())
+	setup.ruleset.target_score = 40
+	var runner: HeartsRunner = HeartsRunner.new()
+	runner.run(setup)
+	assert_int(runner.boundaries.size()).is_greater(1)
+	for index: int in range(runner.boundaries.size()):
+		var written: HandBoundary = runner.boundaries[index]
+		assert_array(_stored(written).problems).is_empty()
+		var flipped: Dictionary = written.to_data()
+		flipped["match_over"] = not written.match_over
+		assert_array(_stored_data(flipped).problems).contains_exactly(
+			[Hearts.SetupError.SNAPSHOT_INVALID]
+		)
