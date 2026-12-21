@@ -1,6 +1,6 @@
 # Scope and acceptance
 
-Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+Created 2026-12-17 · Revised 2026-12-21 · Draft 0.4
 
 The [v0.0 spike](plan.md) has no acceptance checks. It ends with four written answers.
 
@@ -64,5 +64,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | H02 | The learner can silence commentary without changing legality, scores or access to rules. |
 | I02 | The host example runs a hand between two story beats, reads the result and resumes. Starting a second lesson later in the same host session carries no state from the first beyond the snapshot the host passes in. |
 | F02 | A learner plays a fresh deal unaided. Record whether they explain one legal restriction, apply one tactic, and choose to play another hand. |
+
+**Status 2026-12-21.** Every row but F02 has an automated check, in the headless suites, the scene suites or the scripted runs of the editor build and the export. See [verification](verification.md#the-talking-table--v03). F02 is open: no learner has been watched.
 
 Mid-hand save and resume, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.

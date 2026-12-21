@@ -1,6 +1,6 @@
 # Teaching profiles and game boundaries
 
-Created 2026-12-17 · Revised 2026-12-20 · Draft 0.5
+Created 2026-12-17 · Revised 2026-12-21 · Draft 0.6
 
 A player’s strategic knowledge, memory, calculation budget, risk preference and teaching style vary independently. Start with named presets and explicit capabilities. Add numeric sliders only when their behavioral effects are measurable.
 

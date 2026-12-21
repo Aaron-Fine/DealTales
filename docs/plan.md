@@ -1,6 +1,6 @@
 # Delivery plan
 
-Created 2026-12-18 · Revised 2026-12-19 · Proposed milestones · Spike built, not yet shown to a learner · v0.1 headless core built
+Created 2026-12-18 · Revised 2026-12-21 · Proposed milestones · Spike built, not yet shown to a learner · v0.1 headless core built
 
 Three questions, in order of how likely each is to end the project.
 
@@ -67,16 +67,18 @@ Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitti
 
 ## v0.3.0 • Teaching MVP
 
-- [ ] Show the active rules with examples, timely explanations, legal highlights and optional commentary. Cover passing, following suit, trick winners, penalties, breaking hearts and moon scoring. Author the reference by hand for the one shipped ruleset and read point values from the snapshot.
-- [ ] Differentiate casual, positional and card-tracking strategies. Teach voids, preserving low cards and queen protection as opportunities arise. Suppress repetitive commentary.
-- [ ] Count the authored lines before writing them. Reasons × characters × contexts is the content bill for this milestone. Cut characters or contexts until the count is one you will actually write.
-- [ ] Keep the initial deal and accepted plays for the current hand. Show the previous trick with its winner and penalties without changing current play.
-- [ ] Deliver factual reactions to the queen, a moon shot and a lead change. Gate stronger judgments on evidence. Decided 2026-12-20: characters praise the learner, and only for a play the exact [standout judge](narrative-events.md#the-standout-judge--v03) accepts.
-- [x] **Hand boundaries.** Hand the host a small snapshot after each completed hand. Leaving mid-hand restarts that hand from its recorded deal. No mid-hand save format. `HandSession.hand_completed` delivers a `HandBoundary` and `HandSetup.resuming` goes on from it. The host example does not store one yet.
-- [ ] Add seeded invariant runs and reviewed screenshot baselines. Keep complexity reports advisory.
-- [ ] Verify the [MVP requirements](requirements.md) and watch a learner play a fresh deal without external instructions.
+- [x] Show the active rules with examples, timely explanations, legal highlights and optional commentary. Cover passing, following suit, trick winners, penalties, breaking hearts and moon scoring. Author the reference by hand for the one shipped ruleset and read point values from the snapshot.
+- [x] Differentiate casual, positional and card-tracking strategies. Teach voids, preserving low cards and queen protection as opportunities arise. Suppress repetitive commentary.
+- [x] Count the authored lines before writing them. Reasons × characters × contexts is the content bill for this milestone. Cut characters or contexts until the count is one you will actually write.
+- [x] Keep the initial deal and accepted plays for the current hand. Show the previous trick with its winner and penalties without changing current play.
+- [x] Deliver factual reactions to the queen, a moon shot and a lead change. Gate stronger judgments on evidence. Decided 2026-12-20: characters praise the learner, and only for a play the exact [standout judge](narrative-events.md#the-standout-judge--v03) accepts.
+- [x] **Hand boundaries.** Hand the host a small snapshot after each completed hand. Leaving mid-hand restarts that hand from its recorded deal. No mid-hand save format. `HandSession.hand_completed` delivers a `HandBoundary` and `HandSetup.resuming` goes on from it. The second host story, `examples/host/host_hand.tscn`, stores one as plain data and resumes from it.
+- [ ] Add seeded invariant runs and reviewed screenshot baselines. Keep complexity reports advisory. The seeded runs are built. Fourteen baselines are kept under `tests/baselines/` and compared by `just baselines`. **A person has not reviewed them**, so the box stays open: look at each image and sign `tests/baselines/REVIEW.toml`.
+- [ ] Verify the [MVP requirements](requirements.md) and watch a learner play a fresh deal without external instructions. Every row but F02 has an automated check, listed in [verification](verification.md). F02 needs a learner, and nobody has been watched.
 
-**Headless half built 2026-12-20.** The add-on now holds the three profiles, the reason catalogue with factual fallback text, the teaching planner and its commentary levels, the cues for hearts broken, the moon, the lead, ties and reversals, the previous-trick view, the snapshot with resume, and the rules reference as typed data. The [content bill](content-bill.md) is counted and the owner chose the moderate size, 23 authored reason lines, plus nine praise lines, three for each bot. The standout judge, its `standout_play` cue and the planner's praise request are built headless. No line is authored yet. The boxes above stay open until the example project shows these: the rules page, commentary and its switch, the previous-trick panel, the reactions and the authored lines. The second half of the invariant item, reviewed screenshot baselines, is also open, and no learner has been observed.
+**Headless half built 2026-12-20.** The add-on now holds the three profiles, the reason catalogue with factual fallback text, the teaching planner and its commentary levels, the cues for hearts broken, the moon, the lead, ties and reversals, the previous-trick view, the snapshot with resume, and the rules reference as typed data. The [content bill](content-bill.md) is counted and the owner chose the moderate size, 23 authored reason lines, plus nine praise lines, three for each bot. The standout judge, its `standout_play` cue and the planner's praise request are built headless.
+
+**Example half built 2026-12-21.** The full-hand table now shows all of it: lines in a balloon with the speaker named and marked, the 32 authored lines in three tones, the commentary level in the settings and during play, skip, the last trick, the rules page from the menu and the table, and a second host story that plays a hand between two beats, stores the snapshot and resumes from it. The exported build is played by script through a hand at full commentary and held to the headless runner. The version is 0.3.0. Three things still need a person: a review of the screenshot baselines, a launch of the export by hand, and a learner playing a fresh deal (F02). The exit below is not met until then.
 
 **Exit** — All MVP checks pass in a packaged desktop build. Document remaining issues, whether learners can explain a legal restriction and apply a tactic on a new deal, and whether they chose to play a second hand.
 
