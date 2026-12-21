@@ -85,7 +85,7 @@ func _trick_text(line: LessonLine) -> String:
 	return text
 
 
-func _arguments(line: LessonLine) -> Dictionary:
+func _arguments(line: LessonLine) -> Dictionary[String, String]:
 	var led_suit: String = HeartsRuleText.suit_name(line.led_suit) if line.has_led_suit else ""
 	var refused: String = ""
 	if line.card != null and String(line.key).begins_with("refusal_"):

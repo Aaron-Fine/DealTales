@@ -19,8 +19,10 @@ const LEFT: float = 20.0
 const RIGHT: float = 830.0
 const LEFT_WIDTH: float = 790.0
 const RIGHT_WIDTH: float = 430.0
-const TOP: float = 58.0
-const ROW_HEIGHT: float = 59.0
+const TOP: float = 50.0
+## From the top of one row to the top of the next.
+const ROW_HEIGHT: float = 64.0
+const ROW_GAP: float = 4.0
 const SHOWN_TEXTS: Dictionary[Hearts.Visibility, String] = {
 	Hearts.Visibility.OPEN: "Open",
 	Hearts.Visibility.CONCEALED: "Concealed",
@@ -58,7 +60,7 @@ func _ready() -> void:
 		y += ROW_HEIGHT
 	_reset = ExampleStyle.button("Reset all rules to default", 17)
 	_reset.name = "ResetRules"
-	_reset.position = Vector2(LEFT, y + 8.0)
+	_reset.position = Vector2(LEFT, y + 6.0)
 	_reset.pressed.connect(reset_rules)
 	add_child(_reset)
 	_build_session()
@@ -161,7 +163,8 @@ func _build_session() -> void:
 	length.value_text = func() -> String: return LENGTH_TEXTS[settings.length_kind]
 	length.is_default = func() -> bool: return settings.length_kind == MatchLength.Kind.ONE_HAND
 	length.step = func(steps: int) -> void:
-		var kinds: Array = MatchLength.Kind.values()
+		var kinds: Array[MatchLength.Kind] = []
+		kinds.assign(MatchLength.Kind.values())
 		var index: int = posmod(kinds.find(settings.length_kind) + signi(steps), kinds.size())
 		settings.length_kind = kinds[index]
 	var hands: SettingRow = _session_row(
@@ -217,21 +220,23 @@ func _build_seed(y: float) -> void:
 	panel.name = "SeedRow"
 	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
 	box.bg_color = Color(0.05, 0.07, 0.09, 0.6)
-	box.set_content_margin_all(4)
-	box.content_margin_left = 12
+	box.content_margin_top = SettingRow.PAD_TOP
+	box.content_margin_bottom = SettingRow.PAD_BOTTOM
+	box.content_margin_left = SettingRow.PAD_LEFT
+	box.content_margin_right = SettingRow.PAD_RIGHT
 	box.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
 	panel.add_theme_stylebox_override("panel", box)
 	panel.position = Vector2(RIGHT, y)
-	panel.custom_minimum_size = Vector2(RIGHT_WIDTH, ROW_HEIGHT - 5.0)
+	panel.custom_minimum_size = Vector2(RIGHT_WIDTH, ROW_HEIGHT - ROW_GAP)
 	panel.size = panel.custom_minimum_size
 	var row: HBoxContainer = HBoxContainer.new()
 	panel.add_child(row)
 	var words: VBoxContainer = VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.add_theme_constant_override("separation", -2)
+	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
 	words.add_child(ExampleStyle.label("Seed of the deal", 17, true))
-	var about: Label = ExampleStyle.label("Empty deals at random. The table shows the seed.", 13)
+	var about: Label = ExampleStyle.label("Empty deals at random. Shown with the score.", 13)
 	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	words.add_child(about)
 	_seed = LineEdit.new()
@@ -246,6 +251,7 @@ func _build_seed(y: float) -> void:
 	var field: StyleBoxFlat = ExampleStyle.panel_box(1)
 	field.bg_color = Color(0.17, 0.22, 0.28)
 	field.set_content_margin_all(4)
+	field.content_margin_left = 8
 	_seed.add_theme_stylebox_override("normal", field)
 	var lit: StyleBoxFlat = field.duplicate()
 	lit.border_color = ExampleStyle.FOCUS
@@ -272,7 +278,7 @@ func _on_seed_changed(text: String) -> void:
 
 func _place(row: SettingRow, x: float, y: float, width: float) -> SettingRow:
 	row.position = Vector2(x, y)
-	row.custom_minimum_size = Vector2(width, ROW_HEIGHT - 5.0)
+	row.custom_minimum_size = Vector2(width, ROW_HEIGHT - ROW_GAP)
 	row.size = row.custom_minimum_size
 	if not row.changed.is_connected(refresh):
 		row.changed.connect(refresh)

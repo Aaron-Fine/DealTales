@@ -14,6 +14,12 @@ extends PanelContainer
 signal changed
 
 const BIG_STEP: int = 10
+## Space between the row's border and its words, so no text touches it.
+const PAD_TOP: int = 6
+const PAD_BOTTOM: int = 8
+const PAD_LEFT: int = 12
+const PAD_RIGHT: int = 8
+const ARROW_SIZE: Vector2 = Vector2(30.0, 28.0)
 
 var title: String = ""
 var description: String = ""
@@ -25,8 +31,9 @@ var step: Callable
 var is_default: Callable
 ## True for a setting with nothing to choose. The arrows are hidden.
 var fixed: bool = false
-## Width kept for the value between the arrows.
-var value_width: float = 330.0
+## Width kept for the value between the arrows. The longest option label
+## of the shipped catalog fits on one line in it.
+var value_width: float = 384.0
 ## When false the row does not say whether the value is the default.
 var show_note: bool = true
 
@@ -40,20 +47,22 @@ func _ready() -> void:
 	focus_mode = Control.FOCUS_ALL
 	_normal = ExampleStyle.panel_box(1)
 	_normal.bg_color = Color(0.05, 0.07, 0.09, 0.6)
-	_normal.set_content_margin_all(4)
-	_normal.content_margin_left = 12
+	_normal.content_margin_top = PAD_TOP
+	_normal.content_margin_bottom = PAD_BOTTOM
+	_normal.content_margin_left = PAD_LEFT
+	_normal.content_margin_right = PAD_RIGHT
 	_normal.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
+	# The margins are measured from the outer edge, so the thicker border
+	# of the focused row grows inward and the words stay where they are.
 	_focused = _normal.duplicate()
 	_focused.border_color = ExampleStyle.FOCUS
 	_focused.set_border_width_all(3)
-	_focused.set_content_margin_all(2)
-	_focused.content_margin_left = 10
 	add_theme_stylebox_override("panel", _normal)
 	focus_entered.connect(add_theme_stylebox_override.bind("panel", _focused))
 	focus_exited.connect(add_theme_stylebox_override.bind("panel", _normal))
 	accessibility_name = title
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", -3)
+	column.add_theme_constant_override("separation", 0)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(column)
 	var row: HBoxContainer = HBoxContainer.new()
@@ -65,7 +74,7 @@ func _ready() -> void:
 	row.add_child(heading)
 	row.add_child(_arrow("<", -1))
 	_value = ExampleStyle.label("", 14, true)
-	_value.custom_minimum_size = Vector2(value_width, 30.0)
+	_value.custom_minimum_size = Vector2(value_width, ARROW_SIZE.y)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -138,7 +147,12 @@ func _gui_input(event: InputEvent) -> void:
 func _arrow(text: String, direction: int) -> Button:
 	var button: Button = ExampleStyle.button(text, 16)
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(34.0, 30.0)
+	# A small button: the shared style pads for a line of its own.
+	for state: StringName in [&"normal", &"hover", &"pressed"]:
+		var box: StyleBoxFlat = button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		box.set_content_margin_all(2)
+		button.add_theme_stylebox_override(state, box)
+	button.custom_minimum_size = ARROW_SIZE
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.visible = not fixed
 	button.pressed.connect(_on_arrow_pressed.bind(direction))

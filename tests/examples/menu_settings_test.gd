@@ -280,6 +280,65 @@ func test_the_menu_will_not_play_rules_that_cannot_be_played() -> void:
 	assert_object(_menu.current).is_null()
 
 
+func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
+	var settings: PlaySettings = PlaySettings.new()
+	_open_screen(settings)
+	await _driver.frames(4)
+	# Every value of every setting in turn, so the longest label is tried.
+	for setting: HeartsSetting in settings.catalog:
+		var values: Array[int] = [setting.minimum, setting.maximum]
+		if setting.is_choice():
+			values = setting.option_values()
+		for value: int in values:
+			settings.values[setting.id] = value
+			_screen.refresh()
+			await _driver.frames()
+			_check_row(_screen.rule_row(setting.id), SettingsScreen.LEFT_WIDTH)
+	for index: int in range(4):
+		for _step: int in range(3):
+			_screen.session_row(index).nudge(1)
+			await _driver.frames()
+			_check_row(_screen.session_row(index), SettingsScreen.RIGHT_WIDTH)
+	_check_row(_screen.find_child("SeedRow", true, false) as Control, SettingsScreen.RIGHT_WIDTH)
+	# No row reaches into the next and everything is on the 720-line screen.
+	var boxes: Array[Rect2] = []
+	for found: Node in _screen.find_children("*", "PanelContainer", true, false):
+		boxes.append((found as Control).get_global_rect())
+	assert_int(boxes.size()).is_equal(settings.catalog.size() + 5)
+	for found: Node in _screen.find_children("*", "Button", false, false):
+		boxes.append((found as Control).get_global_rect())
+	for index: int in range(boxes.size()):
+		assert_bool(Rect2(0.0, 0.0, 1280.0, 720.0).encloses(boxes[index])).is_true()
+		for other: int in range(index):
+			assert_bool(boxes[index].intersects(boxes[other])).is_false()
+
+
+## A row keeps the size it was given, and every word and button in it
+## lies inside its border with room to spare, whole and on one line.
+func _check_row(row: Control, width: float) -> void:
+	assert_float(row.size.x).is_equal(width)
+	assert_float(row.size.y).is_equal(SettingsScreen.ROW_HEIGHT - SettingsScreen.ROW_GAP)
+	var inside: Rect2 = row.get_global_rect().grow(-3.0)
+	var parts: Array[Node] = row.find_children("*", "Label", true, false)
+	parts.append_array(row.find_children("*", "Button", true, false))
+	parts.append_array(row.find_children("*", "LineEdit", true, false))
+	for part: Node in parts:
+		var control: Control = part as Control
+		if not control.is_visible_in_tree():
+			continue
+		assert_bool(inside.encloses(control.get_global_rect())).is_true()
+		var label: Label = control as Label
+		if label == null or label.text.is_empty():
+			continue
+		var font: Font = label.get_theme_font(&"font")
+		var font_size: int = label.get_theme_font_size(&"font_size")
+		var wide: float = (
+			font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		)
+		assert_bool(wide <= label.size.x).is_true()
+		assert_bool(font.get_height(font_size) <= label.size.y).is_true()
+
+
 func _open_screen(settings: PlaySettings) -> void:
 	_screen = SettingsScreen.new()
 	_screen.settings = settings
