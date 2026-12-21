@@ -32,6 +32,10 @@ const MIN_READ_SECONDS: float = 0.25
 @export var count_seconds: float = 0.6
 @export var min_read_seconds: float = MIN_READ_SECONDS
 
+## Where the words of the facts and under each name are on screen, for
+## whatever is drawn beside them. Set when the labels are built.
+var words: HudWords
+
 var reduced_motion: bool = false:
 	set(value):
 		reduced_motion = value
@@ -155,6 +159,7 @@ func _ready() -> void:
 			label.autowrap_mode = TextServer.AUTOWRAP_OFF
 			if right:
 				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	words = HudWords.new(_facts, _points)
 	_build_tools()
 	_build_strip()
 	_build_panel()

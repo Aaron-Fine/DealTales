@@ -69,6 +69,8 @@ const SEAT_ANCHORS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.JAMES: Vector2(170.0, 286.0),
 }
 const TRICK_CENTER: Vector2 = Vector2(640.0, 310.0)
+## Half the height of the heart that breaks beside the table's facts.
+const HEART_REACH: float = 20.0
 const RAISE_LEGAL: float = -12.0
 const RAISE_CHOSEN: float = -18.0
 const RAISE_FOCUS: float = -24.0
@@ -307,7 +309,8 @@ func pass_cards(token: int, view: PassView) -> void:
 		fx.sweep(leaving, SEAT_ANCHORS[view.target(Hearts.Seat.LEARNER)], seconds)
 		for seat: Hearts.Seat in _hands:
 			if not Hearts.is_learner(seat):
-				fx.backs(SEAT_ANCHORS[seat], SEAT_ANCHORS[view.target(seat)], view.count, seconds)
+				var to: Vector2 = SEAT_ANCHORS[view.target(seat)]
+				fx.backs(SEAT_ANCHORS[seat], to, view.count, seconds, TRICK_CENTER)
 	for card: Card in leaving:
 		card.hide()
 	_after(seconds * 1.25, _show_received.bind(token, view))
@@ -356,11 +359,12 @@ func celebrate_moon(seat: Hearts.Seat) -> void:
 		fx.moon(SEAT_ANCHORS[seat])
 
 
-## Split the heart in the gutter beside the facts.
-func break_hearts() -> void:
+## Hearts are broken: a small heart splits at [param at], the place the
+## table states the fact. See [method HudWords.hearts_fact_point].
+func break_hearts(at: Vector2) -> void:
 	sound.play(TableSound.REFUSE, -10.0, 1.3)
 	if not reduced_motion and not skipping:
-		fx.heart(Vector2(900, 135))
+		fx.heart(at - global_position, HEART_REACH)
 
 
 ## Public commentary alone triggers the reward or refusal.

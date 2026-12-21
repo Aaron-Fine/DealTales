@@ -36,7 +36,12 @@ func _init(hand_board: HandBoard, hand_hud: HandHud) -> void:
 	_board.pass_finished.connect(_on_pass_finished)
 	_board.collect_finished.connect(_on_collect_finished)
 	_board.caption_changed.connect(_hud.set_caption)
-	_hud.hearts_broke.connect(_board.break_hearts)
+	_hud.hearts_broke.connect(_on_hearts_broke)
+
+
+## The heart breaks beside the line that says so.
+func _on_hearts_broke() -> void:
+	_board.break_hearts(_hud.words.hearts_fact_point(HandBoard.HEART_REACH))
 
 
 func show_table(view: TableSnapshot) -> void:

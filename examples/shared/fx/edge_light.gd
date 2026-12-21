@@ -25,6 +25,11 @@ func flash(edges: Array[Rect2], duration: float, ink: Color = ExampleStyle.ACCEN
 	set_process(true)
 
 
+## True when nothing is drawn and nothing runs.
+func is_idle() -> bool:
+	return _edges.is_empty() and not is_processing()
+
+
 func clear() -> void:
 	_edges.clear()
 	set_process(false)

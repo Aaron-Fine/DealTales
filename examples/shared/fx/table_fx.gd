@@ -17,6 +17,16 @@ const LIFE: Dictionary[Kind, float] = {
 }
 
 const MINI: Vector2 = Vector2(48.0, 67.0)
+## How far a swept card rises out of the straight line, in pixels.
+const BOW: float = 26.0
+## How far a passed back is drawn toward the middle of the table at the
+## height of its flight, as a share of the way there from its straight line.
+const INWARD_PULL: float = 0.4
+## Half the height of the breaking heart at its largest, unless asked.
+const HEART_REACH: float = 56.0
+## How far each half of the heart moves aside, as a share of its reach.
+const HEART_SPLIT: float = 0.25
+const BURST_INK: Color = Color("171329")
 
 var fast: bool = false
 var _marks: Array[Mark] = []
@@ -64,7 +74,7 @@ func clear() -> void:
 	queue_redraw()
 
 
-## A pair of small comets trace the learner's plate.
+## Sparkles rise over a point: the learner's plate, for a praised play.
 func praise(at: Vector2) -> void:
 	_add(Kind.PRAISE, at, 0)
 
@@ -79,11 +89,27 @@ func count(at: Vector2, points: int) -> void:
 	_add(Kind.COUNT, at, points)
 
 
-## A heart that swells and splits: hearts are broken.
-func heart(at: Vector2) -> void:
+## A heart that swells and splits: hearts are broken. [param reach] is
+## half its height in pixels when fully grown. See [method heart_box].
+func heart(at: Vector2, reach: float = HEART_REACH) -> void:
 	if _halves.is_empty():
 		_cut_heart()
-	_add(Kind.HEART, at, 0)
+	_add(Kind.HEART, at, roundi(reach))
+
+
+## The most room a heart of this reach takes around a point, split and all.
+static func heart_box(at: Vector2, reach: float) -> Rect2:
+	var half: Vector2 = Vector2(reach * (1.0 + HEART_SPLIT), reach)
+	return Rect2(at - half, half * 2.0)
+
+
+## Where each effect of one kind was asked for.
+func points_of(kind: Kind) -> PackedVector2Array:
+	var found: PackedVector2Array = PackedVector2Array()
+	for mark: Mark in _marks:
+		if mark.kind == kind:
+			found.append(mark.at)
+	return found
 
 
 ## The big one: rings, two waves of sparks and a crescent over a seat.
@@ -101,13 +127,17 @@ func sweep(cards: Array[Card], to: Vector2, seconds: float) -> void:
 		_fly(copy, card.global_position - global_position, to, seconds, 0.5)
 
 
-## Card backs travel from one seat to another, one after the other.
-func backs(from: Vector2, to: Vector2, how_many: int, seconds: float) -> void:
+## Card backs travel from one seat to another, one after the other. Their
+## path bends toward [param inward], the middle of the table, so a back
+## leaves and arrives from the table's side of a seat and keeps off the
+## names and counts that stand around the edge.
+func backs(from: Vector2, to: Vector2, how_many: int, seconds: float, inward: Vector2) -> void:
+	var bend: Vector2 = (inward - (from + to) * 0.5) * INWARD_PULL
 	for index: int in range(how_many):
 		var copy: LessonCardFace = LessonCardFace.new()
 		copy.card_size = Vector2i(MINI)
 		var start: Vector2 = from - MINI * 0.5 + Vector2(12.0 * (index - 1), 0.0)
-		_fly(copy, start, to, seconds, 1.0, seconds * 0.11 * index)
+		_fly(copy, start, to, seconds, 1.0, seconds * 0.11 * index, bend)
 
 
 ## Moves the effects on by [param delta] seconds. The engine calls this
@@ -146,7 +176,8 @@ func _fly(
 	to: Vector2,
 	seconds: float,
 	shrink: float,
-	wait: float = 0.0
+	wait: float = 0.0,
+	bend: Vector2 = Vector2.UP * BOW
 ) -> void:
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	copy.still = true
@@ -156,16 +187,16 @@ func _fly(
 	var tween: Tween = copy.create_tween().set_parallel()
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	var travel: Vector2 = to - copy.pivot_offset - from
-	tween.tween_method(_arc.bind(copy, from, travel), 0.0, 1.0, seconds).set_delay(wait)
+	tween.tween_method(_arc.bind(copy, from, travel, bend), 0.0, 1.0, seconds).set_delay(wait)
 	tween.tween_property(copy, "scale", Vector2.ONE * shrink, seconds).set_delay(wait)
 	tween.tween_property(copy, "rotation", 0.18, seconds).set_delay(wait)
 	tween.tween_property(copy, "modulate:a", 0.0, seconds * 0.4).set_delay(wait + seconds * 0.6)
 	tween.chain().tween_callback(copy.queue_free)
 
 
-func _arc(t: float, copy: LessonCardFace, origin: Vector2, travel: Vector2) -> void:
+func _arc(t: float, copy: LessonCardFace, origin: Vector2, travel: Vector2, bend: Vector2) -> void:
 	var lift: float = sin(t * PI)
-	copy.position = origin + travel * t + Vector2.UP * lift * 26.0
+	copy.position = origin + travel * t + bend * lift
 	copy.trail = -travel.limit_length(320.0).rotated(-copy.rotation) * lift * 0.22
 	copy.queue_redraw()
 
@@ -177,13 +208,13 @@ func _draw() -> void:
 			Kind.PRAISE:
 				_draw_praise(mark.at, t)
 			Kind.BURST:
-				var ink: Color = Color("171329", 0.68 * (1.0 - t))
+				var ink: Color = Color(BURST_INK, 0.68 * (1.0 - t))
 				draw_arc(mark.at, 82.0 + 60.0 * t, 0, TAU, 64, ink, 14.0 * (1.0 - t), true)
 				_sparks(mark.at, t, 24, 72.0)
 			Kind.COUNT:
 				_draw_count(mark)
 			Kind.HEART:
-				_draw_heart(mark.at, t)
+				_draw_heart(mark.at, t, float(mark.value))
 			Kind.MOON:
 				_draw_moon(mark.at, t)
 
@@ -192,12 +223,6 @@ func _draw_praise(at: Vector2, t: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.52, 1.0, t)
 	var gold: Color = Color(ExampleStyle.ACCENT, fade)
 	var white: Color = Color(ExampleStyle.TEXT, fade)
-	for side: int in range(2):
-		var direction: float = 1.0 if side == 0 else -1.0
-		var start: Vector2 = at + Vector2(0, 34 * direction)
-		var tip: Vector2 = start + Vector2(84 * direction * ease(t, 0.32), 0)
-		draw_line(start, tip, gold, 2.0, true)
-		draw_circle(tip, 3, white, true, -1, true)
 	for i: int in range(15):
 		var u: float = clampf(t * 1.32 - (i % 4) * 0.09, 0.0, 1.0)
 		var p: Vector2 = at + Vector2((i * 53) % 165 - 82, -36 - ease(u, 0.4) * (16 + i % 5 * 7))
@@ -227,10 +252,10 @@ func _draw_count(mark: Mark) -> void:
 	draw_string(font, point, mark.count_text(), HORIZONTAL_ALIGNMENT_CENTER, 120, 34, ink)
 
 
-func _draw_heart(at: Vector2, t: float) -> void:
+func _draw_heart(at: Vector2, t: float, reach: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.55, 1.0, t)
-	var radius: float = 22.0 + 34.0 * (1.0 - pow(1.0 - t, 3.0))
-	var split: float = 14.0 * smoothstep(0.3, 1.0, t)
+	var radius: float = reach * (0.4 + 0.6 * (1.0 - pow(1.0 - t, 3.0)))
+	var split: float = reach * HEART_SPLIT * smoothstep(0.3, 1.0, t)
 	var red: Color = Color(LessonCardFace.RED_INK, 0.95 * fade)
 	for half: int in range(2):
 		var side: float = -1.0 if half == 0 else 1.0
