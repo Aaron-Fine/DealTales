@@ -10,8 +10,10 @@ extends Control
 ## own validation. Its typed issues are shown in the rules' words and block
 ## the start.
 
-## The learner asked to play with the chosen values.
-signal start_requested
+## The learner asked to play with the chosen values, with the other hands
+## face down or face up. The screen has no row for that: each of its two
+## play buttons says which, as the menu's two entries do.
+signal start_requested(visibility: Hearts.Visibility)
 ## The learner asked to go back to the menu.
 signal back_requested
 
@@ -23,10 +25,6 @@ const TOP: float = 50.0
 ## From the top of one row to the top of the next.
 const ROW_HEIGHT: float = 64.0
 const ROW_GAP: float = 4.0
-const SHOWN_TEXTS: Dictionary[Hearts.Visibility, String] = {
-	Hearts.Visibility.OPEN: "Open",
-	Hearts.Visibility.CONCEALED: "Concealed",
-}
 const LENGTH_TEXTS: Dictionary[MatchLength.Kind, String] = {
 	MatchLength.Kind.ONE_HAND: "One hand",
 	MatchLength.Kind.FIXED_HANDS: "A number of hands",
@@ -41,6 +39,7 @@ var _session_rows: Array[SettingRow] = []
 var _seed: LineEdit
 var _issues: Label
 var _start: Button
+var _start_open: Button
 var _reset: Button
 var _back: Button
 
@@ -97,8 +96,14 @@ func can_start() -> bool:
 	return not _start.disabled
 
 
+## The button that starts a normal hand, the other hands face down.
 func start_button() -> Button:
 	return _start
+
+
+## The button that starts a hand with every hand face up.
+func start_open_button() -> Button:
+	return _start_open
 
 
 #endregion
@@ -119,6 +124,7 @@ func refresh() -> void:
 		row.refresh()
 	var problems: PackedStringArray = settings.issue_texts()
 	_start.disabled = not problems.is_empty()
+	_start_open.disabled = _start.disabled
 	if problems.is_empty():
 		_issues.text = "These rules can be played.\n%s" % settings.rules_line()
 		_issues.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
@@ -151,14 +157,6 @@ func _step_rule(steps: int, setting: HeartsSetting) -> void:
 
 
 func _build_session() -> void:
-	var shown: SettingRow = _session_row(
-		"Hands shown", "Open shows every hand. Concealed shows only yours."
-	)
-	shown.value_text = func() -> String: return SHOWN_TEXTS[settings.visibility]
-	shown.is_default = func() -> bool: return settings.visibility == Hearts.Visibility.OPEN
-	shown.step = func(_steps: int) -> void:
-		var open: bool = settings.visibility == Hearts.Visibility.OPEN
-		settings.visibility = Hearts.Visibility.CONCEALED if open else Hearts.Visibility.OPEN
 	var length: SettingRow = _session_row("Match length", "Chosen before the first deal.")
 	length.value_text = func() -> String: return LENGTH_TEXTS[settings.length_kind]
 	length.is_default = func() -> bool: return settings.length_kind == MatchLength.Kind.ONE_HAND
@@ -192,16 +190,27 @@ func _build_session() -> void:
 	_issues.size = Vector2(RIGHT_WIDTH, 84.0)
 	_issues.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_issues)
-	_back = ExampleStyle.button("Back to menu (Esc)", 18)
-	_back.position = Vector2(RIGHT, 656.0)
+	_start = _start_button("Start", "Play a normal hand", RIGHT, Hearts.Visibility.CONCEALED)
+	_start.accessibility_description = "Hands face down. You see only your own cards."
+	_start_open = _start_button(
+		"StartOpen", "Play with hands face up", RIGHT + 219.0, Hearts.Visibility.OPEN
+	)
+	_start_open.accessibility_description = "Every hand is shown."
+	_back = ExampleStyle.button("Back to menu (Esc)", 17)
+	_back.position = Vector2(RIGHT, 662.0)
 	_back.pressed.connect(back_requested.emit)
 	add_child(_back)
-	_start = ExampleStyle.button("Play with these", 18)
-	_start.name = "Start"
-	_start.position = Vector2(RIGHT + 230.0, 656.0)
-	_start.custom_minimum_size = Vector2(200.0, 0.0)
-	_start.pressed.connect(start_requested.emit)
-	add_child(_start)
+
+
+## One of the two buttons that start a hand with the chosen values.
+func _start_button(key: String, text: String, x: float, shown: Hearts.Visibility) -> Button:
+	var made: Button = ExampleStyle.button(text, 17)
+	made.name = key
+	made.position = Vector2(x, 606.0)
+	made.custom_minimum_size = Vector2(211.0, 0.0)
+	made.pressed.connect(start_requested.emit.bind(shown))
+	add_child(made)
+	return made
 
 
 ## How much the table says, who plays how and what earns praise.

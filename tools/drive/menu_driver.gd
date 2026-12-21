@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: MPL-2.0
 extends "hand_driver.gd"
-## Scripted rendered run of the main menu: the settings chooser, a table
-## started from it, the lesson, the two host stories and the rules page.
+## Scripted rendered run of the main menu: a normal hand and a hand with
+## every hand face up, each started from its own entry, the settings
+## chooser, a table started from it, the lesson, the two host stories and the rules page.
 ## Started by tools/drive/driver.gd for `--scene=menu`. Its one route is
 ## `tour`.
 
 const MENU_PATH: String = "res://examples/menu/menu.tscn"
-const TOUR_CHECKS: int = 100
+const TOUR_CHECKS: int = 250
+## The deal both entries of the menu are started on.
+const ENTRY_SEED: int = 11
+## The fewest frames of the two face-down tables the run must have searched.
+const MENU_FRAMES: int = 60
 
 
 func _run() -> void:
@@ -23,11 +28,18 @@ func _run() -> void:
 func _drive_menu() -> void:
 	var menu: MainMenu = _open(MENU_PATH) as MainMenu
 	await _pause(0.4)
-	_check(menu.button(&"play").has_focus(), "the menu opens with focus on Play a hand")
+	_check(menu.button(&"play").has_focus(), "the menu opens with focus on Play a normal hand")
 	for key: StringName in [
-		&"play", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
+		&"play", &"play_open", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
 	]:
 		_check(menu.button(key) != null and menu.button(key).visible, "the menu offers %s" % key)
+		_check(_screen().encloses(menu.button(key).get_global_rect()), "%s is on screen" % key)
+	_check(menu.button(&"play").text == "Play a normal hand", "the first entry is the normal hand")
+	_check(menu.button(&"play_open").text == "Play with hands face up", "the second is face up")
+	_check(
+		menu.hint_text(&"play").contains("face down"), "the normal hand says hands are face down"
+	)
+	_check(menu.hint_text(&"play_open").contains("Every hand is shown"), "the other says all show")
 	_check(menu.summary_text().contains("Standard rules."), "the menu states the rules in play")
 	await _rest()
 	await _shot("00-menu")
@@ -35,8 +47,11 @@ func _drive_menu() -> void:
 	# so it turns the talk off the way a person would, in the chooser.
 	_check(menu.summary_text().contains("commentary full"), "a new project talks")
 	_check(menu.summary_text().contains("teaching table"), "and seats the teaching bots")
+	await _play_both_entries(menu)
+	if menu.current != null:
+		return
 	# Keyboard: down to Settings and open it.
-	for _index: int in range(5):
+	for _index: int in range(6):
 		await _key(KEY_DOWN)
 	_check(menu.button(&"settings").has_focus(), "Down reaches Settings")
 	await _key(KEY_ENTER)
@@ -79,7 +94,7 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 			await _key(KEY_PAGEDOWN)
 		_check(menu.settings.values[setting_id] == 0, "Page Down takes %s to zero" % setting_id)
 	_check(screen.can_start(), "worthless cards alone can still be played for one hand")
-	var length: SettingRow = screen.session_row(1)
+	var length: SettingRow = screen.session_row(0)
 	var forward: Button = length.find_children("*", "Button", true, false)[1] as Button
 	for _index: int in range(2):
 		await _click(forward.global_position + forward.size * 0.5)
@@ -97,10 +112,11 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	screen.rule_row(HeartsSettings.HEART_POINTS).grab_focus()
 	await _key(KEY_RIGHT)
 	_check(screen.can_start(), "a heart worth a point makes the match playable again")
-	# The sitting: concealed hands by keyboard and a typed seed.
-	screen.session_row(0).grab_focus()
-	await _key(KEY_RIGHT)
-	_check(menu.settings.visibility == Hearts.Visibility.CONCEALED, "hands are set to concealed")
+	# The sitting: a typed seed. What the hands show has no row here.
+	_check(
+		not _all_text(screen).to_lower().contains("concealed"),
+		"the chooser does not offer what the menu's entries decide"
+	)
 	await _click(screen.seed_field().global_position + screen.seed_field().size * 0.5)
 	for keycode: Key in [KEY_4, KEY_X, KEY_2]:
 		await _type(keycode)
@@ -108,17 +124,17 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 		menu.settings.seed_text == "42", "the seed takes digits only: %s" % screen.seed_field().text
 	)
 	# The talk: Right on the commentary row steps full round to off.
-	_check(screen.session_row(4).shown_value() == "Full", "the chooser offers the commentary")
-	_check(screen.session_row(5).shown_value() == "Teaching table", "and the bots")
-	_check(screen.session_row(6).shown_value() == "3 points", "and what earns praise")
+	_check(screen.session_row(3).shown_value() == "Full", "the chooser offers the commentary")
+	_check(screen.session_row(4).shown_value() == "Teaching table", "and the bots")
+	_check(screen.session_row(5).shown_value() == "3 points", "and what earns praise")
 	await _shot("03-settings-changed")
-	screen.session_row(4).grab_focus()
+	screen.session_row(3).grab_focus()
 	await _key(KEY_RIGHT)
 	_check(menu.settings.commentary == Commentary.Level.OFF, "Right turns the commentary off")
-	_check(screen.session_row(4).shown_value() == "Off", "the row shows it")
+	_check(screen.session_row(3).shown_value() == "Off", "the row shows it")
 	await _click(screen.start_button().global_position + screen.start_button().size * 0.5)
 	var stage: HandStage = menu.current as HandStage
-	_check(stage != null, "Play with these opens the table")
+	_check(stage != null, "Play a normal hand opens the table from the chooser")
 	if stage == null:
 		return
 	await _until(func() -> bool: return _phase(stage) == HandObservation.Phase.PASS_INPUT)
@@ -127,10 +143,12 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 		rules.heart_points == 1 and rules.queen_of_spades_points == 0, "the values reach the table"
 	)
 	_check(stage.setup.seed_value == 42, "the typed seed deals the hand")
-	_check(stage.setup.visibility == Hearts.Visibility.CONCEALED, "the table is concealed")
+	_check(stage.setup.visibility == Hearts.Visibility.CONCEALED, "the table is face down")
+	for seat: Hearts.Seat in BOTS:
+		_check(stage.board.hand_card_ids(seat).is_empty(), "seat %d shows no face" % seat)
 	_check(stage.commentary() == Commentary.Level.OFF, "the table is as quiet as chosen")
 	_check(stage.hud.tools.text().contains("Commentary: off"), "and says so on its button")
-	_check(stage.hud.facts_text().contains("Hands concealed"), "the table says so")
+	_check(stage.hud.facts_text().contains("Hands face down"), "the table says so")
 	_check(
 		not _all_text(stage).contains("Seed"),
 		"a concealed table does not show the seed during play"
@@ -149,7 +167,9 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	)
 	_check(menu.summary_text().contains("Changed rules."), "the menu states the changed rules")
 	await _shot("05-menu-changed")
-	await _key(KEY_DOWN)
+	for _index: int in range(2):
+		await _key(KEY_DOWN)
+	_check(menu.button(&"lesson").has_focus(), "Down twice reaches Teaching trick")
 	await _key(KEY_ENTER)
 	_check(menu.current is LessonStage, "Teaching trick opens the lesson")
 	await _pause(0.5)
@@ -173,6 +193,87 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
 	_check(menu.current == null and menu.button(&"play").has_focus(), "and Esc leaves it")
+	_check_frames(MENU_FRAMES)
+
+
+## The two entries that start a hand, each by keyboard. The first is the
+## normal hand: the other seats hold card backs and the table is searched
+## for a hidden card, at once and on every frame until it is left. The
+## second shows every hand. Each starts a new table and frees the last.
+func _play_both_entries(menu: MainMenu) -> void:
+	menu.settings.seed_text = str(ENTRY_SEED)
+	await _key(KEY_ENTER)
+	var normal: HandStage = menu.current as HandStage
+	_check(normal != null, "Enter on the first entry opens a table")
+	if normal == null:
+		return
+	_adopt(normal)
+	await _until(_dealt.bind(normal))
+	_check(normal.setup.visibility == Hearts.Visibility.CONCEALED, "a normal hand is face down")
+	_check(normal.setup.seed_value == ENTRY_SEED, "it is dealt from the seed chosen")
+	_check(normal.hud.facts_text().contains("Hands face down"), "and the table says so")
+	_check(not _all_text(normal).to_lower().contains("concealed"), "in the words of the menu")
+	for seat: Hearts.Seat in BOTS:
+		_check(normal.board.hand_nodes(seat).size() == 13, "seat %d holds thirteen backs" % seat)
+		_check(normal.hud.plate_text(seat).contains("13 cards"), "seat %d has its count" % seat)
+	_check(_shown_ids().size() == 13, "the learner sees their own thirteen cards")
+	await _pause(0.9)
+	_check_table("the normal hand from the menu")
+	await _rest()
+	await _shot("00a-normal-hand")
+	await _key(KEY_ESCAPE)
+	await _pause(0.3)
+	_check(menu.current == null and menu.button(&"play").has_focus(), "Esc comes back to the menu")
+	_check(
+		get_tree().root.find_children("*", "HandStage", true, false).is_empty(),
+		"the normal table is gone"
+	)
+	await _key(KEY_DOWN)
+	_check(menu.button(&"play_open").has_focus(), "Down reaches Play with hands face up")
+	await _key(KEY_ENTER)
+	var open: HandStage = menu.current as HandStage
+	_check(open != null and open != normal, "Enter on the second entry opens a new table")
+	if open == null:
+		return
+	_adopt(open)
+	await _until(_dealt.bind(open))
+	_check(open.setup.visibility == Hearts.Visibility.OPEN, "the second entry shows every hand")
+	_check(open.setup.seed_value == ENTRY_SEED, "the same deal, as the settings say")
+	_check(
+		open.hud.facts_text().contains("Seed %d  ·  hands face up" % ENTRY_SEED),
+		"the table says so: %s" % open.hud.facts_text()
+	)
+	for seat: Hearts.Seat in BOTS:
+		_check(open.board.hand_card_ids(seat).size() == 13, "seat %d shows thirteen faces" % seat)
+		for node: Card in open.board.hand_nodes(seat):
+			_check(not node is CardTable.CardBack, "seat %d holds no card back" % seat)
+	await _pause(0.9)
+	await _shot("00b-face-up-hand")
+	await _key(KEY_ESCAPE)
+	await _pause(0.3)
+	_check(menu.current == null and menu.button(&"play").has_focus(), "Esc comes back again")
+	_check(
+		get_tree().root.find_children("*", "HandStage", true, false).is_empty(),
+		"the open table is gone"
+	)
+	menu.settings.seed_text = ""
+
+
+## The cards are down and the table waits for the learner: to answer its
+## first line, as a new project's talking table does, or to pass.
+func _dealt(stage: HandStage) -> bool:
+	var waiting: Array[HandObservation.Phase] = [
+		HandObservation.Phase.TEACHING_LINE, HandObservation.Phase.PASS_INPUT
+	]
+	return waiting.has(_phase(stage)) and not stage.board.dealing
+
+
+## Takes a table the menu made as the one this run reads and searches.
+func _adopt(stage: HandStage) -> void:
+	_stage = stage
+	_seen.clear()
+	_concealed = stage.setup != null and stage.setup.visibility == Hearts.Visibility.CONCEALED
+	_watch_frames()
 
 
 ## The rules page from the menu: the rules as the chooser left them, each

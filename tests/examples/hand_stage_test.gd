@@ -145,7 +145,7 @@ func test_an_open_table_names_the_seed_it_was_dealt_from() -> void:
 	await _driver.to_input()
 	var seed_value: int = _stage.setup.seed_value
 	assert_int(seed_value).is_equal(_stage.settings.last_seed)
-	assert_str(_stage.hud.facts_text()).contains("Seed %d  ·  hands open" % seed_value)
+	assert_str(_stage.hud.facts_text()).contains("Seed %d  ·  hands face up" % seed_value)
 	assert_str(_stage.hud.score_seed_text).is_empty()
 
 
@@ -201,7 +201,7 @@ func _check_host_table(setup: HandSetup) -> void:
 	assert_str(rules).contains("Shooting the moon: The shooter's score drops by the hand's total")
 	assert_str(rules).not_contains("Standard rules.")
 	assert_str(_stage.hud.facts_text()).contains("Hand 1 of 2")
-	assert_str(_stage.hud.facts_text()).contains("Hands concealed")
+	assert_str(_stage.hud.facts_text()).contains("Hands face down")
 	assert_str(HandSceneDriver.all_text(_stage)).not_contains("Seed")
 	assert_array(_stage.board.hand_card_ids(Hearts.Seat.EMILY)).is_empty()
 

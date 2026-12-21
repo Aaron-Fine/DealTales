@@ -177,7 +177,8 @@ func _ready() -> void:
 ## can be noted and played again. An open table shows it all along.
 func show_setup(setup: HandSetup, rules: HeartsRulesSnapshot, changed_rules: String) -> void:
 	var open: bool = setup.visibility == Hearts.Visibility.OPEN
-	var shown: String = "open" if open else "concealed"
+	# The words of the menu: a concealed table is "face down" to a player.
+	var shown: String = "face up" if open else "face down"
 	_setup_text = "Hands %s" % shown
 	_seed_text = ""
 	if setup.source == HandSetup.Source.SEED:

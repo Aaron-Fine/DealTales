@@ -36,6 +36,8 @@ const COMMENTARY_TEXTS: Dictionary[Commentary.Level, String] = {
 var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
 ## The chosen value of each setting, by setting ID.
 var values: Dictionary[StringName, int] = {}
+## What the other hands show. The menu's entry sets it: face down for a
+## normal hand, face up for the other. The chooser has no row for it.
 var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var length_kind: MatchLength.Kind = MatchLength.Kind.ONE_HAND
 ## How many hands a fixed-length match runs.
@@ -216,19 +218,18 @@ func rules_line() -> String:
 	return "Changed rules. %s." % ". ".join(changed)
 
 
-## The sitting's options as one line.
+## The sitting's options as one line. It leaves out what the hands show:
+## the menu offers both and the line holds for either.
 func session_line() -> String:
-	var shown: String = "open" if visibility == Hearts.Visibility.OPEN else "concealed"
-	var long: String = "one hand"
+	var long: String = "One hand"
 	if length_kind == MatchLength.Kind.FIXED_HANDS:
 		long = "%d hands" % hand_count
 	elif length_kind == MatchLength.Kind.TO_TARGET:
-		long = "to the target score"
+		long = "To the target score"
 	var deal: String = "seed %s" % seed_text.strip_edges() if has_fixed_seed() else "random deal"
 	return (
-		"Hands %s  ·  %s  ·  %s  ·  %s speed  ·  commentary %s  ·  %s"
+		"%s  ·  %s  ·  %s speed  ·  commentary %s  ·  %s"
 		% [
-			shown,
 			long,
 			deal,
 			"fast" if fast else "normal",

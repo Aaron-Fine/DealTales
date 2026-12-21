@@ -5,6 +5,11 @@ extends Control
 ## rules, read those rules, run the teaching trick or one of the two host
 ## stories, or change the settings.
 ##
+## A hand is offered twice. "Play a normal hand" is the ordinary game with
+## the other hands face down, and "Play with hands face up" shows every
+## hand so the table can explain each play. The entry decides what is
+## shown. Everything else comes from the settings and is the same for both.
+##
 ## The menu owns one [PlaySettings] for the run and hands it to the table
 ## and to the chooser. A scene it opens is its child. Esc, or the scene's
 ## own request, frees that child and brings the menu back, so nothing of a
@@ -20,6 +25,12 @@ const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
 const HOST_SCENE: PackedScene = preload("res://examples/host/host.tscn")
 const HOST_HAND_SCENE: PackedScene = preload("res://examples/host/host_hand.tscn")
 const FAN: Array[String] = ["TH", "JH", "QS", "KH", "AH"]
+const NORMAL_HINT: String = "Hands face down, as at a real table. You see only your own cards."
+const OPEN_HINT: String = "Every hand is shown, so the table can explain each play."
+## The entries that start a hand. Both are refused while the rules cannot
+## be played.
+const HINT_HEIGHT: float = 20.0
+const PLAY_KEYS: Array[StringName] = [&"play", &"play_open"]
 
 var settings: PlaySettings = PlaySettings.new()
 ## The scene that is open, or null while the menu itself is up.
@@ -27,6 +38,7 @@ var current: Node
 
 var _panel: Control
 var _buttons: Dictionary[StringName, Button] = {}
+var _hints: Dictionary[StringName, Label] = {}
 var _summary: Label
 var _hint: Label
 var _muted: bool = false
@@ -49,9 +61,23 @@ func _ready() -> void:
 #region Opening and closing
 
 
-func open_play() -> void:
-	if not settings.issue_texts().is_empty():
+## The ordinary game: the other hands are face down.
+func open_normal_hand() -> void:
+	open_play(Hearts.Visibility.CONCEALED)
+
+
+## Every hand face up, so the table can explain each play.
+func open_face_up_hand() -> void:
+	open_play(Hearts.Visibility.OPEN)
+
+
+## Starts a hand under the chosen settings with the other hands shown as
+## asked. What is shown is the entry's choice, so it is set here each time
+## and nothing of the last table decides it.
+func open_play(visibility: Hearts.Visibility) -> void:
+	if current != null or not settings.issue_texts().is_empty():
 		return
+	settings.visibility = visibility
 	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
 	stage.settings = settings
 	stage.reduced_motion = _reduced
@@ -140,6 +166,16 @@ func button(key: StringName) -> Button:
 	return _buttons.get(key)
 
 
+## The line under an entry that says what it starts, or nothing.
+func hint_text(key: StringName) -> String:
+	var hint: Label = _hints.get(key)
+	return hint.text if hint != null else ""
+
+
+func hint_label(key: StringName) -> Label:
+	return _hints.get(key)
+
+
 func summary_text() -> String:
 	return _summary.text
 
@@ -203,14 +239,15 @@ func _open(scene: Node) -> void:
 	opened.emit(scene)
 
 
-func _on_start_requested() -> void:
+func _on_start_requested(visibility: Hearts.Visibility) -> void:
 	close_current()
-	open_play()
+	open_play(visibility)
 
 
 func _refresh() -> void:
 	var problems: PackedStringArray = settings.issue_texts()
-	_buttons[&"play"].disabled = not problems.is_empty()
+	for key: StringName in PLAY_KEYS:
+		_buttons[key].disabled = not problems.is_empty()
 	if problems.is_empty():
 		_summary.text = "%s\n%s" % [settings.rules_line(), settings.session_line()]
 	else:
@@ -229,18 +266,21 @@ func _build() -> void:
 	ExampleStyle.dress(felt)
 	_panel.add_child(felt)
 	var title: Label = ExampleStyle.label("DealTales", 56, true)
-	title.position = Vector2(120.0, 70.0)
+	title.position = Vector2(120.0, 44.0)
 	_panel.add_child(title)
 	var about: Label = ExampleStyle.label("Hearts, taught at the table. An example project.", 20)
 	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	about.position = Vector2(124.0, 142.0)
+	about.position = Vector2(124.0, 116.0)
 	_panel.add_child(about)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.position = Vector2(120.0, 186.0)
+	column.position = Vector2(120.0, 158.0)
 	column.custom_minimum_size = Vector2(380.0, 0.0)
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
-	_add_button(column, &"play", "Play a hand", open_play)
+	_add_button(column, &"play", "Play a normal hand", open_normal_hand)
+	_add_hint(column, &"play", NORMAL_HINT)
+	_add_button(column, &"play_open", "Play with hands face up", open_face_up_hand)
+	_add_hint(column, &"play_open", OPEN_HINT)
 	_add_button(column, &"lesson", "Teaching trick", open_lesson)
 	_add_button(column, &"host", "Host story: one trick", open_host)
 	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
@@ -249,8 +289,8 @@ func _build() -> void:
 	_add_button(column, &"quit", "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
 	_summary.name = "Summary"
-	_summary.position = Vector2(120.0, 590.0)
-	_summary.size = Vector2(1040.0, 90.0)
+	_summary.position = Vector2(120.0, 596.0)
+	_summary.size = Vector2(1040.0, 84.0)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(_summary)
 	var keys: Label = ExampleStyle.label(
@@ -268,12 +308,33 @@ func _build() -> void:
 
 
 func _add_button(column: VBoxContainer, key: StringName, text: String, action: Callable) -> void:
-	var made: Button = ExampleStyle.button(text, 21)
+	var made: Button = ExampleStyle.button(text, 20)
 	made.name = "Menu_%s" % key
 	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = made.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+		box.content_margin_top = 7
+		box.content_margin_bottom = 7
+		made.add_theme_stylebox_override(state, box)
 	made.pressed.connect(action)
 	column.add_child(made)
 	_buttons[key] = made
+
+
+## One line under an entry saying what it starts. It is read out with the
+## entry too. The holder keeps a long line from widening the column.
+func _add_hint(column: VBoxContainer, key: StringName, text: String) -> void:
+	var holder: Control = Control.new()
+	holder.custom_minimum_size = Vector2(0.0, HINT_HEIGHT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hint: Label = ExampleStyle.label(text, 14)
+	hint.name = "Hint_%s" % key
+	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.position = Vector2(6.0, -3.0)
+	holder.add_child(hint)
+	column.add_child(holder)
+	_hints[key] = hint
+	_buttons[key].accessibility_description = text
 
 
 ## Five face-up cards fanned beside the buttons. Decoration only.

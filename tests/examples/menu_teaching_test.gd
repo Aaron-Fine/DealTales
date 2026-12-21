@@ -38,14 +38,14 @@ func test_commentary_bots_and_praise_are_chosen_in_the_chooser() -> void:
 	_screen.settings = settings
 	add_child(_screen)
 	await _driver.frames()
-	# Rows 4, 5 and 6 of the sitting: full steps round to off, then on.
-	_screen.session_row(4).nudge(1)
+	# Rows 3, 4 and 5 of the sitting: full steps round to off, then on.
+	_screen.session_row(3).nudge(1)
 	assert_int(settings.commentary).is_equal(Commentary.Level.OFF)
-	_screen.session_row(4).nudge(1)
+	_screen.session_row(3).nudge(1)
 	assert_int(settings.commentary).is_equal(Commentary.Level.RULES)
-	_screen.session_row(5).nudge(1)
+	_screen.session_row(4).nudge(1)
 	assert_int(settings.bots).is_equal(PlaySettings.Bots.ALL_CASUAL)
-	_screen.session_row(6).nudge(2)
+	_screen.session_row(5).nudge(2)
 	assert_int(settings.standout_points).is_equal(5)
 	var setup: HandSetup = settings.make_setup()
 	assert_int(setup.commentary).is_equal(Commentary.Level.RULES)
@@ -55,10 +55,10 @@ func test_commentary_bots_and_praise_are_chosen_in_the_chooser() -> void:
 	assert_str(settings.session_line()).contains("commentary rules only")
 	assert_str(settings.session_line()).contains("all casual")
 	# The threshold stops at never and at a whole hand.
-	_screen.session_row(6).nudge(-10)
+	_screen.session_row(5).nudge(-10)
 	assert_int(settings.standout_points).is_equal(0)
 	assert_bool(settings.make_setup().validate().is_ok()).is_true()
-	_screen.session_row(6).nudge(100)
+	_screen.session_row(5).nudge(100)
 	assert_int(settings.standout_points).is_equal(26)
 	assert_int(settings.max_standout_points()).is_equal(26)
 	assert_bool(settings.make_setup().validate().is_ok()).is_true()
@@ -76,7 +76,7 @@ func test_the_praise_threshold_reaches_the_whole_of_a_hand_at_the_chosen_values(
 	settings.values[HeartsSettings.HEART_POINTS] = 2
 	settings.values[HeartsSettings.QUEEN_POINTS] = 30
 	assert_int(settings.max_standout_points()).is_equal(56)
-	_screen.session_row(6).nudge(100)
+	_screen.session_row(5).nudge(100)
 	assert_int(settings.standout_points).is_equal(56)
 	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(56)
 	# Cheaper cards afterwards: no play can avoid more than the hand holds,
@@ -85,15 +85,15 @@ func test_the_praise_threshold_reaches_the_whole_of_a_hand_at_the_chosen_values(
 	assert_int(settings.max_standout_points()).is_equal(33)
 	assert_int(settings.standout_in_force()).is_equal(33)
 	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(33)
-	assert_str(_screen.session_row(6).value_text.call()).is_equal(HeartsRuleText.points_text(33))
-	_screen.session_row(6).nudge(-1)
+	assert_str(_screen.session_row(5).value_text.call()).is_equal(HeartsRuleText.points_text(33))
+	_screen.session_row(5).nudge(-1)
 	assert_int(settings.standout_points).is_equal(32)
 	# Nothing costs anything: there is nothing to praise, and it says so.
 	settings.values[HeartsSettings.HEART_POINTS] = 0
 	settings.values[HeartsSettings.QUEEN_POINTS] = 0
 	assert_int(settings.max_standout_points()).is_equal(0)
-	assert_str(_screen.session_row(6).value_text.call()).is_equal("Never")
-	_screen.session_row(6).nudge(5)
+	assert_str(_screen.session_row(5).value_text.call()).is_equal("Never")
+	_screen.session_row(5).nudge(5)
 	assert_int(settings.standout_points).is_equal(0)
 	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(0)
 	assert_bool(settings.make_setup().validate().is_ok()).is_true()
@@ -168,7 +168,7 @@ func test_the_level_chosen_at_the_table_is_kept_for_the_next_match() -> void:
 	await _driver.frames(4)
 	_menu.settings.seed_text = "6"
 	assert_str(_menu.summary_text()).contains("commentary full")
-	_menu.open_play()
+	_menu.open_normal_hand()
 	var stage: HandStage = _menu.current as HandStage
 	await _driver.frames(4)
 	await _driver.press(KEY_C)

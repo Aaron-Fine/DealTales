@@ -45,7 +45,7 @@ func test_hidden_seats_hold_card_backs_and_a_count() -> void:
 		assert_array(_stage.board.hand_card_ids(seat)).is_empty()
 		assert_str(_stage.hud.plate_text(seat)).contains("13 cards")
 	assert_int(_stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
-	assert_str(_stage.hud.facts_text()).contains("Hands concealed")
+	assert_str(_stage.hud.facts_text()).contains("Hands face down")
 	assert_str(_stage.hud.facts_text()).not_contains("Seed")
 
 
