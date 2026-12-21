@@ -1,6 +1,6 @@
 # Teaching profiles and game boundaries
 
-Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+Created 2026-12-17 · Revised 2026-12-20 · Draft 0.4
 
 A player’s strategic knowledge, memory, calculation budget, risk preference and teaching style vary independently. Start with named presets and explicit capabilities. Add numeric sliders only when their behavioral effects are measurable.
 
@@ -50,6 +50,47 @@ Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire 
 ## Scaling to a full hand
 
 Use authored reason templates and card references. Explain new concepts once, repeat violations on demand through play, and reserve repeated dialogue for meaningful changes. Keep a set of introduced concepts per session. The first lesson already does this for `hearts.objective`, which its fixture lists among its concept IDs. No free-form questions, reveal switch or generated dialogue. The tactical specialists below are future examples.
+
+## Profiles as built • v0.3
+
+Three named profiles are built from ordered rules over the seat's own observation. The first rule that applies supplies the card and the reason. Every profile checks for a forced play first and ends on the lowest legal card. `StrategyProfile.strategy(kind)` returns one and `ProfileAssignment` seats them.
+
+| Profile | Rules in order, after the forced play | Pass |
+|---|---|---|
+| Casual | Discard the queen when void. Discard the highest heart when void. Discard the highest card when void. Duck under the winning card. Last to play with no points on the table, take the trick. Keep the queen back. | The three most dangerous cards: `pass_danger`. |
+| Positional | Discard the queen when void. Empty a suit by discarding its last card. Discard hearts, then high cards. Follow under a higher spade with the queen. Last to play with no points on the table, take the trick with the highest card. Preserve low cards. Duck. Lead a singleton. Lead from a suit of two or three. Keep the queen back. | With three spades or fewer, the queen, king and ace of spades. Then the shorter of clubs and diamonds whole when it fits: `pass_short_suit`. The rest as casual, except that four spades or more keep their high spades: `pass_danger`. |
+| Card-tracking | The positional rules without the short-suit lead, and from the public history alone: when void and the queen is unplayed, discard the ace or king of spades. Lead a low spade while the queen is unplayed. Lead a card that cannot win because every lower card of its suit is played or held. Stay out of a suit another seat failed to follow. | As positional. |
+
+`CardMemory` is the tracker's whole memory. It is rebuilt for every decision from the settled tricks and the open trick in the seat's observation, so it holds only cards played face up and voids shown by a failure to follow. It refuses to count when the history is partial, as in a mid-hand scenario.
+
+A decision carries the card, the reason and the supporting cards, for plays and for passes. A reason never grants permission: the profile chooses among the allowed cards of the shared evaluation. A seat with one legal card reports `forced_play` and nothing else.
+
+`HandSetup.profiles` seats the profiles. The default is `ProfileAssignment.all_casual()`, the v0.2 bots, so existing matches play as before. `ProfileAssignment.teaching()` gives William the positional profile, Emily the card-tracking one and James and the learner's stand-in the casual one. The assignment travels in the hand-boundary snapshot.
+
+Four positions in `tests/strategy/strategy_profile_test.gd` show the three choosing differently, each with its reason asserted:
+
+| Position | Casual | Positional | Card-tracking |
+|---|---|---|---|
+| On lead after the queen is gone | 3♠ `lowest_legal` | 7♦ `create_void` | 5♥ `safe_low_lead` |
+| On lead with the queen unplayed | 3♣ `lowest_legal` | 6♦ `shorten_suit` | 4♠ `flush_queen` |
+| Void in the suit led | 9♥ `discard_heart` | K♦ `create_void` | A♠ `shed_high_spade` |
+| Last to play, no points on the table | 8♣ `duck_under` | K♣ `take_safe_trick` | K♣ `take_safe_trick` |
+
+## The teaching planner as built • v0.3
+
+`ReasonCatalogue` gives every rule reason and every strategy reason one entry: a stable key, the concept it teaches, how readily it is voiced and what its claims rest on (a rule, an observation, a deduction or a preference). `HeartsReasonText` words each from typed evidence, so the table teaches with no authored line. The [content bill](content-bill.md) counts the lines an author could replace.
+
+`TeachingPlanner` is side-effect free. After an action is chosen or committed it returns the lines that may be said. `HandSession` delivers them with the lesson's discipline: raise the evidence, present the line, wait for the learner, then go on. A bot's reason comes after its card is chosen and before it is played, so it cannot change the choice.
+
+- **Level.** The learner chooses `Commentary.Level`: `OFF`, `RULES` or `FULL`. `OFF` is the default and makes exactly the port calls of v0.2. `RULES` adds the table's explanations and the weightier score cues. `FULL` adds the bots' reasons and the routine score cues. `set_commentary` changes it at any moment. It never changes legality, a decision, a score, a cue or the rules reference.
+- **Once per concept.** The session keeps the set of introduced concepts. A table explanation is planned only while its concept is new: the objective, passing, the opening lead, discarding when void, breaking hearts, who wins a trick and what points cost. A concept counts as introduced when the learner advances past its line, or acts on the prompt that states it. The set travels in the snapshot.
+- **Restrictions on demand.** A restriction is explained again only when the learner tries the card it bars. That is the refusal line of v0.2.
+- **Repetition.** A forced play and the plain lowest card are never voiced. A routine reason is voiced only while its concept is new. A notable reason is voiced while its concept is new, and after that once per hand for the same seat, reason and subject, where the subject is the suit or the seat the reason is about. A new suit or a new seat is a meaningful change. A new hand clears what was said.
+- **Visibility.** With hands concealed no bot reason, no private evidence and no private highlight is planned at any level. A void is explained only after an off-suit card has shown it, and the one card raised is that card. With hands open a line raises only cards on the table or in the speaker's face-up hand.
+- **Evidence.** `tests/teaching/claim_trace_test.gd` checks every claim of every decision against all four hands over 60 played hands, with checks that call no strategy rule.
+- **Skip and speed.** `HandSession.skip_to_learner()` plans nothing until the learner must act and drops lines still queued. Nothing skipped counts as taught, so it comes at its next occasion. A line already on screen still waits, and the score is never skipped. Animation speed is the table's business and does not touch commentary.
+
+In 1,600 sampled hands at `FULL` with the teaching assignment a bot voiced a reason about 6.8 times in a hand of 39 bot plays. The rest stay line-free.
 
 ## Four small fixtures
 

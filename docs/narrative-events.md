@@ -1,10 +1,32 @@
 # Narrative events for writers and implementers
 
-Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+Created 2026-12-17 · Revised 2026-12-20 · Draft 0.4
 
 ## First delivery
 
 Emit one factual `queen_taken` cue after trick settlement with the recipient, penalty and stable trick ID. The host chooses a reaction from the recipient. In v0.1 the host example proves this by branching its closing line on the cue. In the MVP add hearts broken, moon shot and lead change. The wider catalog below describes future options. Skill grading, simulation and counterfactual review are outside the POC and MVP.
+
+## As built • v0.3
+
+`NarrativeCue` carries the host contract and `to_data()` gives it as plain data with `skill_credit` always null. Every Hearts cue is read from public facts, so every cue is public and none exists that would tell of a hidden card.
+
+| Cue | Raised when | Released | ID |
+|---|---|---|---|
+| `queen_taken` | A settled trick holds the queen of spades | After the trick | `<hand>/trick<n>/queen_taken` |
+| `hearts_broken` | The play that first allows a heart to be led. Not raised where a heart may always be led. | After the play | `<hand>/trick<n>/hearts_broken` |
+| `moon_shot` | A seat took every penalty card. The special result. | After the score | `<hand>/settle/moon_shot/<seat>` |
+| `lead_change` | A different seat leads alone than the last that did | After the score | `<hand>/settle/lead_change/<seat>` |
+| `tie` | The seats sharing the lead are not those that shared it before the hand | After the score | `<hand>/settle/tie` |
+| `major_reversal` | The new sole leader trailed before the hand and its margin moved by the threshold or more | After the score | `<hand>/settle/major_reversal/<seat>` |
+| `comeback_win` | The match is over, one seat won, and it once trailed by the threshold or more | After the score | `<hand>/settle/comeback_win/<seat>` |
+
+`ScoreCues.resolve` follows the calibration below: progress is the negative score, margin is against the best other seat, the last sole leader is kept through ties, and a tie at either end is no reversal. Three choices are this implementation's own. A `major_reversal` replaces the `lead_change` it implies. The first sole leader of a match is a `lead_change`. The hand that ends the match raises no `lead_change` and no `tie`, since the match result names the winners. Both thresholds are `CueThresholds` on the setup and are zero, which is off, until someone sets them from real matches.
+
+`HandSession.cues_released(beat: CueBeat)` hands the host the cues due at a moment as one beat. `beat.headline` is the weightiest: a comeback win, then a major reversal, then a moon shot, then the routine kinds. `beat.fresh` holds the cues whose ID the match has not handed out before. A cue raised again under the same ID, after a restart of the hand or a resume, is in `beat.cues` and not in `beat.fresh`, so a reward tied to `fresh` is granted once. The ledger is `HandBoundary.consumed_cue_ids`.
+
+At `RULES` and `FULL` the session also says one line for the score cues of a hand, keyed by the headline. A beat of only routine news is said at `FULL` alone. `standout_play` and `missed_opportunity` are not built.
+
+`tests/play/narrative_cue_test.gd` holds the worked fixture and the Hearts rows of the regression matrix. It also rebuilds every cue of concealed matches from the plays animated and the scores displayed.
 
 ## Two questions, two clocks
 

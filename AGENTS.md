@@ -4,9 +4,9 @@ Read [the plan](docs/plan.md) and the relevant [acceptance criteria](docs/requir
 
 ## Current checkout
 
-The Godot project, the pinned [manifest](dependencies.toml), the `justfile`, v0.1 and v0.2 are in place.
+The Godot project, the pinned [manifest](dependencies.toml), the `justfile`, v0.1 and v0.2 are in place. The headless half of v0.3 is in the add-on and the examples do not use it yet.
 
-- `addons/dealtales/` holds the rules as toggleable policies (`hearts/`), the bots (`strategy/`), the v0.1 lesson session and the two ports (`lesson/`), and the full hand and match: `HandSession`, `HeartsGame` and `HeartsRunner` (`play/`).
+- `addons/dealtales/` holds the rules as toggleable policies (`hearts/`), the bots (`strategy/`), the v0.1 lesson session and the two ports (`lesson/`), the full hand and match: `HandSession`, `HeartsGame` and `HeartsRunner` (`play/`), and the reason catalogue and teaching planner (`teaching/`). Strategy profiles, cues, the hand-boundary snapshot and the rules reference sit beside the code they extend.
 - `examples/` holds the Simple Cards and Dialogue Manager adapters, the main menu and rules chooser (`menu/`), the full-hand table (`play/`), the teaching trick (`lesson/`) and the host story (`host/`).
 - `tests/` holds the GdUnit4 suites. Those under `tests/examples/` drive the scenes. `tools/drive/` holds the scripted rendered runs.
 - Third-party add-ons are not committed. `just setup` fetches them at the pinned commits.

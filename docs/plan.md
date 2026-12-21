@@ -72,9 +72,11 @@ Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitti
 - [ ] Count the authored lines before writing them. Reasons × characters × contexts is the content bill for this milestone. Cut characters or contexts until the count is one you will actually write.
 - [ ] Keep the initial deal and accepted plays for the current hand. Show the previous trick with its winner and penalties without changing current play.
 - [ ] Deliver factual reactions to the queen, a moon shot and a lead change. Gate stronger judgments on evidence.
-- [ ] **Hand boundaries.** Hand the host a small snapshot after each completed hand. Leaving mid-hand restarts that hand from its recorded deal. No mid-hand save format.
+- [x] **Hand boundaries.** Hand the host a small snapshot after each completed hand. Leaving mid-hand restarts that hand from its recorded deal. No mid-hand save format. `HandSession.hand_completed` delivers a `HandBoundary` and `HandSetup.resuming` goes on from it. The host example does not store one yet.
 - [ ] Add seeded invariant runs and reviewed screenshot baselines. Keep complexity reports advisory.
 - [ ] Verify the [MVP requirements](requirements.md) and watch a learner play a fresh deal without external instructions.
+
+**Headless half built 2026-12-20.** The add-on now holds the three profiles, the reason catalogue with factual fallback text, the teaching planner and its commentary levels, the cues for hearts broken, the moon, the lead, ties and reversals, the previous-trick view, the snapshot with resume, and the rules reference as typed data. The [content bill](content-bill.md) is counted and awaits the owner's choice of size. The boxes above stay open until the example project shows these: the rules page, commentary and its switch, the previous-trick panel, the reactions and the authored lines. The second half of the invariant item, reviewed screenshot baselines, is also open, and no learner has been observed.
 
 **Exit** — All MVP checks pass in a packaged desktop build. Document remaining issues, whether learners can explain a legal restriction and apply a tactic on a new deal, and whether they chose to play a second hand.
 
