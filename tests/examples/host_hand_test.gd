@@ -146,10 +146,8 @@ func test_a_snapshot_that_cannot_be_read_starts_nothing() -> void:
 	_story.stored = {"schema": 99}
 	_story.resume_match()
 	assert_object(_story.stage).is_null()
-	(
-		assert_error(func() -> void: _story.resume_match())
-		. is_push_error("HostHandStory: the stored hand cannot be resumed")
-	)
+	assert_str(_story.refusal).is_equal("the stored match cannot be read")
+	assert_int(_story.hands_started).is_equal(1)
 
 
 func _headless(seed_value: int) -> MatchResult:

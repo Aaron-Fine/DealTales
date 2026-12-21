@@ -50,6 +50,8 @@ var stage: HandStage
 ## would write it to its save. Empty before the first hand is done.
 var stored: Dictionary = {}
 ## How many tables this story has opened.
+## Why the last [method resume_match] started nothing. Empty when it did.
+var refusal: String = ""
 var hands_started: int = 0
 ## Biscuits handed out: one for each fresh cue that earned one.
 var biscuits: int = 0
@@ -132,13 +134,18 @@ static func make_setup(seed_value: int, shown: Hearts.Visibility) -> HandSetup:
 
 
 ## Reads the stored snapshot back and goes on with the match it describes.
-## A snapshot that cannot be read starts nothing, and says so.
+## A snapshot that cannot be read starts nothing: [member refusal] says
+## why, as a host would tell its own save system.
 func resume_match() -> void:
 	if stage != null or stored.is_empty():
 		return
 	var mark: HandBoundary = HandBoundary.from_data(stored)
-	if not mark.problems.is_empty() or mark.match_over:
-		push_error("HostHandStory: the stored hand cannot be resumed")
+	refusal = ""
+	if not mark.problems.is_empty():
+		refusal = "the stored match cannot be read"
+	elif mark.match_over:
+		refusal = "the stored match is over"
+	if not refusal.is_empty():
 		return
 	_open_table(HandSetup.resuming(mark))
 

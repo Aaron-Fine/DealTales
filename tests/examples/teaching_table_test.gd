@@ -169,7 +169,7 @@ func test_the_scan_of_the_rules_page_can_fail() -> void:
 	assert_str("\n".join(_driver.leaks())).contains("the rules page draws")
 
 
-func test_the_level_changes_during_play_from_the_next_line() -> void:
+func test_h02_the_level_changes_during_play_from_the_next_line() -> void:
 	var expected: MatchResult = _begin(StandoutScript.QUEEN_DISCARD, OPEN)
 	assert_str(_stage.hud.tools.text()).contains("Commentary: full")
 	assert_bool(await _driver.to_phase(TEACHING_LINE)).is_true()
@@ -186,6 +186,13 @@ func test_the_level_changes_during_play_from_the_next_line() -> void:
 	while guard < 400 and _driver.results.is_empty() and await _driver.to_input():
 		guard += 1
 		assert_int(_driver.phase()).is_not_equal(TEACHING_LINE)
+		if guard == 2:
+			# H02: a silent table still shows its rules.
+			await _driver.press(KEY_H)
+			assert_object(_stage.rules_screen).is_not_null()
+			assert_int(_stage.rules_screen.entries.size()).is_greater(5)
+			await _driver.press(KEY_ESCAPE)
+			assert_object(_stage.rules_screen).is_null()
 		await _driver.act()
 	assert_int(_driver.results.size()).is_equal(1)
 	# How much is said moves no card.
