@@ -371,10 +371,13 @@ func _credit() -> Dictionary:
 ## it follows from the visibility and is no fact of the game.
 func fingerprint() -> String:
 	return (
-		"%s>%d m=%s:%d:%d seats=%s cards=%s rel=%s credit=%s"
+		"%s>%d pen=%d at=%d ev=%d m=%s:%d:%d seats=%s cards=%s rel=%s credit=%s"
 		% [
 			_id,
 			_recipient if _has_subject else -1,
+			_penalty,
+			_release,
+			_evidence,
 			_has_margins,
 			_margin_before,
 			_margin_after,

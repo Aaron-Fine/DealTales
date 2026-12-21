@@ -149,9 +149,32 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 	return holds
 
 
+## The claim of a short-suit pass: the cards shown as evidence are the
+## seat's cards of that suit, the very same ones and no others, and every
+## one of them is passed.
+func _passes_whole_suit(suit_cards: Array[PlayingCard], passed: PassDecision) -> bool:
+	var whole: bool = passed.supporting_cards.size() == suit_cards.size()
+	for card: PlayingCard in suit_cards:
+		whole = whole and passed.cards.has(card) and passed.supporting_cards.has(card)
+	for card: PlayingCard in passed.supporting_cards:
+		whole = whole and suit_cards.has(card)
+	return whole
+
+
+func _short_suit(passed: Array[PlayingCard], evidence: Array[PlayingCard]) -> PassDecision:
+	return (
+		PassDecision
+		. new(Hearts.Seat.EMILY, passed, Hearts.StrategyReason.PASS_SHORT_SUIT)
+		. supported_by(evidence)
+		. about_suit(PlayingCard.Suit.DIAMONDS)
+	)
+
+
 ## Plays one hand and checks every bot decision before it is made.
-func _trace(seed_value: int, profiles: ProfileAssignment) -> void:
+func _trace(seed_value: int, profiles: ProfileAssignment, ruleset: HeartsRuleset = null) -> void:
 	var setup: HandSetup = HandTestSupport.seeded(seed_value)
+	if ruleset != null:
+		setup.ruleset = ruleset
 	setup.first_hand_number = 1 + seed_value % 4
 	setup.profiles = profiles
 	var game: HeartsGame = HandTestSupport.begun_game(setup)
@@ -162,11 +185,7 @@ func _trace(seed_value: int, profiles: ProfileAssignment) -> void:
 			_counts[passed.reason] = _counts.get(passed.reason, 0) + 1
 			var whole_suit: bool = true
 			if passed.reason == Hearts.StrategyReason.PASS_SHORT_SUIT:
-				# Every card of the suit, and all of them passed.
-				var suit_cards: Array[PlayingCard] = _own(hand, seat, passed.subject_suit)
-				whole_suit = passed.supporting_cards.size() == suit_cards.size()
-				for card: PlayingCard in suit_cards:
-					whole_suit = whole_suit and passed.cards.has(card)
+				whole_suit = _passes_whole_suit(_own(hand, seat, passed.subject_suit), passed)
 			if not whole_suit or passed.cards.size() != 3:
 				_problems.append("seed %d: %s passes without its claim" % [seed_value, seat])
 		for seat: Hearts.Seat in Hearts.seats():
@@ -247,3 +266,50 @@ func test_the_check_notices_a_claim_that_does_not_hold() -> void:
 	]:
 		var invented: PlayDecision = PlayDecision.new(Hearts.Seat.EMILY, two, reason, support)
 		assert_bool(_claims_hold(hand, invented)).is_false()
+
+
+func test_l7_the_claims_hold_under_the_other_policies_too() -> void:
+	var any_card: HeartsRuleset = HandTestSupport.ruleset_with(
+		&"first_trick", HeartsPolicies.FirstTrick.ANY_CARD
+	)
+	var either: HeartsRuleset = HandTestSupport.ruleset_with(
+		&"hearts_breaking", HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED
+	)
+	var free_queen: HeartsRuleset = HandTestSupport.ruleset_with(&"queen_of_spades_points", 0)
+	var subtract: HeartsRuleset = HandTestSupport.ruleset_with(
+		&"moon", HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
+	)
+	var names: Array[String] = ["any_card", "heart_or_queen", "zero_point_queen", "subtract_moon"]
+	var rulesets: Array[HeartsRuleset] = [any_card, either, free_queen, subtract]
+	var tables: Array[ProfileAssignment] = [
+		ProfileAssignment.teaching(),
+		ProfileAssignment.uniform(StrategyProfile.Kind.CARD_TRACKING),
+		ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL),
+		ProfileAssignment.all_casual(),
+	]
+	for index: int in range(rulesets.size()):
+		_counts.clear()
+		_problems.clear()
+		for seed_value: int in range(100, 124):
+			_trace(seed_value, tables[seed_value % tables.size()], rulesets[index])
+		(
+			assert_array(_problems.slice(0, 3))
+			. override_failure_message("%s: %s" % [names[index], _problems.slice(0, 3)])
+			. is_empty()
+		)
+		assert_int(_counts.size()).is_greater(8)
+
+
+func test_l6_short_suit_evidence_must_be_the_suit_itself() -> void:
+	var held: Array[PlayingCard] = HandTestSupport.cards("4D 9D")
+	var passed: Array[PlayingCard] = HandTestSupport.cards("4D 9D AS")
+	var honest: PassDecision = _short_suit(passed, HandTestSupport.cards("4D 9D"))
+	assert_bool(_passes_whole_suit(held, honest)).is_true()
+	# As many cards as the suit holds, and not the suit's cards.
+	var other: PassDecision = _short_suit(passed, HandTestSupport.cards("4D AS"))
+	assert_bool(_passes_whole_suit(held, other)).is_false()
+	var unrelated: PassDecision = _short_suit(passed, HandTestSupport.cards("KC QC"))
+	assert_bool(_passes_whole_suit(held, unrelated)).is_false()
+	# A card of the suit kept back.
+	var kept: PassDecision = _short_suit(HandTestSupport.cards("4D KC AS"), held)
+	assert_bool(_passes_whole_suit(held, kept)).is_false()

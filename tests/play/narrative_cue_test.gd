@@ -299,6 +299,15 @@ func test_a_major_reversal_needs_a_trailer_who_now_leads_by_the_swing() -> void:
 	var exact: Array[NarrativeCue] = _resolve([[58, 42, 64, 70]], [0, 20, 6, 0], twenty)
 	assert_array(_kinds(exact)).is_equal(["major_reversal"])
 	assert_int(exact[0].swing).is_equal(20)
+	# D1: William and Emily shared the lead and the learner was strictly
+	# behind them, so the learner did trail. The learner's moon puts them
+	# 16 ahead: a swing of 26 and a reversal. "A tie at either end" means
+	# the seat itself sharing the lead, not the seats ahead of it.
+	var past_a_tie: Array[NarrativeCue] = _resolve([[10, 10, 20, 30]], [26, 26, 0, 26], twenty)
+	assert_array(_kinds(past_a_tie)).is_equal(["major_reversal"])
+	assert_int(past_a_tie[0].subject).is_equal(Hearts.Seat.LEARNER)
+	assert_int(past_a_tie[0].margin_before).is_equal(-10)
+	assert_int(past_a_tie[0].margin_after).is_equal(16)
 
 
 func test_the_hand_that_ends_the_match_leaves_the_result_to_say_who_won() -> void:

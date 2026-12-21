@@ -301,19 +301,33 @@ func test_skip_drops_what_is_unsaid_and_counts_none_of_it_as_told() -> void:
 	harness.run()
 	assert_int(_count_teaching(harness)).is_greater(1)
 	# Skip again while bots play: nothing waits until the learner's turn.
+	# The learner plays, so the bots are next, and hurries at once.
+	assert_int(harness.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
+	harness.act()
 	harness.session.skip_to_learner()
 	var said: int = harness.lines.lines.size()
-	var guard: int = 0
-	while harness.phase() != HandObservation.Phase.LEARNER_INPUT and guard < 400:
-		guard += 1
-		if harness.phase() == TEACHING:
-			harness.lines.advance()
-		else:
-			harness.table.finish_animation()
-			harness.table.finish_collect()
-			harness.table.finish_pass()
-	for line: LessonLine in harness.lines.lines.slice(said + 1):
-		assert_bool(line.awaits_advance).is_false()
+	var taught: int = _count_teaching(harness)
+	var rounds: int = 0
+	while harness.phase() != HandObservation.Phase.LEARNER_INPUT and rounds < 400:
+		rounds += 1
+		assert_int(harness.phase()).is_not_equal(TEACHING)
+		if not harness.step():
+			break
+	# L3: the loop really ran, bots really played, and nothing was taught.
+	assert_int(rounds).is_greater(2)
+	assert_int(harness.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
+	assert_int(_count_teaching(harness)).is_equal(taught)
+	for line: LessonLine in harness.lines.lines.slice(said):
+		assert_int(line.speaker).is_equal(Hearts.Speaker.TABLE)
+	# Without the skip the same stretch has a bot's reason in it.
+	var talking: HandHarness = HandHarness.started(TeachingTestSupport.setup(3, OPEN))
+	talking.run()
+	talking.act()
+	talking.run()
+	talking.act()
+	var before_bots: int = _count_teaching(talking)
+	talking.run()
+	assert_int(_count_teaching(talking)).is_greater(before_bots)
 	assert_object(harness.play_out()).is_not_null()
 
 

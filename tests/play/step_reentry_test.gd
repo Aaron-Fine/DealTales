@@ -39,6 +39,8 @@ func _notes_of_a_whole_match() -> int:
 	var table: MeddlingTableView = MeddlingTableView.new()
 	var harness: HandHarness = _harness(table, true)
 	assert_object(harness.play_out()).is_not_null()
+	# The table holds the session through its callback: let go of it.
+	table.meddle = Callable()
 	return table.notes
 
 
@@ -72,6 +74,7 @@ func test_m8_a_close_during_any_step_registration_stays_closed() -> void:
 			. is_equal(_calls_at_close)
 		)
 		assert_array(harness.results).override_failure_message(label).is_empty()
+		table.meddle = Callable()
 
 
 func test_m8_a_restart_during_any_step_registration_plays_on_soundly() -> void:
@@ -86,3 +89,4 @@ func test_m8_a_restart_during_any_step_registration_plays_on_soundly() -> void:
 		assert_bool(table.meddle.is_valid()).override_failure_message(label).is_false()
 		if result != null:
 			assert_int(result.hands.size()).override_failure_message(label).is_equal(2)
+		table.meddle = Callable()

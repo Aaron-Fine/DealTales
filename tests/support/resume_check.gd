@@ -15,7 +15,7 @@ static func check_run(run_index: int) -> String:
 	var whole: MatchResult = whole_runner.run(setup_for(run_index))
 	if whole == null:
 		return "run %d FAILED: the match did not play: %s" % [run_index, whole_runner.failure]
-	var point: int = HeartsInvariants.slot(run_index, 1, HANDS - 1)
+	var point: int = resume_point(run_index)
 	var stored: String = JSON.stringify(whole_runner.boundaries[point].to_data())
 	var parsed: Variant = JSON.parse_string(stored)
 	if typeof(parsed) != TYPE_DICTIONARY:
@@ -53,7 +53,7 @@ static func setup_for(run_index: int) -> HandSetup:
 		MatchLength.fixed_hands(HANDS)
 	)
 	setup.profiles = HeartsInvariants.profiles_for(run_index)
-	setup.first_hand_number = 1 + HeartsInvariants.slot(run_index, 5, 4)
+	setup.first_hand_number = 1 + _spread(run_index, 2, 4)
 	setup.cue_thresholds = CueThresholds.of(10, 10)
 	return setup
 
@@ -74,3 +74,19 @@ static func _compare(
 		problems.append("winners differ")
 	if rest.boundary.consumed_cue_ids != whole.boundary.consumed_cue_ids:
 		problems.append("the cue ledger differs")
+
+
+## The boundary a run resumes from: after the first hand or the second.
+static func resume_point(run_index: int) -> int:
+	return _spread(run_index, 1, HANDS - 1)
+
+
+## One of [param count] choices for a run. It does not follow the run's
+## index in step, so a sweep that takes every twentieth run still meets
+## every choice. A plain remainder gave such a sweep the same one always.
+static func _spread(run_index: int, salt: int, count: int) -> int:
+	var random: DealRandom = DealRandom.from_seed(run_index * 31 + salt * 7919)
+	# The first numbers of neighbouring seeds lie close together.
+	random.next_below(count)
+	random.next_below(count)
+	return random.next_below(count)

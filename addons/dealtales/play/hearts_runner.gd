@@ -23,13 +23,14 @@ var boundaries: Array[HandBoundary] = []
 ## says why in [member failure].
 func run(setup: HandSetup, learner_actions: Array[HandAction] = []) -> MatchResult:
 	failure = ""
+	# A run that is refused leaves nothing of the run before it.
+	boundaries.clear()
 	var game: HeartsGame = HeartsGame.new()
 	report = game.prepare(setup)
 	if not report.is_ok():
 		failure = "invalid setup: %s" % str(report.issues)
 		return null
 	var script: Array[HandAction] = learner_actions.duplicate()
-	boundaries.clear()
 	game.begin_hand()
 	while failure == "":
 		_play_hand(game, script)

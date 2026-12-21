@@ -894,15 +894,21 @@ func _leave_score() -> void:
 
 ## Deal the next hand or finish. The host gets its snapshot first.
 func _finish_hand() -> void:
-	var step_id: int = _take_step(HandObservation.Phase.BUSY)
-	if not _is_current(step_id):
-		return
 	if not _game.is_match_over():
+		# Between two hands the session takes no step of its own, so the
+		# next hand's calls carry the step IDs they carried in v0.2. The
+		# step in force marks the moment: a host that restarts or closes
+		# from inside the signal moves it on. Nothing is awaited meanwhile.
+		var marker: int = _step_id
+		_phase = HandObservation.Phase.BUSY
 		_game.advance()
 		_memory.next_hand()
 		hand_completed.emit(_stamp(_game.boundary()))
-		if _is_current(step_id):
+		if _is_current(marker):
 			_begin_hand(true)
+		return
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _is_current(step_id):
 		return
 	_current_line = null
 	_highlights.clear()
