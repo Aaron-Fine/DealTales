@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MPL-2.0
+extends GdUnitTestSuite
+## The praise limit of a hand counts for the hand the audience saw, however
+## often it is dealt: a restart or a resume does not earn a second line.
+## J3 of the judge review.
+
+const OPEN: Hearts.Visibility = Hearts.Visibility.OPEN
+const SEED: int = StandoutScript.TWO_IN_A_HAND
+
+
+func _script() -> Array[HandAction]:
+	return StandoutScript.learner_actions(StandoutScript.headless(StandoutScript.setup(SEED, OPEN)))
+
+
+## A session in which William has praised the duck of trick 5 and the
+## learner has advanced past the line. The second standout, in trick 8, is
+## still to come.
+func _after_first_praise() -> HandHarness:
+	var harness: HandHarness = HandHarness.started(StandoutScript.setup(SEED, OPEN))
+	var todo: Array[HandAction] = _script()
+	assert_bool(StandoutScript.follow_to_praise(harness, todo)).is_true()
+	assert_int(harness.table.collected.size()).is_equal(5)
+	harness.lines.advance()
+	return harness
+
+
+func test_j3_the_uninterrupted_hand_hears_one_praise() -> void:
+	var harness: HandHarness = StandoutScript.played(SEED, OPEN)
+	assert_int(StandoutScript.standouts(harness.results[0]).size()).is_equal(2)
+	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(1)
+
+
+func test_j3_a_restart_does_not_earn_the_hand_a_second_praise() -> void:
+	var harness: HandHarness = _after_first_praise()
+	harness.session.restart()
+	var result: MatchResult = StandoutScript.follow(harness, _script())
+	assert_object(result).is_not_null()
+	# Trick 8's standout is fresh this time. The hand has had its praise.
+	var fresh: int = 0
+	for beat: CueBeat in harness.beats:
+		for cue: NarrativeCue in beat.fresh:
+			if cue.kind == NarrativeCue.STANDOUT_PLAY:
+				fresh += 1
+	assert_int(fresh).is_equal(2)
+	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(1)
+	assert_int(result.boundary.praise_count).is_equal(1)
+
+
+func test_j3_a_resume_does_not_earn_the_hand_a_second_praise() -> void:
+	var first: HandHarness = _after_first_praise()
+	var text: String = JSON.stringify(first.session.boundary().to_data())
+	first.session.close()
+	var parsed: Dictionary = JSON.parse_string(text)
+	var mark: HandBoundary = HandBoundary.from_data(parsed)
+	assert_array(mark.problems).is_empty()
+	assert_int(mark.praise_in_hand).is_equal(1)
+	var resumed: HandHarness = HandHarness.started(HandSetup.resuming(mark))
+	assert_bool(resumed.setup.is_ok()).is_true()
+	var result: MatchResult = StandoutScript.follow(resumed, _script())
+	assert_object(result).is_not_null()
+	assert_array(StandoutScript.praise_lines(resumed)).is_empty()
+	assert_int(result.boundary.praise_count).is_equal(1)
+	# The count is the hand's own: once the hand is over it is zero again.
+	assert_int(result.boundary.praise_in_hand).is_equal(0)
+
+
+func test_j3_the_next_hand_has_its_own_share() -> void:
+	var harness: HandHarness = StandoutScript.played(
+		StandoutScript.TWO_HANDS, OPEN, Commentary.Level.FULL, 3
+	)
+	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(2)
+	for mark: HandBoundary in harness.boundaries:
+		assert_int(mark.praise_in_hand).is_equal(0)

@@ -9,10 +9,12 @@ extends RefCounted
 ## snapshot. The reasons already voiced last for one hand: they are cleared
 ## when a hand begins, also when the same hand is dealt again.
 ##
-## Praise is remembered the same two ways. How many praise lines were said
-## and which variation each bot said last are kept for the session and
-## travel in the snapshot, so the turn-taking goes on after a resume. How
-## many were said in this hand is cleared when a hand begins.
+## Praise is remembered for the session and for the hand. How many praise
+## lines were said and which variation each bot said last are kept for the
+## session and travel in the snapshot, so the turn-taking goes on after a
+## resume. How many were said in this hand is the hand's own count however
+## often the hand is dealt: a restart keeps it, a snapshot taken mid-hand
+## carries it, and only the next hand starts from zero.
 
 var _introduced: Array[StringName] = []
 var _said: Array[String] = []
@@ -31,8 +33,11 @@ static func knowing(concepts: Array[StringName]) -> TeachingMemory:
 
 ## Takes up the praise a stored session had said. [param last] holds one
 ## variation per bot in the order of [constant PraiseVoices.SPEAKERS].
-func with_praise(count: int, last: Array[int]) -> TeachingMemory:
+## [param in_hand] is how many of them were said in the hand about to be
+## dealt again.
+func with_praise(count: int, last: Array[int], in_hand: int = 0) -> TeachingMemory:
 	_praise_count = maxi(count, 0)
+	_praise_in_hand = clampi(in_hand, 0, _praise_count)
 	if last.size() == _praise_last.size():
 		_praise_last = last.duplicate()
 	return self
@@ -61,8 +66,13 @@ func note_said(said_key: String) -> void:
 		_said.append(said_key)
 
 
+## A hand begins, a new one or the same one dealt again.
 func begin_hand() -> void:
 	_said.clear()
+
+
+## The hand is complete and another follows: it has its own share of praise.
+func next_hand() -> void:
 	_praise_in_hand = 0
 
 

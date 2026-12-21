@@ -18,8 +18,12 @@ extends RefCounted
 ## [method to_data] and [method from_data] turn it into plain data and
 ## back, for a host to store however it likes. No file format is defined.
 
-## The version of the plain-data form.
-const SCHEMA: int = 1
+## The version of the plain-data form. Schema 1 was the first draft of
+## v0.3 and gained fields while it was being built. No host ever stored
+## one, so it is not migrated: it is refused like any other unknown schema.
+## Schema 2 adds the first hand's number and the praise said in the hand in
+## play. From here on a change to the fields is a new number.
+const SCHEMA: int = 2
 ## The version of the code that wrote the snapshot. Informative: a
 ## snapshot of another version is restored from its own values.
 const IMPLEMENTATION: String = "0.3.0"
@@ -37,6 +41,9 @@ var seed_value: int = 0
 var length: MatchLength = MatchLength.one_hand()
 ## The totals the match started from, before its first hand.
 var starting_totals: Array[int] = [0, 0, 0, 0]
+## The number the first hand of the match carried. It decided the first
+## pass, and with [member hands_played] it gives [member next_hand_number].
+var first_hand_number: int = 1
 ## The number the next hand would carry.
 var next_hand_number: int = 1
 ## Hands completed since the match began, across every resume.
@@ -65,6 +72,9 @@ var praise_voices: PraiseVoices = PraiseVoices.new()
 ## order of [constant PraiseVoices.SPEAKERS].
 var praise_count: int = 0
 var praise_last: Array[int] = [0, 0, 0]
+## Praise lines said in the hand that is in play, or zero between hands.
+## The limit of a hand counts for the hand however often it is dealt.
+var praise_in_hand: int = 0
 ## Why this snapshot cannot be resumed as read. Empty for a snapshot the
 ## game wrote. Filled by [method from_data].
 var problems: Array[Hearts.SetupError] = []
@@ -178,7 +188,7 @@ func fingerprint() -> String:
 ## was taught and how the score cues stand.
 func teaching_fingerprint() -> String:
 	return (
-		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s praise=%s:%d:%s"
+		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s praise=%s:%d:%s:%d"
 		% [
 			profiles.fingerprint(),
 			commentary,
@@ -188,5 +198,6 @@ func teaching_fingerprint() -> String:
 			praise_voices.fingerprint(),
 			praise_count,
 			praise_last,
+			praise_in_hand,
 		]
 	)

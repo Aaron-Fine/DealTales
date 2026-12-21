@@ -57,6 +57,10 @@ var praise_voices: PraiseVoices = PraiseVoices.new()
 ## brings them in its snapshot, so the bots go on taking turns.
 var praise_count: int = 0
 var praise_last: Array[int] = [0, 0, 0]
+## Praise lines already said in the hand this setup deals first. Zero
+## unless a snapshot taken in the middle of that hand brings a count: the
+## limit of a hand holds for the hand however often it is dealt.
+var praise_in_hand: int = 0
 ## The cue IDs this match has already handed out, from a stored snapshot.
 ## A cue raised again under one of them is not fresh.
 var consumed_cue_ids: Array[StringName] = []
@@ -107,6 +111,7 @@ static func resuming(mark: HandBoundary) -> HandSetup:
 	setup.praise_voices = mark.praise_voices.duplicate_voices()
 	setup.praise_count = mark.praise_count
 	setup.praise_last = mark.praise_last.duplicate()
+	setup.praise_in_hand = mark.praise_in_hand
 	setup.consumed_cue_ids = mark.consumed_cue_ids.duplicate()
 	return setup
 
@@ -189,6 +194,8 @@ func validate() -> SetupReport:
 
 func _praise_is_valid() -> bool:
 	if praise_voices == null or not praise_voices.is_valid() or praise_count < 0:
+		return false
+	if praise_in_hand < 0 or praise_in_hand > praise_count:
 		return false
 	if praise_last.size() != PraiseVoices.SPEAKERS.size():
 		return false

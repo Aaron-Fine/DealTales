@@ -138,7 +138,7 @@ func start(setup: HandSetup) -> SetupReport:
 	_commentary = setup.commentary
 	_voices = setup.praise_voices.duplicate_voices()
 	_memory = TeachingMemory.knowing(setup.introduced_concepts).with_praise(
-		setup.praise_count, setup.praise_last
+		setup.praise_count, setup.praise_last, setup.praise_in_hand
 	)
 	_game.begin_hand()
 	_run_hand(had_run)
@@ -851,6 +851,7 @@ func _finish_hand() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _game.is_match_over():
 		_game.advance()
+		_memory.next_hand()
 		hand_completed.emit(_stamp(_game.boundary()))
 		if _is_current(step_id):
 			_begin_hand(true)
@@ -877,6 +878,8 @@ func _stamp(mark: HandBoundary) -> HandBoundary:
 	mark.introduced_concepts = _memory.introduced()
 	mark.praise_count = _memory.praise_count()
 	mark.praise_last = _memory.praise_last()
+	# The hand in play. A finished match has none.
+	mark.praise_in_hand = 0 if mark.match_over else _memory.praise_in_hand()
 	return mark
 
 

@@ -44,6 +44,7 @@ static func write(mark: HandBoundary) -> Dictionary:
 		"seed": mark.seed_value,
 		"length": {"kind": mark.length.kind, "hand_count": mark.length.hand_count},
 		"starting_totals": mark.starting_totals.duplicate(),
+		"first_hand_number": mark.first_hand_number,
 		"next_hand_number": mark.next_hand_number,
 		"hands_played": mark.hands_played,
 		"totals": mark.totals.duplicate(),
@@ -68,6 +69,7 @@ static func write(mark: HandBoundary) -> Dictionary:
 			"per_hand": mark.praise_voices.per_hand,
 			"count": mark.praise_count,
 			"last": mark.praise_last.duplicate(),
+			"in_hand": mark.praise_in_hand,
 		},
 	}
 
@@ -99,6 +101,7 @@ func _read() -> HandBoundary:
 	elif kind == MatchLength.Kind.TO_TARGET:
 		_mark.length = MatchLength.to_target()
 	_mark.starting_totals = _wholes("starting_totals", Hearts.SEAT_COUNT, -(1 << 30), 1 << 30)
+	_mark.first_hand_number = _whole(_data, "first_hand_number", 1, 1 << 30)
 	_mark.next_hand_number = _whole(_data, "next_hand_number", 1, 1 << 30)
 	_mark.hands_played = _whole(_data, "hands_played", 0, 1 << 30)
 	_mark.totals = _wholes("totals", Hearts.SEAT_COUNT, -(1 << 30), 1 << 30)
@@ -171,6 +174,7 @@ func _read_praise(praise: Dictionary) -> void:
 		_fail("variants")
 	_mark.praise_count = _whole(praise, "count", 0, 1 << 30)
 	_mark.praise_last = _wholes_of(praise, "last", speakers, 0, most)
+	_mark.praise_in_hand = _whole(praise, "in_hand", 0, 1 << 30)
 
 
 func _fail(field: String) -> void:

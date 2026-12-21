@@ -102,6 +102,9 @@ var _introduced: Array[StringName] = []
 var _praise_voices: PraiseVoices = PraiseVoices.new()
 var _praise_count: int = 0
 var _praise_last: Array[int] = [0, 0, 0]
+var _praise_in_hand: int = 0
+## The number the match's first hand carried, across every resume.
+var _first_hand_number: int = 1
 var _trick_reasons: Array[Hearts.RuleReason] = []
 var _trick_decisions: Array[PlayDecision] = []
 var _previous: TrickView
@@ -153,6 +156,8 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_praise_voices = setup.praise_voices.duplicate_voices()
 	_praise_count = setup.praise_count
 	_praise_last = setup.praise_last.duplicate()
+	_praise_in_hand = setup.praise_in_hand
+	_first_hand_number = setup.first_hand_number
 	match setup.source:
 		HandSetup.Source.SEED:
 			_prefix = StringName(SEED_PREFIX % setup.seed_value)
@@ -173,6 +178,7 @@ func _resume(mark: HandBoundary) -> void:
 	_totals = mark.totals.duplicate()
 	_random_state = mark.random_state
 	_hands_before = mark.hands_played
+	_first_hand_number = mark.first_hand_number
 	_standing = MatchStanding.new()
 	_standing.last_sole_leader = mark.standing.last_sole_leader
 	_standing.deepest = mark.standing.deepest.duplicate()
@@ -391,6 +397,7 @@ func advance() -> void:
 	_standing = _standing.after(_totals)
 	_random_state = _deal.random_after
 	_hand_number += 1
+	_praise_in_hand = 0
 	_deal = null
 	begin_hand()
 
@@ -419,6 +426,7 @@ func boundary() -> HandBoundary:
 	mark.starting_totals = _start_totals.duplicate()
 	mark.totals = _scored.totals_after if over else _totals.duplicate()
 	mark.hands_played = _hands_before + _records.size() + (1 if over else 0)
+	mark.first_hand_number = _first_hand_number
 	mark.next_hand_number = _hand_number + (1 if over else 0)
 	mark.random_state = _random_state
 	if over:
@@ -431,6 +439,7 @@ func boundary() -> HandBoundary:
 	mark.praise_voices = _praise_voices.duplicate_voices()
 	mark.praise_count = _praise_count
 	mark.praise_last = _praise_last.duplicate()
+	mark.praise_in_hand = 0 if over else _praise_in_hand
 	mark.standing = _standing.after(mark.totals)
 	mark.cue_thresholds = _thresholds.duplicate_thresholds()
 	# The whole ledger, the cues the hand in play has handed out so far
