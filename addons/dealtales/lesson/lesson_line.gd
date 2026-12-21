@@ -146,8 +146,10 @@ var cues: Array[NarrativeCue] = []
 ## Set on a praise line: which variation of the speaker's praise this is,
 ## counted from 1. Zero on every other line.
 var variant: int = 0
-## Set on a praise line: the judgment, with its evidence. It names cards
-## the learner still holds.
+## Set on a praise line: the judgment, with its evidence. With every hand
+## face up it names the cards the play was compared with, which the
+## learner still holds. With hands concealed it names none of them, and
+## neither do the judgments in [member cues].
 var standout: StandoutVerdict
 ## Factual text from [HeartsRuleText] that fits this line. A presenter may
 ## show it beside the authored text, or alone when no line is authored.

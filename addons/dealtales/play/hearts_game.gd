@@ -369,7 +369,9 @@ func _trick_id(number: int) -> StringName:
 	return StringName("%s/trick%d" % [_hand_id, number])
 
 
+## Records a cue. From here it is a fact of the match and is closed.
 func _add_cue(cue: NarrativeCue) -> void:
+	cue.close()
 	_hand_cues.append(cue)
 	_unreleased.append(cue)
 

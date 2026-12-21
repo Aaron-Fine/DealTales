@@ -70,7 +70,9 @@ Two things the judge does not claim. It does not say the card was the only good 
 }
 ```
 
-`basis` is always `exact`, the only kind of evidence built. The cards compared with are still in the learner's hand. With every hand face up the cue's audience is `public` and they are listed. With hands concealed the audience is `learner`, `compared_with` is empty and only the count is given, so the plain data names no unplayed card. `cards` holds the chosen card and the card that was winning, both already played face up. A host must not show a `learner` cue to anyone who may not see the learner's hand. The typed `NarrativeCue.verdict` holds the full evidence for the host and for a later review screen.
+`basis` is always `exact`, the only kind of evidence built. The cards compared with are still in the learner's hand. With every hand face up the cue's audience is `public` and they are listed. With hands concealed the audience is `learner`, `compared_with` is empty and only the count is given, so the plain data names no unplayed card. `cards` holds the chosen card and the card that was winning, both already played face up. A host must not show a `learner` cue to anyone who may not see the learner's hand. The typed `NarrativeCue.verdict` holds the full evidence for the host and for a later review screen. `NarrativeCue.for_audience()` gives the cue with a verdict that names no held card, and that is what a praise line carries with hands concealed.
+
+A verdict is closed when the judge returns it and a cue when the game records it. A closed one ignores every write and hands its lists out as copies, so a handler of `cues_released` cannot change the skill credit on record, the praise that follows or a fingerprint.
 
 At `FULL` the planner asks one bot for a praise line when the beat holds a fresh standout. See [teaching](teaching.md#praise-as-built--v03).
 

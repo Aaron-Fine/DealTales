@@ -60,6 +60,12 @@ extends RefCounted
 static func judge(
 	seen: SeatObservation, chosen: PlayingCard, rules: HeartsRulesSnapshot, least: int
 ) -> StandoutVerdict:
+	return _judge(seen, chosen, rules, least).close()
+
+
+static func _judge(
+	seen: SeatObservation, chosen: PlayingCard, rules: HeartsRulesSnapshot, least: int
+) -> StandoutVerdict:
 	var verdict: StandoutVerdict = StandoutVerdict.new(seen.seat, chosen, least)
 	var legal: Array[PlayingCard] = seen.allowed_cards()
 	verdict.legal_count = legal.size()

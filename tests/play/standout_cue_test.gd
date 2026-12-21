@@ -404,7 +404,10 @@ func test_n02_a_concealed_praise_raises_nothing_and_names_no_held_card() -> void
 		assert_int(praise.size()).is_equal(1)
 		var line: LessonLine = praise[0]
 		assert_array(line.cards).is_empty()
-		for held: PlayingCard in line.standout.alternatives:
+		var kept: StandoutVerdict = harness.results[0].cues_of(STANDOUT)[0].verdict
+		assert_array(kept.alternatives).is_not_empty()
+		assert_array(line.standout.alternatives).is_empty()
+		for held: PlayingCard in kept.alternatives:
 			assert_str(line.rule_text).not_contains(HeartsRuleText.card_phrase(held))
 		# The open run of the same game raises the card and may name it.
 		var open_line: LessonLine = (

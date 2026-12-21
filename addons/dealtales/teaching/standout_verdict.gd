@@ -2,7 +2,10 @@
 class_name StandoutVerdict
 extends RefCounted
 ## What [StandoutJudge] found about one play, with the evidence it rests
-## on. Read-only.
+## on. Read-only: the judge fills a verdict and closes it before it hands
+## it out, and a closed verdict ignores every write. Its lists are handed
+## out as copies. So a host that is given one, in a cue or in a line, cannot
+## change what the match records or what is said next.
 ##
 ## A verdict is a claim about one named objective in the current trick and
 ## about nothing else. [member is_standout] is true only when the chosen
@@ -14,7 +17,8 @@ extends RefCounted
 ##
 ## [member alternative] and [member alternatives] are cards the seat still
 ## holds. With hands concealed they are for the host and the learner's own
-## review. Nothing an audience is given names them.
+## review. Nothing an audience is given names them: a line carries the
+## copy made by [method without_held_cards].
 
 ## What was compared.
 ## [br]- TRICK_POINTS_AVOIDED: the points already on the table. The chosen
@@ -100,37 +104,120 @@ var threshold: int:
 	get:
 		return _threshold
 
-var declined: Declined = Declined.FORCED
-var objective: Objective = Objective.NONE
-var case: Case = Case.NONE
+var declined: Declined = Declined.FORCED:
+	set(value):
+		if not _closed:
+			declined = value
+
+var objective: Objective = Objective.NONE:
+	set(value):
+		if not _closed:
+			objective = value
+
+var case: Case = Case.NONE:
+	set(value):
+		if not _closed:
+			case = value
+
 ## The certain difference on the objective between the chosen card and
 ## [member alternative], in points under the rules in play.
-var points: int = 0
+var points: int = 0:
+	set(value):
+		if not _closed:
+			points = value
+
 ## The legal card the chosen one is compared with: the one with the
-## largest certain difference, the first in hand order among equals.
-var alternative: PlayingCard
-## Every legal card whose certain outcome is worse than the chosen one's.
-var alternatives: Array[PlayingCard] = []
+## largest certain difference, the first in hand order among equals. Null
+## in a copy made by [method without_held_cards].
+var alternative: PlayingCard:
+	set(value):
+		if not _closed:
+			alternative = value
+
+## Every legal card the chosen one is compared with: its certain outcome
+## is worse, and no moon is left with either. Empty in a copy made by
+## [method without_held_cards].
+var alternatives: Array[PlayingCard]:
+	get:
+		return _alternatives.duplicate()
+	set(value):
+		if not _closed:
+			_alternatives = value.duplicate()
+			_compared_count = _alternatives.size()
+
+## How many cards the chosen one is compared with. Kept in a copy that
+## names none of them.
+var compared_count: int:
+	get:
+		return _compared_count
+
 ## The card that was winning the trick when the seat played, or null.
-var winning: PlayingCard
+var winning: PlayingCard:
+	set(value):
+		if not _closed:
+			winning = value
+
 ## What the cards already on the table cost.
-var table_points: int = 0
+var table_points: int = 0:
+	set(value):
+		if not _closed:
+			table_points = value
+
 ## What the chosen card itself costs.
-var chosen_points: int = 0
+var chosen_points: int = 0:
+	set(value):
+		if not _closed:
+			chosen_points = value
+
 ## True when the seat played fourth, so the trick's winner was known.
-var last_to_play: bool = false
+var last_to_play: bool = false:
+	set(value):
+		if not _closed:
+			last_to_play = value
+
 ## How many legal cards the seat had.
-var legal_count: int = 0
+var legal_count: int = 0:
+	set(value):
+		if not _closed:
+			legal_count = value
 
 var _seat: Hearts.Seat
 var _chosen: PlayingCard
 var _threshold: int
+var _alternatives: Array[PlayingCard] = []
+var _compared_count: int = 0
+var _closed: bool = false
 
 
 func _init(verdict_seat: Hearts.Seat, card: PlayingCard, least: int) -> void:
 	_seat = verdict_seat
 	_chosen = card
 	_threshold = least
+
+
+## Ends the filling in. Every later write is ignored.
+func close() -> StandoutVerdict:
+	_closed = true
+	return self
+
+
+## A closed copy that names no card the seat still holds: the same
+## judgment with [member alternative] null and [member alternatives]
+## empty. [member compared_count] is kept. This is what an audience that
+## may not see the seat's hand is given.
+func without_held_cards() -> StandoutVerdict:
+	var copy: StandoutVerdict = StandoutVerdict.new(_seat, _chosen, _threshold)
+	copy.declined = declined
+	copy.objective = objective
+	copy.case = case
+	copy.points = points
+	copy.winning = winning
+	copy.table_points = table_points
+	copy.chosen_points = chosen_points
+	copy.last_to_play = last_to_play
+	copy.legal_count = legal_count
+	copy._compared_count = _compared_count
+	return copy.close()
 
 
 func objective_key() -> StringName:
@@ -148,7 +235,7 @@ func declined_key() -> StringName:
 ## Every field as one line, for comparing runs.
 func fingerprint() -> String:
 	var compared: PackedStringArray = PackedStringArray()
-	for card: PlayingCard in alternatives:
+	for card: PlayingCard in _alternatives:
 		compared.append(String(card.id))
 	return (
 		"%d:%s %s/%s/%s points=%d>=%d vs=%s of=[%s] under=%s table=%d own=%d last=%s legal=%d"

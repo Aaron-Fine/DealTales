@@ -205,10 +205,12 @@ func test_p10_refusals_and_foreign_offers_add_nothing_the_learner_could_not_know
 	assert_array(_unknown_cards(harness)).is_empty()
 
 
-func test_n02_a_praised_standout_sends_the_audience_no_card_the_learner_cannot_know() -> void:
-	# Concealed, full commentary, and the learner earns praise: the cue
-	# and the line carry the judge's evidence, cards of the learner's own
-	# hand included. None of it is a card of another hand.
+func test_n02_a_praised_standout_sends_the_audience_no_unplayed_card() -> void:
+	# Concealed, full commentary, and the learner earns praise. A presenter
+	# may show every argument of a line, so the praise line carries the
+	# judgment without the cards it was compared with: those are still in
+	# the learner's hand. Every card in the line has been played face up.
+	# J4 of the judge review.
 	var praised: int = 0
 	for seed_value: int in [6, 16, 19]:
 		var harness: HandHarness = StandoutScript.played(
@@ -216,11 +218,35 @@ func test_n02_a_praised_standout_sends_the_audience_no_card_the_learner_cannot_k
 		)
 		praised += StandoutScript.praise_lines(harness).size()
 		assert_array(_unknown_cards(harness)).is_empty()
-		# The line itself was sent through the port and read in full.
 		var sent: AudienceLog = harness.audience
-		var line_entries: Array[String] = sent.entries_containing("praise_standout_1")
-		assert_int(line_entries.size()).is_equal(1)
-		assert_str(line_entries[0]).contains("lines.present_line")
+		var played: Array[PlayingCard] = _plays(harness.results[0].hands[0])
+		var found: int = 0
+		for index: int in range(sent.entries.size()):
+			if not sent.entries[index].contains("praise_standout_1"):
+				continue
+			found += 1
+			assert_str(sent.sources[index]).is_equal("lines.present_line")
+			assert_int(sent.cards[index].size()).is_greater(1)
+			var shown: Array[PlayingCard] = played.slice(0, sent.plays_seen[index])
+			for card: PlayingCard in sent.cards[index].cards():
+				(
+					assert_bool(shown.has(card))
+					. override_failure_message("seed %d: the line carries %s" % [seed_value, card])
+					. is_true()
+				)
+		assert_int(found).is_equal(1)
+		var line: LessonLine = StandoutScript.praise_lines(harness)[0]
+		assert_object(line.standout.alternative).is_null()
+		assert_array(line.standout.alternatives).is_empty()
+		assert_int(line.standout.compared_count).is_greater(0)
+		assert_int(line.standout.points).is_greater_equal(3)
+		for cue: NarrativeCue in line.cues:
+			if cue.has_skill_credit:
+				assert_array(cue.verdict.alternatives).is_empty()
+		# The host's own cue keeps the whole evidence.
+		var kept: NarrativeCue = harness.results[0].cues_of(NarrativeCue.STANDOUT_PLAY)[0]
+		assert_array(kept.verdict.alternatives).is_not_empty()
+		assert_int(kept.verdict.compared_count).is_equal(kept.verdict.alternatives.size())
 	assert_int(praised).is_equal(3)
 
 

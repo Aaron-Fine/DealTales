@@ -110,10 +110,10 @@ The line is a `LessonLine` of kind `PRAISE`:
 | `key` | `praise_standout_<n>`, where n is the variation from 1. A presenter that looks up `<key>_<speaker>` finds `praise_standout_2_emily`. |
 | `speaker` | William, Emily or James, in turn through the session. A bot with no variation is passed over. |
 | `variant` | The same n as a number. A bot takes its variations in order and starts again after the last, so it never says the one it said last time. |
-| `standout` | The `StandoutVerdict`: the case, the objective, the points and the cards. |
+| `standout` | The `StandoutVerdict`: the case, the objective, the points and the cards. With hands concealed it is the copy that names no card the learner still holds: `alternative` is null, `alternatives` is empty and `compared_count` says how many there were. |
 | `card` | The card the learner played. |
 | `cards` | The card it was compared with, to raise. Empty with hands concealed, since that card is still in the learner's hand. |
-| `cues` | The cues of the trick's beat, so a line can also react to the queen landing. |
+| `cues` | The cues of the trick's beat, so a line can also react to the queen landing. With hands concealed the standout's cue is the copy from `for_audience()`. |
 | `rule_text` | The factual fallback, with no adjective. For example: “You played the five of clubs under the jack of clubs. The king of clubs would have taken the trick and the 13 points already in it.” With hands concealed the held card is not named: “A higher club in your hand would have taken the trick and the 13 points already in it.” |
 
 `PraiseVoices` on `HandSetup.praise_voices` holds the number of variations per bot, three each by default. Each is 0 or from 2 to 4, so one bot can be given more lines than another, or none. Whose turn it is and each bot's last variation are counted when the learner advances past the line, and they travel in the hand-boundary snapshot, so a resumed match goes on with the next bot. A praise line dropped by a skip is not counted. The limit of a hand holds for the hand the audience saw, however often it is dealt: a restart keeps the count, a snapshot taken in the middle of a hand carries it as `praise_in_hand`, and only the next hand starts from zero.

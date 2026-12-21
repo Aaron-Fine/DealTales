@@ -169,7 +169,8 @@ var has_skill_credit: bool:
 
 ## The judgment behind a standout play, or null. It names cards the seat
 ## still holds: with hands concealed it is for the host and the learner's
-## own review and must reach no other listener.
+## own review and must reach no other listener. [method for_audience]
+## gives the cue without them. The verdict is closed and cannot be changed.
 var verdict: StandoutVerdict:
 	get:
 		return _verdict
@@ -195,6 +196,7 @@ var _margin_after: int = 0
 var _related: Array[StringName] = []
 var _audience: Audience = Audience.PUBLIC
 var _verdict: StandoutVerdict
+var _closed: bool = false
 
 
 ## A cue about a settled trick.
@@ -248,20 +250,53 @@ static func tie(hand: StringName, tied: Array[Hearts.Seat]) -> NarrativeCue:
 
 
 func with_margins(before: int, after: int) -> NarrativeCue:
-	_has_margins = true
-	_margin_before = before
-	_margin_after = after
+	if not _closed:
+		_has_margins = true
+		_margin_before = before
+		_margin_after = after
 	return self
 
 
 func with_penalty(points: int) -> NarrativeCue:
-	_penalty = points
+	if not _closed:
+		_penalty = points
 	return self
+
+
+## Ends the building. The game closes a cue when it records it, so a host
+## that is handed the cue cannot change it. Every later change is ignored.
+func close() -> NarrativeCue:
+	_closed = true
+	return self
+
+
+## The cue as an audience that may not see the subject's hand may be given
+## it: the same cue, with a judgment that names no card still held. The
+## cue itself when it carries no judgment or every hand is face up.
+func for_audience() -> NarrativeCue:
+	if _verdict == null or _audience == Audience.PUBLIC:
+		return self
+	var copy: NarrativeCue = NarrativeCue.new(_kind, _trick_id, _recipient, _penalty)
+	copy._id = _id
+	copy._has_subject = _has_subject
+	copy._release = _release
+	copy._evidence = _evidence
+	copy._cards = _cards.duplicate()
+	copy._seats = _seats.duplicate()
+	copy._has_margins = _has_margins
+	copy._margin_before = _margin_before
+	copy._margin_after = _margin_after
+	copy._related = _related.duplicate()
+	copy._audience = _audience
+	copy._verdict = _verdict.without_held_cards()
+	return copy.close()
 
 
 ## Names the other cues of the same beat. Called once, when the hand's
 ## cues are grouped.
 func relate(kinds: Array[StringName]) -> NarrativeCue:
+	if _closed:
+		return self
 	_related.clear()
 	for other: StringName in kinds:
 		if other != _kind and not _related.has(other):
@@ -327,7 +362,7 @@ func _credit() -> Dictionary:
 		"points": _verdict.points,
 		"threshold": _verdict.threshold,
 		"chosen": String(_verdict.chosen.id),
-		"compared_count": _verdict.alternatives.size(),
+		"compared_count": _verdict.compared_count,
 		"compared_with": compared,
 	}
 

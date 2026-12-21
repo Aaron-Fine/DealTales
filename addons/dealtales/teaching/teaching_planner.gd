@@ -185,7 +185,8 @@ static func trick_request(line: LessonLine, concepts: Array[StringName]) -> Teac
 ##
 ## The line raises the card the play was compared with, which is still in
 ## the learner's hand, only when every hand is face up. With hands
-## concealed it raises nothing and its text names no unplayed card.
+## concealed it raises nothing, its text names no unplayed card, and the
+## verdict and the cues it carries name none either.
 static func after_trick(context: TeachingContext, beat: CueBeat) -> Array[TeachingRequest]:
 	var requests: Array[TeachingRequest] = []
 	if beat == null or not context.praises():
@@ -206,16 +207,26 @@ static func after_trick(context: TeachingContext, beat: CueBeat) -> Array[Teachi
 	var variation: int = voices.variant_after(speaker, memory.last_variant(speaker))
 	var open: bool = context.visibility == Hearts.Visibility.OPEN
 	var raised: Array[PlayingCard] = []
+	# A presenter may show every argument of a line. With hands concealed
+	# the line gets the judgment, and the cues of the beat, without the
+	# cards the play was compared with.
+	var shown: StandoutVerdict = cue.verdict
+	var told: Array[NarrativeCue] = []
 	if open:
-		raised.append(cue.verdict.alternative)
+		raised.append(shown.alternative)
+		told = beat.cues
+	else:
+		shown = shown.without_held_cards()
+		for other: NarrativeCue in beat.cues:
+			told.append(other.for_audience())
 	var line: LessonLine = LessonLine.new(LessonLine.praise_key(variation), speaker, true, raised)
 	line.variant = variation
-	line.standout = cue.verdict
-	line.cues = beat.cues
-	line.card = cue.verdict.chosen
+	line.standout = shown
+	line.cues = told
+	line.card = shown.chosen
 	line.about_seat(cue.subject)
-	line.with_led_suit(cue.verdict.winning.suit)
-	line.rule_text = HeartsReasonText.standout_text(cue.verdict, open)
+	line.with_led_suit(shown.winning.suit)
+	line.rule_text = HeartsReasonText.standout_text(shown, open)
 	var none: Array[StringName] = []
 	var grounds: Array[ReasonEntry.Ground] = [
 		ReasonEntry.Ground.OBSERVATION, ReasonEntry.Ground.DEDUCTION
