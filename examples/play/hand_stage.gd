@@ -34,12 +34,6 @@ const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson
 ## The balloon fills the band between the trick and the learner's cards
 ## and grows upward from its lower edge when a line needs more room.
 const BALLOON_BOX: Rect2 = Rect2(40.0, 480.0, 1200.0, 66.0)
-const MOVING: Array[HandObservation.Phase] = [
-	HandObservation.Phase.ANIMATING,
-	HandObservation.Phase.COLLECTING,
-	HandObservation.Phase.PASS_ANIMATING,
-	HandObservation.Phase.BUSY,
-]
 
 ## When false the stage waits for [method begin].
 @export var autostart: bool = true
@@ -127,7 +121,6 @@ var _balloon: LessonBalloon
 var _trick_panel: TrickPanel
 var _edge: EdgeLight = EdgeLight.new()
 var _rules: RulesScreen
-var _focus_before_rules: Control
 var _table: HandTable
 var _lines: HandLinePresenter
 var _session: HandSession
@@ -190,6 +183,8 @@ func begin(hand_setup: HandSetup = null) -> SetupReport:
 		return check
 	if is_closed():
 		return check
+	# Nothing of the match before stays up: not its last trick, not its rules.
+	close_overlay()
 	_begins += 1
 	var mine: int = _begins
 	_setup = chosen
@@ -213,6 +208,7 @@ func is_closed() -> bool:
 
 ## Deals the current hand again from its recorded deal.
 func restart() -> void:
+	close_overlay()
 	_result = null
 	_session.restart()
 
@@ -221,14 +217,18 @@ func restart() -> void:
 ## once and the session plans no commentary until the learner must act or
 ## the score is up. As the session defines it, a line already on screen
 ## still waits for its advance, and nothing skipped counts as taught.
+##
+## The table hurries exactly as long as the session keeps quiet: from a
+## request the session took, made at any moment, the learner's own turn
+## and the choice of a pass included, until the learner is next asked to
+## act. At the score the session takes no skip, and the table hurries
+## nothing.
 func skip_to_turn() -> void:
 	if is_overlay_open():
 		return
-	var phase: HandObservation.Phase = _session.observe().phase
-	if MOVING.has(phase) or phase == HandObservation.Phase.TEACHING_LINE:
-		_board.skipping = true
 	_balloon.reset_transition()
-	_session.skip_to_learner()
+	if _session.skip_to_learner():
+		_board.skipping = true
 
 
 ## How much the table says now.
@@ -257,15 +257,15 @@ func cycle_commentary() -> void:
 
 
 ## Shows the last finished trick of the hand in play. Reading it asks
-## nothing of the session, and closing it gives the keyboard back to the
-## card that had it.
+## nothing of the session, and closing it gives the keyboard back to
+## whatever waits for the learner then.
 func show_previous_trick() -> void:
 	if is_overlay_open() or is_closed():
 		return
 	var view: TrickView = _session.previous_trick()
 	if view == null:
 		return
-	_balloon.paused = true
+	_cover(true)
 	_trick_panel.open(view)
 	_open_edge(_trick_panel.box())
 
@@ -280,8 +280,7 @@ func open_rules() -> void:
 	_rules.subtitle = "The rules of the match on the table. Up and Down choose a rule."
 	_rules.z_index = 400
 	_rules.back_requested.connect(close_overlay)
-	_focus_before_rules = get_viewport().gui_get_focus_owner()
-	_balloon.paused = true
+	_cover(true)
 	add_child(_rules)
 	_open_edge(Rect2(32, 0, 1216, 54))
 
@@ -307,11 +306,6 @@ func close_overlay() -> void:
 	_rules = null
 	remove_child(screen)
 	screen.queue_free()
-	var back: Control = _focus_before_rules
-	_focus_before_rules = null
-	if is_instance_valid(back) and back.is_visible_in_tree():
-		if back.focus_mode != Control.FOCUS_NONE:
-			back.grab_focus()
 	_on_overlay_closed()
 
 
@@ -363,7 +357,17 @@ func _on_dismissed() -> void:
 
 func _on_overlay_closed() -> void:
 	_edge.clear()
-	_balloon.paused = false
+	_cover(false)
+
+
+## While the last trick or the rules page is up, nothing under it takes a
+## key, a click or keyboard focus, whatever the session does meanwhile:
+## not a card, not the pass button, not the score, not a waiting line.
+## When the cover goes, whichever of them is waiting has the keyboard.
+func _cover(on: bool) -> void:
+	_balloon.paused = on
+	_board.covered = on
+	_hud.covered = on
 
 
 func _on_line_shown(_step_id: int, _line: LessonLine) -> void:

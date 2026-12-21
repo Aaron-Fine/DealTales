@@ -122,6 +122,27 @@ var reduced_motion: bool = false:
 			_reset_card(card)
 		_update_durations()
 
+## True while something covers the table: the rules page or the last
+## trick. Nothing here then takes a key, a click or keyboard focus,
+## whatever the session opens meanwhile. When the cover goes, the keyboard
+## returns to the learner's cards if they are waiting for a choice.
+var covered: bool = false:
+	set(value):
+		if covered == value:
+			return
+		covered = value
+		if not is_node_ready():
+			return
+		if value:
+			_drop_focus()
+			focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+			mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+		else:
+			focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+			mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+			if input_mode != Mode.LOCKED and not dealing:
+				_focus_learner_card()
+
 ## Read by tests and the scripted run. The card that is on its way to the
 ## trick, or an empty name.
 var flying_card_id: StringName:
@@ -224,11 +245,7 @@ func enable_pass_input() -> void:
 
 func lock_input() -> void:
 	input_mode = Mode.LOCKED
-	var focused: Card = get_viewport().gui_get_focus_owner() as Card if is_inside_tree() else null
-	if focused != null and focused.get_parent() == _hands[Hearts.Seat.LEARNER]:
-		focused.release_focus()
-	if _pass_button.has_focus():
-		_pass_button.release_focus()
+	_drop_focus()
 	_pass_button.hide()
 	_set_interactive(false)
 	for card: Card in _hands[Hearts.Seat.LEARNER].get_cards():
@@ -424,7 +441,7 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if input_mode == Mode.LOCKED or dealing:
+	if input_mode == Mode.LOCKED or dealing or covered:
 		return
 	var key: InputEventKey = event as InputEventKey
 	if input_mode == Mode.PASS and key != null and key.pressed and not key.echo:
@@ -448,6 +465,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			_focus_learner_card()
 			get_viewport().set_input_as_handled()
 			return
+
+
+## Gives up keyboard focus if a learner card or the pass button has it.
+func _drop_focus() -> void:
+	var focused: Card = get_viewport().gui_get_focus_owner() as Card if is_inside_tree() else null
+	if focused != null and focused.get_parent() == _hands[Hearts.Seat.LEARNER]:
+		focused.release_focus()
+	if _pass_button.has_focus():
+		_pass_button.release_focus()
 
 
 func _halt() -> void:
@@ -586,7 +612,7 @@ func _idle_caption() -> String:
 
 
 func _on_card_clicked(card: Card) -> void:
-	if dealing or card.get_parent() != _hands[Hearts.Seat.LEARNER]:
+	if dealing or covered or card.get_parent() != _hands[Hearts.Seat.LEARNER]:
 		return
 	if input_mode == Mode.PLAY:
 		card_picked.emit(card.card_id)
@@ -614,7 +640,7 @@ func _describe_pass() -> void:
 
 
 func _offer_pass() -> void:
-	if input_mode != Mode.PASS or dealing:
+	if input_mode != Mode.PASS or dealing or covered:
 		return
 	var offer: Array[StringName] = _selected.duplicate()
 	pass_offered.emit(offer)
@@ -718,7 +744,7 @@ func _on_card_focus_exited(card_id: StringName) -> void:
 
 
 func _focus_learner_card() -> void:
-	if not is_inside_tree() or input_mode == Mode.LOCKED:
+	if not is_inside_tree() or input_mode == Mode.LOCKED or covered:
 		return
 	var hand: CardHand = _hands[Hearts.Seat.LEARNER]
 	var target: Card = _cards.get(_last_focus_id)

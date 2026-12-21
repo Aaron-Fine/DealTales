@@ -47,6 +47,17 @@ var quick: bool = false:
 ## comes next.
 var hosted: bool = false
 
+## True while something covers the table. The score panel's buttons then
+## take no press and hold no focus, even when the read guard runs out
+## meanwhile. They wake when the cover goes.
+var covered: bool = false:
+	set(value):
+		if covered == value:
+			return
+		covered = value
+		if is_node_ready():
+			_arm()
+
 ## The small buttons along the top: last trick, rules, commentary, skip.
 var tools: TableTools:
 	get:
@@ -116,6 +127,8 @@ var _board: ScoreBoard
 var _light: EdgeLight = EdgeLight.new()
 var _count: Tween
 var _guard: Tween
+## True once the read guard of the score on screen has run out.
+var _awake: bool = false
 
 
 func _ready() -> void:
@@ -268,8 +281,8 @@ func show_scores(board: ScoreBoard) -> void:
 	if hosted:
 		_advance.text = "Continue (Enter)"
 	_menu.visible = not hosted
-	_advance.disabled = true
-	_menu.disabled = true
+	_awake = false
+	_arm()
 	_fill_cells(0.0)
 	_panel.show()
 	if reduced_motion or count_seconds <= 0.0:
@@ -303,10 +316,8 @@ func ready_scores() -> void:
 ## until a score is shown and woken again.
 func hide_scores() -> void:
 	halt()
-	for button: Button in [_advance, _menu]:
-		if button.has_focus():
-			button.release_focus()
-		button.disabled = true
+	_awake = false
+	_arm()
 	_panel.hide()
 	_panel_seed.text = ""
 	_board = null
@@ -401,9 +412,20 @@ func _exit_tree() -> void:
 func _wake() -> void:
 	if not _panel.visible:
 		return
-	_advance.disabled = false
-	_menu.disabled = false
-	_advance.grab_focus()
+	_awake = true
+	_arm()
+
+
+## The score's buttons take a press only once the guard has run out and
+## nothing covers the table. Enter then answers the score.
+func _arm() -> void:
+	var live: bool = _awake and not covered and _panel.visible
+	for button: Button in [_advance, _menu]:
+		if not live and button.has_focus():
+			button.release_focus()
+		button.disabled = not live
+	if live and not _advance.has_focus():
+		_advance.grab_focus()
 
 
 func _refresh_facts() -> void:

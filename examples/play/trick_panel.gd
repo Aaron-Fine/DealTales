@@ -6,8 +6,8 @@ extends Control
 ## it cost. Read-only. It is drawn from a [TrickView] and nothing else, so
 ## it shows four cards everyone saw played and no card of any hand.
 ##
-## While it is up it takes the keyboard and the pointer and gives both
-## back when it closes: Esc, Enter, Space, T or a click anywhere closes it.
+## While it is up it takes the keyboard and the pointer: Esc, Enter, Space,
+## T or a click anywhere closes it.
 ## It asks nothing of the session and changes nothing in it.
 
 ## The panel was closed by the learner.
@@ -30,7 +30,6 @@ var _area: Control
 var _close: Button
 var _faces: Array[LessonCardFace] = []
 var _tags: Array[Label] = []
-var _back_to: Control
 
 
 func _ready() -> void:
@@ -86,13 +85,12 @@ func _ready() -> void:
 	hide()
 
 
-## Shows the trick and takes the input. The control that had keyboard
-## focus gets it back on [method close].
+## Shows the trick and takes the input. Whoever opens it decides where
+## keyboard focus goes on [signal closed].
 func open(view: TrickView) -> void:
 	if view == null or not is_inside_tree():
 		return
 	_fill(view)
-	_back_to = get_viewport().gui_get_focus_owner()
 	show()
 	_close.grab_focus()
 
@@ -104,11 +102,6 @@ func close() -> void:
 	_clear()
 	if _close.has_focus():
 		_close.release_focus()
-	var back: Control = _back_to
-	_back_to = null
-	if is_instance_valid(back) and back.is_visible_in_tree():
-		if back.focus_mode != Control.FOCUS_NONE:
-			back.grab_focus()
 	closed.emit()
 
 
