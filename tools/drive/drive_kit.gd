@@ -152,6 +152,25 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	await _pause(0.12)
 
 
+## Waits until the short glints along an edge have ended: the light on a
+## focused entry, under a name or along an opening page. A capture of a
+## surface at rest is then the same frame in every run, which a kept
+## baseline needs. Not for a capture of something in motion.
+func _rest() -> void:
+	var guard: int = 0
+	while guard < 180 and _glinting():
+		guard += 1
+		await get_tree().process_frame
+	_check(not _glinting(), "the surface came to rest for its capture")
+
+
+func _glinting() -> bool:
+	for found: Node in get_tree().root.find_children("*", "EdgeLight", true, false):
+		if not (found as EdgeLight).is_idle():
+			return true
+	return false
+
+
 func _shot(checkpoint: String) -> void:
 	var directory: String = _arguments.get("shots", "")
 	if directory.is_empty():

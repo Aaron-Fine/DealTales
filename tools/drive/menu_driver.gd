@@ -29,6 +29,7 @@ func _drive_menu() -> void:
 	]:
 		_check(menu.button(key) != null and menu.button(key).visible, "the menu offers %s" % key)
 	_check(menu.summary_text().contains("Standard rules."), "the menu states the rules in play")
+	await _rest()
 	await _shot("00-menu")
 	# The menu's own settings talk. This run plays the quiet table of v0.2,
 	# so it turns the talk off the way a person would, in the chooser.
@@ -54,6 +55,7 @@ func _drive_menu() -> void:
 		var shown: String = HeartsSettingsText.value_text(setting, setting.default_value)
 		_check(row != null and row.shown_value() == shown, "%s starts at its default" % setting.id)
 	_check(screen.can_start(), "the default rules can be played")
+	await _rest()
 	await _shot("01-settings")
 	await _change_rules(menu, screen)
 
@@ -195,6 +197,7 @@ func _tour_rules(menu: MainMenu) -> void:
 			_check(_screen().encloses(face.get_global_rect()), "its cards are on screen")
 		words += page.page_text()
 		if page.selected_key() in [&"follow_suit", &"trick_winner", &"penalties"]:
+			await _rest()
 			await _shot("07-rules-%s" % page.selected_key())
 		await _key(KEY_DOWN)
 	# The chooser set the queen to nothing and a heart to one point.

@@ -495,6 +495,8 @@ func _score_and_compare(route: String) -> void:
 		"the seed is on the score, and on an open table in the facts"
 	)
 	if route != "moon":
+		# The light under the leaders' names has ended: a kept image.
+		await _rest()
 		await _shot("11-hand-score")
 	# Enter on the panel: the match ends with one result and a new one starts.
 	await _key(KEY_ENTER)

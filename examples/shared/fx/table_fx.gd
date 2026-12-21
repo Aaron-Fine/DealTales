@@ -140,6 +140,28 @@ func backs(from: Vector2, to: Vector2, how_many: int, seconds: float, inward: Ve
 		_fly(copy, start, to, seconds, 1.0, seconds * 0.11 * index, bend)
 
 
+## Stops the effects of one kind at one moment of their life,
+## [param seconds] in, until [method release], and ends every other kind:
+## a capture then shows the same frame every time. An effect asked for
+## meanwhile runs, and lets the held ones run on.
+func hold_at(kind: Kind, seconds: float) -> void:
+	var index: int = _marks.size()
+	while index > 0:
+		index -= 1
+		var mark: Mark = _marks[index]
+		if mark.kind == kind:
+			mark.age = minf(seconds, mark.life * 0.99)
+		else:
+			_marks.remove_at(index)
+	set_process(false)
+	queue_redraw()
+
+
+## Lets what [method hold_at] stopped run on.
+func release() -> void:
+	set_process(not _marks.is_empty())
+
+
 ## Moves the effects on by [param delta] seconds. The engine calls this
 ## once a frame. A test can stop processing and step it.
 func advance(delta: float) -> void:

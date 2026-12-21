@@ -293,3 +293,28 @@ func _crossings(seats: Array[Hearts.Seat]) -> int:
 					crossed += 1
 		await get_tree().process_frame
 	return crossed
+
+
+## A capture can stop the effects at one moment, and they run on after.
+func test_effects_can_be_held_at_one_moment_and_released() -> void:
+	var fx: TableFx = _stage.board.fx
+	fx.praise(Vector2(100, 600))
+	fx.count(HandBoard.TRICK_CENTER, 13)
+	fx.advance(0.5)
+	fx.hold_at(TableFx.Kind.PRAISE, 0.3)
+	assert_bool(fx.is_processing()).is_false()
+	await _driver.seconds(0.2)
+	assert_int(fx.count_of(TableFx.Kind.PRAISE)).is_equal(1)
+	# The other kinds are ended, so nothing half-way stands in the frame.
+	assert_int(fx.count_of(TableFx.Kind.COUNT)).is_zero()
+	fx.release()
+	assert_bool(fx.is_processing()).is_true()
+	fx.advance(TableFx.LIFE[TableFx.Kind.PRAISE] - 0.3)
+	assert_bool(fx.is_idle()).is_true()
+	# Held with nothing on screen, nothing runs; a close still clears all.
+	fx.praise(Vector2(100, 600))
+	fx.hold_at(TableFx.Kind.PRAISE, 0.3)
+	_stage.session.close()
+	assert_bool(fx.is_idle()).is_true()
+	fx.release()
+	assert_bool(fx.is_processing()).is_false()

@@ -26,6 +26,8 @@ const HOST_PATH: String = "res://examples/host/host_hand.tscn"
 ## queen of spades in trick 9 and is praised for it.
 const TEACH_SEED: int = 19
 const TEACH_CHECKS: Dictionary[String, int] = {"open": 400, "concealed": 400, "resume": 500}
+## The moment of their rise the sparkles of praise are held at.
+const PRAISE_MOMENT: float = 0.3
 ## The moment of its fall the story's rain is held at for the captures.
 const RAIN_MOMENT: float = 2.0
 const SPEAKERS: Array[String] = ["Table", "William", "Emily", "James"]
@@ -174,7 +176,12 @@ func _hear() -> void:
 			_praise_heard += 1
 			_check(speaker != "Table", "praise is a character's: %s" % speaker)
 			_check(line.speaker != Hearts.Speaker.TABLE, "and the session names the character")
+			# The sparkles stand at one moment of their rise for the capture,
+			# a kept image, then run on.
+			var fx: TableFx = _stage.board.fx
+			_check(fx.count_of(TableFx.Kind.PRAISE) == 1, "the praised play has its sparkles")
 			await _talk_shot("03-praise")
+			fx.release()
 	_check_table("the line %s" % key)
 	if key == String(LessonLine.INTRO_OBJECTIVE):
 		await _talk_shot("00-objective")
@@ -384,13 +391,25 @@ func _on_stage_made() -> void:
 
 
 func _on_line_shown(_step_id: int, line: LessonLine) -> void:
+	if line.is_praise():
+		_hold_praise.call_deferred()
 	_line = line
 	_lines_shown += 1
 	_keys.append(line.key)
 
 
+## Stops the reward of a praised play at one moment, whenever the run gets
+## round to looking at it.
+func _hold_praise() -> void:
+	if is_instance_valid(_stage) and not _stage.is_closed():
+		_stage.board.fx.hold_at(TableFx.Kind.PRAISE, PRAISE_MOMENT)
+
+
+## A capture of the table while a line or a page waits. Several of these
+## are kept images, so the glints have ended first.
 func _talk_shot(checkpoint: String) -> void:
 	if _shots_wanted:
+		await _rest()
 		await _shot(checkpoint)
 
 
