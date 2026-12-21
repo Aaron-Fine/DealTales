@@ -116,6 +116,12 @@ play-host:
 screenshot:
     {{ dev }} screenshot {{ screenshots }}
 
+# Run `just screenshot` first. `python3 tools/dev.py baselines DIR --update`
+# replaces the kept images and clears the review in REVIEW.toml.
+# Compare the last checkpoints with the images under tests/baselines.
+baselines:
+    {{ dev }} baselines {{ screenshots }}
+
 # Needs the export templates: `python3 tools/dev.py fetch-templates`.
 # Underlying call: `$GODOT --headless --path . --export-release Linux PATH`.
 # Fails when the pack holds a test, tool or GdUnit4 file.

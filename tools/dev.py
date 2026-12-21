@@ -24,6 +24,7 @@ import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -724,6 +725,12 @@ def compare_hand_outcomes(lines: list[str]) -> dict[str, str]:
             "the same seed ended differently with hands open and concealed: "
             f"{outcomes['open']} and {outcomes['concealed']}"
         )
+    # T02 with the commentary on: what is said differs, what is played does not.
+    if outcomes["teach-open"] != outcomes["teach-concealed"]:
+        raise DevError(
+            "the talking table ended differently with hands open and concealed: "
+            f"{outcomes['teach-open']} and {outcomes['teach-concealed']}"
+        )
     return outcomes
 
 
@@ -823,6 +830,183 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
     if not saved:
         raise DevError(f"no screenshot was saved under {shots}.")
     print(f"screenshot: {len(saved)} checkpoints in {shots}")
+
+
+BASELINES = ROOT / "tests" / "baselines"
+BASELINE_REVIEW = "REVIEW.toml"
+# A pixel counts as changed when a channel moves by more than this, and
+# an image as changed when more than this share of its pixels did. Text
+# is drawn by FreeType and the scene by llvmpipe, whose rounding may
+# differ between two versions. A moved card or a changed line of text
+# changes far more than this.
+BASELINE_CHANNEL_STEP = 24
+BASELINE_SHARE = 0.002
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_CHANNELS = {2: 3, 6: 4}
+
+
+def read_png(path: Path) -> tuple[int, int, int, bytes]:
+    """Width, height, channels and the unfiltered pixels of an 8-bit PNG.
+
+    Standard library only, so the comparison needs nothing installed.
+    """
+    data = path.read_bytes()
+    if not data.startswith(PNG_SIGNATURE):
+        raise DevError(f"{path} is not a PNG file.")
+    at = len(PNG_SIGNATURE)
+    header: bytes = b""
+    packed = bytearray()
+    while at + 8 <= len(data):
+        (length,) = struct.unpack(">I", data[at : at + 4])
+        kind = data[at + 4 : at + 8]
+        body = data[at + 8 : at + 8 + length]
+        if kind == b"IHDR":
+            header = body
+        elif kind == b"IDAT":
+            packed += body
+        at += 12 + length
+    if len(header) != 13:
+        raise DevError(f"{path} has no image header.")
+    width, height, depth, color, _compression, _filter, interlace = struct.unpack(
+        ">IIBBBBB", header
+    )
+    if depth != 8 or color not in PNG_CHANNELS or interlace != 0:
+        raise DevError(f"{path}: only 8-bit RGB or RGBA without interlacing is read.")
+    channels = PNG_CHANNELS[color]
+    stride = width * channels
+    raw = zlib.decompress(bytes(packed))
+    if len(raw) != height * (stride + 1):
+        raise DevError(f"{path} holds {len(raw)} bytes, not {height} rows of {stride + 1}.")
+    pixels = bytearray(height * stride)
+    previous = bytearray(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        kind = raw[start]
+        row = bytearray(raw[start + 1 : start + 1 + stride])
+        if kind == 1:
+            for x in range(channels, stride):
+                row[x] = (row[x] + row[x - channels]) & 255
+        elif kind == 2:
+            row = bytearray((a + b) & 255 for a, b in zip(row, previous))
+        elif kind == 3:
+            for x in range(stride):
+                left = row[x - channels] if x >= channels else 0
+                row[x] = (row[x] + ((left + previous[x]) >> 1)) & 255
+        elif kind == 4:
+            for x in range(stride):
+                left = row[x - channels] if x >= channels else 0
+                above = previous[x]
+                corner = previous[x - channels] if x >= channels else 0
+                estimate = left + above - corner
+                near_left = abs(estimate - left)
+                near_above = abs(estimate - above)
+                near_corner = abs(estimate - corner)
+                if near_left <= near_above and near_left <= near_corner:
+                    best = left
+                elif near_above <= near_corner:
+                    best = above
+                else:
+                    best = corner
+                row[x] = (row[x] + best) & 255
+        elif kind != 0:
+            raise DevError(f"{path}: row {y} uses the unknown filter {kind}.")
+        pixels[y * stride : (y + 1) * stride] = row
+        previous = row
+    return width, height, channels, bytes(pixels)
+
+
+def image_difference(
+    first: tuple[int, int, int, bytes],
+    second: tuple[int, int, int, bytes],
+    threshold: int = BASELINE_CHANNEL_STEP,
+) -> float:
+    """The share of pixels whose red, green or blue differs by more than
+    [threshold]. 1.0 when the sizes differ."""
+    if first[:2] != second[:2]:
+        return 1.0
+    width, height, channels_a, a = first
+    _w, _h, channels_b, b = second
+    differing = 0
+    for index in range(width * height):
+        i = index * channels_a
+        j = index * channels_b
+        if (
+            abs(a[i] - b[j]) > threshold
+            or abs(a[i + 1] - b[j + 1]) > threshold
+            or abs(a[i + 2] - b[j + 2]) > threshold
+        ):
+            differing += 1
+    return differing / (width * height)
+
+
+def baseline_review(directory: Path) -> str:
+    """Who looked at the baselines, or an empty string when nobody has."""
+    record = directory / BASELINE_REVIEW
+    if not record.is_file():
+        return ""
+    with record.open("rb") as handle:
+        return str(tomllib.load(handle).get("reviewed_by", "")).strip()
+
+
+def compare_baselines(shots: Path, baselines: Path) -> tuple[list[str], list[str]]:
+    """Compare every baseline with the checkpoint of the same name.
+
+    Returns the lines of the report and the problems among them.
+    """
+    report: list[str] = []
+    problems: list[str] = []
+    names = sorted(path.name for path in baselines.glob("*.png"))
+    if not names:
+        problems.append(f"no baseline image under {baselines}.")
+    for name in names:
+        fresh = shots / name
+        if not fresh.is_file():
+            problems.append(f"{name}: no such checkpoint in {shots}.")
+            continue
+        share = image_difference(read_png(baselines / name), read_png(fresh))
+        line = f"{name}: {share * 100:.3f}% of pixels differ"
+        report.append(line)
+        if share > BASELINE_SHARE:
+            problems.append(f"{line}, more than {BASELINE_SHARE * 100:.1f}%.")
+    return report, problems
+
+
+def cmd_baselines(args: argparse.Namespace) -> None:
+    """Compare checkpoints with the kept baselines, or replace the baselines."""
+    shots = Path(args.directory)
+    if not shots.is_absolute():
+        shots = ROOT / shots
+    names = sorted(path.name for path in BASELINES.glob("*.png"))
+    if args.update:
+        for name in names:
+            if not (shots / name).is_file():
+                raise DevError(f"{name}: no such checkpoint in {shots}.")
+            shutil.copyfile(shots / name, BASELINES / name)
+        (BASELINES / BASELINE_REVIEW).write_text(
+            "# Name the person who looked at every image in this folder after\n"
+            "# its last change. Empty means nobody has.\n"
+            'reviewed_by = ""\n',
+            encoding="utf-8",
+        )
+        print(f"baselines: {len(names)} images replaced from {shots}. The review is cleared.")
+        return
+    report, problems = compare_baselines(shots, BASELINES)
+    for line in report:
+        print(line)
+    reviewer = baseline_review(BASELINES)
+    if reviewer:
+        print(f"baselines: reviewed by {reviewer}")
+    else:
+        print("baselines: no person has reviewed these images yet")
+    if problems:
+        raise DevError(
+            "the checkpoints differ from the baselines:\n  "
+            + "\n  ".join(problems)
+            + "\nLook at both images. Fix the scene, or run with --update and have the new"
+            " images reviewed."
+        )
+    print(f"baselines: {len(report)} checkpoints match")
+
 
 
 DISPLAY_LINE = re.compile(r"OpenGL API .*|Vulkan .* - Using Device.*")
@@ -1214,6 +1398,10 @@ def main() -> int:
     shots.add_argument("directory")
     shots.add_argument("--only", default="", help="one SCENE or SCENE:ROUTE, for example play:open")
     shots.set_defaults(handler=cmd_screenshot)
+    baselines = commands.add_parser("baselines", help="compare checkpoints with tests/baselines")
+    baselines.add_argument("directory")
+    baselines.add_argument("--update", action="store_true")
+    baselines.set_defaults(handler=cmd_baselines)
     commands.add_parser(
         "fetch-templates", help="download and verify the pinned export templates"
     ).set_defaults(handler=cmd_fetch_templates)

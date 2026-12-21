@@ -8,9 +8,11 @@ the repository. Nothing here deletes inside the real checkout.
 from __future__ import annotations
 
 import os
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -388,6 +390,12 @@ class HandOutcomeTest(unittest.TestCase):
         with self.assertRaisesRegex(dev.DevError, "differently with hands open and concealed"):
             dev.compare_hand_outcomes(self.lines)
 
+    def test_the_talking_table_must_end_the_same_open_and_concealed(self) -> None:
+        self.lines = [line for line in self.lines if "route=teach-concealed " not in line]
+        self.lines.append(hand_outcome("teach-concealed", "[6, 3, 5, 12]"))
+        with self.assertRaisesRegex(dev.DevError, "talking table ended differently"):
+            dev.compare_hand_outcomes(self.lines)
+
     def test_one_route_ending_two_ways_fails(self) -> None:
         self.lines.append(hand_outcome("open", "[0, 0, 0, 26]"))
         with self.assertRaisesRegex(dev.DevError, "open hand ended two ways"):
@@ -626,6 +634,115 @@ class TypingProbeTest(unittest.TestCase):
         self.assertEqual(
             dev.UNTYPED_SOURCE.replace("(value)", "(value: int) -> int"), dev.TYPED_SOURCE
         )
+
+
+
+def write_png(path: Path, width: int, height: int, rows: list[bytes], kinds: list[int]) -> None:
+    """An 8-bit RGB image. Each row is given already filtered, with its filter."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    raw = b"".join(bytes([kind]) + row for kind, row in zip(kinds, rows))
+    path.write_bytes(
+        dev.PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
+
+
+class BaselineTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._temporary = tempfile.TemporaryDirectory()
+        self.folder = Path(self._temporary.name)
+        self.addCleanup(self._temporary.cleanup)
+
+    def flat(self, name: str, color: tuple[int, int, int], changed: int = 0) -> Path:
+        """A 100 by 10 image of one colour, its first pixels inverted."""
+        path = self.folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        other = bytes(255 - part for part in color)
+        row = other * changed + bytes(color) * (100 - changed)
+        write_png(path, 100, 10, [row] * 10, [0] * 10)
+        return path
+
+    def test_every_row_filter_is_undone(self) -> None:
+        path = self.folder / "filters.png"
+        plain = bytes([10, 20, 30, 40, 50, 60])
+        # Sub, up, average and Paeth rows that all restore to `plain`.
+        sub = bytes([10, 20, 30, 30, 30, 30])
+        up = bytes(6)
+        average = bytes([5, 10, 15, 15, 15, 15])
+        paeth = bytes([0, 0, 0, 0, 0, 0])
+        write_png(path, 2, 5, [plain, sub, up, average, paeth], [0, 1, 2, 3, 4])
+        width, height, channels, pixels = dev.read_png(path)
+        self.assertEqual((width, height, channels), (2, 5, 3))
+        self.assertEqual(pixels, plain * 5)
+
+    def test_a_file_that_is_no_png_is_refused(self) -> None:
+        path = self.folder / "text.png"
+        path.write_text("not an image", encoding="utf-8")
+        with self.assertRaises(dev.DevError):
+            dev.read_png(path)
+
+    def test_equal_images_do_not_differ(self) -> None:
+        first = dev.read_png(self.flat("a.png", (10, 90, 40)))
+        second = dev.read_png(self.flat("b.png", (10, 90, 40)))
+        self.assertEqual(dev.image_difference(first, second), 0.0)
+
+    def test_a_small_step_in_colour_is_not_a_difference(self) -> None:
+        first = dev.read_png(self.flat("a.png", (10, 90, 40)))
+        second = dev.read_png(self.flat("b.png", (10, 90 + dev.BASELINE_CHANNEL_STEP, 40)))
+        self.assertEqual(dev.image_difference(first, second), 0.0)
+
+    def test_changed_pixels_are_counted(self) -> None:
+        first = dev.read_png(self.flat("a.png", (10, 90, 40)))
+        second = dev.read_png(self.flat("b.png", (10, 90, 40), changed=7))
+        self.assertAlmostEqual(dev.image_difference(first, second), 0.07)
+
+    def test_another_size_differs_entirely(self) -> None:
+        first = dev.read_png(self.flat("a.png", (10, 90, 40)))
+        path = self.folder / "small.png"
+        write_png(path, 1, 1, [bytes([10, 90, 40])], [0])
+        self.assertEqual(dev.image_difference(first, dev.read_png(path)), 1.0)
+
+    def test_matching_checkpoints_pass(self) -> None:
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (10, 90, 40))
+        report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(report), 1)
+        self.assertEqual(problems, [])
+
+    def test_a_changed_checkpoint_fails(self) -> None:
+        self.flat("base/table.png", (10, 90, 40))
+        self.flat("shots/table.png", (10, 90, 40), changed=1)
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("table.png", problems[0])
+
+    def test_a_missing_checkpoint_fails(self) -> None:
+        self.flat("base/table.png", (10, 90, 40))
+        (self.folder / "shots").mkdir()
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no such checkpoint", problems[0])
+
+    def test_no_baseline_at_all_fails(self) -> None:
+        (self.folder / "base").mkdir()
+        (self.folder / "shots").mkdir()
+        _report, problems = dev.compare_baselines(self.folder / "shots", self.folder / "base")
+        self.assertEqual(len(problems), 1)
+
+    def test_the_review_is_empty_until_someone_signs(self) -> None:
+        base = self.folder / "base"
+        base.mkdir()
+        self.assertEqual(dev.baseline_review(base), "")
+        (base / dev.BASELINE_REVIEW).write_text('reviewed_by = ""\n', encoding="utf-8")
+        self.assertEqual(dev.baseline_review(base), "")
+        (base / dev.BASELINE_REVIEW).write_text('reviewed_by = "A person"\n', encoding="utf-8")
+        self.assertEqual(dev.baseline_review(base), "A person")
 
 
 if __name__ == "__main__":

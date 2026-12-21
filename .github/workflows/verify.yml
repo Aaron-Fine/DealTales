@@ -121,6 +121,13 @@ jobs:
       - name: Scripted runs and screenshots
         run: just screenshot 2>&1 | tee "$RUNNER_TEMP/screenshot.log"
 
+      # A report, not a gate: the kept images were captured on one machine
+      # and no person has signed tests/baselines/REVIEW.toml yet. Make this
+      # step fail the lane once they are reviewed and shown to match here.
+      - name: Compare the checkpoints with the baselines
+        continue-on-error: true
+        run: just baselines 2>&1 | tee "$RUNNER_TEMP/baselines.log"
+
       # One line per run: the resolution, the renderer and the adapter the
       # engine reported. `just screenshot` has already failed any run that
       # did not print exactly one such record at 1280x720. This step keeps
@@ -155,6 +162,7 @@ jobs:
             build/reports-scenes/
             ${{ runner.temp }}/test-scenes.log
             ${{ runner.temp }}/screenshot.log
+            ${{ runner.temp }}/baselines.log
             ${{ runner.temp }}/display.txt
           if-no-files-found: error
 
