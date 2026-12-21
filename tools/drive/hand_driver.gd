@@ -18,8 +18,12 @@ extends "drive_kit.gd"
 ## requires the open and the concealed run to print the same one.
 
 const ShownFaces := preload("shown_faces.gd")
+const ConcealedScan := preload("concealed_scan.gd")
 const PLAY_PATH: String = "res://examples/play/play.tscn"
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
+## The fewest frames a concealed run must have searched for a card given
+## away between two checkpoints.
+const FRAMES_SEARCHED: int = 600
 const MINIMUM_CHECKS: Dictionary[String, int] = {
 	"open": 150, "concealed": 150, "moon": 30, "match": 40
 }
@@ -46,6 +50,13 @@ var _mover_seat: Hearts.Seat = Hearts.Seat.WILLIAM
 var _results: Array[MatchResult] = []
 var _done: Dictionary[String, bool] = {}
 var _settled: int = 0
+var _scan: ConcealedScan = ConcealedScan.new()
+## What a concealed search reads: the stage, or a host around it.
+var _scan_top: Node
+## How many frames of a concealed run [method _scan_frame] has searched,
+## and what it found, each finding with the frame it first appeared in.
+var _frames_scanned: int = 0
+var _frame_leaks: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
@@ -99,6 +110,8 @@ func _drive_hand(route: String) -> void:
 			_done["restart"] = true
 			await _restart_in_flight()
 			turn = 0
+	if _concealed:
+		_check_frames(FRAMES_SEARCHED)
 	await _score_and_compare(route)
 
 
@@ -561,46 +574,45 @@ func _check_table(when: String, note_hand: bool = true) -> void:
 		_check(
 			_stage.board.hand_card_ids(seat).is_empty(), "%s: seat %d shows no face" % [when, seat]
 		)
-	# The rules page shows the rules' own examples, whatever was dealt.
-	# It is held to the reference built again from the rules alone, and
-	# left out of the search for unseen cards.
-	var rules: RulesScreen = _stage.rules_screen
-	if rules != null:
-		var fresh: Array[RuleReferenceEntry] = HeartsRulesReference.entries(
-			_stage.setup.validate().rules
-		)
-		var strays: PackedStringArray = rules.strays(fresh)
-		_check(strays.is_empty(), "%s: the rules page is the rules' own: %s" % [when, strays])
-	var words: String = _all_text(_stage, rules)
-	for card: PlayingCard in PlayingCard.deck():
-		if _seen.has(card.id):
-			continue
-		var named: bool = words.contains(HeartsRuleText.card_label(card))
-		named = named or words.contains(HeartsRuleText.card_name(card))
-		if not card.is_queen_of_spades():
-			# The rules name the queen of spades. Any other card is named only
-			# when it is in view.
-			named = named or words.to_lower().contains(HeartsRuleText.card_name(card).to_lower())
-		_check(not named, "%s: nothing names the unseen %s" % [when, card.id])
-	for found: Node in _stage.find_children("*", "", true, false):
-		# A node freed with the old table is gone before the next frame is drawn.
-		if found.is_queued_for_deletion():
-			continue
-		if rules != null and (found == rules or rules.is_ancestor_of(found)):
-			continue
-		var data: LessonCardData = null
-		if found is Card:
-			data = (found as Card).card_data as LessonCardData
-		elif found is CardLayout:
-			data = (found as CardLayout).card_resource as LessonCardData
-		if data != null and data.playing_card != null:
-			var why: String = ""
-			if found is Card:
-				why = ShownFaces.why_hidden(found as Card, _screen())
-			_check(
-				_seen.has(data.playing_card.id),
-				"%s: no unseen card is a node or a face: %s %s" % [when, found.get_path(), why]
-			)
+	# Every node under the stage, the rules page and the last trick too:
+	# faces, names, texts, tooltips and what an assistive tool reads.
+	var leaks: PackedStringArray = _scan.leaks(_stage, _seen, _scan_top)
+	_check(leaks.is_empty(), "%s: the concealed table gives nothing away: %s" % [when, leaks])
+
+
+## Searches a concealed table on every frame from now on, not only when a
+## line has settled or the learner is asked to act: a face or a word that
+## is on screen for a moment between two checkpoints is found too.
+func _watch_frames() -> void:
+	if not get_tree().process_frame.is_connected(_scan_frame):
+		get_tree().process_frame.connect(_scan_frame)
+
+
+## One frame's search. The learner's cards count as seen from the frame
+## their faces are shown, never from what the session already holds.
+func _scan_frame() -> void:
+	if not _concealed or not is_instance_valid(_stage) or not _stage.is_inside_tree():
+		return
+	if _stage.setup == null or _stage.is_closed():
+		return
+	for card_id: StringName in _shown_ids():
+		_seen[card_id] = true
+	_frames_scanned += 1
+	for leak: String in _scan.leaks(_stage, _seen, _scan_top):
+		if not _frame_leaks.has(leak) and _frame_leaks.size() < 12:
+			_frame_leaks[leak] = _frames_scanned
+
+
+## The verdict on the frames searched: none gave anything away.
+func _check_frames(at_least: int) -> void:
+	_check(
+		_frames_scanned >= at_least,
+		"every frame of the concealed run was searched: %d" % _frames_scanned
+	)
+	_check(
+		_frame_leaks.is_empty(),
+		"no frame of the concealed run gave a card away: %s" % str(_frame_leaks)
+	)
 
 
 ## Every learner card is whole on the screen and shows its rank and suit:
@@ -694,6 +706,7 @@ func _start(settings: PlaySettings) -> void:
 	_check(_stage.begin().is_ok(), "the setup is accepted")
 	_concealed = _stage.setup.visibility == Hearts.Visibility.CONCEALED
 	_check(_concealed == (settings.visibility == Hearts.Visibility.CONCEALED), "as chosen")
+	_watch_frames()
 	_check_seed_shown("the start")
 	_check(not _stage.hud.rules_text().is_empty(), "the goal and the rules are shown")
 

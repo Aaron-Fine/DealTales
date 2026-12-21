@@ -167,6 +167,35 @@ func test_the_scan_of_the_rules_page_can_fail() -> void:
 	assert_array(_driver.leaks()).is_empty()
 	page.page_faces()[0].tag = "NEW"
 	assert_str("\n".join(_driver.leaks())).contains("the rules page draws")
+	page.page_faces()[0].tag = ""
+	assert_array(_driver.leaks()).is_empty()
+	# V8 of the v0.3 review: the whole page is searched, not the labels and
+	# faces it reports itself. A face it does not count is found,
+	var held: PlayingCard = page.entries[2].example.hand[0]
+	var extra: LessonCardFace = CardPicture.make(PlayingCard.from_id(&"7D"))
+	page.add_child(extra)
+	assert_str("\n".join(_driver.leaks())).contains("the rules page draws 7D")
+	extra.free()
+	# a second copy of a card the example holds once,
+	var twice: LessonCardFace = CardPicture.make(held)
+	page.add_child(twice)
+	assert_str("\n".join(_driver.leaks())).contains("the rules page draws %s" % held.id)
+	twice.free()
+	assert_array(_driver.leaks()).is_empty()
+	# a label it does not read,
+	var note: Label = Label.new()
+	note.text = "Emily holds the seven of diamonds."
+	page.add_child(note)
+	assert_str("\n".join(_driver.leaks())).contains("the rules page says more than the rules")
+	note.free()
+	# a tooltip and what an assistive tool is told.
+	page.back_button().tooltip_text = "James was dealt the queen of spades"
+	assert_str("\n".join(_driver.leaks())).contains("the rules page says more than the rules")
+	page.back_button().tooltip_text = ""
+	page.entry_button(0).accessibility_description = "William holds the 2♣"
+	assert_str("\n".join(_driver.leaks())).contains("the rules page says more than the rules")
+	page.entry_button(0).accessibility_description = ""
+	assert_array(_driver.leaks()).is_empty()
 
 
 func test_h02_the_level_changes_during_play_from_the_next_line() -> void:

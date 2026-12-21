@@ -532,6 +532,7 @@ DRIVE_SCRIPTS = (
     "hand_driver.gd",
     "menu_driver.gd",
     "shown_faces.gd",
+    "concealed_scan.gd",
     "teach_driver.gd",
 )
 # One rendered run per entry: scene, the learner's first club, input method.
@@ -550,6 +551,7 @@ DRIVES = [
     ("teach", "open", "pointer"),
     ("teach", "concealed", "keyboard"),
     ("story", "resume", "keyboard"),
+    ("story", "concealed", "keyboard"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
@@ -560,7 +562,7 @@ HAND_ROUTES = ("open", "concealed", "moon", "match")
 # H01 with the commentary on. The open and the concealed table are not
 # compared with each other: the standout judge sees less of a concealed
 # table, so its cue may differ by design.
-TEACH_ROUTES = ("teach-open", "teach-concealed", "story-resume")
+TEACH_ROUTES = ("teach-open", "teach-concealed", "story-resume", "story-concealed")
 HAND_OUTCOME = re.compile(r"drive: hand outcome route=(\S+) (.+) runner=(\S+)")
 DRIVE_CARDS = ("5C", "KC")
 DRIVE_METHODS = ("pointer", "keyboard")

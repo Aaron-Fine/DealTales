@@ -26,6 +26,8 @@ const HOST_PATH: String = "res://examples/host/host_hand.tscn"
 ## queen of spades in trick 9 and is praised for it.
 const TEACH_SEED: int = 19
 const TEACH_CHECKS: Dictionary[String, int] = {"open": 400, "concealed": 400, "resume": 500}
+## The moment of its fall the story's rain is held at for the captures.
+const RAIN_MOMENT: float = 2.0
 const SPEAKERS: Array[String] = ["Table", "William", "Emily", "James"]
 ## The learner's raised cards start here. The balloon ends above it.
 const HAND_TOP: float = 556.0
@@ -48,6 +50,13 @@ var _quiet: bool = false
 var _story: HostHandStory
 var _said: Array[String] = []
 var _shots_wanted: bool = true
+## What each table of the story showed of its hand, oldest first: every
+## seat's pass and every play in order, as [method _canonical] writes them.
+var _story_actions: Array[PackedStringArray] = []
+## The cue IDs each table of the story released, in the order released.
+var _story_cues: Array[PackedStringArray] = []
+## Every seat's cards before the pass of the hand on the story's table.
+var _dealt: Dictionary[Hearts.Seat, Array] = {}
 
 
 func _run() -> void:
@@ -59,7 +68,7 @@ func _run() -> void:
 	_check(TEACH_CHECKS.has(route), "unknown route %s" % route)
 	_announce(scene_name, route, method)
 	if scene_name == "story":
-		await _drive_story()
+		await _drive_story(route)
 	else:
 		await _drive_teach(route)
 	var minimum: int = TEACH_CHECKS.get(route, 1000)
@@ -87,6 +96,7 @@ func _drive_teach(route: String) -> void:
 	)
 	_todo = _learner_actions(expected)
 	_start(settings)
+	_watch_frames()
 	_check(_stage.hud.tools.text().contains("Commentary: full"), "the table says how much it says")
 	_check(_stage.hud.tools.button(&"trick").disabled, "there is no trick to look back at yet")
 	var turn: int = 0
@@ -114,6 +124,8 @@ func _drive_teach(route: String) -> void:
 		for speaker: String in SPEAKERS:
 			_check(_heard.has(speaker), "%s spoke during the hand" % speaker)
 	_check(_quiet, "the commentary was switched off during the hand")
+	if _concealed:
+		_check_frames(FRAMES_SEARCHED)
 	await _score_and_compare("teach-%s" % route)
 
 
@@ -148,8 +160,14 @@ func _hear() -> void:
 		_check(speaker == named, "%s is said by %s: %s" % [key, named, speaker])
 		if not own and line.speaker != Hearts.Speaker.TABLE:
 			_check(words == line.rule_text, "%s: the table says the rule's own words" % key)
+		# Exactly the line's cards stand raised: all of them and no other.
+		var wanted: Array[String] = []
 		for card: PlayingCard in line.cards:
-			_check(_stage.board.highlighted_ids().has(card.id), "%s raises %s" % [key, card.id])
+			wanted.append(String(card.id))
+		var raised: Array[String] = _ids(_stage.board.highlighted_ids())
+		wanted.sort()
+		raised.sort()
+		_check(raised == wanted, "%s raises exactly %s: %s" % [key, wanted, raised])
 		if key.begins_with("reason_"):
 			_reasons_heard += 1
 		if line.is_praise():
@@ -381,14 +399,15 @@ func _talk_shot(checkpoint: String) -> void:
 #region The host story
 
 
-func _drive_story() -> void:
+func _drive_story(route: String) -> void:
+	var shown_hands: Hearts.Visibility = Hearts.Visibility.OPEN
+	if route == "concealed":
+		shown_hands = Hearts.Visibility.CONCEALED
 	var seed_value: int = 0
 	var whole: MatchResult = null
+	var runner: HeartsRunner = HeartsRunner.new()
 	for candidate: int in range(1, 60):
-		var runner: HeartsRunner = HeartsRunner.new()
-		var found: MatchResult = runner.run(
-			HostHandStory.make_setup(candidate, Hearts.Visibility.OPEN)
-		)
+		var found: MatchResult = runner.run(HostHandStory.make_setup(candidate, shown_hands))
 		var queens: Array[NarrativeCue] = found.cues_of(NarrativeCue.QUEEN_TAKEN)
 		if queens.size() == 2 and not Hearts.is_learner(queens[0].recipient):
 			seed_value = candidate
@@ -401,6 +420,11 @@ func _drive_story() -> void:
 	var packed: PackedScene = load(HOST_PATH) as PackedScene
 	_story = packed.instantiate() as HostHandStory
 	_story.match_seed = seed_value
+	_story.visibility = shown_hands
+	# The rain stands still, so the story's checkpoints are the same frame
+	# in every run and the kept image of the choice can be compared.
+	_story.rain.held_at = RAIN_MOMENT
+	_watch_frames()
 	_story.line_shown.connect(_said.append)
 	_story.hand_started.connect(_adopt)
 	get_tree().root.add_child(_story)
@@ -425,7 +449,8 @@ func _drive_story() -> void:
 	await _after_score()
 	await _until(func() -> bool: return _story.stage == null)
 	await _pause(0.4)
-	_check(not is_instance_valid(first) or not first.is_inside_tree(), "the table is gone")
+	# Freed, not set aside: a table out of the tree but alive does not pass.
+	_check(not is_instance_valid(first), "the table is gone, freed with its session")
 	_check(
 		get_tree().root.find_children("*", "Card", true, false).is_empty(), "and no card with it"
 	)
@@ -442,6 +467,9 @@ func _drive_story() -> void:
 		"the story knows who took the queen: %s" % str(state["queen_taker"])
 	)
 	_check(_story.biscuits == 1, "a fresh cue earns its reward once")
+	# V2 of the v0.3 review: hand one is held to the runner's hand one in
+	# full, not to a few numbers that two different hands could share.
+	var first_same: bool = _story_hand_matches(0, whole, runner, mark)
 	await _until(func() -> bool: return _said.size() == 3)
 	_check(_said[2].contains(HandText.seat_name(queen.recipient)), "and says so: %s" % _said[2])
 	_check(
@@ -480,24 +508,31 @@ func _drive_story() -> void:
 	var result: MatchResult = _story.result
 	if result == null:
 		return
+	var last: HandBoundary = HandBoundary.from_data(_story.stored)
 	var same: bool = (
-		result.totals == whole.totals
+		first_same
+		and _story_hand_matches(1, whole, runner, last)
+		and result.totals == whole.totals
 		and result.winners == whole.winners
 		and result.hands.size() == 1
 		and result.hands[0].fingerprint() == whole.hands[1].fingerprint()
 	)
-	_check(same, "the resumed match ends as the uninterrupted one does")
+	_check(same, "the resumed match ends as the uninterrupted one does, hand for hand")
 	var resumed_cues: Array[StringName] = result.cue_ids
 	for cue_id: StringName in resumed_cues:
 		_check(whole.cue_ids.has(cue_id), "the cue %s is one of the whole match" % cue_id)
+	var plays: PackedStringArray = PackedStringArray()
+	for actions: PackedStringArray in _story_actions:
+		plays.append("; ".join(actions))
 	print(
 		(
-			"drive: hand outcome route=story-resume seed=%d plays=%s totals=%s cues=%s runner=%s"
+			"drive: hand outcome route=story-%s seed=%d plays=%s totals=%s cues=%s runner=%s"
 			% [
+				route,
 				seed_value,
-				str(result.hands[0].actions).sha256_text().left(16),
+				"|".join(plays).sha256_text().left(16),
 				str(result.totals),
-				str(result.cue_ids),
+				str(_story_cues),
 				"same" if same else "DIFFERENT"
 			]
 		)
@@ -513,6 +548,8 @@ func _drive_story() -> void:
 	await _key(KEY_ENTER)
 	await _until(func() -> bool: return _story.beat == HostHandStory.Beat.ENDED)
 	_check(_story.stage == null and not _story.is_choice_shown(), "the story has ended")
+	if shown_hands == Hearts.Visibility.CONCEALED:
+		_check_frames(FRAMES_SEARCHED)
 	await _pause(0.3)
 	await _shot("08-ended")
 
@@ -526,9 +563,13 @@ func _story_hand(checkpoint: String) -> void:
 			HandObservation.Phase.TEACHING_LINE:
 				await _hear()
 			HandObservation.Phase.PASS_INPUT:
+				for seat: Hearts.Seat in Hearts.seats():
+					_dealt[seat] = _stage.board.hand_card_ids(seat)
 				await _pass_scripted()
 			HandObservation.Phase.LEARNER_INPUT:
 				turn += 1
+				if turn == 1:
+					_note_story_passes()
 				if not taken:
 					taken = true
 					await _pause(0.5)
@@ -551,11 +592,113 @@ func _adopt(table: HandStage) -> void:
 	_shots_wanted = false
 	_settled = 0
 	_seen.clear()
-	_concealed = false
+	# Read from the story: the table has no setup yet. The search takes in
+	# the host's own words and buttons around the table.
+	_concealed = _story.visibility == Hearts.Visibility.CONCEALED
+	_scan_top = _story
 	_stage.match_finished.connect(_results.append)
 	_stage.board.card_played.connect(_on_card_played)
 	_stage.board.table_rebuilt.connect(_on_table_rebuilt)
 	_stage.lines.line_shown.connect(_on_line_shown)
+	_dealt.clear()
+	_story_actions.append(PackedStringArray())
+	_story_cues.append(PackedStringArray())
+	_stage.board.card_played.connect(_on_story_play)
+	_stage.session.cues_released.connect(_on_story_beat)
+
+
+func _on_story_play(card_id: StringName, seat: Hearts.Seat) -> void:
+	_story_actions[-1].append("play %s %s" % [Hearts.seat_key(seat), card_id])
+
+
+func _on_story_beat(beat: CueBeat) -> void:
+	for cue_id: StringName in beat.ids():
+		_story_cues[-1].append(String(cue_id))
+
+
+## At the learner's first turn of an open hand: what each seat gave away
+## is what it was dealt and neither holds now nor has played since.
+func _note_story_passes() -> void:
+	if _dealt.is_empty():
+		return
+	var passes: PackedStringArray = PackedStringArray()
+	for seat: Hearts.Seat in Hearts.seats():
+		# A concealed table shows no bot's cards, so no bot's pass.
+		if _concealed and not Hearts.is_learner(seat):
+			continue
+		var kept: Array[StringName] = _stage.board.hand_card_ids(seat)
+		var given: PackedStringArray = PackedStringArray()
+		var before: Array = _dealt[seat]
+		for card_id: StringName in before:
+			var played: String = "play %s %s" % [Hearts.seat_key(seat), card_id]
+			if not kept.has(card_id) and not _story_actions[-1].has(played):
+				given.append(String(card_id))
+		given.sort()
+		passes.append("pass %s %s" % [Hearts.seat_key(seat), ",".join(given)])
+	_story_actions[-1] = passes + _story_actions[-1]
+
+
+## A hand's accepted actions in the form the scene can be read in: each
+## seat's pass with its cards sorted, by seat, then every play in order.
+##
+## With the hands concealed the table shows the learner's pass alone, so
+## [param learner_only] leaves the bots' passes out. Every play is public
+## in both modes and all fifty-two are compared.
+static func _canonical(actions: Array[HandAction], learner_only: bool) -> PackedStringArray:
+	var passes: Dictionary[Hearts.Seat, String] = {}
+	var plays: PackedStringArray = PackedStringArray()
+	for action: HandAction in actions:
+		if action.kind == HandAction.Kind.PASS and learner_only:
+			if not Hearts.is_learner(action.seat):
+				continue
+		var ids: PackedStringArray = PackedStringArray()
+		for card: PlayingCard in action.cards:
+			ids.append(String(card.id))
+		if action.kind == HandAction.Kind.PASS:
+			ids.sort()
+			passes[action.seat] = "pass %s %s" % [Hearts.seat_key(action.seat), ",".join(ids)]
+		else:
+			plays.append("play %s %s" % [Hearts.seat_key(action.seat), ids[0]])
+	var found: PackedStringArray = PackedStringArray()
+	for seat: Hearts.Seat in Hearts.seats():
+		if passes.has(seat):
+			found.append(passes[seat])
+	return found + plays
+
+
+## Holds one hand the story played to the same hand of the uninterrupted
+## headless match: every pass and play as the table showed them, the cues
+## released, and the stored snapshot's facts with its cue ledger in order.
+func _story_hand_matches(
+	index: int, whole: MatchResult, runner: HeartsRunner, mark: HandBoundary
+) -> bool:
+	var number: int = index + 1
+	if _story_actions.size() <= index or whole.hands.size() <= index:
+		_check(false, "hand %d was played at a table of the story" % number)
+		return false
+	var record: HandRecord = whole.hands[index]
+	var actions: bool = _story_actions[index] == _canonical(record.actions, _concealed)
+	_check(
+		actions,
+		(
+			"hand %d was passed and played as the runner's: %s"
+			% [number, "; ".join(_story_actions[index])]
+		)
+	)
+	var raised: PackedStringArray = PackedStringArray()
+	for cue: NarrativeCue in record.cues:
+		raised.append(String(cue.id))
+	var released: PackedStringArray = _story_cues[index].duplicate()
+	raised.sort()
+	released.sort()
+	var cues: bool = released == raised
+	_check(cues, "hand %d released the runner's cues: %s" % [number, released])
+	var facts: bool = (
+		runner.boundaries.size() > index
+		and mark.fingerprint() == runner.boundaries[index].fingerprint()
+	)
+	_check(facts, "the snapshot after hand %d is the runner's, cue ledger and all" % number)
+	return actions and cues and facts
 
 
 ## Answers the story's line once it has been up long enough to read, and

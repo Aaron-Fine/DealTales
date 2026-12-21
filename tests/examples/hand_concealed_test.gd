@@ -75,6 +75,55 @@ func test_the_scan_finds_a_card_that_is_shown_or_named() -> void:
 	assert_array(_driver.leaks()).is_empty()
 
 
+## V9 of the v0.3 review: the queen of spades is named by the rules, in
+## lower case, whoever holds her. The scan lets a sentence of the rules
+## stand and nothing else: a claim about where she is fails in any case.
+func test_the_scan_tells_a_rule_about_the_queen_from_a_claim_about_her() -> void:
+	var seed_value: int = 0
+	for candidate: int in range(1, 40):
+		var dealt: HeartsGame = HandTestSupport.begun_game(HandTestSupport.seeded(candidate))
+		var held: bool = false
+		for card: PlayingCard in dealt.current_round.hand(Hearts.Seat.LEARNER):
+			held = held or card.is_queen_of_spades()
+		if not held:
+			seed_value = candidate
+			break
+	_begin(seed_value, Hearts.Visibility.CONCEALED)
+	await _driver.to_input()
+	var queen: StringName = &"QS"
+	assert_array(_driver.leaks()).is_empty()
+	assert_bool(_driver.seen.has(queen)).is_false()
+	# The standing reminder names her, and may.
+	assert_str(_stage.hud.rules_text()).contains("the queen of spades costs")
+	var rule: String = HeartsRuleText.REASON_TEXTS[Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED]
+	_stage.hud.set_line(rule)
+	assert_array(_driver.leaks()).is_empty()
+	for claim: String in [
+		"Emily holds the queen of spades.",
+		"emily was passed the QUEEN OF SPADES",
+		"%s Emily keeps the queen of spades for later." % rule,
+		"Lowest score wins. Hearts cost 1, the queen of spades costs 13, and James has her.",
+		"James is short of spades. Q♠ is his.",
+	]:
+		_stage.hud.set_line(claim)
+		assert_array(_driver.leaks()).override_failure_message("not found: %s" % claim).contains(
+			["%s is named in text" % queen]
+		)
+	# In what an assistive tool reads and in a tooltip too.
+	_stage.hud.set_line("")
+	_stage.talk.tooltip_text = "the queen of spades is with William"
+	assert_array(_driver.leaks()).contains(["%s is named in text" % queen])
+	_stage.talk.tooltip_text = ""
+	_stage.hud.tools.button(&"skip").accessibility_description = "Emily has the queen of spades"
+	assert_array(_driver.leaks()).contains(["%s is named in text" % queen])
+	_stage.hud.tools.button(&"skip").accessibility_description = ""
+	assert_array(_driver.leaks()).is_empty()
+	# Any other card has no rule that names it: lower case fails as well.
+	var hidden: PlayingCard = _hidden_card()
+	_stage.hud.set_line("someone holds the %s" % HeartsRuleText.card_name(hidden).to_lower())
+	assert_array(_driver.leaks()).contains(["%s is named in text" % hidden.id])
+
+
 func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	# Every duration this test turns on is one no test outlives. Each
 	# checkpoint is reached by a condition and left by a restart.

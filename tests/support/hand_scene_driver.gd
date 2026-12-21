@@ -6,6 +6,7 @@ extends ExampleDriver
 ## Waiting is by condition, never by a guess at how long something takes.
 
 const PLAY_PATH: String = "res://examples/play/play.tscn"
+const ConcealedScan := preload("res://tools/drive/concealed_scan.gd")
 const INPUT_PHASES: Array[HandObservation.Phase] = [
 	HandObservation.Phase.PASS_INPUT,
 	HandObservation.Phase.LEARNER_INPUT,
@@ -33,6 +34,7 @@ var todo: Array[HandAction] = []
 var talk: Array[String] = []
 ## How many times each learner turn or pass was answered by a commit.
 var plays_started: Array[StringName] = []
+var _scan: ConcealedScan = ConcealedScan.new()
 
 
 ## A stage that waits for begin, with every wait and motion switched off
@@ -218,50 +220,7 @@ func _note_seen() -> void:
 func leaks(note_hand: bool = true) -> PackedStringArray:
 	if note_hand:
 		_note_seen()
-	var found: PackedStringArray = PackedStringArray()
-	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
-		for node: Card in stage.board.hand_nodes(seat):
-			if not node is CardTable.CardBack or node.card_data != null:
-				found.append("seat %d holds a node that is not a bare card back" % seat)
-			if node.accessibility_name != "Face-down card" or not node.tooltip_text.is_empty():
-				found.append("a card back of seat %d is described" % seat)
-	var rules: RulesScreen = stage.rules_screen
-	if rules != null:
-		# The rules page may show any card: its examples are the rules'
-		# own. It is held to the reference built again from the rules.
-		found.append_array(rules.strays(HeartsRulesReference.entries(stage.setup.validate().rules)))
-	for node: Node in stage.find_children("*", "", true, false):
-		# A node freed with the old table is gone before the next frame is drawn.
-		if node.is_queued_for_deletion():
-			continue
-		# The rules page shows the rules' own examples, checked above.
-		if rules != null and (node == rules or rules.is_ancestor_of(node)):
-			continue
-		var data: LessonCardData = null
-		var what: String = "exists as a node"
-		if node is Card:
-			data = (node as Card).card_data as LessonCardData
-		elif node is CardLayout:
-			data = (node as CardLayout).card_resource as LessonCardData
-			what = "is drawn by a face"
-		if data != null and data.playing_card != null and not seen.has(data.playing_card.id):
-			found.append("%s %s" % [data.playing_card.id, what])
-	var words: String = all_text(stage, rules)
-	var lower: String = words.to_lower()
-	for card: PlayingCard in PlayingCard.deck():
-		if seen.has(card.id):
-			continue
-		var card_name: String = HeartsRuleText.card_name(card)
-		var named: bool = words.contains(HeartsRuleText.card_label(card))
-		# The rules name the queen of spades in lower case. Every other card
-		# is named only when it is in view.
-		if card.is_queen_of_spades():
-			named = named or words.contains(card_name)
-		else:
-			named = named or lower.contains(card_name.to_lower())
-		if named:
-			found.append("%s is named in text" % card.id)
-	return found
+	return _scan.leaks(stage, seen)
 
 
 ## Every string a person or an assistive tool could read under a node,
