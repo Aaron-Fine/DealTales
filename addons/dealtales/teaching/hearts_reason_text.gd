@@ -229,7 +229,7 @@ static func standout_text(verdict: StandoutVerdict, names_held: bool) -> String:
 			return (
 				(
 					"You played %s under %s. The higher %s was winning,"
-					+ " so its %s went to another seat."
+					+ " so your card and its %s went to another seat."
 				)
 				% [
 					chosen,

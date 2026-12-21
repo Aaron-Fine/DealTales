@@ -245,7 +245,7 @@ func test_the_fallback_states_each_case_without_an_adjective() -> void:
 	assert_str(HeartsReasonText.standout_text(under, false)).is_equal(
 		(
 			"You played the queen of spades under the king of spades. The higher spade"
-			+ " was winning, so its 13 points went to another seat."
+			+ " was winning, so your card and its 13 points went to another seat."
 		)
 	)
 	# A play that is no standout has no such text.

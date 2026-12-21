@@ -71,3 +71,46 @@ func test_j3_the_next_hand_has_its_own_share() -> void:
 	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(2)
 	for mark: HandBoundary in harness.boundaries:
 		assert_int(mark.praise_in_hand).is_equal(0)
+
+
+## J6 of the judge review. What a setup accepts, a snapshot can carry: the
+## two share one bound for each number.
+func test_j6_setup_and_snapshot_share_their_bounds() -> void:
+	var too_many: HandSetup = HandTestSupport.seeded(3)
+	too_many.praise_voices = PraiseVoices.of([3, 3, 3], 1048577)
+	assert_array(too_many.validate().errors).contains_exactly([Hearts.SetupError.INVALID_PRAISE])
+	var over: HandSetup = HandTestSupport.seeded(3)
+	over.praise_voices = PraiseVoices.of([3, 3, 3], PraiseVoices.MAX_PER_HAND + 1)
+	assert_array(over.validate().errors).contains_exactly([Hearts.SetupError.INVALID_PRAISE])
+	var counted: HandSetup = HandTestSupport.seeded(3)
+	counted.praise_count = HandBoundary.MAX_COUNT + 1
+	assert_array(counted.validate().errors).contains_exactly([Hearts.SetupError.INVALID_PRAISE])
+	for index: int in range(3):
+		var values: Array[int] = [0, 0, 3]
+		values[index] = CueThresholds.MAX_POINTS + 1
+		var steep: HandSetup = HandTestSupport.seeded(3)
+		steep.cue_thresholds = CueThresholds.of(values[0], values[1], values[2])
+		assert_array(steep.validate().errors).contains_exactly(
+			[Hearts.SetupError.INVALID_THRESHOLD]
+		)
+	var late: HandSetup = HandTestSupport.seeded(3)
+	late.first_hand_number = HandBoundary.MAX_COUNT + 1
+	assert_array(late.validate().errors).contains_exactly([Hearts.SetupError.INVALID_HAND_NUMBER])
+	# The largest values a setup accepts come back from plain data whole.
+	var edge: HandSetup = HandTestSupport.seeded(3, MatchLength.fixed_hands(2))
+	edge.praise_voices = PraiseVoices.of([4, 0, 2], PraiseVoices.MAX_PER_HAND)
+	edge.praise_count = HandBoundary.MAX_COUNT
+	edge.praise_last = [4, 0, 2]
+	edge.cue_thresholds = CueThresholds.of(
+		CueThresholds.MAX_POINTS, CueThresholds.MAX_POINTS, CueThresholds.MAX_POINTS
+	)
+	edge.first_hand_number = HandBoundary.MAX_COUNT - 1
+	assert_bool(edge.validate().is_ok()).is_true()
+	var runner: HeartsRunner = HeartsRunner.new()
+	assert_object(runner.run(edge)).is_not_null()
+	for written: HandBoundary in runner.boundaries:
+		var text: String = JSON.stringify(written.to_data())
+		var parsed: Dictionary = JSON.parse_string(text)
+		var read: HandBoundary = HandBoundary.from_data(parsed)
+		assert_array(Array(read.problem_fields)).is_empty()
+		assert_str(read.teaching_fingerprint()).is_equal(written.teaching_fingerprint())

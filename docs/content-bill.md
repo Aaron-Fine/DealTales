@@ -121,7 +121,7 @@ The keys are `praise_standout_1`, `praise_standout_2` and `praise_standout_3` fo
 |---|---|
 | `duck_under` | You played the five of clubs under the jack of clubs. The king of clubs would have taken the trick and the 13 points already in it. |
 | `discard_penalty` | You had no hearts and discarded the queen of spades. A discard cannot win the trick, so its 13 points went to another seat. |
-| `under_higher` | You played the queen of spades under the king of spades. The higher spade was winning, so its 13 points went to another seat. |
+| `under_higher` | You played the queen of spades under the king of spades. The higher spade was winning, so your card and its 13 points went to another seat. |
 
 With hands concealed the first reads “A higher club in your hand would have taken the trick and the 13 points already in it.”, since the card compared with is still held.
 
@@ -131,42 +131,42 @@ That is **9** combinations.
 
 The same 1,600 hands: 400 four-hand matches, seeds 0 to 399, standard rules, teaching assignment. **Nobody played the learner's seat.** The first table has the casual profile there, as the runner does. That stand-in ducks and discards the queen whenever its rules allow, so it is close to a learner who already plays well. The second has a seat that picks any legal card at random. A real learner is expected to fall between the two. `just sample-standout` prints both.
 
-Each row counts the verdicts that meet a threshold: the fewest points a play must certainly avoid or shed.
+Each row counts the verdicts that meet a threshold: the fewest points a play must certainly avoid or shed. Each play is judged afresh at each threshold, because the cards the moon guard lets a play be compared with depend on it. “Hands with at least one” includes the hands with two or more.
 
 Casual stand-in, 20,800 plays of which 4,861 were forced:
 
-| At least | Standouts | Per hand | Hands with one or more | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
+| At least | Standouts | Per hand | Hands with at least one | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 1,527 | 0.95 | 869 (54%) | 403 (25%) | 6 | 423 | 1,101 | 3 | 901 |
-| 2 | 286 | 0.18 | 260 (16%) | 24 (2%) | 3 | 197 | 86 | 3 | 204 |
-| **3** | **217** | **0.14** | **206 (13%)** | **11 (1%)** | **2** | **128** | **86** | **3** | **185** |
-| 4 | 126 | 0.08 | 126 (8%) | 0 | 1 | 37 | 86 | 3 | 169 |
-| 5 | 126 | 0.08 | 126 (8%) | 0 | 1 | 37 | 86 | 3 | 169 |
-| 13 | 120 | 0.07 | 120 (8%) | 0 | 1 | 37 | 80 | 3 | 168 |
+| 1 | 1,528 | 0.95 | 874 (55%) | 408 (26%) | 6 | 426 | 1,100 | 2 | 900 |
+| 2 | 297 | 0.19 | 268 (17%) | 27 (2%) | 3 | 198 | 97 | 2 | 193 |
+| **3** | **227** | **0.14** | **215 (13%)** | **12 (1%)** | **2** | **128** | **97** | **2** | **175** |
+| 4 | 136 | 0.09 | 136 (8%) | 0 | 1 | 37 | 97 | 2 | 159 |
+| 5 | 136 | 0.09 | 136 (8%) | 0 | 1 | 37 | 97 | 2 | 159 |
+| 13 | 121 | 0.08 | 121 (8%) | 0 | 1 | 37 | 82 | 2 | 167 |
 | 14 | 5 | 0.00 | 5 (0%) | 0 | 1 | 5 | 0 | 0 | 7 |
 
 Random legal card, 20,800 plays of which 4,498 were forced:
 
-| At least | Standouts | Per hand | Hands with one or more | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
+| At least | Standouts | Per hand | Hands with at least one | Hands with two or more | Most in a hand | Duck under | Discard | Under a higher card | Held back by the moon |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | 777 | 0.49 | 553 (35%) | 167 (10%) | 5 | 214 | 559 | 4 | 337 |
-| 2 | 122 | 0.08 | 113 (7%) | 9 (1%) | 2 | 97 | 21 | 4 | 58 |
-| **3** | **79** | **0.05** | **77 (5%)** | **2 (0%)** | **2** | **54** | **21** | **4** | **51** |
-| 4 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 21 | 4 | 42 |
-| 5 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 21 | 4 | 42 |
-| 13 | 33 | 0.02 | 33 (2%) | 0 | 1 | 12 | 17 | 4 | 42 |
+| 1 | 783 | 0.49 | 555 (35%) | 170 (11%) | 6 | 214 | 566 | 3 | 331 |
+| 2 | 122 | 0.08 | 112 (7%) | 10 (1%) | 2 | 97 | 22 | 3 | 58 |
+| **3** | **79** | **0.05** | **77 (5%)** | **2 (0%)** | **2** | **54** | **22** | **3** | **51** |
+| 4 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 22 | 3 | 42 |
+| 5 | 37 | 0.02 | 37 (2%) | 0 | 1 | 12 | 22 | 3 | 42 |
+| 13 | 32 | 0.02 | 32 (2%) | 0 | 1 | 12 | 17 | 3 | 43 |
 | 14 | 1 | 0.00 | 1 (0%) | 0 | 1 | 1 | 0 | 0 | 4 |
 
-“Held back by the moon” counts plays that met every other test and were declined because one seat could still take every penalty card. At a threshold of 3 that guard removes almost as many as it lets through.
+“Held back by the moon” counts plays that met every other test and were declined because, with the card played or with every card it could be compared with, one seat could still take every penalty card. At a threshold of 3 that guard removes about three plays for every four it lets through. The guard asks the question for each compared card and no longer needs the learner to play last, so these tables differ a little from the first sample: at 3 the casual count went from 217 to 227.
 
 **Default threshold: 3 points.** `CueThresholds.DEFAULT_STANDOUT_POINTS`.
 
-- At 1, more than half of all hands earn one and a quarter earn two or more. Most are a single heart discarded, which is routine.
+- At 1, more than half of all hands earn at least one and a quarter earn two or more. Most are a single heart discarded, which is routine.
 - At 3, a play stands out about once in seven or eight hands for a learner who plays well, and once in twenty for one who plays at random. It is the queen of spades shed or ducked, or three hearts or more ducked.
 - At 4 and above every standout in the sample involves the queen of spades, and the count barely moves up to 13. Choosing 4 would make praise mean “the queen” and nothing else, in 8% of hands.
 - Zero switches the cue off, as for the other thresholds.
 
-**Rate limit: one praise line a hand.** `PraiseVoices.per_hand`. At 3 only 11 hands in 1,600 held a second standout, so the limit drops 11 of 217 praise lines, about 5%, and guarantees that no hand hears two. A wider limit, such as one in every N tricks, would change nothing measurable at this threshold. The cue itself is not limited: a second standout in a hand is still raised and may still be rewarded by the host.
+**Rate limit: one praise line a hand.** `PraiseVoices.per_hand`. At 3 only 12 hands in 1,600 held a second standout, so the limit drops 12 of 227 praise lines, about 5%, and guarantees that no hand hears two, also when the hand is restarted or resumed. A wider limit, such as one in every N tricks, would change nothing measurable at this threshold. The cue itself is not limited: a second standout in a hand is still raised and may still be rewarded by the host.
 
 With three variations each and praise in about one hand in eight, a bot repeats a line after about seventy hands of good play.
 
@@ -230,23 +230,32 @@ The owner asked that each character have one tone, unlike the other two. The nin
 
 | # | Speaker | Key | Draft | True in every case? |
 |---|---|---|---|---|
-| 24 | William | `praise_standout_1` | “Nicely played. That was the card to choose.” | **No.** See the first flag. |
+| 24 | William | `praise_standout_1` | “Nicely played. Those points are someone else’s now.” | Yes. |
 | 25 | William | `praise_standout_2` | “Well done. That’s the kind of play that keeps points off your score.” | Yes. |
-| 26 | William | `praise_standout_3` | “Good. I’d have played the same.” | **No.** See the second flag. |
-| 27 | Emily | `praise_standout_1` | “Correct card.” | **No.** See the first flag. |
-| 28 | Emily | `praise_standout_2` | “I counted that one through. You got it right.” | **Not with hands concealed.** See the third flag. |
+| 26 | William | `praise_standout_3` | “Good. I like that play.” | Yes. |
+| 27 | Emily | `praise_standout_1` | “No points for you on that trick. Good.” | Yes. |
+| 28 | Emily | `praise_standout_2` | “That trick costs you nothing. Efficient.” | Yes. |
 | 29 | Emily | `praise_standout_3` | “Good. Do that again.” | Yes. |
 | 30 | James | `praise_standout_1` | “Ooh, nice one.” | Yes. |
 | 31 | James | `praise_standout_2` | “Okay, who’s been teaching you? That was good.” | Yes. |
 | 32 | James | `praise_standout_3` | “Hey, that was sharp. I’d clap, but I’m holding cards.” | Yes. |
 
-Flags, for the owner to settle before these are authored:
+Lines 24, 26, 27 and 28 replace earlier drafts that claimed more than the judge proves: “the card to choose”, “I’d have played the same”, “Correct card” and “I counted that one through”. Each of the nine was checked against the three cases and against a concealed table:
 
-- **“The card to choose” and “Correct card” claim more than the judge proves** (24 and 27). The verdict says the card was certainly better than at least one other legal card. It does not say it was the only good one. A learner holding the three and the five under a winning jack is praised for either. “That was a good card to choose” and “Sound card.” would be true in every case. The alternative is to keep the wording and have the judge demand that every other legal card was certainly worse, which would make praise rarer.
-- **“I’d have played the same” is not checked** (26). William's profile preserves low cards: under a winning jack he plays his highest losing card, and the learner is praised for any losing card. The two can differ in rank. “I’d have ducked that one too” fits a duck only. The line is true as drafted only if the planner compares the play with William's own decision from the learner's cards, which is not built and would need the learner's hand to be open to him.
-- **With hands concealed a bot cannot have seen the choice** (28, and in a weaker form every line). Praise is requested in both modes. “I counted that one through” says Emily knew which cards the learner held. In the discard and under-a-higher-spade cases the play itself shows the learner had a choice of some kind, but in a duck nothing public shows that the learner held a higher card. Three ways out: voice praise only with hands open, give the concealed lines to the table, or accept it as the characters' convention. A presenter knows the visibility it was set up with, so it can already choose.
-- **“Do that again” (29)** is true advice for these three cases while a moon is out of reach, which the judge requires.
-- **“Keeps points off your score” (25)** is true of the trick. The judge makes no claim about the hand as a whole.
+| # | `duck_under` | `discard_penalty` | `under_higher` | Hands concealed |
+|---|---|---|---|---|
+| 24 | True. The alternative would have taken points already on the table, and the trick went to another seat. | True. The discarded card's points went with the trick. | True. The queen's 13 points went with the trick. | States only who took the trick, which is public. |
+| 25 | True of the trick. | True. | True. | No claim about the hand. |
+| 26 | An opinion. | An opinion. | An opinion. | No claim about the hand. |
+| 27 | True. Every case needs the learner certainly not to take the trick. | True. A discard cannot win. | True. A higher spade was winning. | Public. |
+| 28 | True, for the same reason. | True. | True. | Public. |
+| 29 | True while a moon is out of reach, which the judge requires. | True. | True. | No claim about the hand. |
+| 30, 31, 32 | An opinion. | An opinion. | An opinion. | No claim about the hand. |
+
+None of the nine fails a case. What is left for the owner:
+
+- **With hands concealed, any praise after a duck presumes a choice nobody saw.** No draft now says a bot knew the learner's cards. But in a duck nothing public shows that the learner held a higher card, so “Nicely played” from a bot still implies it. In the discard and under-a-higher-spade cases the play itself shows the choice. Three ways out: voice praise only with hands open, give the concealed lines to the table, or accept it as the characters' convention. A presenter knows the visibility it was set up with, so it can already choose.
+- **“No points for you” and “costs you nothing” (27 and 28) are about penalty points.** Under a rule that rewards a card, such as a jack of diamonds bonus, the lines would need a second look. No such policy exists yet.
 - **“I’m holding cards” (32)** is always true. A verdict needs the learner to have held two legal cards, so every seat still holds at least one after the trick.
 - **The speaker may be the seat that just took the points.** The bots take turns whoever won the trick, so James can say “Ooh, nice one” after the learner's queen landed on him. That reads as good-natured from James and less so from Emily. The line carries the trick's cues, so an author can branch on who took the queen.
 
@@ -255,6 +264,6 @@ Flags, for the owner to settle before these are authored:
 1. Whether unauthored bot lines are shown as table narration, as proposed above.
 2. Whether a lead change and a tie stay at the full level only.
 3. The thresholds for a major reversal and a comeback win, which are off until someone sets them from real matches.
-4. The three flags on the praise drafts above.
+4. The points left open on the praise drafts above.
 5. The standout threshold of 3 points and the limit of one praise line a hand, both proposed from the sample.
 6. Whether praise is voiced with hands concealed.

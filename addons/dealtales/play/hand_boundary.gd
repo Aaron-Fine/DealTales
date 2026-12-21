@@ -27,6 +27,9 @@ const SCHEMA: int = 2
 ## The version of the code that wrote the snapshot. Informative: a
 ## snapshot of another version is restored from its own values.
 const IMPLEMENTATION: String = "0.3.0"
+## The largest count or hand number a snapshot carries. A setup refuses a
+## larger one, so what a setup accepts can always be stored and read back.
+const MAX_COUNT: int = 1 << 30
 
 var schema: int = SCHEMA
 var implementation: String = IMPLEMENTATION

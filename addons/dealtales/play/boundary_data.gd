@@ -101,9 +101,9 @@ func _read() -> HandBoundary:
 	elif kind == MatchLength.Kind.TO_TARGET:
 		_mark.length = MatchLength.to_target()
 	_mark.starting_totals = _wholes("starting_totals", Hearts.SEAT_COUNT, -(1 << 30), 1 << 30)
-	_mark.first_hand_number = _whole(_data, "first_hand_number", 1, 1 << 30)
-	_mark.next_hand_number = _whole(_data, "next_hand_number", 1, 1 << 30)
-	_mark.hands_played = _whole(_data, "hands_played", 0, 1 << 30)
+	_mark.first_hand_number = _whole(_data, "first_hand_number", 1, HandBoundary.MAX_COUNT)
+	_mark.next_hand_number = _whole(_data, "next_hand_number", 1, 2 * HandBoundary.MAX_COUNT)
+	_mark.hands_played = _whole(_data, "hands_played", 0, HandBoundary.MAX_COUNT)
 	_mark.totals = _wholes("totals", Hearts.SEAT_COUNT, -(1 << 30), 1 << 30)
 	_mark.random_state = _whole(_data, "random_state", 0, DealRandom.MODULUS)
 	if _mark.resumable and not DealRandom.is_state(_mark.random_state):
@@ -158,9 +158,9 @@ func _read_standing() -> void:
 	_mark.standing.deepest = _wholes("deepest_margins", Hearts.SEAT_COUNT, -(1 << 30), 0)
 	var thresholds: Dictionary = _part("thresholds")
 	_mark.cue_thresholds = CueThresholds.of(
-		_whole(thresholds, "major_reversal_swing", 0, 1 << 30),
-		_whole(thresholds, "comeback_deficit", 0, 1 << 30),
-		_whole(thresholds, "standout_points", 0, 1 << 30)
+		_whole(thresholds, "major_reversal_swing", 0, CueThresholds.MAX_POINTS),
+		_whole(thresholds, "comeback_deficit", 0, CueThresholds.MAX_POINTS),
+		_whole(thresholds, "standout_points", 0, CueThresholds.MAX_POINTS)
 	)
 
 
@@ -168,13 +168,14 @@ func _read_praise(praise: Dictionary) -> void:
 	var speakers: int = PraiseVoices.SPEAKERS.size()
 	var most: int = PraiseVoices.MAX_VARIANTS
 	_mark.praise_voices = PraiseVoices.of(
-		_wholes_of(praise, "variants", speakers, 0, most), _whole(praise, "per_hand", 0, 1 << 20)
+		_wholes_of(praise, "variants", speakers, 0, most),
+		_whole(praise, "per_hand", 0, PraiseVoices.MAX_PER_HAND)
 	)
 	if not _mark.praise_voices.is_valid():
 		_fail("variants")
-	_mark.praise_count = _whole(praise, "count", 0, 1 << 30)
+	_mark.praise_count = _whole(praise, "count", 0, HandBoundary.MAX_COUNT)
 	_mark.praise_last = _wholes_of(praise, "last", speakers, 0, most)
-	_mark.praise_in_hand = _whole(praise, "in_hand", 0, 1 << 30)
+	_mark.praise_in_hand = _whole(praise, "in_hand", 0, PraiseVoices.MAX_PER_HAND)
 
 
 func _fail(field: String) -> void:

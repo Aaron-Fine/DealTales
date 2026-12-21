@@ -22,11 +22,15 @@ const MAX_VARIANTS: int = 4
 const DEFAULT_VARIANTS: int = 3
 ## See docs/content-bill.md, "How often a play stands out".
 const DEFAULT_PER_HAND: int = 1
+## A hand has thirteen tricks and a trick at most one standout, so no
+## larger limit means anything. The snapshot reader uses the same bound.
+const MAX_PER_HAND: int = 13
 
 ## How many variations each bot has, in the order of [constant SPEAKERS].
 ## Each is zero or from [constant MIN_VARIANTS] to [constant MAX_VARIANTS].
 var variants: Array[int] = [DEFAULT_VARIANTS, DEFAULT_VARIANTS, DEFAULT_VARIANTS]
-## The most praise lines said in one hand. Zero means none is ever said.
+## The most praise lines said in one hand, up to
+## [constant MAX_PER_HAND]. Zero means none is ever said.
 ## The cue is raised either way.
 var per_hand: int = DEFAULT_PER_HAND
 
@@ -39,7 +43,7 @@ static func of(counts: Array[int], most_per_hand: int = DEFAULT_PER_HAND) -> Pra
 
 
 func is_valid() -> bool:
-	if per_hand < 0 or variants.size() != SPEAKERS.size():
+	if per_hand < 0 or per_hand > MAX_PER_HAND or variants.size() != SPEAKERS.size():
 		return false
 	for count: int in variants:
 		if count != 0 and (count < MIN_VARIANTS or count > MAX_VARIANTS):

@@ -166,7 +166,7 @@ func validate() -> SetupReport:
 			report.add_error(Hearts.SetupError.INCOMPLETE_RULESET)
 	if not Hearts.Visibility.values().has(visibility):
 		report.add_error(Hearts.SetupError.INVALID_VISIBILITY)
-	if first_hand_number < 1:
+	if first_hand_number < 1 or first_hand_number > HandBoundary.MAX_COUNT:
 		report.add_error(Hearts.SetupError.INVALID_HAND_NUMBER)
 	if starting_totals.size() != Hearts.SEAT_COUNT:
 		report.add_error(Hearts.SetupError.WRONG_SEAT_COUNT)
@@ -193,7 +193,9 @@ func validate() -> SetupReport:
 
 
 func _praise_is_valid() -> bool:
-	if praise_voices == null or not praise_voices.is_valid() or praise_count < 0:
+	if praise_voices == null or not praise_voices.is_valid():
+		return false
+	if praise_count < 0 or praise_count > HandBoundary.MAX_COUNT:
 		return false
 	if praise_in_hand < 0 or praise_in_hand > praise_count:
 		return false

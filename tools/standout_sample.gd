@@ -6,9 +6,10 @@
 #
 # Nobody plays the learner's seat here. Two stand-ins are sampled: the
 # casual profile, which ducks and discards the queen whenever it can, and
-# a seat that picks any legal card at random. Every play is judged at a
-# threshold of one point and then counted at each threshold of interest,
-# so one pass gives every row. Prints a table. Changes nothing.
+# a seat that picks any legal card at random. Every play that has a
+# certain difference at one point is judged again at each threshold of
+# interest, since the alternatives the moon guard allows depend on the
+# threshold asked for. Prints a table. Changes nothing.
 extends SceneTree
 
 const HANDS: int = 4
@@ -16,7 +17,8 @@ const THRESHOLDS: Array[int] = [1, 2, 3, 4, 5, 13, 14]
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 
-## The verdicts of each sampled hand that found a certain difference.
+## For each sampled hand, one entry per play that found a certain
+## difference: its verdicts, one per threshold in [constant THRESHOLDS].
 var _hands: Array[Array] = []
 var _plays: int = 0
 var _forced: int = 0
@@ -64,7 +66,7 @@ func _play_match(seed_value: int, random_learner: bool) -> bool:
 
 func _play_hand(game: HeartsGame, random: DealRandom) -> void:
 	var hand: HeartsRound = game.current_round
-	var found: Array[StandoutVerdict] = []
+	var found: Array[Array] = []
 	if hand.phase == HeartsRound.Phase.PASSING:
 		game.submit_bot_passes(BOTS)
 		hand.submit_pass(LEARNER, game.bot_pass(LEARNER).cards)
@@ -84,7 +86,10 @@ func _play_hand(game: HeartsGame, random: DealRandom) -> void:
 			if verdict.declined == StandoutVerdict.Declined.FORCED:
 				_forced += 1
 			if verdict.objective != StandoutVerdict.Objective.NONE:
-				found.append(verdict)
+				var by_threshold: Array[StandoutVerdict] = []
+				for least: int in THRESHOLDS:
+					by_threshold.append(StandoutJudge.judge(seen, card, game.rules.snapshot, least))
+				found.append(by_threshold)
 		game.play(seat, card, decision)
 		if hand.is_trick_complete():
 			game.settle_trick()
@@ -107,12 +112,13 @@ func _print_table(learner: String, asked: RandomRunRange) -> void:
 	)
 	print(
 		(
-			"| At least | Standouts | Per hand | Hands with one | Hands with two or more"
+			"| At least | Standouts | Per hand | Hands with at least one | Hands with two or more"
 			+ " | Most in a hand | Duck under | Discard | Under higher | Held back by the moon |"
 		)
 	)
 	print("|---|---|---|---|---|---|---|---|---|---|")
-	for least: int in THRESHOLDS:
+	for row: int in range(THRESHOLDS.size()):
+		var least: int = THRESHOLDS[row]
 		var total: int = 0
 		var with_one: int = 0
 		var with_more: int = 0
@@ -121,10 +127,8 @@ func _print_table(learner: String, asked: RandomRunRange) -> void:
 		var cases: Array[int] = [0, 0, 0, 0]
 		for hand: Array in _hands:
 			var in_hand: int = 0
-			for entry: Variant in hand:
-				var verdict: StandoutVerdict = entry
-				if verdict.points < least:
-					continue
+			for entry: Array in hand:
+				var verdict: StandoutVerdict = entry[row]
 				if verdict.declined == StandoutVerdict.Declined.MOON_OPEN:
 					moon += 1
 				elif verdict.is_standout:

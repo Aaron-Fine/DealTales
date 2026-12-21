@@ -9,6 +9,9 @@ extends RefCounted
 ## The default for [member standout_points]. See docs/content-bill.md,
 ## "How often a play stands out", for the sample it was chosen from.
 const DEFAULT_STANDOUT_POINTS: int = 3
+## The largest value a threshold may have. The setup and the snapshot
+## reader share it, so a threshold a setup accepts can always be stored.
+const MAX_POINTS: int = 1 << 30
 
 ## The least swing, in points of margin, for a major_reversal.
 var major_reversal_swing: int = 0
@@ -32,7 +35,10 @@ static func of(
 
 
 func is_valid() -> bool:
-	return major_reversal_swing >= 0 and comeback_deficit >= 0 and standout_points >= 0
+	for value: int in [major_reversal_swing, comeback_deficit, standout_points]:
+		if value < 0 or value > MAX_POINTS:
+			return false
+	return true
 
 
 func duplicate_thresholds() -> CueThresholds:
