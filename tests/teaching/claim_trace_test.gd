@@ -124,7 +124,8 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 			holds = void_now and card.rank == _top(legal)
 		Hearts.StrategyReason.TAKE_SAFE_TRICK:
 			var wins: bool = follows and card.rank > _winner(trick).rank
-			holds = trick.size() == 3 and not _has_penalty(trick) and wins
+			var free: bool = not _has_penalty(trick) and not card.is_penalty_card()
+			holds = trick.size() == 3 and free and wins
 		Hearts.StrategyReason.KEEP_QUEEN:
 			holds = holds_queen and not card.is_queen_of_spades()
 		Hearts.StrategyReason.UNLOAD_QUEEN:
