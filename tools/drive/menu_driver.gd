@@ -10,8 +10,10 @@ const MENU_PATH: String = "res://examples/menu/menu.tscn"
 const TOUR_CHECKS: int = 250
 ## The deal both entries of the menu are started on.
 const ENTRY_SEED: int = 11
-## The fewest frames of the two face-down tables the run must have searched.
-const MENU_FRAMES: int = 60
+## The fewest frames of the face-down table the run must have searched. The
+## table is up for about a second, and a slow renderer draws few frames in
+## it, so this asks only that the search ran.
+const MENU_FRAMES: int = 10
 
 
 func _run() -> void:
