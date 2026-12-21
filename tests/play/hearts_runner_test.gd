@@ -57,6 +57,61 @@ func test_runner_and_session_agree_on_the_same_deal_and_actions() -> void:
 			assert_str(headless.fingerprint()).is_equal(shown.fingerprint())
 			assert_array(headless.totals).is_equal(shown.totals)
 			assert_array(headless.cue_ids).is_equal(shown.cue_ids)
+			# H01: the host's snapshot after each hand is the same too.
+			assert_int(runner.boundaries.size()).is_equal(harness.boundaries.size())
+			for index: int in range(runner.boundaries.size()):
+				assert_str(runner.boundaries[index].fingerprint()).is_equal(
+					harness.boundaries[index].fingerprint()
+				)
+				# Only what the learner was told differs: the session's
+				# learner has acted on prompts and the runner has none.
+				assert_array(runner.boundaries[index].introduced_concepts).is_empty()
+				assert_array(runner.boundaries[index].consumed_cue_ids).is_equal(
+					harness.boundaries[index].consumed_cue_ids
+				)
+
+
+func test_h01_profiles_commentary_and_a_resume_leave_runner_and_session_agreeing() -> void:
+	var setup: HandSetup = TeachingTestSupport.setup(
+		21, Hearts.Visibility.OPEN, Commentary.Level.FULL, MatchLength.fixed_hands(3)
+	)
+	var harness: HandHarness = HandHarness.started(setup)
+	var shown: MatchResult = harness.play_out()
+	var runner: HeartsRunner = HeartsRunner.new()
+	var headless: MatchResult = runner.run(
+		TeachingTestSupport.setup(
+			21, Hearts.Visibility.OPEN, Commentary.Level.FULL, MatchLength.fixed_hands(3)
+		),
+		_learner_actions(shown)
+	)
+	# The table talked and the runner did not. The game is the same.
+	assert_str(headless.fingerprint()).is_equal(shown.fingerprint())
+	assert_array(headless.cue_ids).is_equal(shown.cue_ids)
+	assert_str(headless.boundary.profiles.fingerprint()).is_equal(
+		ProfileAssignment.teaching().fingerprint()
+	)
+	assert_int(headless.boundary.commentary).is_equal(Commentary.Level.FULL)
+	# From the session's snapshot after hand 1 the runner plays the rest.
+	var later: HeartsRunner = HeartsRunner.new()
+	var second_hand: Array[HandAction] = []
+	for record: HandRecord in shown.hands.slice(1):
+		for action: HandAction in record.actions:
+			if action.seat == Hearts.Seat.LEARNER:
+				second_hand.append(action)
+	var rest: MatchResult = later.run(HandSetup.resuming(harness.boundaries[0]), second_hand)
+	assert_str(later.failure).is_empty()
+	assert_array(rest.totals).is_equal(shown.totals)
+	assert_str(rest.hands[0].fingerprint()).is_equal(shown.hands[1].fingerprint())
+	assert_str(rest.boundary.fingerprint()).is_equal(shown.boundary.fingerprint())
+
+
+func test_generated_matches_resume_exactly_from_a_stored_snapshot() -> void:
+	var failures: Array[String] = []
+	for run_index: int in range(0, 432, 9):
+		var failure: String = ResumeCheck.check_run(run_index)
+		if failure != "":
+			failures.append(failure.left(300))
+	assert_array(failures).is_empty()
 
 
 func test_scripted_learner_actions_are_played_then_the_bot_takes_over() -> void:

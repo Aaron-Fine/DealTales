@@ -79,7 +79,7 @@ func fingerprint() -> String:
 		accepted.append(str(action))
 	var cue_ids: PackedStringArray = PackedStringArray()
 	for cue: NarrativeCue in _cues:
-		cue_ids.append("%s>%d" % [cue.id, cue.recipient if cue.has_subject else -1])
+		cue_ids.append(cue.fingerprint())
 	return (
 		"%s #%d deal={%s} actions=[%s] raw=%s points=%s moon=%s totals=%s cues=[%s]"
 		% [
