@@ -76,8 +76,15 @@ func _play_hand(game: HeartsGame, script: Array[HandAction]) -> void:
 		if not result.allowed:
 			failure = "%s: %s refused, %s" % [game.hand_id, card, _reason(result.reason)]
 			return
+		# Nobody watches a run, so each beat is handed out at the moment
+		# a session would hand it out: after the play, after the trick and
+		# after the score. The ledger in a snapshot is then the session's.
+		game.take_beat(NarrativeCue.Release.AFTER_PLAY)
 		if hand.is_trick_complete():
 			game.settle_trick()
+			game.take_beat(NarrativeCue.Release.AFTER_TRICK)
+	if game.scored != null:
+		game.take_beat(NarrativeCue.Release.AFTER_SCORE_DISPLAY)
 
 
 ## A scripted action must be the learner's, of the kind now due, and a play

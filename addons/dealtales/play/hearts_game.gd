@@ -89,9 +89,9 @@ var _pass_decisions: Array[PassDecision] = []
 var _broke_hearts: bool = false
 var _thresholds: CueThresholds = CueThresholds.new()
 var _standing: MatchStanding = MatchStanding.new()
-## Every cue ID the match has handed out, the carried ones first.
+## Every cue ID the match has handed out through [method take_beat], the
+## carried ones first.
 var _ledger: Array[StringName] = []
-var _fresh: Array[NarrativeCue] = []
 var _unreleased: Array[NarrativeCue] = []
 var _seed_value: int = 0
 var _resumable: bool = false
@@ -141,7 +141,6 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_thresholds = setup.cue_thresholds.duplicate_thresholds()
 	_standing = MatchStanding.starting(_totals)
 	_ledger = setup.consumed_cue_ids.duplicate()
-	_fresh.clear()
 	_unreleased.clear()
 	_deal = null
 	_position = null
@@ -191,7 +190,6 @@ func begin_hand() -> void:
 		_hand_id = StringName(HAND_ID % [_match_id, _hand_number])
 		_round = HeartsRound.from_deal(_rules, _deal, _hand_id)
 	_hand_cues.clear()
-	_fresh.clear()
 	_unreleased.clear()
 	_pass_decisions.clear()
 	_trick_reasons.clear()
@@ -203,8 +201,9 @@ func begin_hand() -> void:
 
 
 ## Plays the same hand again from the same deal. Totals and the cues of
-## earlier hands stay. The cues of this hand are dropped. Their IDs stay
-## in the ledger, so a cue raised again under the same ID is not fresh.
+## earlier hands stay. The cues of this hand are dropped. The IDs of those
+## already handed out stay in the ledger, so such a cue raised again under
+## the same ID is not fresh.
 func restart_hand() -> void:
 	begin_hand()
 
@@ -340,6 +339,10 @@ func hand_cues() -> Array[NarrativeCue]:
 
 ## The cues that may be released now and have not been, as one beat, or
 ## null when there is none. A cue is handed out once per run of a hand.
+##
+## This is the moment a cue is consumed. Its ID joins the ledger here and
+## not when it was raised, so a hand restarted or a snapshot stored
+## between the two still has the cue fresh the next time it is raised.
 func take_beat(release: NarrativeCue.Release) -> CueBeat:
 	var due: Array[NarrativeCue] = []
 	for cue: NarrativeCue in _unreleased:
@@ -347,9 +350,13 @@ func take_beat(release: NarrativeCue.Release) -> CueBeat:
 			due.append(cue)
 	if due.is_empty():
 		return null
+	var fresh: Array[NarrativeCue] = []
 	for cue: NarrativeCue in due:
 		_unreleased.erase(cue)
-	return CueBeat.new(due, _fresh)
+		if not _ledger.has(cue.id):
+			_ledger.append(cue.id)
+			fresh.append(cue)
+	return CueBeat.new(due, fresh)
 
 
 func _trick_id(number: int) -> StringName:
@@ -359,9 +366,6 @@ func _trick_id(number: int) -> StringName:
 func _add_cue(cue: NarrativeCue) -> void:
 	_hand_cues.append(cue)
 	_unreleased.append(cue)
-	if not _ledger.has(cue.id):
-		_ledger.append(cue.id)
-		_fresh.append(cue)
 
 
 ## True when the scored hand is the last of the match.
@@ -429,8 +433,9 @@ func boundary() -> HandBoundary:
 	mark.praise_last = _praise_last.duplicate()
 	mark.standing = _standing.after(mark.totals)
 	mark.cue_thresholds = _thresholds.duplicate_thresholds()
-	# The whole ledger, the cues of a hand still in play included: when
-	# that hand is dealt again after a resume, they are not fresh.
+	# The whole ledger, the cues the hand in play has handed out so far
+	# included: when that hand is dealt again after a resume, they are
+	# not fresh. A cue raised and not yet handed out is not in it.
 	mark.consumed_cue_ids = _ledger.duplicate()
 	return mark
 
