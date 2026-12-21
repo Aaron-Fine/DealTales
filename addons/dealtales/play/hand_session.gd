@@ -176,8 +176,10 @@ func close() -> void:
 		_release_presentation(step_id)
 
 
-## Changes how much the table says, from the next line on. It changes
-## nothing else: not what is legal, not what a bot plays, not a score.
+## Changes how much the table says, from the next line on: a line already
+## on screen still waits for its advance, and the lines planned behind it
+## are said only if the new level allows them. It changes nothing else:
+## not what is legal, not what a bot plays, not a score.
 func set_commentary(level: Commentary.Level) -> void:
 	if Commentary.is_level(level):
 		_commentary = level
@@ -455,6 +457,10 @@ func _say_next() -> void:
 		# The learner asked to hurry. What was still queued is dropped
 		# unsaid and stays untold.
 		_queue.clear()
+	# The level may have been lowered since these lines were planned. A
+	# line the level in force would not have planned is dropped unsaid.
+	while not _queue.is_empty() and not _is_still_wanted(_queue[0]):
+		_queue.pop_front()
 	if _queue.is_empty():
 		_spoken = null
 		_continue()
@@ -462,6 +468,27 @@ func _say_next() -> void:
 	_spoken = _queue.pop_front()
 	_take_step(HandObservation.Phase.BUSY)
 	_show_line(_spoken.line, HandObservation.Phase.TEACHING_LINE)
+
+
+## True when the commentary level in force still allows a planned line:
+## the planner's first rule, asked again at the moment of saying. OFF says
+## nothing, RULES says the table's explanations and the weightier score
+## cues, FULL says everything. A trick's result line is the table's own
+## and is always said.
+func _is_still_wanted(request: TeachingRequest) -> bool:
+	if request.line.key == LessonLine.RESULT_TRICK_TAKEN:
+		return true
+	match _commentary:
+		Commentary.Level.OFF:
+			return false
+		Commentary.Level.FULL:
+			return true
+	match request.kind:
+		TeachingRequest.Kind.CONCEPT:
+			return true
+		TeachingRequest.Kind.CUE:
+			return _score_beat != null and not _score_beat.headline.is_minor
+	return false
 
 
 ## The learner advanced past a teaching line. Only now does it count as

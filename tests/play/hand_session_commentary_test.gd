@@ -357,3 +357,36 @@ func test_setup_refuses_a_commentary_level_that_does_not_exist() -> void:
 	assert_array(setup.validate().errors).contains_exactly([Hearts.SetupError.INVALID_COMMENTARY])
 	var harness: HandHarness = HandHarness.started(setup)
 	assert_array(harness.table.calls).is_empty()
+
+
+## H4 of the v0.3 review. Turning commentary off also silences the lines
+## already planned and waiting behind the one on screen.
+func test_h4_silencing_commentary_drops_the_lines_still_queued() -> void:
+	for visibility: Hearts.Visibility in [OPEN, CONCEALED]:
+		var harness: HandHarness = HandHarness.started(
+			TeachingTestSupport.setup(3, visibility, RULES)
+		)
+		assert_str(String(harness.lines.current.key)).is_equal("intro_objective")
+		harness.session.set_commentary(OFF)
+		# The line on screen still waits for its advance.
+		assert_int(harness.phase()).is_equal(TEACHING)
+		var said: int = harness.lines.lines.size()
+		harness.lines.advance()
+		assert_int(harness.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
+		assert_int(harness.lines.count(LessonLine.EXPLAIN_PASSING)).is_equal(0)
+		harness.play_out()
+		for line: LessonLine in harness.lines.lines.slice(said):
+			assert_bool(_is_teaching_key(String(line.key))).is_false()
+			assert_bool(String(line.key).begins_with("praise_")).is_false()
+		# What was never said does not count as told.
+		assert_array(harness.session.introduced_concepts()).not_contains([TeachingConcept.PASSING])
+
+
+## Lowering the level to RULES keeps the table's queued explanation.
+func test_h4_lowering_to_rules_keeps_a_queued_explanation() -> void:
+	var harness: HandHarness = HandHarness.started(TeachingTestSupport.setup(3, OPEN, FULL))
+	assert_str(String(harness.lines.current.key)).is_equal("intro_objective")
+	harness.session.set_commentary(RULES)
+	harness.lines.advance()
+	assert_int(harness.phase()).is_equal(TEACHING)
+	assert_str(String(harness.lines.current.key)).is_equal("explain_passing")
