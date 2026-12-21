@@ -7,7 +7,8 @@ extends "drive_kit.gd"
 ## Routes of `--scene=play`:
 ##   open, concealed  one hand from a fixed seed with every check: the deal,
 ##                    the pass, a refused offer and a refused card, a double
-##                    press, a drag, a skip and a restart in mid-flight
+##                    press, a drag, a skip and a restart while a bot's card
+##                    is held in the air
 ##   moon             the first seed on which the headless runner finds a
 ##                    moon, played with the runner's own learner cards
 ##   match            two hands under changed rules, then "Play again"
@@ -24,13 +25,24 @@ const MINIMUM_CHECKS: Dictionary[String, int] = {
 }
 const HAND_SEED: int = 11
 const MOON_SEEDS: int = 400
+## A flight the run does not outlive. It ends when the run restarts.
+const HELD_FLIGHT: float = 60.0
+## A sweep long enough to stand in and look at.
+const SLOW_SWEEP: float = 1.5
 
 var _stage: HandStage
 var _pointer: bool = false
+## True when the match on the table hides the other hands. Read from the
+## setup the stage accepted, so every concealed route is scanned.
 var _concealed: bool = false
-## Cards the audience has seen: every card the learner has held and every
-## card played. In a concealed run nothing else may be named anywhere.
+## Cards the audience has seen in the hand on the table: every card the
+## learner has held and every card played. Emptied when the table is dealt
+## anew. In a concealed run nothing else may be named or drawn anywhere.
 var _seen: Dictionary[StringName, bool] = {}
+## Set to catch the next bot's card as it leaves its hand and hold it up.
+var _hold_bot: bool = false
+var _mover: StringName = &""
+var _mover_seat: Hearts.Seat = Hearts.Seat.WILLIAM
 var _results: Array[MatchResult] = []
 var _done: Dictionary[String, bool] = {}
 var _settled: int = 0
@@ -56,8 +68,7 @@ func _run() -> void:
 	elif route == "match":
 		await _drive_match()
 	else:
-		_concealed = route == "concealed"
-		await _drive_hand()
+		await _drive_hand(route)
 	var minimum: int = MINIMUM_CHECKS.get(route, 1000)
 	await _finish(minimum)
 
@@ -157,7 +168,11 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	)
 	_check(stage.setup.seed_value == 42, "the typed seed deals the hand")
 	_check(stage.setup.visibility == Hearts.Visibility.CONCEALED, "the table is concealed")
-	_check(stage.hud.facts_text().contains("Seed 42"), "the table shows the seed")
+	_check(stage.hud.facts_text().contains("Hands concealed"), "the table says so")
+	_check(
+		not _all_text(stage).contains("Seed"),
+		"a concealed table does not show the seed during play"
+	)
 	_check(
 		stage.hud.rules_text().contains("Points for the queen of spades: 0"),
 		"the table names the changed rule: %s" % stage.hud.rules_text()
@@ -203,13 +218,15 @@ func _first_choice() -> HeartsSetting:
 #region One hand with every check
 
 
-func _drive_hand() -> void:
+func _drive_hand(route: String) -> void:
 	var settings: PlaySettings = PlaySettings.new()
 	settings.seed_text = str(HAND_SEED)
-	if _concealed:
+	if route == "concealed":
 		settings.visibility = Hearts.Visibility.CONCEALED
 	_start(settings)
+	_check(_concealed == (route == "concealed"), "the table is %s" % route)
 	_check(_stage.board.dealing, "the deal is still arriving")
+	_check_table("the deal in flight")
 	await _pause(0.3)
 	await _shot("00-deal")
 	_check(_stage.board.focused_card_id() == &"", "no card takes focus during the deal")
@@ -226,7 +243,7 @@ func _drive_hand() -> void:
 			_done["restart"] = true
 			await _restart_in_flight()
 			turn = 0
-	await _score_and_compare("open" if not _concealed else "concealed")
+	await _score_and_compare(route)
 
 
 ## The pass: two cards, a refused offer, a card put back, then three.
@@ -270,10 +287,17 @@ func _pass(thorough: bool) -> void:
 	await _pick(plan[2])
 	_check(board.selected_ids() == plan, "three cards are chosen")
 	await _shot("04-pass-three-chosen")
+	# The exchange is slowed down, so the run stands in it by condition.
+	var pace: float = board.sweep_seconds
+	board.sweep_seconds = SLOW_SWEEP
 	await _confirm_pass()
-	_check(_phase(_stage) != HandObservation.Phase.PASS_INPUT, "three cards are accepted")
+	board.sweep_seconds = pace
+	_check(_phase(_stage) == HandObservation.Phase.PASS_ANIMATING, "three cards are accepted")
 	_check(_digest() != before, "the exchange changed the hands")
-	await _pause(0.12)
+	_check(board.fx.get_child_count() == 12, "twelve cards are in the air")
+	# The session already holds the received cards. The table has not shown
+	# them, so they do not count as seen yet.
+	_check_table("the exchange in flight", false)
 	await _shot("05-pass-exchange")
 	await _until(func() -> bool: return not _tagged(HandBoard.TAG_NEW).is_empty())
 	_check(_tagged(HandBoard.TAG_NEW).size() == 3, "three received cards are marked")
@@ -310,6 +334,12 @@ func _take_turn(turn: int) -> void:
 		await _pause(0.3)
 		await _shot("07-learner-turn")
 		await _inspect(observation)
+	if held == 7 and _once("seven"):
+		_check_hand_layout("seven cards")
+		await _shot("07b-seven-cards")
+	if held == 1 and _once("one"):
+		_check_hand_layout("one card")
+		await _shot("07c-last-card")
 	if not observation.trick.is_empty() and _once("mid-trick"):
 		await _shot("09-mid-trick")
 	for option: RuleResult in observation.options:
@@ -318,6 +348,9 @@ func _take_turn(turn: int) -> void:
 	if _pointer and turn == 3 and _once("drag"):
 		await _drag_away(chosen)
 	var before: String = _digest()
+	var pace: float = board.sweep_seconds
+	if not _done.has("collect"):
+		board.sweep_seconds = SLOW_SWEEP
 	await _pick(chosen)
 	if turn == 2:
 		# A second press right away must not play another card.
@@ -332,6 +365,12 @@ func _take_turn(turn: int) -> void:
 		if _phase(_stage) == HandObservation.Phase.COLLECTING and _once("collect"):
 			await _pause(0.3)
 			await _shot("10-trick-collection")
+			# The sweep to the taker, slowed down and reached by condition.
+			await _until(func() -> bool: return board.fx.get_child_count() > 0 or _at_input())
+			_check(board.fx.get_child_count() == 4, "four cards are swept to the taker")
+			_check_table("the sweep in flight")
+			await _shot("10c-trick-sweep")
+	board.sweep_seconds = pace
 	await _to_input()
 	_check(_learner_ids().size() == held - 1, "turn %d: exactly one card left the hand" % turn)
 
@@ -339,6 +378,7 @@ func _take_turn(turn: int) -> void:
 ## Keyboard alone: every learner card is reached, named and judged.
 func _inspect(observation: HandObservation) -> void:
 	var board: HandBoard = _stage.board
+	_check_hand_layout("thirteen cards")
 	await _key(KEY_HOME)
 	for option: RuleResult in observation.options:
 		await _focus(option.card.id)
@@ -353,8 +393,18 @@ func _inspect(observation: HandObservation) -> void:
 		_check(face.focus_ring, "%s shows the focus ring" % option.card.id)
 		var box: Rect2 = node.get_global_rect()
 		_check(
-			box.position.y >= 500.0 and box.end.y <= 720.5, "%s is whole on screen" % option.card.id
+			box.position.y >= 500.0 and box.end.y <= 720.0, "%s is whole on screen" % option.card.id
 		)
+		# The focused card rises in its place and stays in its layer, so it
+		# never covers the index of the card to its right.
+		_check(
+			(
+				absf(node.position_offset.y - HandBoard.RAISE_FOCUS) < 0.01
+				and node.scale == Vector2.ONE
+			),
+			"%s rises and does not grow" % option.card.id
+		)
+		_check_hand_layout("focus on %s" % option.card.id)
 	await _shot("08-focus-last-card")
 
 
@@ -402,11 +452,52 @@ func _pick_again(card_id: StringName) -> void:
 
 ## R while a bot's card is in the air: the hand is dealt again and nothing
 ## of the interrupted play is left.
+##
+## The bot's card is caught through the public hook as it leaves its hand
+## and its flight is made one the run cannot outlive, so R always arrives
+## in mid-flight. The learner plays until a bot has to follow.
 func _restart_in_flight() -> void:
+	var board: HandBoard = _stage.board
+	var pace: float = board.move_seconds
+	_mover = &""
+	_hold_bot = true
+	var plays: int = 0
+	while _mover == &"" and plays < 13 and _phase(_stage) == HandObservation.Phase.LEARNER_INPUT:
+		plays += 1
+		await _pick(_lowest(_stage.session.observe().legal_cards))
+		await _until(func() -> bool: return _mover != &"" or _at_input())
+	_hold_bot = false
+	_check(_mover != &"", "a bot's card is caught as it leaves its hand")
+	var node: Card = board.card_node(_mover)
+	_check(node != null, "the bot's card is on the table")
+	if node == null:
+		board.move_seconds = pace
+		return
+	var from: Vector2 = node.global_position
+	await _pause(0.3)
 	var observation: HandObservation = _stage.session.observe()
-	await _pick(_lowest(observation.legal_cards))
-	await _until(func() -> bool: return _phase(_stage) == HandObservation.Phase.ANIMATING)
+	_check(board.flying_card_id == _mover, "the bot's %s is in the air" % _mover)
+	_check(observation.phase == HandObservation.Phase.ANIMATING, "the session waits for it")
+	_check(
+		observation.has_active_seat and observation.active_seat == _mover_seat,
+		"it is seat %d's play" % _mover_seat
+	)
+	_check(not Hearts.is_learner(_mover_seat), "the card in the air is not the learner's")
+	_check(node.global_position != from, "the card is still moving: %s" % node.global_position)
+	_check(
+		node.position.distance_to(SeatCrossShape.OFFSETS[_mover_seat]) > 20.0,
+		"the card is far from its place in the trick"
+	)
+	await _shot("12a-bot-card-in-flight")
 	await _key(KEY_R)
+	board.move_seconds = pace
+	_check(
+		not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_inside_tree(),
+		"the card that was in the air is gone"
+	)
+	_check(board.flying_card_id == &"", "no card is in the air after the restart")
+	_check(board.dealing, "the restarted deal is arriving")
+	_check_table("the restart")
 	_check(_stage.session.observe().tricks_settled == 0, "restart goes back to the deal")
 	_check(_stage.session.observe().cue_ids.is_empty(), "restart empties the hand's cues")
 	_check(_stage.board.trick_card_ids().is_empty(), "restart clears the trick")
@@ -420,7 +511,6 @@ func _restart_in_flight() -> void:
 		_phase(_stage) == HandObservation.Phase.PASS_INPUT, "the restarted hand asks for the pass"
 	)
 	_check(_stage.board.fx.is_idle(), "no effect of the old hand is left")
-	_seen.clear()
 	await _pass(false)
 
 
@@ -494,13 +584,17 @@ func _drive_match() -> void:
 func _play_hand_fast() -> void:
 	while await _to_input() and _phase(_stage) != HandObservation.Phase.HAND_RESULT_LINE:
 		var before: String = _digest()
+		_check_table("a fast hand, at input")
 		if _phase(_stage) == HandObservation.Phase.PASS_INPUT:
 			await _pass(false)
 		else:
 			await _pick(_lowest(_stage.session.observe().legal_cards))
 		await _until(func() -> bool: return _digest() != before)
 		await _key(KEY_S)
-		_check_table("a fast hand")
+		# Whatever is in the air now. The received cards count as seen only
+		# once the table has shown them.
+		var shown: bool = _phase(_stage) != HandObservation.Phase.PASS_ANIMATING
+		_check_table("a fast hand, in motion", shown)
 
 
 #endregion
@@ -518,7 +612,19 @@ func _score_and_compare(route: String) -> void:
 	_check_table("the score")
 	await _pause(0.9)
 	var panel: String = _stage.hud.score_text()
+	var shown_totals: Array[String] = _stage.hud.score_totals
+	var plate_totals: Array[String] = _stage.hud.plate_totals
 	_check(panel.contains("Match over"), "the last score ends the match")
+	_check(not _stage.hud.strip_shown, "the empty strip under the score is hidden")
+	# The seed is given with the score, whatever the table shows during play.
+	_check(
+		_stage.hud.score_seed_text == "Seed %d" % setup.seed_value,
+		"the score names the seed: %s" % _stage.hud.score_seed_text
+	)
+	_check(
+		_all_text(_stage).count("Seed %d" % setup.seed_value) == (2 if not _concealed else 1),
+		"the seed is on the score, and on an open table in the facts"
+	)
 	if route != "moon":
 		await _shot("11-hand-score")
 	# Enter on the panel: the match ends with one result and a new one starts.
@@ -533,6 +639,14 @@ func _score_and_compare(route: String) -> void:
 		_check(
 			row.begins_with(HandText.seat_name(seat)) and row.ends_with(str(result.totals[seat])),
 			"the panel shows the result's total for seat %d: %s" % [seat, row]
+		)
+		_check(
+			shown_totals[seat] == str(result.totals[seat]),
+			"the total cell of seat %d is exactly the result's: %s" % [seat, shown_totals[seat]]
+		)
+		_check(
+			plate_totals[seat] == str(result.totals[seat]),
+			"the plate of seat %d shows the same total: %s" % [seat, plate_totals[seat]]
 		)
 	var runner: HeartsRunner = HeartsRunner.new()
 	var headless: MatchResult = runner.run(setup, _learner_actions(result))
@@ -563,10 +677,15 @@ func _score_and_compare(route: String) -> void:
 
 
 ## What must hold of the table at any moment, and in a concealed run the
-## whole of P10: card backs only, and no word about a card nobody has seen.
-func _check_table(when: String) -> void:
-	for card: PlayingCard in _learner_cards():
-		_seen[card.id] = true
+## whole of P10: card backs only, no word about a card nobody has seen and
+## no face of one drawn anywhere, an effect's copy included.
+##
+## [param note_hand] is false while the exchange is in the air: the session
+## holds the received cards by then and the table has not shown them.
+func _check_table(when: String, note_hand: bool = true) -> void:
+	if note_hand:
+		for card: PlayingCard in _learner_cards():
+			_seen[card.id] = true
 	if not _concealed:
 		return
 	for seat: Hearts.Seat in BOTS:
@@ -588,15 +707,44 @@ func _check_table(when: String) -> void:
 			# when it is in view.
 			named = named or words.to_lower().contains(HeartsRuleText.card_name(card).to_lower())
 		_check(not named, "%s: nothing names the unseen %s" % [when, card.id])
-	for found: Node in _stage.find_children("*", "Card", true, false):
-		var data: LessonCardData = (found as Card).card_data as LessonCardData
+	for found: Node in _stage.find_children("*", "", true, false):
+		# A node freed with the old table is gone before the next frame is drawn.
+		if found.is_queued_for_deletion():
+			continue
+		var data: LessonCardData = null
+		if found is Card:
+			data = (found as Card).card_data as LessonCardData
+		elif found is CardLayout:
+			data = (found as CardLayout).card_resource as LessonCardData
 		if data != null and data.playing_card != null:
-			_check(_seen.has(data.playing_card.id), "%s: no unseen card exists as a node" % when)
+			_check(
+				_seen.has(data.playing_card.id),
+				"%s: no unseen card exists as a node or a drawn face: %s" % [when, found.get_path()]
+			)
+
+
+## Every learner card is whole on the screen and shows its rank and suit:
+## the strip its right neighbour leaves free is as wide as the spacing, and
+## no card stands in front of the card to its right.
+func _check_hand_layout(when: String) -> void:
+	var nodes: Array[Card] = _stage.board.hand_nodes(Hearts.Seat.LEARNER)
+	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
+	for index: int in range(nodes.size()):
+		var box: Rect2 = nodes[index].get_global_rect()
+		_check(screen.encloses(box), "%s: card %d is whole on screen: %s" % [when, index, box])
+		_check(nodes[index].z_index == index, "%s: card %d lies in its layer" % [when, index])
+		if index + 1 < nodes.size():
+			var strip: float = nodes[index + 1].get_global_rect().position.x - box.position.x
+			_check(
+				strip >= HandBoard.LEARNER_SPACING - 0.5,
+				"%s: the index strip of card %d is %.1f wide" % [when, index, strip]
+			)
 
 
 ## Until the pass is shown nobody may know who leads, and the table is
-## never given the seed or the deal's own ID. The strip shows the seed
-## because the host knows it.
+## never given the seed or the deal's own ID. An open table shows the seed
+## in its facts because the host knows it. A concealed table shows it
+## nowhere while a hand is in play.
 func _check_before_exchange(when: String) -> void:
 	var view: TableSnapshot = _stage.session.observe().table
 	_check(not view.has_leader, "%s: the table is given no leader" % when)
@@ -611,10 +759,20 @@ func _check_before_exchange(when: String) -> void:
 		public_id == "%s/hand%d" % [_stage.setup.match_id, view.hand_number],
 		"%s: the hand is named by the match, not the deal: %s" % [when, public_id]
 	)
-	var seed_text: String = str(_stage.setup.seed_value)
-	var words: String = _all_text(_stage).replace(_stage.hud.facts_text(), "")
-	_check(not words.contains("Seed %s" % seed_text), "%s: only the strip shows the seed" % when)
+	_check_seed_shown(when)
 	_check(not _all_text(_stage).contains("hearts.seed"), "%s: nothing names the deal" % when)
+
+
+## The seed policy while a hand is in play: an open table names the seed
+## once, in its facts. A concealed table does not name it at all.
+func _check_seed_shown(when: String) -> void:
+	var words: String = _all_text(_stage)
+	if _concealed:
+		_check(not words.contains("Seed"), "%s: a concealed table shows no seed in play" % when)
+		return
+	var seed_text: String = "Seed %d" % _stage.setup.seed_value
+	_check(_stage.hud.facts_text().contains(seed_text), "%s: the facts name the seed" % when)
+	_check(words.count(seed_text) == 1, "%s: only the facts name the seed" % when)
 
 
 ## Every text a person or an assistive tool could read under a node.
@@ -648,16 +806,29 @@ func _start(settings: PlaySettings) -> void:
 	get_tree().current_scene = _stage
 	_stage.match_finished.connect(_results.append)
 	_stage.board.card_played.connect(_on_card_played)
+	_stage.board.table_rebuilt.connect(_on_table_rebuilt)
 	_stage.hud.hearts_broke.connect(_on_hearts_broke)
 	_check(_stage.begin().is_ok(), "the setup is accepted")
-	_check(
-		_stage.hud.facts_text().contains("Seed %d" % _stage.setup.seed_value), "the seed is shown"
-	)
+	_concealed = _stage.setup.visibility == Hearts.Visibility.CONCEALED
+	_check(_concealed == (settings.visibility == Hearts.Visibility.CONCEALED), "as chosen")
+	_check_seed_shown("the start")
 	_check(not _stage.hud.rules_text().is_empty(), "the goal and the rules are shown")
 
 
-func _on_card_played(card_id: StringName, _seat: Hearts.Seat) -> void:
+## The hook fires before the card starts to move, so the pace set here is
+## the pace of this very flight.
+func _on_card_played(card_id: StringName, seat: Hearts.Seat) -> void:
 	_seen[card_id] = true
+	if _hold_bot and not Hearts.is_learner(seat):
+		_hold_bot = false
+		_mover = card_id
+		_mover_seat = seat
+		_stage.board.move_seconds = HELD_FLIGHT
+
+
+## A new deal: nothing of the hand before counts as seen.
+func _on_table_rebuilt() -> void:
+	_seen.clear()
 
 
 func _on_hearts_broke() -> void:
