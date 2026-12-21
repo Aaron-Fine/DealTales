@@ -227,14 +227,15 @@ func _build_teaching() -> void:
 		"Praise from", "Points a play of yours must avoid to be praised. 0 is never."
 	)
 	praise.value_text = func() -> String:
-		if settings.standout_points == 0:
+		if settings.standout_in_force() == 0:
 			return "Never"
-		return HeartsRuleText.points_text(settings.standout_points)
+		return HeartsRuleText.points_text(settings.standout_in_force())
 	praise.is_default = func() -> bool:
-		return settings.standout_points == CueThresholds.DEFAULT_STANDOUT_POINTS
+		return settings.standout_in_force() == CueThresholds.DEFAULT_STANDOUT_POINTS
+	# From never to the whole of a hand at the point values chosen above.
 	praise.step = func(steps: int) -> void:
 		settings.standout_points = clampi(
-			settings.standout_points + steps, 0, PlaySettings.MAX_STANDOUT_POINTS
+			settings.standout_in_force() + steps, 0, settings.max_standout_points()
 		)
 
 

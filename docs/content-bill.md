@@ -192,7 +192,7 @@ The first nine are the minimal set.
 | 9 | James | `reason_take_safe_trick` | “I’m last, and there’s no heart or queen of spades in this trick. Zero points. Even I can count that high. Mine.” |
 | 10 | William | `reason_discard_queen` | “I have no {{led}}, so the rules let me discard. I’ll use that to part with the queen of spades. She can’t win a trick in a suit that isn’t hers.” |
 | 11 | William | `reason_preserve_low` | “{{Winning}} is winning this trick. I’ll play the highest card I hold beneath it and keep what is lower for later. Low cards are worth saving.” |
-| 12 | William | `reason_pass_danger` | “These are the cards I’d least like to be holding. High cards and penalty cards have a way of bringing points home with them.” |
+| 12 | William | `reason_pass_danger` | “These are the cards I’d least like to be holding. High cards take tricks whether you want them or not, and the tricks you don’t want are the ones they take.” |
 | 13 | William | `reason_take_safe_trick` | “I’m the last to play, and nobody has put a heart or the queen of spades on this trick. Taking it costs me nothing, so I will.” |
 | 14 | William | `reason_discard_high` | “I have no {{led}}, so I may discard. I’ll let go of {{card}}, the highest card I’m allowed to play. A discard can’t win the trick, so a high card can leave quietly.” |
 | 15 | Emily | `reason_create_void` | “My only {{a_suit}}. Once it is gone, I may discard when {{suit}} are led.” |

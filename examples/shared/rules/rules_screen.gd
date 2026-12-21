@@ -329,8 +329,13 @@ func _draw_example(example: RuleExample) -> void:
 		for seat: Hearts.Seat in Hearts.seats():
 			parts.append(
 				(
-					"%s\ntook %d\nscores %d"
-					% [HandText.seat_name(seat), example.taken[seat], example.charged[seat]]
+					"%s\ntook %d\n%s %d"
+					% [
+						HandText.seat_name(seat),
+						example.taken[seat],
+						_verb(seat, "scores", "score"),
+						example.charged[seat]
+					]
 				)
 			)
 		y = _draw_columns(parts, y)
@@ -339,7 +344,7 @@ func _draw_example(example: RuleExample) -> void:
 		for seat: Hearts.Seat in Hearts.seats():
 			var words: String = "%s\n%d" % [HandText.seat_name(seat), example.totals[seat]]
 			if example.winners.has(seat):
-				words += "\nwins"
+				words += "\n%s" % _verb(seat, "wins", "win")
 			parts.append(words)
 		y = _draw_columns(parts, y)
 	_area.custom_minimum_size.y = maxf(y, 10.0)
@@ -355,15 +360,19 @@ func _draw_trick(example: RuleExample, top: float) -> float:
 		var wins: bool = example.has_winner and play.seat == example.winner
 		if wins:
 			face.tag = CardPicture.WINS
-			words += "\ntakes it"
+			words += "\n%s it" % _verb(play.seat, "takes", "take")
 		_note(words, Vector2(x - 20.0, top + 28.0 + size_of.y), 15, wins, size_of.x + 40.0)
 		x += size_of.x + 44.0
 	return top + 26.0 + size_of.y + 50.0
 
 
 func _draw_hand(example: RuleExample, top: float) -> float:
-	var who: String = HandText.seat_name(example.seat) if example.has_seat else "A seat"
-	_row_heading("%s holds" % who, top)
+	var heading: String = "A seat holds"
+	if example.has_seat:
+		heading = (
+			"%s %s" % [HandText.seat_name(example.seat), _verb(example.seat, "holds", "hold")]
+		)
+	_row_heading(heading, top)
 	var size_of: Vector2 = CardPicture.FULL_SIZE * CARD_SCALE
 	var count: int = example.hand.size()
 	var step: float = CARD_STEP
@@ -395,6 +404,12 @@ func _draw_columns(parts: Array[String], top: float) -> float:
 		_note(parts[index], Vector2(index * 180.0, top + 4.0), 18, false, 170.0)
 		lines = maxi(lines, parts[index].count("\n") + 1)
 	return top + 12.0 + lines * 24.0
+
+
+## The verb that agrees with a seat's name: the learner's seat is "You",
+## so it takes, scores, holds and wins in the second person.
+static func _verb(seat: Hearts.Seat, third_person: String, second_person: String) -> String:
+	return second_person if Hearts.is_learner(seat) else third_person
 
 
 func _face(card: PlayingCard, at: Vector2) -> LessonCardFace:

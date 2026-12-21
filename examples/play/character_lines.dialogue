@@ -40,7 +40,7 @@ William: {{Winning}} is winning this trick. I’ll play the highest card I hold 
 => END
 
 ~ reason_pass_danger_william
-William: These are the cards I’d least like to be holding. High cards and penalty cards have a way of bringing points home with them.
+William: These are the cards I’d least like to be holding. High cards take tricks whether you want them or not, and the tricks you don’t want are the ones they take.
 => END
 
 ~ reason_take_safe_trick_william

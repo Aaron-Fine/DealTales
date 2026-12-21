@@ -20,9 +20,8 @@ enum Bots { TEACHING = 1, ALL_CASUAL = 2 }
 const MAX_SEED: int = 999999
 const MIN_HANDS: int = 2
 const MAX_HANDS: int = 20
-## The most points a standout threshold can ask for: the whole of a hand
-## under the shipped values. Zero turns the cue and its praise off.
-const MAX_STANDOUT_POINTS: int = 26
+## A suit holds this many cards, so a hand this many hearts.
+const HEARTS_IN_A_HAND: int = 13
 const BOTS_TEXTS: Dictionary[Bots, String] = {
 	Bots.TEACHING: "Teaching table",
 	Bots.ALL_CASUAL: "All casual",
@@ -133,12 +132,28 @@ func rules_reference() -> Array[RuleReferenceEntry]:
 	return HeartsRulesReference.entries(report.rules)
 
 
+## The most points a standout threshold can ask for: the whole of a hand
+## at the chosen values, thirteen hearts and the queen of spades, and never
+## more than the session accepts. No play can avoid more. Zero when no card
+## costs anything, and zero as a threshold turns the cue and its praise off.
+func max_standout_points() -> int:
+	var hearts: int = values.get(HeartsSettings.HEART_POINTS, 1)
+	var queen: int = values.get(HeartsSettings.QUEEN_POINTS, 13)
+	return clampi(HEARTS_IN_A_HAND * hearts + queen, 0, CueThresholds.MAX_POINTS)
+
+
+## The threshold a new match is given: the one chosen, or the whole of a
+## hand when the point values were lowered under it since.
+func standout_in_force() -> int:
+	return clampi(standout_points, 0, max_standout_points())
+
+
 ## Adds the choices that are not rules: who plays how, how much is said
 ## and what earns praise.
 func _teach(setup: HandSetup) -> HandSetup:
 	setup.profiles = profiles()
 	setup.commentary = commentary
-	setup.cue_thresholds.standout_points = standout_points
+	setup.cue_thresholds.standout_points = standout_in_force()
 	return setup
 
 

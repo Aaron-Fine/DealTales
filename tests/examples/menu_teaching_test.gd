@@ -59,9 +59,44 @@ func test_commentary_bots_and_praise_are_chosen_in_the_chooser() -> void:
 	assert_int(settings.standout_points).is_equal(0)
 	assert_bool(settings.make_setup().validate().is_ok()).is_true()
 	_screen.session_row(6).nudge(100)
-	assert_int(settings.standout_points).is_equal(PlaySettings.MAX_STANDOUT_POINTS)
+	assert_int(settings.standout_points).is_equal(26)
+	assert_int(settings.max_standout_points()).is_equal(26)
 	assert_bool(settings.make_setup().validate().is_ok()).is_true()
 	assert_bool(_screen.can_start()).is_true()
+
+
+## U5 of the v0.3 review: a whole hand is thirteen hearts and the queen at
+## the values chosen, not always 26.
+func test_the_praise_threshold_reaches_the_whole_of_a_hand_at_the_chosen_values() -> void:
+	var settings: PlaySettings = PlaySettings.new()
+	_screen = SettingsScreen.new()
+	_screen.settings = settings
+	add_child(_screen)
+	await _driver.frames()
+	settings.values[HeartsSettings.HEART_POINTS] = 2
+	settings.values[HeartsSettings.QUEEN_POINTS] = 30
+	assert_int(settings.max_standout_points()).is_equal(56)
+	_screen.session_row(6).nudge(100)
+	assert_int(settings.standout_points).is_equal(56)
+	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(56)
+	# Cheaper cards afterwards: no play can avoid more than the hand holds,
+	# so the threshold in force and the one shown come down with it.
+	settings.values[HeartsSettings.QUEEN_POINTS] = 7
+	assert_int(settings.max_standout_points()).is_equal(33)
+	assert_int(settings.standout_in_force()).is_equal(33)
+	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(33)
+	assert_str(_screen.session_row(6).value_text.call()).is_equal(HeartsRuleText.points_text(33))
+	_screen.session_row(6).nudge(-1)
+	assert_int(settings.standout_points).is_equal(32)
+	# Nothing costs anything: there is nothing to praise, and it says so.
+	settings.values[HeartsSettings.HEART_POINTS] = 0
+	settings.values[HeartsSettings.QUEEN_POINTS] = 0
+	assert_int(settings.max_standout_points()).is_equal(0)
+	assert_str(_screen.session_row(6).value_text.call()).is_equal("Never")
+	_screen.session_row(6).nudge(5)
+	assert_int(settings.standout_points).is_equal(0)
+	assert_int(settings.make_setup().cue_thresholds.standout_points).is_equal(0)
+	assert_bool(settings.make_setup().validate().is_ok()).is_true()
 
 
 func test_the_rules_page_from_the_menu_shows_the_chosen_rules() -> void:
@@ -85,6 +120,8 @@ func test_the_rules_page_from_the_menu_shows_the_chosen_rules() -> void:
 		assert_str(page.page_text()).contains(wanted[index].text)
 		assert_array(page.page_cards()).is_equal(RulesScreen.cards_of(wanted[index].example))
 		words += page.page_text()
+		# U7 of the v0.3 review: "You take it", never "You takes it".
+		_check_learner_verbs(page.page_text(), String(wanted[index].key))
 		for face: LessonCardFace in page.page_faces():
 			assert_bool(Rect2(0.0, 0.0, 1280.0, 720.0).encloses(face.get_global_rect())).is_true()
 	assert_str(words).contains("7 points")
@@ -169,3 +206,29 @@ func _open_menu() -> void:
 	var packed: PackedScene = load("res://examples/menu/menu.tscn")
 	_menu = packed.instantiate()
 	add_child(_menu)
+
+
+## Every sentence the rules page builds from a seat's name agrees with
+## "You": take, took, score, hold and win.
+func _check_learner_verbs(text: String, rule: String) -> void:
+	var wrong: RegEx = RegEx.create_from_string(
+		"You\\s+(takes|holds|scores|wins|leads|plays|passes|has)\\b"
+	)
+	var lines: PackedStringArray = text.split("\n")
+	for index: int in range(lines.size()):
+		var joined: String = " ".join(lines.slice(index, index + 3))
+		if not joined.begins_with("You"):
+			continue
+		(
+			assert_object(wrong.search(joined))
+			. override_failure_message("%s: %s" % [rule, joined])
+			. is_null()
+		)
+		# A column under "You" reads on: "You, took 0, score 26".
+		if joined.begins_with("You took"):
+			assert_str(joined).override_failure_message("%s: %s" % [rule, joined]).contains(
+				"score "
+			)
+			assert_str(joined).override_failure_message("%s: %s" % [rule, joined]).not_contains(
+				"scores"
+			)

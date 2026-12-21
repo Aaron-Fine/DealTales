@@ -7,6 +7,11 @@ extends GdUnitTestSuite
 
 const SAMPLE_MATCHES: int = 48
 const HANDS: int = 4
+const ZERO_POINT_MATCHES: int = 12
+## Words by which a line speaks of the score, and the phrases that say
+## nothing is at stake, which stay true when no card costs anything.
+const POINT_WORDS: Array[String] = ["point", "cost", "score", "penalt"]
+const NOTHING_AT_STAKE: Array[String] = ["costs nothing", "costs me nothing", "zero points"]
 const BOT_KEYS: Array[String] = ["william", "emily", "james"]
 ## The set the owner chose, as counted in docs/content-bill.md.
 const AUTHORED: Dictionary[String, Array] = {
@@ -157,6 +162,42 @@ func test_each_line_resolves_wherever_it_comes_up_in_seeded_matches() -> void:
 		print("%s (%d): %s" % [cue, heard[cue], texts[cue]])
 
 
+## U6 of the v0.3 review: with every penalty card worth nothing, no
+## authored line may speak as if points were at stake. A line may still
+## say that a trick costs nothing, which is then true of every trick.
+func test_no_line_warns_of_points_when_no_card_costs_any() -> void:
+	var heard: Dictionary[String, String] = {}
+	for seed_value: int in range(ZERO_POINT_MATCHES):
+		for line: LessonLine in _lines_of_a_match(seed_value, true):
+			var cue: String = _lines.cue_for(line)
+			if cue.is_empty():
+				continue
+			var text: String = await _lines.resolve(line)
+			heard[cue] = text
+			var lower: String = text.to_lower()
+			var speaks_of_points: bool = false
+			for word: String in POINT_WORDS:
+				speaks_of_points = speaks_of_points or lower.contains(word)
+			if not speaks_of_points:
+				continue
+			var harmless: bool = false
+			for phrase: String in NOTHING_AT_STAKE:
+				harmless = harmless or lower.contains(phrase)
+			(
+				assert_bool(harmless)
+				. override_failure_message(
+					"%s speaks of points when none are at stake: %s" % [cue, text]
+				)
+				. is_true()
+			)
+	# The sample reaches the pass and the play reasons of all three.
+	assert_bool(heard.has("reason_pass_danger_william")).is_true()
+	assert_bool(heard.size() >= 15).override_failure_message(str(heard.keys())).is_true()
+	# Nothing is praised or led by a margin when nothing can be scored.
+	for cue: String in heard:
+		assert_bool(cue.begins_with("praise_") or cue.begins_with("cue_")).is_false()
+
+
 func test_grammar_holds_for_every_suit_card_and_seat() -> void:
 	# The slots are built by hand here for the values a sample may miss.
 	for suit: PlayingCard.Suit in PlayingCard.all_suits():
@@ -256,20 +297,24 @@ func test_a_cue_whose_slot_the_line_lacks_is_not_used() -> void:
 ## learner's seat played by the casual stand-in of the same setup. The
 ## praise turn starts at a different bot and variation in each match, so
 ## the nine praise lines all come up.
-func _lines_of_a_match(seed_value: int) -> Array[LessonLine]:
-	var harness: HandHarness = HandHarness.started(_setup(seed_value))
+func _lines_of_a_match(seed_value: int, free: bool = false) -> Array[LessonLine]:
+	var harness: HandHarness = HandHarness.started(_setup(seed_value, free))
 	var script: Array[HandAction] = StandoutScript.learner_actions(
-		StandoutScript.headless(_setup(seed_value))
+		StandoutScript.headless(_setup(seed_value, free))
 	)
 	StandoutScript.follow(harness, script)
 	assert_int(harness.results.size()).is_equal(1)
 	return harness.lines.lines
 
 
-func _setup(seed_value: int) -> HandSetup:
+## [param free] makes every heart and the queen of spades cost nothing.
+func _setup(seed_value: int, free: bool = false) -> HandSetup:
 	var setup: HandSetup = TeachingTestSupport.setup(
 		seed_value, Hearts.Visibility.OPEN, Commentary.Level.FULL, MatchLength.fixed_hands(HANDS)
 	)
+	if free:
+		setup.ruleset.heart_points = 0
+		setup.ruleset.queen_of_spades_points = 0
 	var turn: int = seed_value % 9
 	@warning_ignore("integer_division")
 	var said: int = turn / 3
