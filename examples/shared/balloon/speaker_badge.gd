@@ -4,6 +4,11 @@ extends Control
 ## The small mark beside a speaker's name: one filled shape in the
 ## speaker's colour. See [SpeakerStyle].
 
+var arrival: Vector2:
+	set(value):
+		arrival = value
+		queue_redraw()
+
 var shape: SpeakerStyle.Shape = SpeakerStyle.Shape.NONE:
 	set(value):
 		shape = value
@@ -24,7 +29,7 @@ func _init() -> void:
 
 
 func _draw() -> void:
-	var box: Rect2 = Rect2(Vector2.ZERO, size).grow(-1.0)
+	var box: Rect2 = Rect2(arrival, size).grow(-1.0)
 	var middle: Vector2 = box.get_center()
 	match shape:
 		SpeakerStyle.Shape.SQUARE:

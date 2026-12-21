@@ -101,7 +101,10 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 
 var sound: TableSound = TableSound.new()
 var fx: TableFx = TableFx.new()
-var fast: bool = false
+var fast: bool = false:
+	set(value):
+		fast = value
+		fx.fast = value
 ## True from a skip request until the learner must act again.
 var skipping: bool = false
 ## True while the cards of a new deal are still arriving. The hand takes no
@@ -163,7 +166,6 @@ func _ready() -> void:
 	_build_pass_button()
 	fx.name = "TableFx"
 	fx.z_index = 100
-	fx.shaken = self
 	add_child(fx)
 
 
@@ -307,7 +309,10 @@ func collect(token: int, trick: TrickResult) -> void:
 		_face(winner).winner = true
 		_face(winner).queue_redraw()
 	if trick.points > 0 and not reduced_motion and not skipping:
-		fx.count(SEAT_ANCHORS[trick.winner] + Vector2(0.0, -8.0), trick.points)
+		var point: Vector2 = SEAT_ANCHORS[trick.winner] + Vector2(0.0, -8.0)
+		if Hearts.is_learner(trick.winner):
+			point = Vector2(1140, 656)
+		fx.count(point, trick.points)
 	if trick.queen_of_spades_taken():
 		sound.play(TableSound.QUEEN, -5.0, 0.68)
 		sound.play(TableSound.PLACE, -9.0, 0.55)
@@ -334,15 +339,21 @@ func celebrate_moon(seat: Hearts.Seat) -> void:
 		fx.moon(SEAT_ANCHORS[seat])
 
 
-## Hearts are broken: a heart splits over the trick.
+## Split the heart in the gutter beside the facts.
 func break_hearts() -> void:
 	sound.play(TableSound.REFUSE, -10.0, 1.3)
 	if not reduced_motion and not skipping:
-		fx.heart(TRICK_CENTER)
+		fx.heart(Vector2(900, 135))
 
 
-## Presentation only: a refused card shakes and the table makes a sound.
+## Public commentary alone triggers the reward or refusal.
 func react(_step_id: int, line: LessonLine) -> void:
+	if line.is_praise() and not skipping and not _stopped:
+		sound.play(TableSound.QUEEN, -16.0, 1.45)
+		sound.play(TableSound.TICK, -13.0, 1.82)
+		if not reduced_motion:
+			fx.praise(HandHud.PLATES[Hearts.Seat.LEARNER].get_center())
+		return
 	if not String(line.key).begins_with("refusal_"):
 		return
 	sound.play(TableSound.REFUSE, -9.0, 0.78)
@@ -543,10 +554,10 @@ func _deal_in() -> void:
 				continue
 			var card: Card = hand.get_card_at(round_index)
 			_face(card).deal_from = TRICK_CENTER - hand.position - card.position - card.size * 0.5
-			_face(card).deal_time = -deal_stagger * index
+			_face(card).deal_time = -_wait(deal_stagger) * index
 			index += 1
 	dealing = true
-	_after(deal_stagger * index + 0.3, _on_dealt)
+	_after(_wait(deal_stagger) * index + 0.3, _on_dealt)
 
 
 func _on_dealt() -> void:
@@ -614,7 +625,11 @@ func _show_received(token: int, view: PassView) -> void:
 	for card: PlayingCard in view.received(Hearts.Seat.LEARNER):
 		if _cards.has(card.id):
 			_received.append(card.id)
-			_face(_cards[card.id]).tag = TAG_NEW
+			var face: LessonCardFace = _face(_cards[card.id])
+			face.tag = TAG_NEW
+			if _motion(received_seconds) >= 0.3:
+				face.deal_from = Vector2.UP * 14.0
+				face.deal_time = 0.0
 	_refresh_offsets()
 	if not _received.is_empty():
 		sound.play(TableSound.PLACE, -8.0, 1.1)

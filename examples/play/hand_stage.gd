@@ -52,6 +52,8 @@ const MOVING: Array[HandObservation.Phase] = [
 	set(value):
 		reduced_motion = value
 		if _board != null:
+			if value:
+				_edge.clear()
 			_board.reduced_motion = value
 			_hud.reduced_motion = value
 			_balloon.reduced_motion = value
@@ -71,7 +73,11 @@ var fast: bool:
 	get:
 		return _board.fast
 	set(value):
+		if value:
+			_edge.clear()
 		_board.fast = value
+		_hud.quick = value
+		_balloon.fast = value
 		settings.fast = value
 		_update_help()
 
@@ -119,6 +125,7 @@ var _board: HandBoard
 var _hud: HandHud
 var _balloon: LessonBalloon
 var _trick_panel: TrickPanel
+var _edge: EdgeLight = EdgeLight.new()
 var _rules: RulesScreen
 var _focus_before_rules: Control
 var _table: HandTable
@@ -155,8 +162,7 @@ func _ready() -> void:
 	_hud.advance_pressed.connect(_on_advance_pressed)
 	_hud.menu_pressed.connect(exit_requested.emit)
 	_session.finished.connect(_on_session_finished)
-	_board.fast = settings.fast
-	_update_help()
+	fast = settings.fast
 	if autostart:
 		begin()
 
@@ -221,6 +227,7 @@ func skip_to_turn() -> void:
 	var phase: HandObservation.Phase = _session.observe().phase
 	if MOVING.has(phase) or phase == HandObservation.Phase.TEACHING_LINE:
 		_board.skipping = true
+	_balloon.reset_transition()
 	_session.skip_to_learner()
 
 
@@ -245,6 +252,7 @@ func cycle_commentary() -> void:
 	if is_overlay_open():
 		return
 	var levels: Array[Commentary.Level] = Commentary.levels()
+	_board.sound.click()
 	set_commentary(levels[(levels.find(commentary()) + 1) % levels.size()])
 
 
@@ -259,6 +267,7 @@ func show_previous_trick() -> void:
 		return
 	_balloon.paused = true
 	_trick_panel.open(view)
+	_open_edge(_trick_panel.box())
 
 
 ## Opens the rules of the match in play over the table.
@@ -274,6 +283,13 @@ func open_rules() -> void:
 	_focus_before_rules = get_viewport().gui_get_focus_owner()
 	_balloon.paused = true
 	add_child(_rules)
+	_open_edge(Rect2(32, 0, 1216, 54))
+
+
+func _open_edge(box: Rect2) -> void:
+	_board.sound.click()
+	if not reduced_motion and not fast:
+		_edge.flash([box], 0.25)
 
 
 ## True while the last trick or the rules page covers the table.
@@ -346,6 +362,7 @@ func _on_dismissed() -> void:
 
 
 func _on_overlay_closed() -> void:
+	_edge.clear()
 	_balloon.paused = false
 
 
@@ -411,11 +428,14 @@ func _build() -> void:
 	_balloon = BALLOON_SCENE.instantiate() as LessonBalloon
 	_balloon.name = "TalkBalloon"
 	_balloon.compact = true
+	_balloon.z_index = 150
 	add_child(_balloon)
 	_balloon.place(BALLOON_BOX)
 	_trick_panel = TrickPanel.new()
 	_trick_panel.name = "TrickPanel"
 	add_child(_trick_panel)
+	_edge.z_index = 410
+	add_child(_edge)
 	_board.reduced_motion = reduced_motion
 	_hud.reduced_motion = reduced_motion
 	_balloon.reduced_motion = reduced_motion

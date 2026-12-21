@@ -60,6 +60,11 @@ static func button(text: String, font_size: int = 20) -> Button:
 	normal.set_content_margin_all(10)
 	var hover: StyleBoxFlat = normal.duplicate()
 	hover.bg_color = Color("3b4d5b")
+	hover.shadow_color = Color(ACCENT, 0.24)
+	hover.shadow_size = 3
+	var pressed: StyleBoxFlat = normal.duplicate()
+	pressed.bg_color = Color("18252c")
+	pressed.border_color = ACCENT
 	var focus: StyleBoxFlat = StyleBoxFlat.new()
 	focus.draw_center = false
 	focus.set_corner_radius_all(10)
@@ -68,7 +73,7 @@ static func button(text: String, font_size: int = 20) -> Button:
 	focus.set_expand_margin_all(5)
 	made.add_theme_stylebox_override("normal", normal)
 	made.add_theme_stylebox_override("hover", hover)
-	made.add_theme_stylebox_override("pressed", hover)
+	made.add_theme_stylebox_override("pressed", pressed)
 	made.add_theme_stylebox_override("focus", focus)
 	made.add_theme_color_override("font_color", TEXT)
 	return made

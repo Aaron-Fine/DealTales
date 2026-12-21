@@ -62,6 +62,15 @@ class Rain:
 			var point: Vector2 = Vector2(fposmod(drop * 37.1 - y * 0.22, 230) - 113, y)
 			if y >= 0 or point.length() < 117:
 				draw_line(point, point + STREAK, DROP, 1.3, true)
+		# Water clings to the near pane, then runs down in short spurts.
+		for bead: int in range(12):
+			var phase: float = fposmod(time * 0.16 + bead * 0.37, 1.0)
+			var x: float = (bead * 83) % 210 - 105
+			var y: float = 12 + (bead * 47) % 92 + 116 * smoothstep(0.28, 1.0, phase)
+			var p: Vector2 = Vector2(x, y)
+			var ink: Color = Color(DROP, 0.48 * sin(PI * phase))
+			draw_line(p, p + Vector2.UP * 15, Color(ink, ink.a * 0.32), 1.6, true)
+			draw_circle(p, 1.7, ink, true, -1, true)
 
 
 ## The glazing bars, the brass trim and the sill, in front of the rain.

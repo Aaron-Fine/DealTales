@@ -121,6 +121,9 @@ func show_scores(board_view: ScoreBoard) -> void:
 	_hud.show_scores(board_view)
 	if board_view.has_shooter:
 		_board.celebrate_moon(board_view.shooter)
+	elif board_view.match_over:
+		_board.sound.play(TableSound.FAN, -14.0, 0.84)
+		_board.sound.play(TableSound.TICK, -14.0, 1.18)
 
 
 ## The first play of a hand that asked for no pass says so.

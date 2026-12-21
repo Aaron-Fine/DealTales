@@ -24,11 +24,15 @@ static func why_hidden(node: Card, screen: Rect2) -> String:
 		return "a card back"
 	if not node.is_front_face:
 		return "face down"
-	if not node.is_visible_in_tree():
-		return "hidden"
-	if node.modulate.a <= 0.0 or node.self_modulate.a <= 0.0:
+	# Simple Cards hides the button itself in Card.set_card_size().
+	# Its self_modulate does not affect the child that draws the face.
+	var face: LessonCardFace = node.get_layout() as LessonCardFace
+	if face == null or not face.is_visible_in_tree() or face.card_resource != node.card_data:
+		return "missing or hidden face"
+	if node.modulate.a <= 0.0 or face.modulate.a <= 0.0 or face.self_modulate.a <= 0.0:
 		return "transparent"
-	var box: Rect2 = node.get_global_rect()
+	var box: Rect2 = face.get_global_rect()
+	box.position += face.art_shift()
 	if box.has_area() and not screen.intersects(box):
 		return "off the screen at %s" % box
 	return ""

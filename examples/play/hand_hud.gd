@@ -32,7 +32,16 @@ const MIN_READ_SECONDS: float = 0.25
 @export var count_seconds: float = 0.6
 @export var min_read_seconds: float = MIN_READ_SECONDS
 
-var reduced_motion: bool = false
+var reduced_motion: bool = false:
+	set(value):
+		reduced_motion = value
+		if value and is_node_ready():
+			_finish_motion()
+var quick: bool = false:
+	set(value):
+		quick = value
+		if value and is_node_ready():
+			_finish_motion()
 ## True at a table a host story runs: the score is answered with
 ## "Continue" and the panel offers no menu, since the host decides what
 ## comes next.
@@ -104,6 +113,7 @@ var _advance: Button
 var _menu: Button
 var _tools: TableTools = TableTools.new()
 var _board: ScoreBoard
+var _light: EdgeLight = EdgeLight.new()
 var _count: Tween
 var _guard: Tween
 
@@ -135,6 +145,7 @@ func _ready() -> void:
 	_build_tools()
 	_build_strip()
 	_build_panel()
+	add_child(_light)
 
 
 #region What the adapter and the stage set
@@ -189,12 +200,20 @@ func show_view(view: TableSnapshot) -> void:
 
 ## Marks the seat that is playing. Pass -1 for nobody.
 func show_turn(seat: int) -> void:
+	_light.clear()
 	for each: Hearts.Seat in Hearts.seats():
 		var active: bool = each == seat
 		var name_text: String = HandText.seat_name(each)
 		if active:
 			name_text += "  ·  %s" % TURN_TEXTS[Hearts.is_learner(each)]
 		_names[each].text = name_text
+		if active and not reduced_motion and not quick:
+			var plate: Rect2 = PLATES[each]
+			var width: float = _names[each].get_minimum_size().x
+			if _names[each].horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT:
+				plate.position.x += plate.size.x - width
+			plate.size = Vector2(width, 26.0)
+			_light.flash([plate], 0.38)
 		_names[each].add_theme_color_override(
 			"font_color", ExampleStyle.ACCENT if active else ExampleStyle.TEXT
 		)
@@ -257,8 +276,14 @@ func show_scores(board: ScoreBoard) -> void:
 		_fill_cells(1.0)
 		return
 	_count = create_tween()
-	_count.tween_interval(0.25)
-	_count.tween_method(_fill_cells, 0.0, 1.0, count_seconds)
+	var pace: float = HandBoard.FAST_FACTOR if quick else 1.0
+	(
+		_count
+		. tween_method(_fill_cells, 0.0, 1.0, count_seconds * pace)
+		. set_trans(Tween.TRANS_QUAD)
+		. set_ease(Tween.EASE_OUT)
+	)
+	_count.tween_callback(_mark_leaders)
 
 
 ## The session now waits for the learner: wake the buttons, after a moment
@@ -289,11 +314,24 @@ func hide_scores() -> void:
 
 ## Stops the running count and the read guard.
 func halt() -> void:
-	for tween: Tween in [_count, _guard]:
-		if tween != null:
-			tween.kill()
-	_count = null
+	if _guard != null:
+		_guard.kill()
 	_guard = null
+	_finish_motion()
+
+
+func _mark_leaders() -> void:
+	var plates: Array[Rect2] = []
+	for seat: Hearts.Seat in _board.leaders:
+		plates.append(PLATES[seat])
+	_light.flash(plates, 0.3 if quick else 0.78)
+
+
+func _finish_motion() -> void:
+	_light.clear()
+	if _count != null:
+		_count.kill()
+	_count = null
 	if _board != null and _panel.visible:
 		_fill_cells(1.0)
 

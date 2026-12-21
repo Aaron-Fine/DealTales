@@ -44,12 +44,18 @@ const FLOOR_SLACK: float = 6.0
 var exempt: Array[Control] = []
 ## True while something else on screen takes the input.
 var paused: bool = false
+var fast: bool = false:
+	set(value):
+		fast = value
+		if value and is_node_ready():
+			reset_transition()
 
 var reduced_motion: bool = false:
 	set(value):
 		reduced_motion = value
 		if value and is_node_ready():
 			reset_transition()
+var _link: EdgeLight
 var _speaker: Label
 var _badge: SpeakerBadge = SpeakerBadge.new()
 var _text: RichTextLabel
@@ -107,6 +113,8 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	if compact:
 		_build_compact(plate)
+		_link = EdgeLight.new()
+		add_child(_link)
 	else:
 		_build_tall(plate)
 	hide()
@@ -129,7 +137,9 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 	var changed: bool = speaker != _speaker.text
 	reset_transition()
 	_active = true
-	if not reduced_motion:
+	if compact and not reduced_motion and not fast:
+		_enter(speaker)
+	elif not compact and not reduced_motion:
 		modulate.a = 0.55
 		_slide = 9.0
 		_transition = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(
@@ -165,11 +175,41 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 	show()
 
 
+## Reveal the whole line together. Only the mark moves, from the
+## speaker's side of the table. The glint starts on the matching edge.
+func _enter(speaker: String) -> void:
+	var from: Vector2 = Vector2.ZERO
+	var anchor: float = 0.5
+	match speaker:
+		"William":
+			from = Vector2.UP
+			anchor = 0.34
+		"Emily":
+			from = Vector2.RIGHT
+			anchor = 0.92
+		"James":
+			from = Vector2.LEFT
+			anchor = 0.08
+	_link.flash([Rect2(size.x * anchor - 64, 1, 128, 0)], 0.29, SpeakerStyle.color(speaker))
+	_badge.pivot_offset = _badge.custom_minimum_size * 0.5
+	_badge.scale = Vector2.ONE * 0.65
+	_badge.rotation = from.x * 0.5
+	_badge.arrival = from * 8.0
+	_text.modulate.a = 0.76
+	_hint.modulate = SpeakerStyle.color(speaker)
+	_transition = create_tween().set_parallel().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_transition.tween_property(_badge, "arrival", Vector2.ZERO, 0.19)
+	_transition.tween_property(_badge, "scale", Vector2.ONE, 0.19)
+	_transition.tween_property(_badge, "rotation", 0.0, 0.19)
+	_transition.tween_property(_text, "modulate:a", 1.0, 0.12)
+	_transition.tween_property(_hint, "modulate", Color.WHITE, 0.23)
+
+
 func clear() -> void:
 	_waiting = false
 	reset_transition()
 	_active = false
-	if not visible or not is_inside_tree() or reduced_motion:
+	if compact or not visible or not is_inside_tree() or reduced_motion:
 		hide()
 		return
 	_transition = create_tween().set_parallel()
@@ -185,6 +225,13 @@ func reset_transition() -> void:
 	_slide = 0.0
 	modulate = Color.WHITE
 	_speaker.modulate = Color.WHITE
+	if compact:
+		_link.clear()
+		_badge.arrival = Vector2.ZERO
+		_badge.scale = Vector2.ONE
+		_badge.rotation = 0.0
+		_text.modulate = Color.WHITE
+		_hint.modulate = Color.WHITE
 	if not _active:
 		hide()
 

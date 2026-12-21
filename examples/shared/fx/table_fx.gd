@@ -6,22 +6,22 @@ extends Node2D
 ## breaks and the moon. All of it is presentation. Nothing here is reported
 ## to a session, and [method clear] removes every trace at once.
 
-enum Kind { BURST = 1, COUNT = 2, HEART = 3, MOON = 4 }
+enum Kind { BURST = 1, COUNT = 2, HEART = 3, MOON = 4, PRAISE = 5 }
 
 const LIFE: Dictionary[Kind, float] = {
 	Kind.BURST: 0.65,
 	Kind.COUNT: 1.2,
 	Kind.HEART: 0.9,
 	Kind.MOON: 1.8,
+	Kind.PRAISE: 0.86,
 }
-const SHAKE_SECONDS: float = 0.25
+
 const MINI: Vector2 = Vector2(48.0, 67.0)
 
-## Moved a few pixels while a burst shakes the table. Put back by itself.
-var shaken: Control
+var fast: bool = false
 var _marks: Array[Mark] = []
-var _shake: float = 0.0
-var _shake_power: float = 0.0
+var _halves: Array[PackedVector2Array] = []
+var _crack: PackedVector2Array
 
 
 func _ready() -> void:
@@ -34,7 +34,7 @@ func _exit_tree() -> void:
 
 ## True when nothing is drawn and no copy is on its way.
 func is_idle() -> bool:
-	return _marks.is_empty() and get_child_count() == 0 and _shake <= 0.0
+	return _marks.is_empty() and get_child_count() == 0
 
 
 ## How many effects of one kind are on screen.
@@ -54,12 +54,9 @@ func count_text() -> String:
 	return ""
 
 
-## Removes every effect now and puts the shaken node back.
+## Removes every effect now.
 func clear() -> void:
 	_marks.clear()
-	_shake = 0.0
-	if is_instance_valid(shaken):
-		shaken.position = Vector2.ZERO
 	for child: Node in get_children():
 		remove_child(child)
 		child.free()
@@ -67,11 +64,14 @@ func clear() -> void:
 	queue_redraw()
 
 
-## Sparks from a point, with a short shake of the table.
+## A pair of small comets trace the learner's plate.
+func praise(at: Vector2) -> void:
+	_add(Kind.PRAISE, at, 0)
+
+
+## Sparks from a point on the table.
 func burst(at: Vector2) -> void:
 	_add(Kind.BURST, at, 0)
-	_shake = SHAKE_SECONDS
-	_shake_power = 12.0
 
 
 ## "+13" running up beside a seat.
@@ -81,14 +81,14 @@ func count(at: Vector2, points: int) -> void:
 
 ## A heart that swells and splits: hearts are broken.
 func heart(at: Vector2) -> void:
+	if _halves.is_empty():
+		_cut_heart()
 	_add(Kind.HEART, at, 0)
 
 
 ## The big one: rings, two waves of sparks and a crescent over a seat.
 func moon(at: Vector2) -> void:
 	_add(Kind.MOON, at, 0)
-	_shake = SHAKE_SECONDS * 1.6
-	_shake_power = 18.0
 
 
 ## Copies of the given cards fly to a point, shrink and fade. The cards
@@ -107,31 +107,26 @@ func backs(from: Vector2, to: Vector2, how_many: int, seconds: float) -> void:
 		var copy: LessonCardFace = LessonCardFace.new()
 		copy.card_size = Vector2i(MINI)
 		var start: Vector2 = from - MINI * 0.5 + Vector2(12.0 * (index - 1), 0.0)
-		_fly(copy, start, to, seconds, 1.0, 0.06 * index)
+		_fly(copy, start, to, seconds, 1.0, seconds * 0.11 * index)
 
 
 ## Moves the effects on by [param delta] seconds. The engine calls this
 ## once a frame. A test can stop processing and step it.
 func advance(delta: float) -> void:
-	for mark: Mark in _marks:
-		mark.age += delta
-	_marks = _marks.filter(_is_alive)
-	if _shake > 0.0:
-		_shake = maxf(0.0, _shake - delta)
-		if is_instance_valid(shaken):
-			var swing: Vector2 = Vector2(sin(80.0 * _shake), cos(63.0 * _shake))
-			shaken.position = swing * _shake * _shake_power if _shake > 0.0 else Vector2.ZERO
+	var index: int = _marks.size()
+	while index > 0:
+		index -= 1
+		var mark: Mark = _marks[index]
+		mark.age += delta * (2.5 if fast else 1.0)
+		if mark.age >= mark.life:
+			_marks.remove_at(index)
 	queue_redraw()
-	if _marks.is_empty() and _shake <= 0.0:
+	if _marks.is_empty():
 		set_process(false)
 
 
 func _process(delta: float) -> void:
 	advance(delta)
-
-
-func _is_alive(mark: Mark) -> bool:
-	return mark.age < mark.life
 
 
 func _add(kind: Kind, at: Vector2, value: int) -> void:
@@ -160,25 +155,55 @@ func _fly(
 	copy.pivot_offset = copy.size * 0.5
 	var tween: Tween = copy.create_tween().set_parallel()
 	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(copy, "position", to - copy.pivot_offset, seconds).set_delay(wait)
+	var travel: Vector2 = to - copy.pivot_offset - from
+	tween.tween_method(_arc.bind(copy, from, travel), 0.0, 1.0, seconds).set_delay(wait)
 	tween.tween_property(copy, "scale", Vector2.ONE * shrink, seconds).set_delay(wait)
 	tween.tween_property(copy, "rotation", 0.18, seconds).set_delay(wait)
 	tween.tween_property(copy, "modulate:a", 0.0, seconds * 0.4).set_delay(wait + seconds * 0.6)
 	tween.chain().tween_callback(copy.queue_free)
 
 
+func _arc(t: float, copy: LessonCardFace, origin: Vector2, travel: Vector2) -> void:
+	var lift: float = sin(t * PI)
+	copy.position = origin + travel * t + Vector2.UP * lift * 26.0
+	copy.trail = -travel.limit_length(320.0).rotated(-copy.rotation) * lift * 0.22
+	copy.queue_redraw()
+
+
 func _draw() -> void:
 	for mark: Mark in _marks:
 		var t: float = clampf(mark.age / mark.life, 0.0, 1.0)
 		match mark.kind:
+			Kind.PRAISE:
+				_draw_praise(mark.at, t)
 			Kind.BURST:
-				_sparks(mark.at, t, 36, 60.0)
+				var ink: Color = Color("171329", 0.68 * (1.0 - t))
+				draw_arc(mark.at, 82.0 + 60.0 * t, 0, TAU, 64, ink, 14.0 * (1.0 - t), true)
+				_sparks(mark.at, t, 24, 72.0)
 			Kind.COUNT:
 				_draw_count(mark)
 			Kind.HEART:
 				_draw_heart(mark.at, t)
 			Kind.MOON:
 				_draw_moon(mark.at, t)
+
+
+func _draw_praise(at: Vector2, t: float) -> void:
+	var fade: float = 1.0 - smoothstep(0.52, 1.0, t)
+	var gold: Color = Color(ExampleStyle.ACCENT, fade)
+	var white: Color = Color(ExampleStyle.TEXT, fade)
+	for side: int in range(2):
+		var direction: float = 1.0 if side == 0 else -1.0
+		var start: Vector2 = at + Vector2(0, 34 * direction)
+		var tip: Vector2 = start + Vector2(84 * direction * ease(t, 0.32), 0)
+		draw_line(start, tip, gold, 2.0, true)
+		draw_circle(tip, 3, white, true, -1, true)
+	for i: int in range(15):
+		var u: float = clampf(t * 1.32 - (i % 4) * 0.09, 0.0, 1.0)
+		var p: Vector2 = at + Vector2((i * 53) % 165 - 82, -36 - ease(u, 0.4) * (16 + i % 5 * 7))
+		var r: float = sin(PI * u) * (3.0 + i % 4)
+		draw_line(p - Vector2.UP * r, p + Vector2.UP * r, gold, 1.7, true)
+		draw_line(p - Vector2.RIGHT * r * 0.68, p + Vector2.RIGHT * r * 0.68, white, 1.5, true)
 
 
 func _sparks(at: Vector2, t: float, rays: int, reach: float) -> void:
@@ -204,16 +229,40 @@ func _draw_count(mark: Mark) -> void:
 
 func _draw_heart(at: Vector2, t: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.55, 1.0, t)
-	var radius: float = 26.0 + 46.0 * (1.0 - pow(1.0 - t, 3.0))
+	var radius: float = 22.0 + 34.0 * (1.0 - pow(1.0 - t, 3.0))
 	var split: float = 14.0 * smoothstep(0.3, 1.0, t)
-	var red: Color = Color(LessonCardFace.RED_INK, 0.9 * fade)
-	SuitArt.draw(self, PlayingCard.Suit.HEARTS, at + Vector2(-split, 0.0), radius, red)
-	# The crack: a pale zigzag down the middle.
-	var crack: PackedVector2Array = PackedVector2Array()
-	for index: int in range(6):
-		var side: float = 7.0 if index % 2 == 0 else -7.0
-		crack.append(at + Vector2(side, -radius + index * radius * 0.4))
-	draw_polyline(crack, Color(ExampleStyle.TEXT, fade), 3.0 + split * 0.4, true)
+	var red: Color = Color(LessonCardFace.RED_INK, 0.95 * fade)
+	for half: int in range(2):
+		var side: float = -1.0 if half == 0 else 1.0
+		draw_set_transform(
+			at + Vector2(side * split, 0), side * split * 0.009, Vector2.ONE * radius
+		)
+		draw_colored_polygon(_halves[half], red)
+		draw_polyline(_crack, Color(ExampleStyle.TEXT, fade), 1.6 / radius, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## The suit's path starts in the cleft and reaches its tip halfway
+## around. Give each half the same jagged seam, in suit coordinates.
+func _cut_heart() -> void:
+	var outline: PackedVector2Array = SuitArt.polygons(PlayingCard.Suit.HEARTS)[0]
+	var tip: int = outline.size() >> 1
+	_crack = PackedVector2Array(
+		[
+			outline[0],
+			Vector2(-0.1, -0.12),
+			Vector2(0.08, 0.08),
+			Vector2(-0.06, 0.29),
+			Vector2(0.05, 0.5),
+			outline[tip]
+		]
+	)
+	var left: PackedVector2Array = outline.slice(tip + 1)
+	var right: PackedVector2Array = outline.slice(1, tip)
+	left.append_array(_crack)
+	right.reverse()
+	right.append_array(_crack)
+	_halves = [left, right]
 
 
 func _draw_moon(at: Vector2, t: float) -> void:

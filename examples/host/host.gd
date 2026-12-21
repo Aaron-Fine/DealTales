@@ -25,6 +25,20 @@ const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson
 const STORY_PATH: String = "res://examples/host/host_story.dialogue"
 const ROOM: Color = Color("2b2433")
 
+var muted: bool:
+	get:
+		return _sound.muted
+	set(value):
+		_sound.muted = value
+var reduced_motion: bool = false:
+	get:
+		return _balloon.reduced_motion if _balloon != null else reduced_motion
+	set(value):
+		reduced_motion = value
+		if _balloon != null:
+			_balloon.reduced_motion = value
+			_window.set_process(not value)
+
 var beat: Beat = Beat.INTRO
 ## The running lesson, or null between lessons.
 var stage: LessonStage
@@ -56,7 +70,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_story = load(STORY_PATH) as DialogueResource
 	add_child(_sound)
+	var reduced: bool = reduced_motion
 	_build()
+	reduced_motion = reduced
+	_help.text = ExampleStyle.controls(muted, reduced)
 	_balloon.advance_requested.connect(_sound.click)
 	_balloon.advance_requested.connect(_on_advance_requested)
 	_say("intro")

@@ -31,11 +31,17 @@ var _summary: Label
 var _hint: Label
 var _muted: bool = false
 var _reduced: bool = false
+var _edge: EdgeLight = EdgeLight.new()
+var _sound: TableSound = TableSound.new()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	add_child(_sound)
+	_edge.z_index = 10
+	add_child(_edge)
+	get_viewport().gui_focus_changed.connect(_on_focus)
 	_refresh()
 	_buttons[&"play"].grab_focus()
 
@@ -49,20 +55,23 @@ func open_play() -> void:
 	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
 	stage.settings = settings
 	stage.reduced_motion = _reduced
+	stage.autostart = false
 	stage.exit_requested.connect(close_current)
 	_open(stage)
-	stage.muted = _muted
 
 
 func open_lesson() -> void:
 	var stage: LessonStage = LESSON_SCENE.instantiate() as LessonStage
 	stage.reduced_motion = _reduced
+	stage.autostart = false
 	_open(stage)
-	stage.muted = _muted
 
 
 func open_host() -> void:
-	_open(HOST_SCENE.instantiate())
+	var story: HostStory = HOST_SCENE.instantiate() as HostStory
+	story.reduced_motion = _reduced
+	story.muted = _muted
+	_open(story)
 
 
 ## The second host story: a whole hand between two story beats.
@@ -104,6 +113,16 @@ func close_current() -> void:
 	elif lesson != null:
 		_muted = lesson.muted
 		_reduced = lesson.reduced_motion
+	elif current is HostStory:
+		var host: HostStory = current as HostStory
+		_muted = host.stage.muted if host.stage != null else host.muted
+		_reduced = host.stage.reduced_motion if host.stage != null else host.reduced_motion
+	elif current is HostHandStory:
+		var story: HostHandStory = current as HostHandStory
+		_muted = story.stage.muted if story.stage != null else story.muted
+		_reduced = story.stage.reduced_motion if story.stage != null else story.reduced_motion
+	_sound.muted = _muted
+	_edge.clear()
 	remove_child(current)
 	current.queue_free()
 	current = null
@@ -125,11 +144,29 @@ func summary_text() -> String:
 	return _summary.text
 
 
+func _on_focus(control: Control) -> void:
+	if current != null and not (current is RulesScreen or current is SettingsScreen):
+		return
+	if _reduced or settings.fast or not is_ancestor_of(control):
+		return
+	var box: Rect2 = control.get_global_rect().grow(-4.0)
+	_edge.flash([box], 0.21, ExampleStyle.FOCUS)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed or key.echo or key.keycode != KEY_ESCAPE:
+	if key == null or not key.pressed or key.echo:
 		return
-	if current != null:
+	if current == null or current is RulesScreen or current is SettingsScreen:
+		if key.keycode == KEY_M:
+			_muted = not _muted
+			_sound.muted = _muted
+			get_viewport().set_input_as_handled()
+		elif key.keycode == KEY_V:
+			_reduced = not _reduced
+			_edge.clear()
+			get_viewport().set_input_as_handled()
+	if current != null and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close_current()
 
@@ -140,9 +177,25 @@ func _open(scene: Node) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	if focused != null:
 		focused.release_focus()
+	_edge.clear()
 	_panel.hide()
 	current = scene
 	add_child(scene)
+	# Apply mute before the first deal and have the hand ready for opened.
+	if scene is HandStage:
+		var table: HandStage = scene as HandStage
+		table.muted = _muted
+		table.begin()
+	elif scene is LessonStage:
+		var lesson: LessonStage = scene as LessonStage
+		lesson.muted = _muted
+		lesson.begin()
+	if scene is RulesScreen or scene is SettingsScreen:
+		_sound.click()
+		if not _reduced and not settings.fast:
+			_edge.flash([Rect2(32, 0, 1216, 54)], 0.25)
+	else:
+		_sound.stop()
 	# The lesson and the host story are shown as they are. The way back is
 	# written in a corner they leave empty.
 	_hint.visible = scene is LessonStage or scene is HostStory or scene is HostHandStory
