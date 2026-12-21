@@ -5,13 +5,23 @@ extends RefCounted
 ## the judge with what an audience was shown. It is given plain cards and
 ## seat numbers, calls nothing under test and reads suits and ranks only.
 ##
+## It does not reason about the trick. It plays it out. For a card of the
+## seat's it lists every way the trick can end: each seat still to play
+## puts down either one of the cards the seat has not seen, or a card that
+## changes nothing, neither of the suit led nor a penalty card. A fact is
+## certain when it holds in every ending.
+##
 ## [method points] answers one question: how many points did this play
-## certainly avoid or shed in its trick, when a legal card certainly would
-## not have, and no seat can take every penalty card any more. Zero when
-## the play is no standout at the given threshold.
+## certainly avoid or shed in its trick, compared with a legal card that
+## certainly would not have, when with either card no seat can take every
+## penalty card any more. Zero when the play is no standout at the given
+## threshold.
+##
+## "No moon" is the plain definition. In every ending, the seats that
+## have taken a penalty card, with this trick's winner added when the
+## trick holds one, are two or more.
 
 const SEATS: int = 4
-const ACE: int = 14
 
 ## What a heart and the queen of spades cost.
 var heart_points: int = 1
@@ -44,45 +54,51 @@ func points(
 ) -> int:
 	if least < 1 or legal.size() < 2 or not legal.has(chosen) or trick_cards.is_empty():
 		return 0
+	var unseen: Array[PlayingCard] = []
+	for card: PlayingCard in PlayingCard.deck():
+		if not held.has(card) and not trick_cards.has(card) and not gone.has(card):
+			unseen.append(card)
 	var led: PlayingCard.Suit = trick_cards[0].suit
-	var best: int = 0
+	# Who wins depends on the cards of the suit led alone.
+	var later: int = SEATS - 1 - trick_cards.size()
+	var ways: Array[Array] = _endings(later, _matter(unseen, led, false))
+	if _takes(seat, chosen, trick_seats, trick_cards, ways) > 0:
+		return 0
 	var on_table: int = 0
-	var penalty_card: bool = _is_penalty(chosen)
-	for index: int in range(trick_cards.size()):
-		var card: PlayingCard = trick_cards[index]
-		if card.suit == led and card.rank > trick_cards[best].rank:
-			best = index
+	for card: PlayingCard in trick_cards:
 		on_table += cost(card)
-		penalty_card = penalty_card or _is_penalty(card)
-	var top_rank: int = trick_cards[best].rank
-	if chosen.suit == led and chosen.rank > top_rank:
-		return 0
-	var last: bool = trick_cards.size() == SEATS - 1
-	var moon_gone: bool = holders.size() >= 2
-	if holders.size() == 1 and holders[0] != seat:
-		moon_gone = last and penalty_card and trick_seats[best] != holders[0]
-	if not moon_gone:
-		return 0
-	var avoided: int = 0
-	var shed: int = 0
 	var own: int = cost(chosen)
 	var sheds_most: bool = own > 0
 	for card: PlayingCard in legal:
+		sheds_most = sheds_most and cost(card) <= own
+	var found: int = 0
+	var chosen_is_safe: int = -1
+	# Who may still shoot depends on penalty cards as well.
+	var all_ways: Array[Array] = []
+	for card: PlayingCard in legal:
 		if card == chosen:
 			continue
-		var worth: int = cost(card)
-		if worth > own:
-			sheds_most = false
-		var above: bool = card.suit == led and card.rank > top_rank
-		var takes: bool = above and (last or _nothing_above(card, held, trick_cards, gone))
-		if takes:
-			avoided = maxi(avoided, on_table)
-		if worth == 0 or takes:
-			shed = maxi(shed, own)
-		elif not above:
-			shed = maxi(shed, own - worth)
-	var found: int = maxi(avoided, shed if sheds_most else 0)
-	return found if found >= least else 0
+		var takes: int = _takes(seat, card, trick_seats, trick_cards, ways)
+		var endings: int = ways.size()
+		var gap: int = 0
+		if takes == endings:
+			gap = on_table
+		if sheds_most and (cost(card) == 0 or takes == endings):
+			gap = maxi(gap, own)
+		elif sheds_most and takes == 0:
+			gap = maxi(gap, own - cost(card))
+		if gap < least or gap <= found:
+			continue
+		if chosen_is_safe < 0:
+			all_ways = _endings(later, _matter(unseen, led, true))
+			chosen_is_safe = (
+				1 if _no_moon(seat, chosen, trick_seats, trick_cards, all_ways, holders) else 0
+			)
+		if chosen_is_safe != 1:
+			continue
+		if _no_moon(seat, card, trick_seats, trick_cards, all_ways, holders):
+			found = gap
+	return found
 
 
 func cost(card: PlayingCard) -> int:
@@ -91,21 +107,100 @@ func cost(card: PlayingCard) -> int:
 	return queen_points if _is_queen(card) else 0
 
 
-## True when every higher card of the suit is in the seat's own hand, on
-## the table or in a settled trick.
-func _nothing_above(
+## The unseen cards that can change how a trick ends: those of the suit
+## led and, when asked, the penalty cards. Every other card ends the trick
+## the way the card that changes nothing does.
+func _matter(
+	unseen: Array[PlayingCard], led: PlayingCard.Suit, with_penalties: bool
+) -> Array[PlayingCard]:
+	var found: Array[PlayingCard] = []
+	for card: PlayingCard in unseen:
+		if card.suit == led or (with_penalties and _is_penalty(card)):
+			found.append(card)
+	return found
+
+
+## Every way the trick can end after the seat's card, as one list per
+## ending with an entry per seat still to play: the card it puts down, or null for a card
+## that changes nothing. No card is put down twice.
+func _endings(still_to_play: int, pool: Array[PlayingCard]) -> Array[Array]:
+	var endings: Array[Array] = [[]]
+	for turn: int in range(still_to_play):
+		var longer: Array[Array] = []
+		for ending: Array in endings:
+			longer.append(ending + [null])
+			for card: PlayingCard in pool:
+				if not ending.has(card):
+					longer.append(ending + [card])
+		endings = longer
+	return endings
+
+
+## In how many of the endings the seat takes the trick with [param card].
+func _takes(
+	seat: int,
 	card: PlayingCard,
-	held: Array[PlayingCard],
+	trick_seats: Array[int],
 	trick_cards: Array[PlayingCard],
-	gone: Array[PlayingCard]
+	ways: Array[Array]
+) -> int:
+	var count: int = 0
+	for ending: Array in ways:
+		if _play_out(seat, card, trick_seats, trick_cards, ending).x == seat:
+			count += 1
+	return count
+
+
+## True when, in every ending, two seats or more hold a penalty card once
+## the trick is taken.
+func _no_moon(
+	seat: int,
+	card: PlayingCard,
+	trick_seats: Array[int],
+	trick_cards: Array[PlayingCard],
+	ways: Array[Array],
+	holders: Array[int]
 ) -> bool:
-	for rank: int in range(card.rank + 1, ACE + 1):
-		var seen: bool = false
-		for known: PlayingCard in held + trick_cards + gone:
-			seen = seen or (known.suit == card.suit and known.rank == rank)
-		if not seen:
+	for ending: Array in ways:
+		var result: Vector2i = _play_out(seat, card, trick_seats, trick_cards, ending)
+		var holding: Array[int] = holders.duplicate()
+		if result.y == 1 and not holding.has(result.x):
+			holding.append(result.x)
+		if holding.size() < 2:
 			return false
 	return true
+
+
+## One ending played out: the winner's seat, and 1 when the four cards
+## hold a penalty card. The winner is the highest card of the suit led.
+func _play_out(
+	seat: int,
+	card: PlayingCard,
+	trick_seats: Array[int],
+	trick_cards: Array[PlayingCard],
+	ending: Array
+) -> Vector2i:
+	var seats: Array[int] = trick_seats.duplicate()
+	var cards: Array[PlayingCard] = trick_cards.duplicate()
+	seats.append(seat)
+	cards.append(card)
+	for later: Variant in ending:
+		seats.append((seats[seats.size() - 1] + 1) % SEATS)
+		var put_down: PlayingCard = later
+		cards.append(put_down)
+	var winner: int = seats[0]
+	var high: int = cards[0].rank
+	var penalty: int = 0
+	for index: int in range(cards.size()):
+		var played: PlayingCard = cards[index]
+		if played == null:
+			continue
+		if played.suit == cards[0].suit and played.rank > high:
+			high = played.rank
+			winner = seats[index]
+		if _is_penalty(played):
+			penalty = 1
+	return Vector2i(winner, penalty)
 
 
 func _is_queen(card: PlayingCard) -> bool:

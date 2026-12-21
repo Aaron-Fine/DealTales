@@ -34,11 +34,24 @@ extends RefCounted
 ##
 ## The moon. While one seat could still take every penalty card, taking
 ## points is not plainly bad and giving them away is not plainly good, so
-## the judge declines. A moon is out of reach when the rules have none, when
-## two seats have already taken penalty cards, or when one other seat has
-## and this trick's penalty cards certainly go to a third. That needs the
-## whole public history, so a hand begun mid-way is declined under any
+## the judge compares only where a moon is out of reach whichever of the
+## two compared cards is played. It is out of reach when the rules have
+## none, when two seats have already taken penalty cards, or when one seat
+## has and, with the card in question played, this trick certainly holds a
+## penalty card and certainly goes to another seat. The trick certainly
+## holds one when one lies on the table or the card itself is one: the
+## seats still to play are never counted on to add one. The holder
+## certainly does not take it when it has played and its card is not the
+## one winning, or when it is still to play and no card above the winning
+## one is in another hand. Each alternative is tested on its own, so a
+## verdict compares the chosen card only with cards that pass. That needs
+## the whole public history, so a hand begun mid-way is declined under any
 ## rules that score a moon.
+##
+## The seats still to play are taken to be free to play a card that
+## neither wins the trick nor costs anything. In a rare endgame they hold
+## no such card, and the judge then declines a play it could have
+## credited. It never credits one it should have declined.
 
 
 ## [param seen] is the seat's observation before the play and
@@ -71,39 +84,82 @@ static func judge(
 	if _beats(chosen, top.card):
 		verdict.declined = StandoutVerdict.Declined.RISKS_TRICK
 		return verdict
-	var unsure: bool = _compare(verdict, seen, legal, rules)
+	var memory: CardMemory = CardMemory.from_observation(seen)
+	var found: Comparison = _compare(verdict, legal, rules, memory)
+	_settle(verdict, found)
+	verdict.declined = StandoutVerdict.Declined.NO_WORSE_CHOICE
 	if verdict.objective == StandoutVerdict.Objective.NONE:
-		verdict.declined = (
-			StandoutVerdict.Declined.UNCERTAIN
-			if unsure
-			else StandoutVerdict.Declined.NO_WORSE_CHOICE
-		)
+		if found.unsure:
+			verdict.declined = StandoutVerdict.Declined.UNCERTAIN
 	elif verdict.points < least:
 		verdict.declined = StandoutVerdict.Declined.BELOW_THRESHOLD
-	elif not _moon_is_out(seen, rules, top.seat, verdict.last_to_play and penalty_card_played):
-		verdict.declined = StandoutVerdict.Declined.MOON_OPEN
 	else:
-		verdict.declined = StandoutVerdict.Declined.NONE
+		verdict.declined = _guard_the_moon(verdict, found, seen, rules, memory)
 	return verdict
 
 
-## Fills the verdict with the objective on which the chosen card does
-## most. Returns true when some alternative was left out because its
-## outcome depends on the seats still to play.
-static func _compare(
+## The same comparison again, over the alternatives with which no moon is
+## left. When they reach the threshold the verdict is filled from them
+## alone. When they do not, the verdict keeps what was found and the moon
+## is why it does not count.
+static func _guard_the_moon(
 	verdict: StandoutVerdict,
+	found: Comparison,
 	seen: SeatObservation,
-	legal: Array[PlayingCard],
-	rules: HeartsRulesSnapshot
-) -> bool:
-	var chosen: PlayingCard = verdict.chosen
-	var memory: CardMemory = CardMemory.from_observation(seen)
+	rules: HeartsRulesSnapshot,
+	memory: CardMemory
+) -> StandoutVerdict.Declined:
+	var safe: Comparison = Comparison.new()
+	if _moon_is_out(seen, rules, memory, verdict.chosen):
+		safe = found.kept(
+			func(card: PlayingCard) -> bool: return _moon_is_out(seen, rules, memory, card)
+		)
+	var guarded: StandoutVerdict = StandoutVerdict.new(seen.seat, verdict.chosen, verdict.threshold)
+	guarded.winning = verdict.winning
+	_settle(guarded, safe)
+	if guarded.points < verdict.threshold:
+		return StandoutVerdict.Declined.MOON_OPEN
+	_settle(verdict, safe)
+	return StandoutVerdict.Declined.NONE
+
+
+## The legal cards whose certain outcome is worse than the chosen card's,
+## by objective, each with its gap in points.
+class Comparison:
+	extends RefCounted
 	var avoided: Array[PlayingCard] = []
 	var avoided_gaps: Array[int] = []
 	var shed: Array[PlayingCard] = []
 	var shed_gaps: Array[int] = []
-	var sheds_most: bool = verdict.chosen_points > 0
+	## True when some card was left out because its outcome depends on the
+	## seats still to play.
 	var unsure: bool = false
+
+	## The same comparison over the cards [param keep] accepts.
+	func kept(keep: Callable) -> Comparison:
+		var some: Comparison = Comparison.new()
+		some.unsure = unsure
+		for index: int in range(avoided.size()):
+			if keep.call(avoided[index]):
+				some.avoided.append(avoided[index])
+				some.avoided_gaps.append(avoided_gaps[index])
+		for index: int in range(shed.size()):
+			if keep.call(shed[index]):
+				some.shed.append(shed[index])
+				some.shed_gaps.append(shed_gaps[index])
+		return some
+
+
+## Every legal card with a certain outcome worse than the chosen card's.
+static func _compare(
+	verdict: StandoutVerdict,
+	legal: Array[PlayingCard],
+	rules: HeartsRulesSnapshot,
+	memory: CardMemory
+) -> Comparison:
+	var chosen: PlayingCard = verdict.chosen
+	var found: Comparison = Comparison.new()
+	var sheds_most: bool = verdict.chosen_points > 0
 	for card: PlayingCard in legal:
 		if card == chosen:
 			continue
@@ -112,43 +168,58 @@ static func _compare(
 		var may_win: bool = _beats(card, verdict.winning)
 		var wins: bool = may_win and (verdict.last_to_play or _is_top(card, memory))
 		if wins:
-			avoided.append(card)
-			avoided_gaps.append(verdict.table_points)
+			found.avoided.append(card)
+			found.avoided_gaps.append(verdict.table_points)
 		elif may_win:
-			unsure = true
+			found.unsure = true
 		# What the card would certainly shed: nothing when it is worth
 		# nothing or takes the trick itself, its own worth when it cannot
 		# win. A card worth points that may or may not win is left out.
 		if worth == 0 or wins:
-			shed.append(card)
-			shed_gaps.append(verdict.chosen_points)
+			found.shed.append(card)
+			found.shed_gaps.append(verdict.chosen_points)
 		elif not may_win and worth < verdict.chosen_points:
-			shed.append(card)
-			shed_gaps.append(verdict.chosen_points - worth)
+			found.shed.append(card)
+			found.shed_gaps.append(verdict.chosen_points - worth)
 	if not sheds_most:
-		shed.clear()
-		shed_gaps.clear()
-	var best_avoided: int = _largest(avoided_gaps)
-	var best_shed: int = _largest(shed_gaps)
+		found.shed.clear()
+		found.shed_gaps.clear()
+	return found
+
+
+## Fills the verdict with the objective on which the chosen card does
+## most against the compared cards, or with no objective when none of
+## them is certainly worse.
+static func _settle(verdict: StandoutVerdict, found: Comparison) -> void:
+	verdict.objective = StandoutVerdict.Objective.NONE
+	verdict.case = StandoutVerdict.Case.NONE
+	verdict.points = 0
+	verdict.alternative = null
+	verdict.alternatives = []
+	var best_avoided: int = _largest(found.avoided_gaps)
+	var best_shed: int = _largest(found.shed_gaps)
 	if best_avoided < 0 and best_shed < 0:
-		return unsure
-	if best_shed < 0 or (best_avoided >= 0 and avoided_gaps[best_avoided] >= shed_gaps[best_shed]):
+		return
+	var avoids: bool = (
+		best_shed < 0
+		or (best_avoided >= 0 and found.avoided_gaps[best_avoided] >= found.shed_gaps[best_shed])
+	)
+	if avoids:
 		verdict.objective = StandoutVerdict.Objective.TRICK_POINTS_AVOIDED
 		verdict.case = StandoutVerdict.Case.DUCK_UNDER
-		verdict.points = avoided_gaps[best_avoided]
-		verdict.alternative = avoided[best_avoided]
-		verdict.alternatives = avoided
+		verdict.points = found.avoided_gaps[best_avoided]
+		verdict.alternative = found.avoided[best_avoided]
+		verdict.alternatives = found.avoided.duplicate()
 	else:
 		verdict.objective = StandoutVerdict.Objective.PENALTY_POINTS_SHED
 		verdict.case = (
 			StandoutVerdict.Case.UNDER_HIGHER
-			if chosen.suit == verdict.winning.suit
+			if verdict.chosen.suit == verdict.winning.suit
 			else StandoutVerdict.Case.DISCARD_PENALTY
 		)
-		verdict.points = shed_gaps[best_shed]
-		verdict.alternative = shed[best_shed]
-		verdict.alternatives = shed
-	return unsure
+		verdict.points = found.shed_gaps[best_shed]
+		verdict.alternative = found.shed[best_shed]
+		verdict.alternatives = found.shed.duplicate()
 
 
 ## The index of the largest positive gap, the first among equals, or -1.
@@ -177,12 +248,19 @@ static func _is_top(card: PlayingCard, memory: CardMemory) -> bool:
 	return true
 
 
-## True when no seat can take every penalty card any more, whichever of
-## the compared cards is played. [param settles] is true when the seat
-## plays last and the trick holds a penalty card, so that
-## [param winner] certainly takes one.
+## True when no seat can take every penalty card any more once this trick
+## is settled with [param card] played by the seat, whatever the seats
+## still to play do.
+##
+## With one seat holding penalty cards so far, that takes two certainties.
+## The trick holds a penalty card: one on the table or [param card]
+## itself. And its winner is not that holder. A holder that has played,
+## the seat itself included, does not win unless its card is the one
+## winning now. A holder still to play wins only with a card of the suit
+## led above the one winning now, so it cannot when no such card is in
+## another hand.
 static func _moon_is_out(
-	seen: SeatObservation, rules: HeartsRulesSnapshot, winner: Hearts.Seat, settles: bool
+	seen: SeatObservation, rules: HeartsRulesSnapshot, memory: CardMemory, card: PlayingCard
 ) -> bool:
 	if rules.policies.moon == HeartsPolicies.Moon.UNSET:
 		return true
@@ -193,8 +271,29 @@ static func _moon_is_out(
 	for trick: TrickResult in knowledge.tricks:
 		if not trick.penalty_cards.is_empty() and not holders.has(trick.winner):
 			holders.append(trick.winner)
-	if holders.size() >= 2:
-		return true
-	if holders.size() == 1 and holders[0] != seen.seat:
-		return settles and winner != holders[0]
-	return false
+	if holders.size() != 1:
+		return holders.size() >= 2
+	return _goes_to_another(seen, memory, card, holders[0])
+
+
+## True when the trick, with [param card] played by the seat, certainly
+## holds a penalty card and certainly is not taken by [param holder].
+static func _goes_to_another(
+	seen: SeatObservation, memory: CardMemory, card: PlayingCard, holder: Hearts.Seat
+) -> bool:
+	var top: TrickPlay = seen.current_winner()
+	var best: PlayingCard = top.card
+	var best_seat: Hearts.Seat = top.seat
+	var holds_penalty: bool = card.is_penalty_card()
+	var holder_played: bool = holder == seen.seat
+	for play: TrickPlay in seen.trick:
+		holds_penalty = holds_penalty or play.card.is_penalty_card()
+		holder_played = holder_played or play.seat == holder
+	if _beats(card, best):
+		best = card
+		best_seat = seen.seat
+	if not holds_penalty:
+		return false
+	if holder_played:
+		return best_seat != holder
+	return _is_top(best, memory)
