@@ -1123,6 +1123,12 @@ def check_scene_tests(returncode: int, lines: list[str], reports: Path) -> None:
         )
 
 
+# The scene suites take about five and a half minutes on a desktop and
+# more than twice that on a two-core CI runner with a software renderer.
+# The limit is there to stop a hung engine, not to time the suites.
+SCENE_TESTS_SECONDS = 1500
+
+
 def cmd_test_scenes(args: argparse.Namespace) -> None:
     """Run the example scene tests on a virtual display, with a renderer."""
     engine, _version = check_engine()
@@ -1150,7 +1156,7 @@ def cmd_test_scenes(args: argparse.Namespace) -> None:
             f"res://{relative}",
         ],
         "scene tests on a display",
-        600,
+        SCENE_TESTS_SECONDS,
     )
     renderer = next((line.strip() for line in lines if DISPLAY_LINE.match(line.strip())), "")
     check_scene_tests(returncode, lines, reports)
