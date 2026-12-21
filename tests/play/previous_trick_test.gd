@@ -112,12 +112,14 @@ func test_s02_there_is_no_previous_trick_before_one_is_settled() -> void:
 
 func test_s02_with_hands_concealed_the_view_holds_only_what_everyone_saw() -> void:
 	var views: int = 0
+	var rules: HeartsRules = HandTestSupport.rules()
 	for seed_value: int in [3, 12, 27]:
 		var harness: HandHarness = HandHarness.started(
 			TeachingTestSupport.setup(seed_value, CONCEALED)
 		)
 		var guard: int = 0
 		var seen_tricks: int = 0
+		var hearts_open: bool = false
 		while harness.phase() != HandObservation.Phase.FINISHED and guard < 3000:
 			guard += 1
 			var view: TrickView = harness.session.previous_trick()
@@ -125,40 +127,93 @@ func test_s02_with_hands_concealed_the_view_holds_only_what_everyone_saw() -> vo
 				seen_tricks = view.number
 				views += 1
 				assert_array(view.decisions).is_empty()
-				assert_str(view.fingerprint()).not_contains("reason")
+				# No bot's reason: every play's fourth field is empty.
+				for part: String in view.fingerprint().split(" "):
+					if part.count(":") == 3:
+						assert_str(part).ends_with(":")
 				var led: PlayingCard.Suit = view.plays[0].card.suit
 				for index: int in range(4):
 					var card: PlayingCard = view.plays[index].card
-					var why: Hearts.RuleReason = view.rule_reasons[index]
-					# Each reason follows from the card and the rules.
-					if index > 0 and card.suit == led:
-						assert_int(why).is_equal(Hearts.RuleReason.FOLLOWS_SUIT)
-					elif index > 0:
-						(
-							assert_array(
-								[
-									Hearts.RuleReason.VOID_IN_LED_SUIT,
-									Hearts.RuleReason.ONLY_PENALTY_CARDS
-								]
-							)
-							. contains([why])
-						)
-					elif card.is_two_of_clubs() and view.number == 1:
-						assert_int(why).is_equal(Hearts.RuleReason.LEADS_TWO_OF_CLUBS)
-					else:
-						(
-							assert_array(
-								[
-									Hearts.RuleReason.OPEN_LEAD,
-									Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS,
-									Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
-								]
-							)
-							. contains([why])
-						)
+					# Each reason is exactly the one the card and the public
+					# course of the hand give. No hand is consulted.
+					var expected: Hearts.RuleReason = rules.played_reason(
+						card, index > 0, led, view.number == 1, hearts_open
+					)
+					assert_int(view.rule_reasons[index]).is_equal(expected)
+					hearts_open = hearts_open or card.is_heart()
 			if not harness.step():
 				harness.act()
 	assert_int(views).is_greater(30)
+
+
+## Plays the given cards in turn order through a concealed game and
+## returns the look back at each settled trick.
+func _concealed_views(dealt: HeartsDeal, card_ids: String) -> Array[TrickView]:
+	var setup: HandSetup = HandSetup.from_deal(HandTestSupport.standard_ruleset(), dealt, CONCEALED)
+	var game: HeartsGame = HandTestSupport.begun_game(setup)
+	var views: Array[TrickView] = []
+	for card: PlayingCard in HandTestSupport.cards(card_ids):
+		var hand: HeartsRound = game.current_round
+		assert_bool(game.play(hand.turn, card).allowed).is_true()
+		if hand.is_trick_complete():
+			game.settle_trick()
+			views.append(game.previous_trick())
+	return views
+
+
+func _assert_same_views(first: Array[TrickView], second: Array[TrickView], tricks: int) -> void:
+	assert_int(first.size()).is_equal(tricks)
+	assert_int(second.size()).is_equal(tricks)
+	for index: int in range(mini(first.size(), second.size())):
+		assert_str(second[index].fingerprint()).is_equal(first[index].fingerprint())
+		assert_array(second[index].rule_reasons).is_equal(first[index].rule_reasons)
+
+
+## H1 of the v0.3 review. Two deals that differ only in cards nobody has
+## seen, played with the same cards face up, give the same look back.
+func test_h1_a_void_discard_on_the_first_trick_tells_nothing_of_the_hand_it_left() -> void:
+	# Hand 4, so nobody passes. Emily leads 2C, the learner and James are
+	# void. James holds no penalty card in the first deal and the queen
+	# of spades, swapped for his 3D with William, in the second.
+	var hands: Array[String] = HandTestSupport.MOON_HANDS.duplicate()
+	var first: Array[TrickView] = _concealed_views(HandTestSupport.deal(hands, 4), "2C 4S KD AC")
+	hands[0] = hands[0].replace("QS", "3D")
+	hands[3] = hands[3].replace("3D", "QS")
+	var second: Array[TrickView] = _concealed_views(HandTestSupport.deal(hands, 4), "2C 4S KD AC")
+	_assert_same_views(first, second, 1)
+	assert_array(first[0].rule_reasons).is_equal(
+		[
+			Hearts.RuleReason.LEADS_TWO_OF_CLUBS,
+			Hearts.RuleReason.VOID_IN_LED_SUIT,
+			Hearts.RuleReason.VOID_IN_LED_SUIT,
+			Hearts.RuleReason.FOLLOWS_SUIT
+		]
+	)
+
+
+func test_h1_a_lead_before_hearts_are_broken_tells_nothing_of_the_hand_it_left() -> void:
+	# Emily takes the first trick and leads 2D. In the first deal she has
+	# no heart. In the second her unseen 9D is William's unseen 2H.
+	var hands: Array[String] = [
+		"2C 5C 6C 7C 8C 3D 4D 5D 2S 3S 4S 2H 3H",
+		"AC KC QC JC TC 9C 2D 9D TD JD QD KD AD",
+		"3C 6D 7D 8D 5S 6S 7S 8S 4H 5H 6H 7H 8H",
+		"4C 9S TS JS QS KS AS 9H TH JH QH KH AH",
+	]
+	var played: String = "2C AC 3C 4C 2D 6D AS 3D"
+	var first: Array[TrickView] = _concealed_views(HandTestSupport.deal(hands, 4), played)
+	hands[0] = hands[0].replace("2H", "9D")
+	hands[1] = hands[1].replace("9D", "2H")
+	var second: Array[TrickView] = _concealed_views(HandTestSupport.deal(hands, 4), played)
+	_assert_same_views(first, second, 2)
+	assert_array(first[1].rule_reasons).is_equal(
+		[
+			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS,
+			Hearts.RuleReason.FOLLOWS_SUIT,
+			Hearts.RuleReason.VOID_IN_LED_SUIT,
+			Hearts.RuleReason.FOLLOWS_SUIT
+		]
+	)
 
 
 func test_s02_with_hands_open_each_bot_play_keeps_its_reason() -> void:

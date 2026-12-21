@@ -62,6 +62,8 @@ var _hearts_open: bool = false
 ## expects a standout cue for the learner.
 var _gone: Array[PlayingCard] = []
 var _expected_cues: Array[String] = []
+## Why each card of the open trick was legal, by the oracle's account.
+var _trick_reasons: Array[Hearts.RuleReason] = []
 
 
 ## Returns an empty text when run [param run_index] kept every invariant.
@@ -273,7 +275,22 @@ func _play_one(hand: HeartsRound) -> void:
 		card = game.bot_play(seat).card
 		_expect(expected.has(card), "a bot chose %s, which is not legal" % card)
 	_check_standout(hand, seat, expected, card)
-	_expect(game.play(seat, card).allowed, "a legal card was refused: %s" % card)
+	var why: Hearts.RuleReason = _expected_reason(_held[expected_seat].cards(), card)
+	var verdict: RuleResult = game.play(seat, card)
+	_expect(verdict.allowed, "a legal card was refused: %s" % card)
+	_expect(
+		verdict.reason == why,
+		(
+			"trick %d: %s was allowed as %s, expected %s"
+			% [
+				_tricks_done + 1,
+				card,
+				Hearts.rule_reason_key(verdict.reason),
+				Hearts.rule_reason_key(why)
+			]
+		)
+	)
+	_trick_reasons.append(why)
 	_account_play(expected_seat, card)
 	if _trick_cards.size() == SEATS:
 		_settle()
@@ -344,6 +361,34 @@ func _expected_legal(held: Array[PlayingCard]) -> Array[PlayingCard]:
 	return kept if not kept.is_empty() else held
 
 
+## Why the card about to be played may be played, worked out from the
+## oracle's own account: the open trick, the trick count, whether a heart
+## may lead and the values written on the ruleset. A forced exception is
+## expected only when the hand, as the oracle holds it, has nothing else.
+func _expected_reason(held: Array[PlayingCard], card: PlayingCard) -> Hearts.RuleReason:
+	var first_trick: bool = _tricks_done == 0
+	var only_hearts: bool = true
+	var only_costly: bool = true
+	for other: PlayingCard in held:
+		only_hearts = only_hearts and other.suit == PlayingCard.Suit.HEARTS
+		only_costly = only_costly and _costs(other)
+	var why: Hearts.RuleReason = Hearts.RuleReason.VOID_IN_LED_SUIT
+	if _trick_cards.is_empty():
+		why = Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS
+		if first_trick and _is(card, PlayingCard.Suit.CLUBS, PlayingCard.Rank.TWO):
+			why = Hearts.RuleReason.LEADS_TWO_OF_CLUBS
+		elif _hearts_open or ruleset.hearts_breaking == HeartsPolicies.HeartsBreaking.ANY_TIME:
+			why = Hearts.RuleReason.OPEN_LEAD
+		elif only_hearts:
+			why = Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
+	elif card.suit == _trick_cards[0].suit:
+		why = Hearts.RuleReason.FOLLOWS_SUIT
+	elif first_trick and ruleset.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS:
+		if only_costly:
+			why = Hearts.RuleReason.ONLY_PENALTY_CARDS
+	return why
+
+
 func _account_play(seat: int, card: PlayingCard) -> void:
 	_held[seat].remove(card)
 	_trick_seats.append(seat)
@@ -371,6 +416,12 @@ func _settle() -> void:
 		_gone.append(card)
 	var trick: TrickResult = game.settle_trick()
 	_expect(trick != null and trick.plays.size() == SEATS, "a trick of four")
+	var back: TrickView = game.previous_trick()
+	_expect(
+		back != null and back.rule_reasons == _trick_reasons,
+		"trick %d: the look back gives other reasons than the plays had" % (_tricks_done + 1)
+	)
+	_trick_reasons.clear()
 	if trick != null:
 		var seen: int = _observed_winner(trick)
 		_expect(

@@ -232,3 +232,79 @@ func test_preview_commit_check_and_legal_set_agree_under_every_restriction() -> 
 		assert_str(HandTestSupport.ids(committable)).is_equal(previewed)
 		assert_str(HandTestSupport.ids(rules.legal_cards(state, WILLIAM))).is_equal(previewed)
 		assert_str(previewed).is_not_empty()
+
+
+## H1 of the v0.3 review. A restriction that barred nothing was reported
+## as a forced exception.
+func test_k04_void_seat_with_no_penalty_card_is_not_said_to_hold_only_penalty_cards() -> void:
+	var rules: HeartsRules = HandTestSupport.rules()
+	var state: HeartsState = HandTestSupport.state(
+		["2C 9C AD", "KD 7D 4D", "8C TC JC", "AC 2D 3D"], WILLIAM, false, true
+	)
+	HandTestSupport.commit(rules, state, "2C")
+	var results: Array[RuleResult] = rules.evaluate(state, EMILY)
+	assert_str(HandTestSupport.allowed(results)).is_equal("KD 7D 4D")
+	for result: RuleResult in results:
+		assert_int(result.reason).is_equal(Hearts.RuleReason.VOID_IN_LED_SUIT)
+		assert_str(HeartsRuleText.reason_text(result)).is_equal("No clubs in hand.")
+
+
+func test_k05_leader_with_no_heart_is_not_said_to_hold_only_hearts() -> void:
+	for breaking: HeartsPolicies.HeartsBreaking in [
+		HeartsPolicies.HeartsBreaking.HEART_PLAYED,
+		HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED
+	]:
+		var rules: HeartsRules = HandTestSupport.rules(
+			HandTestSupport.ruleset_with(&"hearts_breaking", breaking)
+		)
+		var state: HeartsState = HandTestSupport.state(
+			["9C KD QS", "3C 4C 5C", "8C TC 6H", "AC 2D 7H"], WILLIAM, false, false
+		)
+		var results: Array[RuleResult] = rules.evaluate(state, WILLIAM)
+		assert_str(HandTestSupport.allowed(results)).is_equal("9C KD QS")
+		for result: RuleResult in results:
+			assert_int(result.reason).is_equal(Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS)
+			assert_str(HeartsRuleText.reason_text(result)).is_equal(
+				"May lead. Hearts may not lead yet."
+			)
+
+
+## The reason of an allowed card is a function of that card and of what
+## the whole table can see. Every allowed card of every seat, over played
+## hands under each policy, agrees with [method HeartsRules.played_reason],
+## which is given no hand.
+func test_h1_an_allowed_reason_follows_from_the_card_and_public_facts_alone() -> void:
+	var checked: int = 0
+	var forced_hearts: int = 0
+	for first: HeartsPolicies.FirstTrick in [
+		HeartsPolicies.FirstTrick.NO_PENALTY_CARDS, HeartsPolicies.FirstTrick.ANY_CARD
+	]:
+		for breaking: HeartsPolicies.HeartsBreaking in [
+			HeartsPolicies.HeartsBreaking.HEART_PLAYED,
+			HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED,
+			HeartsPolicies.HeartsBreaking.ANY_TIME
+		]:
+			var ruleset: HeartsRuleset = HandTestSupport.standard_ruleset()
+			ruleset.first_trick = first
+			ruleset.hearts_breaking = breaking
+			var rules: HeartsRules = HandTestSupport.rules(ruleset)
+			for seed_value: int in range(12):
+				var dealt: HeartsDeal = HeartsDeal.from_random(&"test.h1", 4, seed_value * 7919 + 1)
+				var hand: HeartsRound = HeartsRound.from_deal(rules, dealt)
+				while hand.phase == HeartsRound.Phase.PLAYING:
+					var seat: Hearts.Seat = hand.turn
+					var legal: Array[PlayingCard] = []
+					for option: RuleResult in hand.evaluate(seat):
+						if not option.allowed:
+							continue
+						legal.append(option.card)
+						checked += 1
+						assert_int(option.reason).is_equal(hand.played_reason(option.card))
+						if option.reason == Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+							forced_hearts += 1
+					# The highest card keeps hearts back, so forced leads occur.
+					hand.play(seat, legal[(checked + seed_value) % legal.size()])
+					if hand.is_trick_complete():
+						hand.capture()
+	assert_int(checked).is_greater(5000)
+	assert_int(forced_hearts).is_greater(0)

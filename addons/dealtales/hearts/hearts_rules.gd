@@ -35,16 +35,17 @@ func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
 	for card: PlayingCard in candidates:
 		if not spared.has(card):
 			legal.append(card)
-	var forced: bool = spared.is_empty() and _restriction_applies(state, is_void)
 	var no_evidence: Array[PlayingCard] = []
 	var results: Array[RuleResult] = []
 	for card: PlayingCard in held:
 		var allowed: bool = legal.has(card)
 		var reason: Hearts.RuleReason = Hearts.RuleReason.MUST_FOLLOW
 		if allowed:
-			reason = _allowed_reason(state, card, candidates.size() < held.size(), forced)
-			if reason == Hearts.RuleReason.OPEN_LEAD and not spared.is_empty():
-				reason = Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS
+			# From the card and the public state alone. A heart that may
+			# lead while hearts are shut, or a penalty card a void seat may
+			# play to a barred first trick, is allowed only when the
+			# restriction would have barred every candidate.
+			reason = played_reason(card, has_lead, led, state.opening_trick, state.hearts_broken)
 		elif candidates.has(card):
 			reason = (
 				Hearts.RuleReason.NO_PENALTY_ON_FIRST_TRICK if has_lead else _unbroken_reason()
@@ -68,6 +69,61 @@ func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
 			)
 		)
 	return results
+
+
+## Why a card that may be played may be played, from the card and from
+## what the whole table can see: whether a card is led and its suit,
+## whether this is the hand's first trick and whether hearts are open. No
+## hand is read, so the answer tells nothing of the cards a seat keeps.
+## [method evaluate] gives every allowed card this reason.
+##
+## The two forced exceptions are public too. A heart led while hearts may
+## not lead shows a hand of nothing but hearts, and a heart or the queen
+## of spades discarded on a first trick that bars them shows a hand of
+## nothing else.
+func played_reason(
+	card: PlayingCard,
+	has_lead: bool,
+	led: PlayingCard.Suit,
+	opening_trick: bool,
+	hearts_broken: bool
+) -> Hearts.RuleReason:
+	if has_lead:
+		return _followed_reason(card, led, opening_trick)
+	return _led_reason(card, opening_trick, hearts_broken)
+
+
+func _followed_reason(
+	card: PlayingCard, led: PlayingCard.Suit, opening_trick: bool
+) -> Hearts.RuleReason:
+	if card.suit == led:
+		return Hearts.RuleReason.FOLLOWS_SUIT
+	var barred: bool = (
+		opening_trick
+		and _snapshot.policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
+	)
+	if barred and card.is_penalty_card():
+		return Hearts.RuleReason.ONLY_PENALTY_CARDS
+	return Hearts.RuleReason.VOID_IN_LED_SUIT
+
+
+func _led_reason(card: PlayingCard, opening_trick: bool, hearts_broken: bool) -> Hearts.RuleReason:
+	var policies: HeartsPolicies = _snapshot.policies
+	var opens: bool = (
+		opening_trick and policies.opening_lead == HeartsPolicies.OpeningLead.TWO_OF_CLUBS
+	)
+	if opens and card.is_two_of_clubs():
+		return Hearts.RuleReason.LEADS_TWO_OF_CLUBS
+	var hearts_may_lead: bool = (
+		hearts_broken
+		or policies.hearts_breaking == HeartsPolicies.HeartsBreaking.UNSET
+		or policies.hearts_breaking == HeartsPolicies.HeartsBreaking.ANY_TIME
+	)
+	if hearts_may_lead:
+		return Hearts.RuleReason.OPEN_LEAD
+	if card.is_heart():
+		return Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
+	return Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS
 
 
 ## The cards [method evaluate] allows, in hand order.
@@ -264,22 +320,6 @@ func _two_of_clubs_is_due(state: HeartsState) -> bool:
 		if card.is_two_of_clubs():
 			return true
 	return false
-
-
-func _allowed_reason(
-	state: HeartsState, card: PlayingCard, obliged: bool, forced: bool
-) -> Hearts.RuleReason:
-	if not state.has_lead():
-		if obliged:
-			return Hearts.RuleReason.LEADS_TWO_OF_CLUBS
-		if forced:
-			return Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
-		return Hearts.RuleReason.OPEN_LEAD
-	if card.suit == state.led_suit():
-		return Hearts.RuleReason.FOLLOWS_SUIT
-	if forced:
-		return Hearts.RuleReason.ONLY_PENALTY_CARDS
-	return Hearts.RuleReason.VOID_IN_LED_SUIT
 
 
 ## Why a heart may not lead yet, worded for the policy in force.

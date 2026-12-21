@@ -159,3 +159,39 @@ func test_void_and_lead_descriptions() -> void:
 	assert_str(HeartsRuleText.card_description(void_result)).is_equal(
 		"Queen of spades. Can play. No clubs in hand."
 	)
+
+
+## Every legal set of every turn of 72 played hands, six combinations of
+## the two policies that restrict a card, as one digest.
+func _legal_sets_digest() -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for combination: int in range(6):
+		var ruleset: HeartsRuleset = HandTestSupport.standard_ruleset()
+		ruleset.first_trick = (1 + combination % 2) as HeartsPolicies.FirstTrick
+		@warning_ignore("integer_division")
+		ruleset.hearts_breaking = (1 + combination / 2) as HeartsPolicies.HeartsBreaking
+		var rules: HeartsRules = HandTestSupport.rules(ruleset)
+		for seed_value: int in range(12):
+			var dealt: HeartsDeal = HeartsDeal.from_random(
+				&"test.legal", 4, seed_value * 104729 + 3
+			)
+			var hand: HeartsRound = HeartsRound.from_deal(rules, dealt)
+			var turns: int = 0
+			while hand.phase == HeartsRound.Phase.PLAYING:
+				var seat: Hearts.Seat = hand.turn
+				var legal: Array[PlayingCard] = rules.legal_cards(hand.position(), seat)
+				lines.append("%d %s" % [seat, HandTestSupport.ids(legal)])
+				turns += 1
+				hand.play(seat, legal[(turns * 7 + seed_value) % legal.size()])
+				if hand.is_trick_complete():
+					hand.capture()
+	return "%d %s" % [lines.size(), "\n".join(lines).sha256_text()]
+
+
+## H1 of the v0.3 review changed which reason an allowed card carries and
+## must not change which cards are allowed. The digest was recorded from
+## the rules as they stood at 39503c2, before the change.
+func test_h1_the_reason_fix_left_every_legal_set_as_it_was() -> void:
+	assert_str(_legal_sets_digest()).is_equal(
+		"3744 16b6ad7090456d0ba1236ba43a1034e945b03e593b94557262ddc9ea5fb16d87"
+	)

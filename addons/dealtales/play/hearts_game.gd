@@ -255,10 +255,16 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 	var seen: SeatObservation = null
 	if Hearts.is_learner(seat) and _thresholds.standout_points > 0:
 		seen = _round.observation(seat)
+	# The reason kept for the look back at the trick is worked out from
+	# the card and the public state, before the play and with no hand
+	# read, so it cannot tell of a card nobody has seen.
+	var shown: Hearts.RuleReason = Hearts.RuleReason.NOT_IN_HAND
+	if card != null:
+		shown = _round.played_reason(card)
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
 	if verdict.allowed:
-		_trick_reasons.append(verdict.reason)
+		_trick_reasons.append(shown)
 		_trick_decisions.append(decision)
 		if seen != null:
 			_standout = StandoutJudge.judge(

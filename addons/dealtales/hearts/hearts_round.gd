@@ -109,6 +109,14 @@ func evaluate(seat: Hearts.Seat) -> Array[RuleResult]:
 	return _rules.evaluate(_state, seat)
 
 
+## Why the given card may be played now, from the card and the public
+## state of the trick alone. See [method HeartsRules.played_reason].
+func played_reason(card: PlayingCard) -> Hearts.RuleReason:
+	return _rules.played_reason(
+		card, _state.has_lead(), _state.led_suit(), _state.opening_trick, _state.hearts_broken
+	)
+
+
 func is_trick_complete() -> bool:
 	return _state.is_trick_complete()
 

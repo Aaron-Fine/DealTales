@@ -6,9 +6,12 @@ extends RefCounted
 ## was legal. Read-only. Reading it changes nothing.
 ##
 ## Everything in it was seen by the whole table: four cards played face
-## up. The rule reason of a play follows from the card and the rules. A
-## bot's own reason for its card rests on its hand, so [member decisions]
-## is filled only when every hand is face up.
+## up. The rule reason of a play is [method HeartsRules.played_reason]: it
+## is worked out from the card, the suit led, whether the trick is the
+## hand's first and whether hearts were open, and from no hand. Two deals
+## that differ only in unseen cards give the same view. A bot's own reason
+## for its card rests on its hand, so [member decisions] is filled only
+## when every hand is face up.
 
 ## The trick's number in its hand, from 1.
 var number: int:
