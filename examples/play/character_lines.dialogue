@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: MPL-2.0
+# What William, Emily and James say at a full hand: 23 reasons and
+# reactions and 9 lines of praise, the set counted in docs/content-bill.md.
+# One cue per line, named <key>_<speaker>. CharacterLines looks a cue up
+# by the line's key and speaker and fills the slots from the typed line.
+# A key with no cue here is said by the table in the session's own words.
+#
+# Three tones. William, the patient teacher: warm, measured, ties a play
+# back to the lesson. Emily, the card counter: dry, exact, sparing with
+# words. James, the easygoing one: breezy, teasing, laughs at himself.
+#
+# A line claims only what its key's evidence carries. No reason line says
+# a play is good. Praise is said only on the praise_standout cues, which
+# the session asks for only on a verdict of the standout judge.
+#
+# Slots: card and Card, the card played. suit and a_suit, the suit the
+# reason is about, plural and singular. led, the suit led. winning and
+# Winning, the card now winning the trick. count, how many cards of the
+# suit are held, as a word. seat, Seat and seat_has, the seat that showed
+# a void. shown, the card that showed it. margin, the lead in points.
+
+~ reason_create_void_william
+William: This is my only {{a_suit}}, so I’ll let it go. Remember the rule: once I have none left, I’m free to discard whenever {{suit}} are led.
+=> END
+
+~ reason_shorten_suit_william
+William: I hold just {{count}} {{suit}}, so I’ll lead one of them. An empty suit lets a seat discard when it is led, and that is what I’m working toward.
+=> END
+
+~ reason_pass_short_suit_william
+William: I’m passing every {{a_suit}} I was dealt. I’d like to be rid of the suit, though the cards coming my way may have other ideas.
+=> END
+
+~ reason_discard_queen_william
+William: I have no {{led}}, so the rules let me discard. I’ll use that to part with the queen of spades. She can’t win a trick in a suit that isn’t hers.
+=> END
+
+~ reason_preserve_low_william
+William: {{Winning}} is winning this trick. I’ll play the highest card I hold beneath it and keep what is lower for later. Low cards are worth saving.
+=> END
+
+~ reason_pass_danger_william
+William: These are the cards I’d least like to be holding. High cards and penalty cards have a way of bringing points home with them.
+=> END
+
+~ reason_take_safe_trick_william
+William: I’m the last to play, and nobody has put a heart or the queen of spades on this trick. Taking it costs me nothing, so I will.
+=> END
+
+~ reason_discard_high_william
+William: I have no {{led}}, so I may discard. I’ll let go of {{card}}, the highest card I’m allowed to play. A discard can’t win the trick, so a high card can leave quietly.
+=> END
+
+~ cue_lead_change_william
+William: That puts me in front by {{margin}}. Remember, in Hearts the lowest score is the one that leads.
+=> END
+
+~ reason_safe_low_lead_emily
+Emily: Every lower {{a_suit}} is played or in my hand. A higher one is still out. This lead cannot win the trick.
+=> END
+
+~ reason_flush_queen_emily
+Emily: The queen of spades is unplayed. I lead a spade below her. It cannot take a trick she falls on.
+=> END
+
+~ reason_avoid_shown_void_emily
+Emily: {{Seat}} played {{shown}} on a {{a_suit}} lead, so {{seat_has}} no {{suit}}. I lead another suit.
+=> END
+
+~ reason_create_void_emily
+Emily: My only {{a_suit}}. Once it is gone, I may discard when {{suit}} are led.
+=> END
+
+~ reason_discard_queen_emily
+Emily: No {{led}}. I may discard. The queen of spades goes. She cannot win this trick.
+=> END
+
+~ reason_shed_high_spade_emily
+Emily: The queen of spades is unplayed. {{Card}} could take her. I have no {{led}}, so it goes now.
+=> END
+
+~ reason_take_safe_trick_emily
+Emily: Last to play. No heart and no queen of spades in the trick. It costs nothing. I take it.
+=> END
+
+~ reason_preserve_low_emily
+Emily: More than one of my cards loses to {{winning}}. I play the highest of them. The rest I keep.
+=> END
+
+~ cue_lead_change_emily
+Emily: I lead by {{margin}}.
+=> END
+
+~ reason_duck_under_james
+James: {{Winning}} has me beat, and for once I’m glad to lose. This one can’t win the trick.
+=> END
+
+~ reason_discard_queen_james
+James: No {{led}} over here, so I get to throw one away. Guess which lady I’ve been dying to lose? Off she goes, the queen of spades.
+=> END
+
+~ reason_take_safe_trick_james
+James: I’m last, and there’s no heart or queen of spades in this trick. Zero points. Even I can count that high. Mine.
+=> END
+
+~ reason_keep_queen_james
+James: Yes, I’m the one stuck with the queen of spades. She stays put for now, so here’s something else instead.
+=> END
+
+~ cue_lead_change_james
+James: Wait, I’m in the lead? By {{margin}}? Somebody check the sums.
+=> END
+
+~ praise_standout_1_william
+William: Nicely played. Those points are someone else’s now.
+=> END
+
+~ praise_standout_2_william
+William: Well done. That’s the kind of play that keeps points off your score.
+=> END
+
+~ praise_standout_3_william
+William: Good. I like that play.
+=> END
+
+~ praise_standout_1_emily
+Emily: No points for you on that trick. Good.
+=> END
+
+~ praise_standout_2_emily
+Emily: That trick costs you nothing. Efficient.
+=> END
+
+~ praise_standout_3_emily
+Emily: Good. Do that again.
+=> END
+
+~ praise_standout_1_james
+James: Ooh, nice one.
+=> END
+
+~ praise_standout_2_james
+James: Okay, who’s been teaching you? That was good.
+=> END
+
+~ praise_standout_3_james
+James: Hey, that was sharp. I’d clap, but I’m holding cards.
+=> END

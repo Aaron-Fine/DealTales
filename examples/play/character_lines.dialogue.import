@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://b0e6hkvhoeu2u"
+path="res://.godot/imported/character_lines.dialogue-d780a1c15ae26731e0b215d4bba26ad0.tres"
+
+[deps]
+
+source_file="res://examples/play/character_lines.dialogue"
+dest_files=["res://.godot/imported/character_lines.dialogue-d780a1c15ae26731e0b215d4bba26ad0.tres"]
+
+[params]
+
+defaults=true

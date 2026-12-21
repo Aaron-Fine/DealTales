@@ -82,7 +82,7 @@ enabled=PackedStringArray("res://addons/simple_cards/plugin.cfg", "res://addons/
 
 [internationalization]
 
-locale/translations_pot_files=PackedStringArray("res://examples/shared/balloon/lesson_lines.dialogue", "res://examples/host/host_story.dialogue", "res://examples/play/hand_lines.dialogue")
+locale/translations_pot_files=PackedStringArray("res://examples/shared/balloon/lesson_lines.dialogue", "res://examples/host/host_story.dialogue", "res://examples/play/hand_lines.dialogue", "res://examples/play/character_lines.dialogue", "res://examples/host/host_hand_story.dialogue")
 
 [rendering]
 

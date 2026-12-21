@@ -1,23 +1,23 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Draft 0.2 · Size decided, lines not yet authored
+Created 2026-12-20 · Revised 2026-12-21 · Draft 0.3 · Size decided, the 32 lines authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **No character line has been authored.** The drafts at the end are proposals for the owner to edit or discard. The authored `.dialogue` files are the next phase's work.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The 32 chosen lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
 
 ## Decided by the owner • 2026-12-20
 
-1. **Size: moderate.** The 23 authored reason lines drafted below.
+1. **Size: moderate.** The 23 authored reason lines below.
 2. **Praise is added.** Nine lines, three for each bot. A bot may hold from two to four, and the count per bot is data on the setup.
 3. **Praise only through the judge.** A character praises the learner only for a play the [standout judge](narrative-events.md#the-standout-judge--v03) accepts. No other line says a play is good.
 4. **One tone per character,** each unlike the others. See [the character note](#three-tones).
 
-That makes **32 lines to write**: 23 reasons and reactions, and 9 of praise.
+That makes **32 lines**: 23 reasons and reactions, and 9 of praise. All 32 are written.
 
 ## What the product says with nothing authored
 
 Every key below already has factual fallback text, built from typed evidence by `HeartsReasonText`, `HeartsCueText`, `HeartsRuleText` and `HandText`. A table with no authored line teaches every rule and voices every reason. An authored line replaces the fallback for one key and one speaker. Where none exists the presenter shows the fallback.
 
-One weakness of shipping fallback alone: a bot's reason is worded in the third person, as in "William leads the seven of clubs from a short suit." When William is the speaker that reads as narration, so a presenter should attribute an unauthored line to the table.
+One weakness of shipping fallback alone: a bot's reason is worded in the third person, as in "William leads the seven of clubs from a short suit." When William is the speaker that reads as narration, so a presenter attributes an unauthored line to the table. The example project does: `CharacterLines` finds no cue, and the balloon shows the fallback under the table's name. Decided by the project manager on 2026-12-21.
 
 ## How the count was made
 
@@ -171,65 +171,72 @@ Random legal card, 20,800 plays of which 4,498 were forced:
 
 With three variations each and praise in about one hand in eight, a bot repeats a line after about seventy hands of good play.
 
-## Drafts for the proposed set
+## The authored set
 
-**These are drafts. Nothing below is final and nothing has been put into a dialogue file.** Each is written to be true in every position where its key can fire, and claims only what the key's evidence carries. A slot in braces is filled from the typed line: `{card}` the card played, `{suit}` and `{a_suit}` its suit in the plural and singular, `{led}` the suit led, `{winning}` the card now winning the trick, `{count}` the size of the suit, `{seat}` and `{shown}` the seat that showed a void and the card that showed it, `{margin}` the lead in points.
+**Authored 2026-12-21.** These 23 lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
+
+A slot in double braces is filled from the typed line by `CharacterLines.slots`: `card` and `Card` the card played, `suit` and `a_suit` the suit the reason is about in the plural and singular, `led` the suit led, `winning` and `Winning` the card now winning the trick, `count` the size of the suit as a word, `seat`, `Seat` and `seat_has` the seat that showed a void, `shown` the card that showed it, `margin` the lead in points. A capital letter marks the form that starts a sentence. A card is always worded with its article, “the eight of clubs”, so no line needs “a” or “an” before a rank. `seat_has` reads “you have” when the learner is the seat that showed the void. `margin` reads “1 point” or “11 points”. A cue is used only when the line supplies every slot it asks for. Otherwise the table says the fallback.
 
 The first nine are the minimal set.
 
-| # | Speaker | Key | Draft |
+| # | Speaker | Key | Line |
 |---|---|---|---|
-| 1 | William | `reason_create_void` | “That’s my only {a_suit}. With none left, I’m free to discard the next time {suit} are led.” |
-| 2 | William | `reason_shorten_suit` | “I only hold {count} {suit}. I’ll lead one now and work toward having none.” |
-| 3 | William | `reason_pass_short_suit` | “Every {a_suit} I was dealt goes in this pass. I’d like to be rid of the suit.” |
-| 4 | Emily | `reason_safe_low_lead` | “Every {a_suit} below this one has been played or is in my hand, and a higher one is still out. This lead can’t win the trick.” |
-| 5 | Emily | `reason_flush_queen` | “Nobody has played the queen of spades yet. I’ll lead a low spade. It can’t take a trick she lands in.” |
-| 6 | Emily | `reason_avoid_shown_void` | “{seat} played {shown} when {suit} were led, so {seat} has none. I’ll lead something else.” |
-| 7 | James | `reason_duck_under` | “{winning} beats this. I can’t win the trick with it, which suits me fine.” |
-| 8 | James | `reason_discard_queen` | “No {led} here, so I can throw a card away. The queen of spades is the one I want gone.” |
-| 9 | James | `reason_take_safe_trick` | “I’m last, and nobody has played a heart or the queen. I may as well take this one.” |
-| 10 | William | `reason_discard_queen` | “I have no {led}, so I may discard. Out goes the queen of spades. She can’t win a trick in another suit.” |
-| 11 | William | `reason_preserve_low` | “{winning} is winning. I’ll play my highest card under it and keep my lower {suit} for later.” |
-| 12 | William | `reason_pass_danger` | “These three are the cards I’d least like to be holding.” |
-| 13 | William | `reason_take_safe_trick` | “I play last and there are no points on the table, so taking this trick costs me nothing.” |
-| 14 | William | `reason_discard_high` | “No {led} in my hand. I’ll let go of the highest card I may play while it can’t win anything.” |
-| 15 | Emily | `reason_create_void` | “My only {a_suit}. Once it’s gone I can discard when {suit} are led.” |
-| 16 | Emily | `reason_discard_queen` | “I have no {led}, so the queen of spades can go. She can’t win this trick.” |
-| 17 | Emily | `reason_shed_high_spade` | “The queen of spades hasn’t been played, and {card} could end up taking her. I have no {led}, so it goes now.” |
-| 18 | Emily | `reason_take_safe_trick` | “Last to play, and no heart or queen on the table. This trick is free.” |
-| 19 | Emily | `reason_preserve_low` | “I hold more than one card under {winning}. I’ll play the highest of them and keep the rest.” |
-| 20 | James | `reason_keep_queen` | “I’m holding the queen of spades. I’ll play something else and hang on to her for now.” |
-| 21 | William | `cue_lead_change` | “That puts me in front by {margin}. The lowest score leads, remember.” |
-| 22 | Emily | `cue_lead_change` | “I’m ahead by {margin} now.” |
-| 23 | James | `cue_lead_change` | “Hey, I’m in the lead. By {margin}.” |
+| 1 | William | `reason_create_void` | “This is my only {{a_suit}}, so I’ll let it go. Remember the rule: once I have none left, I’m free to discard whenever {{suit}} are led.” |
+| 2 | William | `reason_shorten_suit` | “I hold just {{count}} {{suit}}, so I’ll lead one of them. An empty suit lets a seat discard when it is led, and that is what I’m working toward.” |
+| 3 | William | `reason_pass_short_suit` | “I’m passing every {{a_suit}} I was dealt. I’d like to be rid of the suit, though the cards coming my way may have other ideas.” |
+| 4 | Emily | `reason_safe_low_lead` | “Every lower {{a_suit}} is played or in my hand. A higher one is still out. This lead cannot win the trick.” |
+| 5 | Emily | `reason_flush_queen` | “The queen of spades is unplayed. I lead a spade below her. It cannot take a trick she falls on.” |
+| 6 | Emily | `reason_avoid_shown_void` | “{{Seat}} played {{shown}} on a {{a_suit}} lead, so {{seat_has}} no {{suit}}. I lead another suit.” |
+| 7 | James | `reason_duck_under` | “{{Winning}} has me beat, and for once I’m glad to lose. This one can’t win the trick.” |
+| 8 | James | `reason_discard_queen` | “No {{led}} over here, so I get to throw one away. Guess which lady I’ve been dying to lose? Off she goes, the queen of spades.” |
+| 9 | James | `reason_take_safe_trick` | “I’m last, and there’s no heart or queen of spades in this trick. Zero points. Even I can count that high. Mine.” |
+| 10 | William | `reason_discard_queen` | “I have no {{led}}, so the rules let me discard. I’ll use that to part with the queen of spades. She can’t win a trick in a suit that isn’t hers.” |
+| 11 | William | `reason_preserve_low` | “{{Winning}} is winning this trick. I’ll play the highest card I hold beneath it and keep what is lower for later. Low cards are worth saving.” |
+| 12 | William | `reason_pass_danger` | “These are the cards I’d least like to be holding. High cards and penalty cards have a way of bringing points home with them.” |
+| 13 | William | `reason_take_safe_trick` | “I’m the last to play, and nobody has put a heart or the queen of spades on this trick. Taking it costs me nothing, so I will.” |
+| 14 | William | `reason_discard_high` | “I have no {{led}}, so I may discard. I’ll let go of {{card}}, the highest card I’m allowed to play. A discard can’t win the trick, so a high card can leave quietly.” |
+| 15 | Emily | `reason_create_void` | “My only {{a_suit}}. Once it is gone, I may discard when {{suit}} are led.” |
+| 16 | Emily | `reason_discard_queen` | “No {{led}}. I may discard. The queen of spades goes. She cannot win this trick.” |
+| 17 | Emily | `reason_shed_high_spade` | “The queen of spades is unplayed. {{Card}} could take her. I have no {{led}}, so it goes now.” |
+| 18 | Emily | `reason_take_safe_trick` | “Last to play. No heart and no queen of spades in the trick. It costs nothing. I take it.” |
+| 19 | Emily | `reason_preserve_low` | “More than one of my cards loses to {{winning}}. I play the highest of them. The rest I keep.” |
+| 20 | James | `reason_keep_queen` | “Yes, I’m the one stuck with the queen of spades. She stays put for now, so here’s something else instead.” |
+| 21 | William | `cue_lead_change` | “That puts me in front by {{margin}}. Remember, in Hearts the lowest score is the one that leads.” |
+| 22 | Emily | `cue_lead_change` | “I lead by {{margin}}.” |
+| 23 | James | `cue_lead_change` | “Wait, I’m in the lead? By {{margin}}? Somebody check the sums.” |
 
 Notes on safety, for whoever edits these:
 
-- **No praise except through the standout judge.** None of these 23 lines says a play is good, best or clever. A reason is a preference or a fact, and the cue lines state the score only. Praise has its own nine lines below and is requested only on a verdict of the [standout judge](narrative-events.md#the-standout-judge--v03).
-- **Line 1 and 15** say “free to discard”, not “free to play anything”: the first-trick rule can still bar a penalty card.
-- **Line 3** says what was passed. It does not promise a void, because the cards that arrive in the pass may hold that suit.
+- **No praise except through the standout judge.** None of these 23 lines says a play is good, best or clever. A reason is a preference or a fact, and the cue lines state the score only. James’s jokes are at his own expense. Praise has its own nine lines below and is requested only on a verdict of the [standout judge](narrative-events.md#the-standout-judge--v03). `tests/examples/character_lines_test.gd` searches every resolved reason and cue line for a word of judgment.
+- **Line 1 and 15** say “free to discard” and “may discard”, not “free to play anything”: the first-trick rule can still bar a penalty card.
+- **Line 3** says what was passed. It does not promise a void, and says why: the cards that arrive in the pass may hold that suit.
 - **Line 4** is the card tracker’s deduction. It holds because every card of the suit not played and not in her hand is in another hand.
 - **Line 5** says the queen has not been played. It does not say who holds her.
-- **Line 19** avoids “both”, since three or more cards may lose.
-- **Line 14** says “the highest card I may play”: on the first trick a higher heart may be barred.
+- **Lines 11 and 19** avoid “both” and a plural: one card or several may be lower.
+- **Line 12** names no number of cards, since the pass size is the ruleset’s.
+- **Lines 9, 13 and 18** name the heart and the queen of spades, not “no points”: under a ruleset that prices the queen at 0 the trick would hold her and still cost nothing.
+- **Line 14** says “the highest card I’m allowed to play”: on the first trick a higher heart may be barred.
+- **Line 6** names only the seat that showed the void and the card that showed it, both public.
 - **Lines 21 to 23** fire only when the speaker leads alone and no weightier cue shares the beat.
-- A reason line is planned only with every hand face up. With hands concealed no bot reason is requested at all, so no draft can leak a hidden card.
+- A reason line is planned only with every hand face up. With hands concealed no bot reason is requested at all, so no line can leak a hidden card.
 
 ## Three tones
 
-The owner asked that each character have one tone, unlike the other two. The nine praise drafts are written to these, and **the 23 drafts above must be brought to them too** when they are authored. They have not been rewritten here.
+The owner asked that each character have one tone, unlike the other two. All 32 lines are written to these.
 
 | Character | Role | Tone |
 |---|---|---|
-| William | Patient teacher | Warm and measured. Full sentences. Explains and encourages. |
-| Emily | Card counter | Dry, exact and sparing. Short statements of fact. Rarely an adjective. |
+| William | Patient teacher | Warm and measured. Full sentences. Explains, encourages and ties a play back to the lesson. |
+| Emily | Card counter | Dry, exact and sparing. Short statements of fact in the present tense. Rarely an adjective. |
 | James | Easygoing | Breezy, teasing and self-deprecating. Jokes at his own expense. |
 
-## Drafts for the praise lines
+In the example project each speaker also has a mark of its own on the balloon's name plate, a shape and a colour: a circle for William, a diamond for Emily, a triangle for James and a square for the table.
 
-**These are drafts. Nothing below has been put into a dialogue file.** A praise line can follow any of the three cases the judge accepts, so each must be true for all three: the learner ducked under a card and left points already on the table to another seat, discarded a penalty card when void, or followed with the queen of spades under a higher spade.
+## The praise lines
 
-| # | Speaker | Key | Draft | True in every case? |
+**Authored 2026-12-21, as drafted.** The nine are cues of the same file, `praise_standout_<n>_<speaker>`. A praise line can follow any of the three cases the judge accepts, so each must be true for all three: the learner ducked under a card and left points already on the table to another seat, discarded a penalty card when void, or followed with the queen of spades under a higher spade.
+
+| # | Speaker | Key | Line | True in every case? |
 |---|---|---|---|---|
 | 24 | William | `praise_standout_1` | “Nicely played. Those points are someone else’s now.” | Yes. |
 | 25 | William | `praise_standout_2` | “Well done. That’s the kind of play that keeps points off your score.” | Yes. |
@@ -262,9 +269,9 @@ None of the nine fails a case. What is left for the owner:
 
 ## What the owner still decides
 
-1. Whether unauthored bot lines are shown as table narration, as proposed above.
+1. ~~Whether unauthored bot lines are shown as table narration.~~ Decided 2026-12-21: they are, and the example project does it.
 2. Whether a lead change and a tie stay at the full level only.
 3. The thresholds for a major reversal and a comeback win, which are off until someone sets them from real matches.
 4. The points left open on the praise drafts above.
 5. The standout threshold of 3 points and the limit of one praise line a hand, both proposed from the sample.
-6. Whether praise is voiced with hands concealed.
+6. Whether praise is voiced with hands concealed. As built, the bot whose turn it is says its line in both modes, and the line raises no card when hands are concealed.
