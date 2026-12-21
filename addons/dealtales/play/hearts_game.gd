@@ -99,9 +99,14 @@ var _resumable: bool = false
 var _hands_before: int = 0
 var _commentary: Commentary.Level = Commentary.Level.OFF
 var _introduced: Array[StringName] = []
+var _praise_voices: PraiseVoices = PraiseVoices.new()
+var _praise_count: int = 0
+var _praise_last: Array[int] = [0, 0, 0]
 var _trick_reasons: Array[Hearts.RuleReason] = []
 var _trick_decisions: Array[PlayDecision] = []
 var _previous: TrickView
+## The judge's verdict on the learner's play in the open trick, or null.
+var _standout: StandoutVerdict
 
 
 ## Validates the setup and takes session-owned copies. Deals nothing. When
@@ -146,6 +151,9 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_hands_before = 0
 	_commentary = setup.commentary
 	_introduced = setup.introduced_concepts.duplicate()
+	_praise_voices = setup.praise_voices.duplicate_voices()
+	_praise_count = setup.praise_count
+	_praise_last = setup.praise_last.duplicate()
 	match setup.source:
 		HandSetup.Source.SEED:
 			_prefix = StringName(SEED_PREFIX % setup.seed_value)
@@ -189,6 +197,7 @@ func begin_hand() -> void:
 	_trick_reasons.clear()
 	_trick_decisions.clear()
 	_previous = null
+	_standout = null
 	_broke_hearts = false
 	_scored = null
 
@@ -241,11 +250,20 @@ func pass_decisions() -> Array[PassDecision]:
 func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -> RuleResult:
 	var was_broken: bool = _round.hearts_broken
 	var number: int = _round.tricks().size() + 1
+	# What the learner could know before the card leaves the hand. Only
+	# the learner's plays are judged, so no bot is ever praised.
+	var seen: SeatObservation = null
+	if Hearts.is_learner(seat) and _thresholds.standout_points > 0:
+		seen = _round.observation(seat)
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
 	if verdict.allowed:
 		_trick_reasons.append(verdict.reason)
 		_trick_decisions.append(decision)
+		if seen != null:
+			_standout = StandoutJudge.judge(
+				seen, card, _rules.snapshot, _thresholds.standout_points
+			)
 	var restricted: bool = (
 		_rules.snapshot.policies.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
 	)
@@ -260,7 +278,9 @@ func bot_play(seat: Hearts.Seat) -> PlayDecision:
 
 
 ## Settles the complete trick and records a queen_taken cue when the queen
-## of spades was in it. After the last trick the hand is scored.
+## of spades was in it, and a standout_play cue when the judge found the
+## learner's card in it particularly good. After the last trick the hand
+## is scored.
 func settle_trick() -> TrickResult:
 	var number: int = _round.tricks().size() + 1
 	var trick: TrickResult = _round.capture()
@@ -274,12 +294,20 @@ func settle_trick() -> TrickResult:
 	)
 	_trick_reasons.clear()
 	_trick_decisions.clear()
+	var trick_kinds: Array[StringName] = []
 	if trick.queen_of_spades_taken():
+		trick_kinds.append(NarrativeCue.QUEEN_TAKEN)
 		_add_cue(
 			NarrativeCue.new(
 				NarrativeCue.QUEEN_TAKEN, _trick_id(number), trick.winner, trick.points
 			)
 		)
+	if _standout != null and _standout.is_standout:
+		# The judgment was fixed before the play. It is told only now, with
+		# the trick settled. It names the queen's cue as related and is not
+		# named by it, since the queen's cue is public in every mode.
+		_add_cue(NarrativeCue.standout_play(_trick_id(number), _standout, open).relate(trick_kinds))
+	_standout = null
 	if _round.phase == HeartsRound.Phase.SCORED:
 		_scored = HandRecord.new(_hand_id, _round, _hand_cues, _totals)
 		# Whether the match is over is read from the record. Then the
@@ -390,6 +418,9 @@ func boundary() -> HandBoundary:
 	mark.profiles = _profiles
 	mark.commentary = _commentary
 	mark.introduced_concepts = _introduced.duplicate()
+	mark.praise_voices = _praise_voices.duplicate_voices()
+	mark.praise_count = _praise_count
+	mark.praise_last = _praise_last.duplicate()
 	mark.standing = _standing.after(mark.totals)
 	mark.cue_thresholds = _thresholds.duplicate_thresholds()
 	# The whole ledger, the cues of a hand still in play included: when

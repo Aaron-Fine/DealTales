@@ -108,6 +108,28 @@ func test_the_snapshot_survives_its_plain_data_form() -> void:
 	var text: String = JSON.stringify(runner.boundaries[0].to_data())
 	assert_str(text).contains('"schema":1')
 	assert_str(text).contains('"queen_of_spades_points":13')
+	assert_str(text).contains('"standout_points":3')
+	assert_str(text).contains('"praise":{"count":0,"last":[0,0,0],"per_hand":1,"variants":[3,3,3]}')
+	# What the host chose for praise and what was said travel too.
+	var chosen: HandSetup = _setup(5, MatchLength.fixed_hands(2))
+	chosen.cue_thresholds = CueThresholds.of(10, 10, 13)
+	chosen.praise_voices = PraiseVoices.of([2, 0, 4], 2)
+	chosen.praise_count = 5
+	chosen.praise_last = [1, 0, 3]
+	var chooser: HeartsRunner = HeartsRunner.new()
+	chooser.run(chosen)
+	var kept: HandBoundary = _stored(chooser.boundaries[0])
+	assert_array(kept.problems).is_empty()
+	assert_int(kept.cue_thresholds.standout_points).is_equal(13)
+	assert_array(kept.praise_voices.variants).is_equal([2, 0, 4])
+	assert_int(kept.praise_voices.per_hand).is_equal(2)
+	assert_int(kept.praise_count).is_equal(5)
+	assert_array(kept.praise_last).is_equal([1, 0, 3])
+	var resumed: HandSetup = HandSetup.resuming(kept)
+	assert_bool(resumed.validate().is_ok()).is_true()
+	assert_str(resumed.praise_voices.fingerprint()).is_equal("[2, 0, 4]/2")
+	assert_array(resumed.praise_last).is_equal([1, 0, 3])
+	assert_int(resumed.cue_thresholds.standout_points).is_equal(13)
 	assert_str(text).not_contains("Object")
 
 
@@ -329,7 +351,8 @@ func test_g03_a_damaged_snapshot_is_refused_and_never_repaired() -> void:
 		"consumed_cue_ids": ["a", "a"],
 		"last_sole_leader": 4,
 		"deepest_margins": [0, 0, 0, 5],
-		"thresholds": {"major_reversal_swing": -1, "comeback_deficit": 0},
+		"thresholds": {"major_reversal_swing": -1, "comeback_deficit": 0, "standout_points": 3},
+		"praise": {"variants": [3, 1, 3], "per_hand": 1, "count": 0, "last": [0, 0, 0]},
 		"rules": "standard",
 		"implementation": 3,
 	}
@@ -343,12 +366,34 @@ func test_g03_a_damaged_snapshot_is_refused_and_never_repaired() -> void:
 			. contains([Hearts.SetupError.SNAPSHOT_INVALID])
 		)
 		# The field at fault is named, a part's own field by its own name.
-		var named: String = "major_reversal_swing" if field == "thresholds" else field
+		var parts: Dictionary[String, String] = {
+			"thresholds": "major_reversal_swing", "praise": "variants"
+		}
+		var named: String = parts.get(field, field)
 		assert_array(Array(mark.problem_fields)).contains([named])
 		assert_bool(HandSetup.resuming(mark).validate().is_ok()).is_false()
 		var absent: Dictionary = _data()
 		absent.erase(field)
 		assert_array(_errors(absent)).contains([Hearts.SetupError.SNAPSHOT_INVALID])
+	var praise_breaks: Dictionary[String, Variant] = {
+		"variants": [3, 3],
+		"per_hand": -1,
+		"count": "two",
+		"last": [0, 0, 7],
+	}
+	for field: String in praise_breaks:
+		var data: Dictionary = _data()
+		data["praise"][field] = praise_breaks[field]
+		assert_array(_errors(data)).contains([Hearts.SetupError.SNAPSHOT_INVALID])
+		assert_array(Array(HandBoundary.from_data(data).problem_fields)).contains([field])
+		var absent: Dictionary = _data()
+		var praise: Dictionary = absent["praise"]
+		praise.erase(field)
+		assert_array(_errors(absent)).contains([Hearts.SetupError.SNAPSHOT_INVALID])
+	var no_standout: Dictionary = _data()
+	var thresholds: Dictionary = no_standout["thresholds"]
+	thresholds.erase("standout_points")
+	assert_array(_errors(no_standout)).contains([Hearts.SetupError.SNAPSHOT_INVALID])
 	var profile: Dictionary = _data()
 	profile["profiles"] = [1, 2, 9, 1]
 	assert_array(_errors(profile)).contains([Hearts.SetupError.INVALID_PROFILE])

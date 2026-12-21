@@ -46,8 +46,17 @@ var commentary: Commentary.Level = Commentary.Level.OFF
 ## are not explained again. A resumed match brings them in its snapshot.
 var introduced_concepts: Array[StringName] = []
 ## How large a turn of the score must be for a major_reversal or a
-## comeback_win cue. Both are off by default.
+## comeback_win cue, both off by default, and how many points a play must
+## certainly avoid or shed for a standout_play cue.
 var cue_thresholds: CueThresholds = CueThresholds.new()
+## Who may praise a standout play, in how many variations and how often in
+## a hand. Set it to match the praise lines the host has authored.
+var praise_voices: PraiseVoices = PraiseVoices.new()
+## Praise lines already said in this match and the variation each bot said
+## last, in the order of [constant PraiseVoices.SPEAKERS]. A resumed match
+## brings them in its snapshot, so the bots go on taking turns.
+var praise_count: int = 0
+var praise_last: Array[int] = [0, 0, 0]
 ## The cue IDs this match has already handed out, from a stored snapshot.
 ## A cue raised again under one of them is not fresh.
 var consumed_cue_ids: Array[StringName] = []
@@ -95,6 +104,9 @@ static func resuming(mark: HandBoundary) -> HandSetup:
 	setup.commentary = mark.commentary
 	setup.introduced_concepts = mark.introduced_concepts.duplicate()
 	setup.cue_thresholds = mark.cue_thresholds.duplicate_thresholds()
+	setup.praise_voices = mark.praise_voices.duplicate_voices()
+	setup.praise_count = mark.praise_count
+	setup.praise_last = mark.praise_last.duplicate()
 	setup.consumed_cue_ids = mark.consumed_cue_ids.duplicate()
 	return setup
 
@@ -161,6 +173,8 @@ func validate() -> SetupReport:
 		report.add_error(Hearts.SetupError.INVALID_COMMENTARY)
 	if cue_thresholds == null or not cue_thresholds.is_valid():
 		report.add_error(Hearts.SetupError.INVALID_THRESHOLD)
+	if not _praise_is_valid():
+		report.add_error(Hearts.SetupError.INVALID_PRAISE)
 	if source == Source.DEAL:
 		if deal == null or not deal.is_complete():
 			report.add_error(Hearts.SetupError.INVALID_DEAL)
@@ -171,6 +185,17 @@ func validate() -> SetupReport:
 	if report.is_ok() and source != Source.FIXTURE:
 		report.accept_rules(HeartsSetup.snapshot_of(ruleset))
 	return report
+
+
+func _praise_is_valid() -> bool:
+	if praise_voices == null or not praise_voices.is_valid() or praise_count < 0:
+		return false
+	if praise_last.size() != PraiseVoices.SPEAKERS.size():
+		return false
+	for variation: int in praise_last:
+		if variation < 0 or variation > PraiseVoices.MAX_VARIANTS:
+			return false
+	return true
 
 
 ## A snapshot that ends a match or that has no seed to deal from cannot be

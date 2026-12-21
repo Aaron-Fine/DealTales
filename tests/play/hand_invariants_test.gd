@@ -60,6 +60,24 @@ class ScoresTheMoonWrongly:
 		return points
 
 
+## Credits every forced play with thirteen points.
+class CreditsAForcedPlay:
+	extends HeartsInvariants
+
+	func _observed_standout(hand: HeartsRound, seat: Hearts.Seat, card: PlayingCard) -> int:
+		if hand.observation(seat).allowed_cards().size() == 1:
+			return 13
+		return super(hand, seat, card)
+
+
+## Never finds a standout.
+class MissesEveryStandout:
+	extends HeartsInvariants
+
+	func _observed_standout(_hand: HeartsRound, _seat: Hearts.Seat, _card: PlayingCard) -> int:
+		return 0
+
+
 func _moon_run(run: HeartsInvariants, moon: HeartsPolicies.Moon) -> HeartsInvariants:
 	var ruleset: HeartsRuleset = HeartsSettings.default_ruleset()
 	ruleset.moon = moon
@@ -196,6 +214,45 @@ func test_m5_a_wrong_moon_score_is_caught() -> void:
 	assert_array(taken_off.problems).contains_exactly(
 		["the hand scores [0, -26, 0, 0], expected [-26, 0, 0, 0]"]
 	)
+
+
+func test_n01_a_standout_credited_to_a_forced_play_is_caught() -> void:
+	var run: HeartsInvariants = CreditsAForcedPlay.new()
+	run.index = 5
+	run.play()
+	assert_int(run.problems.size()).is_equal(2)
+	assert_str(run.problems[0]).contains("a forced ")
+	assert_str(run.problems[0]).ends_with(" was judged a standout")
+	assert_str(run.problems[1]).contains(" is a standout of 13, expected 0")
+
+
+func test_n01_a_missed_standout_is_caught() -> void:
+	var missed: int = 0
+	for run_index: int in range(12):
+		var run: HeartsInvariants = MissesEveryStandout.new()
+		run.index = run_index
+		run.play()
+		for problem: String in run.problems:
+			assert_str(problem).contains(" is a standout of 0, expected ")
+			missed += 1
+	assert_int(missed).is_greater(3)
+
+
+func test_n01_the_runs_find_standouts_and_the_game_raises_their_cues() -> void:
+	var cues: int = 0
+	var rulesets: Dictionary[String, bool] = {}
+	for run_index: int in range(RUNS):
+		var run: HeartsInvariants = HeartsInvariants.new()
+		run.index = run_index
+		run.play()
+		assert_str(run.report()).is_empty()
+		for cue: NarrativeCue in run.game.scored.cues:
+			if cue.kind == NarrativeCue.STANDOUT_PLAY:
+				cues += 1
+				rulesets[",".join(HeartsSettingsText.summary_keys(run.game.rules.snapshot))] = true
+				assert_int(cue.subject).is_equal(Hearts.Seat.LEARNER)
+	assert_int(cues).is_greater(10)
+	assert_int(rulesets.size()).is_greater(8)
 
 
 func test_l4_a_refused_setup_is_reported_without_a_round() -> void:

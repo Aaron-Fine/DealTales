@@ -9,7 +9,7 @@ extends RefCounted
 ## session presents it with the lesson's step discipline and records
 ## [member concepts] and [member said_key] once the learner has advanced.
 
-enum Kind { CONCEPT = 1, REASON = 2, CUE = 3 }
+enum Kind { CONCEPT = 1, REASON = 2, CUE = 3, PRAISE = 4 }
 
 var kind: Kind = Kind.CONCEPT:
 	get:

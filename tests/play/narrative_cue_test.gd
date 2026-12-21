@@ -19,6 +19,7 @@ const KNOWN_KINDS: Array[StringName] = [
 	NarrativeCue.TIE,
 	NarrativeCue.MAJOR_REVERSAL,
 	NarrativeCue.COMEBACK_WIN,
+	NarrativeCue.STANDOUT_PLAY,
 ]
 
 
@@ -430,14 +431,68 @@ func test_a_beat_is_released_at_its_moment_and_never_twice() -> void:
 	assert_array(result.boundary.consumed_cue_ids).is_equal(result.cue_ids)
 
 
+## Plays a match as the harness's learner does. At each of the learner's
+## turns it reads what the session shows its audience, the learner's own
+## cards, the legal ones and the cards played so far, and asks
+## [StandoutOracle] whether the card about to be played is a standout.
+## Returns the IDs of the cues that follow from that.
+func _play_and_judge_from_the_table(harness: HandHarness) -> Array[String]:
+	var oracle: StandoutOracle = StandoutOracle.of(1, 13, CueThresholds.DEFAULT_STANDOUT_POINTS)
+	var expected: Array[String] = []
+	var hand_number: int = 0
+	var hand_start: int = 0
+	var guard: int = 0
+	while guard < 2000:
+		guard += 1
+		harness.run()
+		if harness.phase() != HandObservation.Phase.LEARNER_INPUT:
+			if not harness.act():
+				break
+			continue
+		var seen: HandObservation = harness.session.observe()
+		if seen.hand_number != hand_number:
+			hand_number = seen.hand_number
+			hand_start = harness.table.animations.size() - seen.trick.size()
+		var gone: Array[PlayingCard] = []
+		var holders: Array[int] = []
+		var settled: Array[TrickPlay] = harness.table.animations.slice(
+			hand_start, harness.table.animations.size() - seen.trick.size()
+		)
+		for first: int in range(0, settled.size(), 4):
+			var winner: TrickPlay = settled[first]
+			var costs: bool = false
+			for play: TrickPlay in settled.slice(first, first + 4):
+				gone.append(play.card)
+				costs = costs or play.card.is_heart() or play.card.is_queen_of_spades()
+				if play.card.suit == winner.card.suit and play.card.rank > winner.card.rank:
+					winner = play
+			if costs and not holders.has(winner.seat):
+				holders.append(winner.seat)
+		var seats: Array[int] = []
+		var cards: Array[PlayingCard] = []
+		for play: TrickPlay in seen.trick:
+			seats.append(play.seat)
+			cards.append(play.card)
+		var chosen: PlayingCard = PlayingCard.from_id(StringName(harness.table.legal_ids()[0]))
+		var held: Array[PlayingCard] = seen.table.seats[LEARNER].cards
+		if oracle.points(LEARNER, held, seen.legal_cards, chosen, seats, cards, gone, holders) > 0:
+			expected.append("%s/trick%d/standout_play" % [seen.hand_id, seen.tricks_settled + 1])
+		harness.act()
+	return expected
+
+
 func test_n02_every_cue_follows_from_what_the_audience_was_shown() -> void:
-	# The cues of concealed matches, rebuilt from the plays animated and
-	# the scores displayed, with no look at a hand.
-	for seed_value: int in [3, 8, 21, 34]:
+	# The cues of concealed matches, rebuilt from the plays animated, the
+	# scores displayed and, for a standout, the learner's own cards as the
+	# table showed them. No other hand is looked at.
+	var standouts: int = 0
+	for seed_value: int in [3, 8, 21, 34, 16, 25, 44, 61, 77]:
 		var setup: HandSetup = HandTestSupport.seeded(seed_value, MatchLength.fixed_hands(4))
 		setup.profiles = ProfileAssignment.teaching()
 		var harness: HandHarness = HandHarness.started(setup)
-		var result: MatchResult = harness.play_out()
+		var judged: Array[String] = _play_and_judge_from_the_table(harness)
+		standouts += judged.size()
+		var result: MatchResult = harness.results[0]
 		var expected: Array[String] = []
 		var play_index: int = 0
 		var last_leader: int = -1
@@ -457,6 +512,9 @@ func test_n02_every_cue_follows_from_what_the_audience_was_shown() -> void:
 					queen = queen or play.card.is_queen_of_spades()
 				if queen:
 					expected.append("%s/trick%d/queen_taken" % [hand_id, trick_number])
+				var standout: String = "%s/trick%d/standout_play" % [hand_id, trick_number]
+				if judged.has(standout):
+					expected.append(standout)
 			var board: ScoreBoard = harness.table.boards[hand_index]
 			if board.has_shooter:
 				var shooter: String = String(Hearts.seat_key(board.shooter))
@@ -473,6 +531,7 @@ func test_n02_every_cue_follows_from_what_the_audience_was_shown() -> void:
 		for id: StringName in result.cue_ids:
 			found.append(String(id))
 		assert_array(found).is_equal(expected)
+	assert_int(standouts).is_equal(5)
 
 
 func test_setup_refuses_a_negative_threshold() -> void:

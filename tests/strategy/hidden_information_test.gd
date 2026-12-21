@@ -185,6 +185,70 @@ func test_a_seat_decides_the_same_in_every_reachable_world_it_cannot_tell_apart(
 	assert_int(reasons.size()).is_greater_equal(REASONS_SEEN)
 
 
+## The judge's verdict on every legal card of the seat to act, at a
+## threshold of one point so that every certain difference shows.
+func _verdict_text(hand: HeartsRound, seat: Hearts.Seat) -> String:
+	var seen: SeatObservation = hand.observation(seat)
+	var rules: HeartsRulesSnapshot = HeartsSetup.snapshot_of(HandTestSupport.standard_ruleset())
+	var parts: PackedStringArray = PackedStringArray()
+	for card: PlayingCard in seen.allowed_cards():
+		parts.append(StandoutJudge.judge(seen, card, rules, 1).fingerprint())
+	return " | ".join(parts)
+
+
+func test_n02_the_standout_verdict_is_the_same_in_every_world_the_seat_cannot_tell_apart() -> void:
+	# Hidden cards change places among the other seats and everything
+	# public stays as it was. The verdict on each legal card must not move,
+	# in a position where a verdict is given and in one where it is not.
+	var pairs: int = 0
+	var standouts: int = 0
+	var held_back: int = 0
+	var learner_pairs: int = 0
+	for seed_value: int in range(40):
+		var deal: HeartsDeal = DealTestSupport.seed_deal(seed_value, 1 + seed_value % 4)
+		var actions: Array[HandAction] = _history(deal)
+		var random: DealRandom = DealRandom.from_seed(seed_value + 4100)
+		for cut: int in range(actions.size() - 4):
+			if actions[cut].kind != HandAction.Kind.PLAY:
+				continue
+			var actor: Hearts.Seat = actions[cut].seat
+			var prefix: Array[HandAction] = actions.slice(0, cut)
+			var here: HeartsRound = _round_at(deal, prefix)
+			var verdicts: String = _verdict_text(here, actor)
+			var telling: bool = verdicts.contains("none/") or verdicts.contains("moon_open/")
+			# Every position with a certain difference, and one in five
+			# of the rest.
+			if not telling and random.next_below(5) != 0:
+				continue
+			var twin: HeartsDeal = _twin_deal(deal, actions, cut, random)
+			if twin == null:
+				continue
+			var there: HeartsRound = _round_at(twin, prefix)
+			assert_bool(_dump(there.position()) == _dump(here.position())).is_false()
+			assert_array(there.hand(actor)).is_equal(here.hand(actor))
+			(
+				assert_str(_verdict_text(there, actor))
+				. override_failure_message(
+					(
+						"seed %d cut %d: the verdict for %s moved with a hidden card"
+						% [seed_value, cut, actor]
+					)
+				)
+				. is_equal(verdicts)
+			)
+			pairs += 1
+			if actor == Hearts.Seat.LEARNER:
+				learner_pairs += 1
+			if verdicts.contains(" none/"):
+				standouts += 1
+			if verdicts.contains(" moon_open/"):
+				held_back += 1
+	assert_int(pairs).is_greater(300)
+	assert_int(learner_pairs).is_greater(60)
+	assert_int(standouts).is_greater(60)
+	assert_int(held_back).is_greater(30)
+
+
 func test_the_audience_view_is_the_same_in_every_world_the_learner_cannot_tell_apart() -> void:
 	var learner: Hearts.Seat = Hearts.Seat.LEARNER
 	var pairs: int = 0

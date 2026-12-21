@@ -8,9 +8,18 @@ extends RefCounted
 ## session, across hands and restarts, and travel in the hand-boundary
 ## snapshot. The reasons already voiced last for one hand: they are cleared
 ## when a hand begins, also when the same hand is dealt again.
+##
+## Praise is remembered the same two ways. How many praise lines were said
+## and which variation each bot said last are kept for the session and
+## travel in the snapshot, so the turn-taking goes on after a resume. How
+## many were said in this hand is cleared when a hand begins.
 
 var _introduced: Array[StringName] = []
 var _said: Array[String] = []
+var _praise_count: int = 0
+## By the order of [constant PraiseVoices.SPEAKERS]. Zero is none yet.
+var _praise_last: Array[int] = [0, 0, 0]
+var _praise_in_hand: int = 0
 
 
 static func knowing(concepts: Array[StringName]) -> TeachingMemory:
@@ -18,6 +27,15 @@ static func knowing(concepts: Array[StringName]) -> TeachingMemory:
 	for concept: StringName in concepts:
 		memory.introduce(concept)
 	return memory
+
+
+## Takes up the praise a stored session had said. [param last] holds one
+## variation per bot in the order of [constant PraiseVoices.SPEAKERS].
+func with_praise(count: int, last: Array[int]) -> TeachingMemory:
+	_praise_count = maxi(count, 0)
+	if last.size() == _praise_last.size():
+		_praise_last = last.duplicate()
+	return self
 
 
 func knows(concept: StringName) -> bool:
@@ -45,6 +63,37 @@ func note_said(said_key: String) -> void:
 
 func begin_hand() -> void:
 	_said.clear()
+	_praise_in_hand = 0
+
+
+## Praise lines said in the whole session.
+func praise_count() -> int:
+	return _praise_count
+
+
+## Praise lines said in the hand in play.
+func praise_in_hand() -> int:
+	return _praise_in_hand
+
+
+## The variation each bot said last, for the snapshot.
+func praise_last() -> Array[int]:
+	return _praise_last.duplicate()
+
+
+## The variation a bot said last, from 1, or zero when it has said none.
+func last_variant(speaker: Hearts.Speaker) -> int:
+	var index: int = PraiseVoices.SPEAKERS.find(speaker)
+	return _praise_last[index] if index >= 0 else 0
+
+
+func note_praise(speaker: Hearts.Speaker, variant: int) -> void:
+	var index: int = PraiseVoices.SPEAKERS.find(speaker)
+	if index < 0:
+		return
+	_praise_last[index] = variant
+	_praise_count += 1
+	_praise_in_hand += 1
 
 
 ## Records a delivered request: its concepts and what it said.
@@ -52,3 +101,5 @@ func note(request: TeachingRequest) -> void:
 	for concept: StringName in request.concepts:
 		introduce(concept)
 	note_said(request.said_key)
+	if request.kind == TeachingRequest.Kind.PRAISE:
+		note_praise(request.line.speaker, request.line.variant)

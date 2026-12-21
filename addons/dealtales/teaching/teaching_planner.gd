@@ -26,6 +26,10 @@ extends RefCounted
 ## [br]6. Evidence. A line raises only cards the audience can see now, and
 ## its text comes from [HeartsReasonText], which claims no more than the
 ## decision's own evidence.
+## [br]7. Praise. At FULL only, and only for a standout_play cue that is
+## fresh: the judge decided, never the planner. The bots take turns, none
+## repeats its last variation, and a hand gets at most the configured
+## number. See [method after_trick].
 
 
 ## Before the first action of a hand: the objective, then the pass.
@@ -168,6 +172,58 @@ static func trick_concepts(context: TeachingContext, trick: TrickResult) -> Arra
 ## The request for a trick's result line that waits.
 static func trick_request(line: LessonLine, concepts: Array[StringName]) -> TeachingRequest:
 	return TeachingRequest.new(TeachingRequest.Kind.CONCEPT, line, concepts)
+
+
+## A trick is settled and collected and its cues are released. When the
+## beat holds a fresh standout_play about the learner, one bot praises it.
+##
+## The cue must be fresh, so a hand played again or a resumed match does
+## not praise the same play twice. Whose turn it is and which variation
+## comes next are read from the memory, which the session updates once the
+## learner has advanced past the line: a line dropped by a skip is not
+## counted and the same bot is asked next time.
+##
+## The line raises the card the play was compared with, which is still in
+## the learner's hand, only when every hand is face up. With hands
+## concealed it raises nothing and its text names no unplayed card.
+static func after_trick(context: TeachingContext, beat: CueBeat) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if beat == null or not context.praises():
+		return requests
+	var cue: NarrativeCue = null
+	for fresh: NarrativeCue in beat.fresh:
+		if fresh.kind == NarrativeCue.STANDOUT_PLAY and fresh.has_skill_credit:
+			cue = fresh
+	if cue == null or not Hearts.is_learner(cue.subject):
+		return requests
+	var voices: PraiseVoices = context.voices
+	var memory: TeachingMemory = context.memory
+	if memory.praise_in_hand() >= voices.per_hand:
+		return requests
+	var speaker: Hearts.Speaker = voices.speaker_after(memory.praise_count())
+	if speaker == Hearts.Speaker.TABLE:
+		return requests
+	var variation: int = voices.variant_after(speaker, memory.last_variant(speaker))
+	var open: bool = context.visibility == Hearts.Visibility.OPEN
+	var raised: Array[PlayingCard] = []
+	if open:
+		raised.append(cue.verdict.alternative)
+	var line: LessonLine = LessonLine.new(LessonLine.praise_key(variation), speaker, true, raised)
+	line.variant = variation
+	line.standout = cue.verdict
+	line.cues = beat.cues
+	line.card = cue.verdict.chosen
+	line.about_seat(cue.subject)
+	line.with_led_suit(cue.verdict.winning.suit)
+	line.rule_text = HeartsReasonText.standout_text(cue.verdict, open)
+	var none: Array[StringName] = []
+	var grounds: Array[ReasonEntry.Ground] = [
+		ReasonEntry.Ground.OBSERVATION, ReasonEntry.Ground.DEDUCTION
+	]
+	requests.append(
+		TeachingRequest.new(TeachingRequest.Kind.PRAISE, line, none).saying("", grounds)
+	)
+	return requests
 
 
 ## The one line for the cues a scored hand raised, said after the score.

@@ -12,6 +12,8 @@ var memory: TeachingMemory
 ## True from a skip request until the learner must act. See
 ## [method HandSession.skip_to_learner].
 var quiet: bool = false
+## Who may praise and how often, as the setup gave it.
+var voices: PraiseVoices = PraiseVoices.new()
 
 
 func _init(
@@ -28,6 +30,12 @@ func _init(
 
 func explains_rules() -> bool:
 	return level != Commentary.Level.OFF and not quiet
+
+
+## A bot praises a standout play at the full level only. The praise names
+## no card, so it is said in both visibility modes.
+func praises() -> bool:
+	return level == Commentary.Level.FULL and not quiet
 
 
 ## Bots' reasons rest on their own cards, so they are voiced only when the

@@ -205,6 +205,25 @@ func test_p10_refusals_and_foreign_offers_add_nothing_the_learner_could_not_know
 	assert_array(_unknown_cards(harness)).is_empty()
 
 
+func test_n02_a_praised_standout_sends_the_audience_no_card_the_learner_cannot_know() -> void:
+	# Concealed, full commentary, and the learner earns praise: the cue
+	# and the line carry the judge's evidence, cards of the learner's own
+	# hand included. None of it is a card of another hand.
+	var praised: int = 0
+	for seed_value: int in [6, 16, 19]:
+		var harness: HandHarness = StandoutScript.played(
+			seed_value, Hearts.Visibility.CONCEALED, Commentary.Level.FULL
+		)
+		praised += StandoutScript.praise_lines(harness).size()
+		assert_array(_unknown_cards(harness)).is_empty()
+		# The line itself was sent through the port and read in full.
+		var sent: AudienceLog = harness.audience
+		var line_entries: Array[String] = sent.entries_containing("praise_standout_1")
+		assert_int(line_entries.size()).is_equal(1)
+		assert_str(line_entries[0]).contains("lines.present_line")
+	assert_int(praised).is_equal(3)
+
+
 func test_the_detector_fires_on_an_open_run() -> void:
 	var harness: HandHarness = _played(3, Hearts.Visibility.OPEN)
 	assert_int(_unknown_cards(harness).size()).is_greater(100)

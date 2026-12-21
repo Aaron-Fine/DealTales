@@ -60,6 +60,14 @@ static func write(mark: HandBoundary) -> Dictionary:
 		{
 			"major_reversal_swing": mark.cue_thresholds.major_reversal_swing,
 			"comeback_deficit": mark.cue_thresholds.comeback_deficit,
+			"standout_points": mark.cue_thresholds.standout_points,
+		},
+		"praise":
+		{
+			"variants": mark.praise_voices.variants.duplicate(),
+			"per_hand": mark.praise_voices.per_hand,
+			"count": mark.praise_count,
+			"last": mark.praise_last.duplicate(),
 		},
 	}
 
@@ -103,6 +111,7 @@ func _read() -> HandBoundary:
 		_fail("visibility")
 	_read_teaching()
 	_read_standing()
+	_read_praise(_part("praise"))
 	return _mark
 
 
@@ -143,8 +152,21 @@ func _read_standing() -> void:
 	var thresholds: Dictionary = _part("thresholds")
 	_mark.cue_thresholds = CueThresholds.of(
 		_whole(thresholds, "major_reversal_swing", 0, 1 << 30),
-		_whole(thresholds, "comeback_deficit", 0, 1 << 30)
+		_whole(thresholds, "comeback_deficit", 0, 1 << 30),
+		_whole(thresholds, "standout_points", 0, 1 << 30)
 	)
+
+
+func _read_praise(praise: Dictionary) -> void:
+	var speakers: int = PraiseVoices.SPEAKERS.size()
+	var most: int = PraiseVoices.MAX_VARIANTS
+	_mark.praise_voices = PraiseVoices.of(
+		_wholes_of(praise, "variants", speakers, 0, most), _whole(praise, "per_hand", 0, 1 << 20)
+	)
+	if not _mark.praise_voices.is_valid():
+		_fail("variants")
+	_mark.praise_count = _whole(praise, "count", 0, 1 << 30)
+	_mark.praise_last = _wholes_of(praise, "last", speakers, 0, most)
 
 
 func _fail(field: String) -> void:
@@ -200,16 +222,24 @@ func _part(field: String) -> Dictionary:
 
 
 func _list(field: String) -> Array:
-	if not _data.has(field) or typeof(_data[field]) != TYPE_ARRAY:
+	return _list_of(_data, field)
+
+
+func _list_of(source: Dictionary, field: String) -> Array:
+	if not source.has(field) or typeof(source[field]) != TYPE_ARRAY:
 		_fail(field)
 		return []
-	return _data[field]
+	return source[field]
 
 
 ## Exactly [param size] whole numbers in range.
 func _wholes(field: String, size: int, low: int, high: int) -> Array[int]:
+	return _wholes_of(_data, field, size, low, high)
+
+
+func _wholes_of(source: Dictionary, field: String, size: int, low: int, high: int) -> Array[int]:
 	var numbers: Array[int] = []
-	for value: Variant in _list(field):
+	for value: Variant in _list_of(source, field):
 		numbers.append(_as_whole(value, field, low, high))
 	if numbers.size() != size:
 		_fail(field)

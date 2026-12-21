@@ -16,8 +16,15 @@ extends RefCounted
 ## actions, and works out for itself who is to play, which cards are legal,
 ## who wins each trick, what each seat took and what the hand scores. It
 ## reads suits and ranks and calls none of the rule helpers under test.
-## What the game reports is read through the three [code]_observed[/code]
+## What the game reports is read through the [code]_observed[/code]
 ## methods and must equal the oracle's answer exactly.
+##
+## The standout judge is checked the same way. Every play of every seat is
+## judged at a threshold of one point and compared with [StandoutOracle],
+## which is given this file's account of the cards and nothing else. A
+## seat with one legal card must never get a verdict. The learner's plays
+## go through the game, and the standout cues it raised must be the ones
+## the oracle expects at the game's own threshold.
 
 const CARD_COUNT: int = 52
 const HAND_SIZE: int = 13
@@ -51,6 +58,10 @@ var _taken: Array[CardList] = []
 var _leader: int = 0
 var _tricks_done: int = 0
 var _hearts_open: bool = false
+## Every card of the settled tricks, and the tricks in which the oracle
+## expects a standout cue for the learner.
+var _gone: Array[PlayingCard] = []
+var _expected_cues: Array[String] = []
 
 
 ## Returns an empty text when run [param run_index] kept every invariant.
@@ -174,6 +185,16 @@ func _choose(_seat: Hearts.Seat, legal: Array[PlayingCard]) -> PlayingCard:
 	return legal[_random.next_below(legal.size())]
 
 
+## The points the judge credits a play with at a threshold of one, or
+## zero when it is no standout. A test overrides this to show that a
+## wrong verdict is caught.
+func _observed_standout(hand: HeartsRound, seat: Hearts.Seat, card: PlayingCard) -> int:
+	var verdict: StandoutVerdict = StandoutJudge.judge(
+		hand.observation(seat), card, game.rules.snapshot, 1
+	)
+	return verdict.points if verdict.is_standout else 0
+
+
 ## Who the game says won the trick it just settled.
 func _observed_winner(trick: TrickResult) -> int:
 	return trick.winner
@@ -194,6 +215,8 @@ func _begin_account(deal: HeartsDeal) -> void:
 	_trick_cards.clear()
 	_tricks_done = 0
 	_hearts_open = false
+	_gone.clear()
+	_expected_cues.clear()
 
 
 ## How many seats clockwise this hand's pass travels. Zero for no pass.
@@ -249,11 +272,45 @@ func _play_one(hand: HeartsRound) -> void:
 	if uses_bots:
 		card = game.bot_play(seat).card
 		_expect(expected.has(card), "a bot chose %s, which is not legal" % card)
-	_expect(hand.play(seat, card).allowed, "a legal card was refused: %s" % card)
+	_check_standout(hand, seat, expected, card)
+	_expect(game.play(seat, card).allowed, "a legal card was refused: %s" % card)
 	_account_play(expected_seat, card)
 	if _trick_cards.size() == SEATS:
 		_settle()
 	_check_cards(hand)
+
+
+## The judge against the oracle, for the card about to be played.
+func _check_standout(
+	hand: HeartsRound, seat: Hearts.Seat, legal: Array[PlayingCard], card: PlayingCard
+) -> void:
+	var holders: Array[int] = []
+	for other: int in range(SEATS):
+		for taken: PlayingCard in _taken[other].cards():
+			if _costs(taken) and not holders.has(other):
+				holders.append(other)
+	var oracle: StandoutOracle = StandoutOracle.of(
+		ruleset.heart_points, ruleset.queen_of_spades_points, 1
+	)
+	var held: Array[PlayingCard] = _held[seat].cards()
+	var expected: int = oracle.points(
+		seat, held, legal, card, _trick_seats, _trick_cards, _gone, holders
+	)
+	var seen: int = _observed_standout(hand, seat, card)
+	_expect(
+		legal.size() > 1 or seen == 0,
+		"trick %d: a forced %s was judged a standout" % [_tricks_done + 1, card]
+	)
+	_expect(
+		seen == expected,
+		"trick %d: %s is a standout of %d, expected %d" % [_tricks_done + 1, card, seen, expected]
+	)
+	oracle.least = game.cue_thresholds.standout_points
+	if seat == Hearts.Seat.LEARNER:
+		if oracle.points(seat, held, legal, card, _trick_seats, _trick_cards, _gone, holders) > 0:
+			_expected_cues.append(
+				"%s/trick%d/%s" % [game.hand_id, _tricks_done + 1, NarrativeCue.STANDOUT_PLAY]
+			)
 
 
 ## The legal set, worked out from the held cards, the open trick and the
@@ -311,6 +368,7 @@ func _settle() -> void:
 	for card: PlayingCard in _trick_cards:
 		cost += _points(card)
 		_taken[winner].add(card)
+		_gone.append(card)
 	var trick: TrickResult = game.settle_trick()
 	_expect(trick != null and trick.plays.size() == SEATS, "a trick of four")
 	if trick != null:
@@ -397,12 +455,20 @@ func _check_end(hand: HeartsRound) -> void:
 		_expect(hand.score.shooter == shooter, "the wrong seat was named as the shooter")
 	_expect(game.scored != null and game.is_match_over(), "one hand must end a one-hand match")
 	var queen_cues: int = -1
+	var standouts: Array[String] = []
 	if game.scored != null:
 		queen_cues = 0
 		for cue: NarrativeCue in game.scored.cues:
 			if cue.kind == NarrativeCue.QUEEN_TAKEN:
 				queen_cues += 1
+			elif cue.kind == NarrativeCue.STANDOUT_PLAY:
+				standouts.append(String(cue.id))
+				_expect(cue.subject == Hearts.Seat.LEARNER, "a bot was credited with a standout")
 	_expect(queen_cues == 1, "exactly one queen cue a hand, found %d" % queen_cues)
+	_expect(
+		standouts == _expected_cues,
+		"standout cues are %s, expected %s" % [standouts, _expected_cues]
+	)
 
 
 func _holder_of_two_of_clubs() -> int:

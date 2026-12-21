@@ -188,6 +188,59 @@ static func hearts_broken_text(card: PlayingCard) -> String:
 
 
 ## "the queen of spades, the ace of hearts and the jack of hearts"
+## What a standout play did, from the judge's own evidence. It states
+## the cards and the points and passes no judgment. The card the play was
+## compared with is still in the learner's hand, so it is named only when
+## [param names_held] is true, which is when every hand is face up. Empty
+## for a verdict that found nothing to compare.
+static func standout_text(verdict: StandoutVerdict, names_held: bool) -> String:
+	if verdict.case == StandoutVerdict.Case.NONE:
+		return ""
+	var chosen: String = HeartsRuleText.card_phrase(verdict.chosen)
+	var winning: String = HeartsRuleText.card_phrase(verdict.winning)
+	var led: PlayingCard.Suit = verdict.winning.suit
+	match verdict.case:
+		StandoutVerdict.Case.DUCK_UNDER:
+			var other: String = "a higher %s in your hand" % HeartsRuleText.SUIT_SINGULAR[led]
+			if names_held:
+				other = HeartsRuleText.card_phrase(verdict.alternative)
+			return (
+				"You played %s under %s. %s would have taken the trick and the %s already in it."
+				% [
+					chosen,
+					winning,
+					other.left(1).to_upper() + other.substr(1),
+					HeartsRuleText.points_text(verdict.points),
+				]
+			)
+		StandoutVerdict.Case.DISCARD_PENALTY:
+			return (
+				(
+					"You had no %s and discarded %s. A discard cannot win the trick,"
+					+ " so its %s went to another seat."
+				)
+				% [
+					HeartsRuleText.suit_name(led),
+					chosen,
+					HeartsRuleText.points_text(verdict.chosen_points)
+				]
+			)
+		StandoutVerdict.Case.UNDER_HIGHER:
+			return (
+				(
+					"You played %s under %s. The higher %s was winning,"
+					+ " so its %s went to another seat."
+				)
+				% [
+					chosen,
+					winning,
+					HeartsRuleText.SUIT_SINGULAR[led],
+					HeartsRuleText.points_text(verdict.chosen_points),
+				]
+			)
+	return ""
+
+
 static func card_list(cards: Array[PlayingCard]) -> String:
 	var phrases: PackedStringArray = PackedStringArray()
 	for card: PlayingCard in cards:

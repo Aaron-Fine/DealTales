@@ -32,6 +32,9 @@ extends RefCounted
 ## lesson's discipline: raise the evidence, present the line, wait for the
 ## learner to advance, then go on. A bot's reason comes after its card is
 ## chosen and before it is played, so it cannot change the choice. At
+## [constant Commentary.Level.FULL] a bot praises a play of the learner's
+## that the game's judge found particularly good, once the trick is
+## collected and its cues are released. At
 ## [constant Commentary.Level.OFF], the default, no such line exists and a
 ## hand makes exactly the port calls it made in v0.2.
 ##
@@ -51,7 +54,15 @@ signal cues_released(beat: CueBeat)
 signal hand_completed(boundary: HandBoundary)
 
 ## What happens once the queued teaching lines have been advanced past.
-enum Next { PASS = 1, TURN = 2, COMMIT = 3, PLAYED = 4, COLLECT = 5, HAND_DONE = 6 }
+enum Next {
+	PASS = 1,
+	TURN = 2,
+	COMMIT = 3,
+	PLAYED = 4,
+	COLLECT = 5,
+	HAND_DONE = 6,
+	TRICK_DONE = 7,
+}
 
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 
@@ -99,6 +110,8 @@ var _last_verdict: RuleResult
 var _prompt_concept: StringName = &""
 var _score_beat: CueBeat
 var _score_board: ScoreBoard
+var _trick_beat: CueBeat
+var _voices: PraiseVoices = PraiseVoices.new()
 
 
 func _init(table: HandTableView, lines: LinePresenter) -> void:
@@ -123,7 +136,10 @@ func start(setup: HandSetup) -> SetupReport:
 	var had_run: bool = _game != null
 	_game = game
 	_commentary = setup.commentary
-	_memory = TeachingMemory.knowing(setup.introduced_concepts)
+	_voices = setup.praise_voices.duplicate_voices()
+	_memory = TeachingMemory.knowing(setup.introduced_concepts).with_praise(
+		setup.praise_count, setup.praise_last
+	)
 	_game.begin_hand()
 	_run_hand(had_run)
 	return report
@@ -398,6 +414,7 @@ func _begin_hand(release_first: bool) -> void:
 	_prompt_concept = &""
 	_score_beat = null
 	_score_board = null
+	_trick_beat = null
 	_quiet = false
 	_memory.begin_hand()
 	if release_first and not _release_presentation(step_id):
@@ -419,6 +436,7 @@ func _context() -> TeachingContext:
 		_commentary, _game.visibility, _game.rules.snapshot, _memory
 	)
 	context.quiet = _quiet
+	context.voices = _voices
 	return context
 
 
@@ -477,6 +495,8 @@ func _continue() -> void:
 			_collect(_pending_trick)
 		Next.HAND_DONE:
 			_finish_hand()
+		Next.TRICK_DONE:
+			_after_trick_said()
 
 
 ## Clears the line, the input and the highlights. Returns false when a port
@@ -731,6 +751,13 @@ func _after_trick() -> void:
 		return
 	if not _release(NarrativeCue.Release.AFTER_TRICK, step_id):
 		return
+	# With nothing to praise this goes straight on and takes no step.
+	var beat: CueBeat = _trick_beat
+	_trick_beat = null
+	_say(TeachingPlanner.after_trick(_context(), beat), Next.TRICK_DONE)
+
+
+func _after_trick_said() -> void:
 	if _game.scored == null:
 		_begin_turn()
 	else:
@@ -745,6 +772,8 @@ func _release(moment: NarrativeCue.Release, step_id: int) -> bool:
 		return true
 	if moment == NarrativeCue.Release.AFTER_SCORE_DISPLAY:
 		_score_beat = beat
+	elif moment == NarrativeCue.Release.AFTER_TRICK:
+		_trick_beat = beat
 	cues_released.emit(beat)
 	return _is_current(step_id)
 
@@ -814,10 +843,13 @@ func _finish_hand() -> void:
 
 
 ## Writes what only the session knows into a snapshot: the commentary
-## level now and the concepts the learner has been through.
+## level now, the concepts the learner has been through and the praise
+## said so far.
 func _stamp(mark: HandBoundary) -> HandBoundary:
 	mark.commentary = _commentary
 	mark.introduced_concepts = _memory.introduced()
+	mark.praise_count = _memory.praise_count()
+	mark.praise_last = _memory.praise_last()
 	return mark
 
 

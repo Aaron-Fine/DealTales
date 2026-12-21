@@ -59,6 +59,12 @@ var consumed_cue_ids: Array[StringName] = []
 ## deepest deficit.
 var standing: MatchStanding = MatchStanding.new()
 var cue_thresholds: CueThresholds = CueThresholds.new()
+## Who may praise and how often, as the match was set up.
+var praise_voices: PraiseVoices = PraiseVoices.new()
+## Praise lines said so far and the variation each bot said last, in the
+## order of [constant PraiseVoices.SPEAKERS].
+var praise_count: int = 0
+var praise_last: Array[int] = [0, 0, 0]
 ## Why this snapshot cannot be resumed as read. Empty for a snapshot the
 ## game wrote. Filled by [method from_data].
 var problems: Array[Hearts.SetupError] = []
@@ -146,12 +152,15 @@ func fingerprint() -> String:
 ## was taught and how the score cues stand.
 func teaching_fingerprint() -> String:
 	return (
-		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s"
+		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s praise=%s:%d:%s"
 		% [
 			profiles.fingerprint(),
 			commentary,
 			introduced_concepts,
 			standing.fingerprint(),
 			cue_thresholds.fingerprint(),
+			praise_voices.fingerprint(),
+			praise_count,
+			praise_last,
 		]
 	)

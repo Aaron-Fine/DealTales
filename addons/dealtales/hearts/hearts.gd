@@ -107,6 +107,7 @@ enum SetupError {
 	SNAPSHOT_INVALID = 33,
 	SNAPSHOT_MATCH_OVER = 34,
 	SNAPSHOT_NOT_RESUMABLE = 35,
+	INVALID_PRAISE = 36,
 }
 
 ## Where a seat's pass goes. LEFT is the next seat clockwise.

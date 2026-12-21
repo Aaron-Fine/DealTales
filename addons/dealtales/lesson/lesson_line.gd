@@ -19,6 +19,8 @@ extends RefCounted
 ## set when a card has been led, so also on [constant PROMPT_VOID].
 ## [br]- [constant REFUSAL_MUST_FOLLOW]: [member card] is the refused card,
 ## [member rule_result] says why, [member cards] are the cards to play.
+## [br]- praise lines: [member variant], [member standout] and
+## [member cues]. [member card] is the card the learner played.
 ## [br]- results: [member trick_result], [member seat] is the winner. For
 ## [constant RESULT_QUEEN_TAKEN] the winner is the queen's recipient and
 ## [member card] is the queen.
@@ -78,6 +80,13 @@ const CUE_TIE: StringName = &"cue_tie"
 const CUE_MAJOR_REVERSAL: StringName = &"cue_major_reversal"
 const CUE_COMEBACK_WIN: StringName = &"cue_comeback_win"
 
+## A bot praises a play the judge found particularly good. The key is
+## "praise_standout_" and the variation, from 1: see [method praise_key].
+## [member variant] holds the number and [member standout] the judgment.
+## The words are generic and name no card. [member rule_text] says what
+## the play did, with no adjective.
+const PRAISE_STANDOUT: StringName = &"praise_standout"
+
 const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.MUST_FOLLOW: REFUSAL_MUST_FOLLOW,
 	Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS: REFUSAL_OPENING_LEAD,
@@ -134,6 +143,12 @@ var pass_result: PassResult
 var score_board: ScoreBoard
 ## Set on a cue line: every cue of the beat, the weightiest first.
 var cues: Array[NarrativeCue] = []
+## Set on a praise line: which variation of the speaker's praise this is,
+## counted from 1. Zero on every other line.
+var variant: int = 0
+## Set on a praise line: the judgment, with its evidence. It names cards
+## the learner still holds.
+var standout: StandoutVerdict
 ## Factual text from [HeartsRuleText] that fits this line. A presenter may
 ## show it beside the authored text, or alone when no line is authored.
 var rule_text: String = ""
@@ -178,6 +193,17 @@ func about_seat(line_seat: Hearts.Seat) -> LessonLine:
 ## The key of the line for a beat whose weightiest cue has this kind.
 static func cue_key(kind: StringName) -> StringName:
 	return StringName("cue_%s" % kind)
+
+
+## The key of one variation of the generic praise line, from 1:
+## "praise_standout_2". A presenter that looks a line up by key and
+## speaker finds "praise_standout_2_emily" with no further rule.
+static func praise_key(variation: int) -> StringName:
+	return StringName("%s_%d" % [PRAISE_STANDOUT, variation])
+
+
+func is_praise() -> bool:
+	return variant > 0 and _key == praise_key(variant)
 
 
 static func reason_key(reason: Hearts.StrategyReason) -> StringName:
