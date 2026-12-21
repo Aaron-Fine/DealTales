@@ -153,11 +153,87 @@ func is_over_by_its_own_account() -> bool:
 ## The fields that contradict one another, each named once. Empty for a
 ## snapshot the game wrote. A field is judged against the others only:
 ## the check finds damage, it does not prove the snapshot was ever played.
+## A snapshot is not tamper-proof. Totals that some run of hands could
+## have left, with a standing to match, pass whoever wrote them.
 func inconsistent_fields() -> PackedStringArray:
 	var fields: PackedStringArray = PackedStringArray()
 	if match_over != is_over_by_its_own_account():
 		fields.append("match_over")
+	# The next hand's number decides its pass and names its cues.
+	if next_hand_number != first_hand_number + hands_played:
+		fields.append("next_hand_number")
+	if not _totals_are_possible():
+		fields.append("totals")
+	if not _leader_is_possible():
+		fields.append("last_sole_leader")
+	if not _margins_are_possible():
+		fields.append("deepest_margins")
+	if resumable and hands_played == 0 and random_state != DealRandom.from_seed(seed_value).state:
+		fields.append("random_state")
+	if not _praise_is_possible(fields):
+		fields.append("in_hand")
 	return fields
+
+
+## Before a hand is played the totals are the starting totals. After
+## that, for a match dealt from a seed, they have grown by one full hand
+## for each hand played, or by what a moon gives instead.
+func _totals_are_possible() -> bool:
+	if totals.size() != Hearts.SEAT_COUNT or starting_totals.size() != Hearts.SEAT_COUNT:
+		return false
+	if hands_played == 0:
+		return totals == starting_totals
+	if not resumable or rules == null:
+		return true
+	var grown: int = 0
+	for seat: Hearts.Seat in Hearts.seats():
+		grown += totals[seat] - starting_totals[seat]
+	var hand: int = rules.hand_total()
+	var moon: int = hand
+	match rules.policies.moon:
+		HeartsPolicies.Moon.ADD_TO_OTHERS:
+			moon = (Hearts.SEAT_COUNT - 1) * hand
+		HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER:
+			moon = -hand
+	var extra: int = grown - hands_played * hand
+	if moon == hand:
+		return extra == 0
+	# Each moon replaces one hand's points with the moon's.
+	var step: int = moon - hand
+	var same_way: bool = extra == 0 or (extra > 0) == (step > 0)
+	return extra % step == 0 and same_way and absi(extra) <= hands_played * absi(step)
+
+
+## A seat alone on the lowest total is the last seat that led alone.
+func _leader_is_possible() -> bool:
+	if totals.size() != Hearts.SEAT_COUNT:
+		return true
+	var leading: Array[Hearts.Seat] = MatchStanding.leaders(totals)
+	return leading.size() != 1 or standing.last_sole_leader == leading[0]
+
+
+## A seat has been at least as far behind as it is now and as it began.
+func _margins_are_possible() -> bool:
+	if totals.size() != Hearts.SEAT_COUNT or standing.deepest.size() != Hearts.SEAT_COUNT:
+		return true
+	for seat: Hearts.Seat in Hearts.seats():
+		var deepest: int = standing.deepest[seat]
+		if deepest > 0 or deepest > MatchStanding.margin(totals, seat):
+			return false
+	return true
+
+
+## Names a variation beyond the speaker's own as "last". Returns false
+## when the praise said in the hand in play is more than the hand's limit,
+## more than was ever said, or kept after the match's last hand.
+func _praise_is_possible(fields: PackedStringArray) -> bool:
+	var speakers: int = mini(praise_last.size(), praise_voices.variants.size())
+	for index: int in range(speakers):
+		if praise_last[index] > praise_voices.variants[index] and not fields.has("last"):
+			fields.append("last")
+	if praise_in_hand > praise_count or praise_in_hand > praise_voices.per_hand:
+		return false
+	return praise_in_hand == 0 or not match_over
 
 
 ## Notes a problem once.

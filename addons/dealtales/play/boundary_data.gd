@@ -10,6 +10,10 @@ extends RefCounted
 ## A snapshot of another schema is refused whole and nothing else in it is
 ## read.
 
+## The largest magnitude at which a float still holds every whole number.
+## Every number in the plain data is far below it. The seed alone can be
+## larger, and is text.
+const EXACT_FLOAT: float = 9007199254740992.0
 const RULE_FIELDS: Array[String] = [
 	"heart_points",
 	"queen_of_spades_points",
@@ -41,7 +45,7 @@ static func write(mark: HandBoundary) -> Dictionary:
 		"rules": rules,
 		"match_id": String(mark.match_id),
 		"resumable": mark.resumable,
-		"seed": mark.seed_value,
+		"seed": str(mark.seed_value),
 		"length": {"kind": mark.length.kind, "hand_count": mark.length.hand_count},
 		"starting_totals": mark.starting_totals.duplicate(),
 		"first_hand_number": mark.first_hand_number,
@@ -90,7 +94,7 @@ func _read() -> HandBoundary:
 	_read_rules(_part("rules"))
 	_mark.match_id = StringName(_text(_data, "match_id"))
 	_mark.resumable = _flag("resumable")
-	_mark.seed_value = _whole(_data, "seed", -(1 << 62), 1 << 62)
+	_mark.seed_value = _seed()
 	var length: Dictionary = _part("length")
 	var kind: int = _whole(length, "kind", 1, 3)
 	var count: int = _whole(length, "hand_count", 0, 1 << 20)
@@ -195,11 +199,13 @@ func _as_whole(value: Variant, field: String, low: int, high: int) -> int:
 	if typeof(value) == TYPE_INT:
 		number = value
 	elif typeof(value) == TYPE_FLOAT:
+		# Exactly whole, and small enough for a float to hold every whole
+		# number near it. A tolerance would grow with the number.
 		var fraction: float = value
-		if not is_equal_approx(fraction, roundf(fraction)):
+		if fraction != floorf(fraction) or absf(fraction) > EXACT_FLOAT:
 			_fail(field)
 			return low
-		number = roundi(fraction)
+		number = int(fraction)
 	else:
 		_fail(field)
 		return low
@@ -207,6 +213,20 @@ func _as_whole(value: Variant, field: String, low: int, high: int) -> int:
 		_fail(field)
 		return low
 	return number
+
+
+## The seed, which is stored as text: any integer is a seed, and a number
+## past 2^53 does not survive a text format that reads numbers as floats.
+## Only the text [method @GlobalScope.str] writes for an integer is read.
+func _seed() -> int:
+	if not _data.has("seed") or typeof(_data["seed"]) != TYPE_STRING:
+		_fail("seed")
+		return 0
+	var text: String = _data["seed"]
+	if not text.is_valid_int() or str(text.to_int()) != text:
+		_fail("seed")
+		return 0
+	return text.to_int()
 
 
 func _text(source: Dictionary, field: String) -> String:
