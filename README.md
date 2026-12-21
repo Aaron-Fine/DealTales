@@ -46,6 +46,7 @@ Cards fly to the trick, the taker’s count runs up and the table plays card and
 - [Hearts rules](docs/rules.md) connects typed settings to legality, scoring and explanations.
 - [Teaching profiles](docs/teaching.md) maps capabilities to the four games.
 - [Narrative events](docs/narrative-events.md) defines cues a writer can use safely.
+- [Content bill](docs/content-bill.md) counts the lines the teaching MVP can say and proposes how many to author.
 - [Development environment](docs/tooling.md) describes the CLI, CI and optional tools. See [AGENTS.md](AGENTS.md) for coding agent guidance.
 - [Verification and risks](docs/verification.md) lists experiments in implementation order.
 - [Sources and reuse](docs/provenance.md) records references, dependencies and release checks.
