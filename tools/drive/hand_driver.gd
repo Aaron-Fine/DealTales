@@ -17,6 +17,7 @@ extends "drive_kit.gd"
 ## setup and learner actions. It prints one outcome line. tools/dev.py
 ## requires the open and the concealed run to print the same one.
 
+const ShownFaces := preload("shown_faces.gd")
 const MENU_PATH: String = "res://examples/menu/menu.tscn"
 const PLAY_PATH: String = "res://examples/play/play.tscn"
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
@@ -719,9 +720,12 @@ func _check_table(when: String, note_hand: bool = true) -> void:
 		elif found is CardLayout:
 			data = (found as CardLayout).card_resource as LessonCardData
 		if data != null and data.playing_card != null:
+			var why: String = ""
+			if found is Card:
+				why = ShownFaces.why_hidden(found as Card, _screen())
 			_check(
 				_seen.has(data.playing_card.id),
-				"%s: no unseen card exists as a node or a drawn face: %s" % [when, found.get_path()]
+				"%s: no unseen card is a node or a face: %s %s" % [when, found.get_path(), why]
 			)
 
 
@@ -730,7 +734,7 @@ func _check_table(when: String, note_hand: bool = true) -> void:
 ## no card stands in front of the card to its right.
 func _check_hand_layout(when: String) -> void:
 	var nodes: Array[Card] = _stage.board.hand_nodes(Hearts.Seat.LEARNER)
-	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
+	var screen: Rect2 = _screen()
 	for index: int in range(nodes.size()):
 		var box: Rect2 = nodes[index].get_global_rect()
 		_check(screen.encloses(box), "%s: card %d is whole on screen: %s" % [when, index, box])
@@ -884,19 +888,13 @@ func _learner_cards() -> Array[PlayingCard]:
 	return _stage.session.observe().table.seats[Hearts.Seat.LEARNER].cards
 
 
-## The learner's cards whose faces are drawn, not transparent and on screen.
+func _screen() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
+
+
+## The learner's cards whose faces the table really shows.
 func _shown_ids() -> Array[StringName]:
-	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
-	var shown: Array[StringName] = []
-	for node: Card in _stage.board.hand_nodes(Hearts.Seat.LEARNER):
-		var data: LessonCardData = node.card_data as LessonCardData
-		if data == null or data.playing_card == null or node is CardTable.CardBack:
-			continue
-		var clear: bool = node.modulate.a > 0.0 and node.self_modulate.a > 0.0
-		var drawn: bool = clear and node.is_front_face and node.is_visible_in_tree()
-		if drawn and screen.intersects(node.get_global_rect()):
-			shown.append(data.playing_card.id)
-	return shown
+	return ShownFaces.ids(_stage.board.hand_nodes(Hearts.Seat.LEARNER), _screen())
 
 
 func _learner_ids() -> Array[StringName]:

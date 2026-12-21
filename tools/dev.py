@@ -525,7 +525,7 @@ def cmd_fetch_godot(args: argparse.Namespace) -> None:
 
 DRIVE_FOLDER = ROOT / "tools" / "drive"
 # The driver scripts an exported build loads as loose files beside its pack.
-DRIVE_SCRIPTS = ("driver.gd", "drive_kit.gd", "hand_driver.gd")
+DRIVE_SCRIPTS = ("driver.gd", "drive_kit.gd", "hand_driver.gd", "shown_faces.gd")
 # One rendered run per entry: scene, the learner's first club, input method.
 # The method does not follow from the club. A lesson run plays its first
 # club, restarts and plays the other club by the same method, so the two
