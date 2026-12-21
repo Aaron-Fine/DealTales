@@ -62,7 +62,7 @@ func test_j5_a_verdict_is_closed_once_the_judge_returns_it() -> void:
 	var seen: SeatObservation = ProfileFixture.observation(
 		Hearts.Seat.LEARNER,
 		"5C KC 4S 8H",
-		["W:2C E:TC L:AC J:6C", "L:3D J:KD W:2H E:4D", "J:5D W:3H E:AD L:6D"],
+		["W:2C E:TC L:AC J:6C", "L:3D J:2H W:KD E:4D", "W:5D E:AD L:6D J:3H"],
 		"J:9C W:QS E:JC"
 	)
 	var rules: HeartsRulesSnapshot = HeartsSetup.snapshot_of(HandTestSupport.standard_ruleset())

@@ -12,7 +12,7 @@ const EMILY: Hearts.Seat = Hearts.Seat.EMILY
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 const JAMES: Hearts.Seat = Hearts.Seat.JAMES
 
-const OPENING: String = "W:2C E:KC L:AC J:QC"
+const OPENING: String = "W:2C E:TC L:AC J:QC"
 
 
 ## Position 1. Emily leads after the queen has gone and the two, three and
@@ -113,13 +113,42 @@ func test_card_tracker_stays_out_of_a_suit_another_seat_failed_to_follow() -> vo
 	assert_str(ProfileFixture.choice(CASUAL, seen)).is_equal("4D lowest_legal")
 
 
+func test_m10_a_history_no_hand_can_reach_is_refused() -> void:
+	# The fixture this file once used: the learner discards a diamond on a
+	# spade lead and still holds two spades.
+	var impossible: Array[String] = [
+		OPENING, "W:2S E:3S L:5S J:6S", "W:7S E:8S L:9S J:TS", "W:JS E:2D L:3D J:4D"
+	]
+	(
+		assert_array(ProfileFixture.problems(LEARNER, "QS 4S 9C", impossible))
+		. is_equal(
+			[
+				"seat 2 holds QS after showing it has none of the suit",
+				"seat 2 holds 4S after showing it has none of the suit",
+			]
+		)
+	)
+	var later: Array[String] = [OPENING, "W:2S E:3D L:5S J:6S", "W:7S E:8S L:9S J:TS"]
+	assert_array(ProfileFixture.problems(LEARNER, "QS 4S 9C", later)).is_equal(
+		["trick 3: seat 1 plays 8S after showing it has none of the suit"]
+	)
+	assert_array(ProfileFixture.problems(LEARNER, "QC QS", [OPENING])).is_equal(
+		["QC is held and was played"]
+	)
+	assert_array(ProfileFixture.problems(LEARNER, "QS", [OPENING], "W:3D E:2C")).is_equal(
+		["2C is played twice"]
+	)
+
+
 func test_card_tracker_leads_the_queen_under_the_only_spades_left() -> void:
 	var seen: SeatObservation = ProfileFixture.observation(
 		LEARNER,
 		"QS 4S 9C",
-		[OPENING, "W:2S E:3S L:5S J:6S", "W:7S E:8S L:9S J:TS", "W:JS E:2D L:3D J:4D"]
+		[OPENING, "L:5S J:6S W:2S E:3S", "J:TS W:7S E:8S L:9S", "J:3D W:JS E:2D L:4D"]
 	)
-	# Only the ace and king are out. Whoever holds one must play it on her.
+	# The learner followed every spade lead and won the last trick with a
+	# diamond, on which William threw the jack. Only the ace and king are
+	# out. Whoever holds one must play it on her.
 	assert_str(ProfileFixture.choice(TRACKING, seen)).is_equal("QS safe_low_lead")
 	assert_str(ProfileFixture.choice(CASUAL, seen)).is_equal("4S keep_queen")
 

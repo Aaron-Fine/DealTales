@@ -28,6 +28,9 @@ static func plays(text: String) -> Array[TrickPlay]:
 ## What [param seat] observes holding [param hand] after the given settled
 ## tricks, with [param open_trick] on the table. Hearts count as broken
 ## once a heart is in a settled trick.
+## A history that breaks the rule of following suit, or deals a card
+## twice, is refused: an error is raised and null returned, so the test
+## that wrote it fails.
 static func observation(
 	seat: Hearts.Seat,
 	hand: String,
@@ -35,6 +38,10 @@ static func observation(
 	open_trick: String = "",
 	ruleset: HeartsRuleset = null
 ) -> SeatObservation:
+	var wrong: Array[String] = problems(seat, hand, settled, open_trick)
+	if not wrong.is_empty():
+		push_error("ProfileFixture: no hand can reach this position: %s" % ", ".join(wrong))
+		return null
 	var rules: HeartsRules = HandTestSupport.rules(ruleset)
 	var tricks: Array[TrickResult] = []
 	var broken: bool = false
@@ -63,6 +70,46 @@ static func observation(
 		. new(seat, state.hand(seat), state.trick(), rules.evaluate(state, seat))
 		. with_knowledge(knowledge)
 	)
+
+
+## Why no real hand can reach the position, or nothing. A seat that played
+## another suit than the one led had none of it, so it plays none of it
+## later and, if it is the observing seat, holds none of it now. No card
+## appears twice.
+static func problems(
+	seat: Hearts.Seat, hand: String, settled: Array[String], open_trick: String = ""
+) -> Array[String]:
+	var found: Array[String] = []
+	var used: Dictionary[StringName, bool] = {}
+	# For each seat, the suits it has shown it does not hold.
+	var voids: Array[Array] = [[], [], [], []]
+	var tricks: Array[String] = settled.duplicate()
+	if open_trick != "":
+		tricks.append(open_trick)
+	for index: int in range(tricks.size()):
+		var trick: Array[TrickPlay] = plays(tricks[index])
+		for play: TrickPlay in trick:
+			if used.has(play.card.id):
+				found.append("%s is played twice" % play.card.id)
+			used[play.card.id] = true
+			if voids[play.seat].has(play.card.suit):
+				found.append(
+					(
+						"trick %d: seat %d plays %s after showing it has none of the suit"
+						% [index + 1, play.seat, play.card.id]
+					)
+				)
+			if (
+				play.card.suit != trick[0].card.suit
+				and not voids[play.seat].has(trick[0].card.suit)
+			):
+				voids[play.seat].append(trick[0].card.suit)
+	for card: PlayingCard in HandTestSupport.cards(hand):
+		if used.has(card.id):
+			found.append("%s is held and was played" % card.id)
+		if voids[seat].has(card.suit):
+			found.append("seat %d holds %s after showing it has none of the suit" % [seat, card.id])
+	return found
 
 
 ## "9H discard_heart", the card and the reason key of a profile's choice.

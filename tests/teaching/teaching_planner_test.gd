@@ -12,7 +12,7 @@ const CONCEALED: Hearts.Visibility = Hearts.Visibility.CONCEALED
 const OFF: Commentary.Level = Commentary.Level.OFF
 const RULES: Commentary.Level = Commentary.Level.RULES
 const FULL: Commentary.Level = Commentary.Level.FULL
-const OPENING: String = "W:2C E:KC L:AC J:QC"
+const OPENING: String = "W:2C E:TC L:AC J:QC"
 
 var _memory: TeachingMemory
 

@@ -37,7 +37,7 @@ func _standout_beat(fresh: bool = true, seat: Hearts.Seat = Hearts.Seat.LEARNER)
 	var seen: SeatObservation = ProfileFixture.observation(
 		seat,
 		"5C KC 4S 8H",
-		["W:2C E:TC L:AC J:6C", "L:3D J:KD W:2H E:4D", "J:5D W:3H E:AD L:6D"],
+		["W:2C E:TC L:AC J:6C", "L:3D J:2H W:KD E:4D", "W:5D E:AD L:6D J:3H"],
 		"J:9C W:QS E:JC" if seat == Hearts.Seat.LEARNER else "L:9C J:QS W:JC"
 	)
 	var rules: HeartsRulesSnapshot = HeartsSetup.snapshot_of(HandTestSupport.standard_ruleset())
@@ -222,7 +222,7 @@ func test_praise_taken_up_from_a_snapshot_goes_on_where_it_stopped() -> void:
 func test_the_fallback_states_each_case_without_an_adjective() -> void:
 	var rules: HeartsRulesSnapshot = HeartsSetup.snapshot_of(HandTestSupport.standard_ruleset())
 	var settled: Array[String] = [
-		"W:2C E:TC L:AC J:6C", "L:3D J:KD W:2H E:4D", "J:5D W:3H E:AD L:6D"
+		"W:2C E:TC L:AC J:6C", "L:3D J:2H W:KD E:4D", "W:5D E:AD L:6D J:3H"
 	]
 	var void_seat: SeatObservation = ProfileFixture.observation(
 		Hearts.Seat.LEARNER, "QS 4S 7C", settled, "W:9D E:TD"

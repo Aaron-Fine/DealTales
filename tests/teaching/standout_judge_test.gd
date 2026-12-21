@@ -8,15 +8,15 @@ extends GdUnitTestSuite
 
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 const DECLINED_NONE: StandoutVerdict.Declined = StandoutVerdict.Declined.NONE
-## The learner took the first trick and nobody holds a penalty card.
-const NO_HOLDER: Array[String] = ["W:2C E:TC L:AC J:6C"]
-## James then took the two of hearts.
-const ONE_HOLDER: Array[String] = ["W:2C E:TC L:AC J:6C", "L:3D J:KD W:2H E:4D"]
-## Emily then took the three of hearts, so no seat can shoot the moon.
+## James took the first trick and nobody holds a penalty card.
+const NO_HOLDER: Array[String] = ["W:2C E:TC L:6C J:AC"]
+## James took a heart the learner threw on his diamond lead. Every history
+## here is one a real hand can reach: [ProfileFixture] refuses any other.
+const ONE_HOLDER: Array[String] = ["W:2C E:TC L:6C J:AC", "J:KD W:3D E:4D L:2H"]
+## James and Emily each took one.
 const TWO_HOLDERS: Array[String] = [
-	"W:2C E:TC L:AC J:6C", "L:3D J:KD W:2H E:4D", "J:5D W:3H E:AD L:6D"
+	"W:2C E:TC L:6C J:AC", "J:KD W:3D E:4D L:2H", "J:5D W:6D E:AD L:3H"
 ]
-## The learner plays last. The queen of spades lies under Emily's jack.
 const QUEEN_ON_CLUBS: String = "J:9C W:QS E:JC"
 
 
@@ -78,7 +78,7 @@ func test_only_the_points_already_on_the_table_count_as_avoided() -> void:
 func test_near_miss_keeping_the_queen_off_a_trick_she_would_win_is_no_standout() -> void:
 	# No points on the table. The queen would win and cost thirteen, but
 	# that is her own cost, not something the trick held.
-	var verdict: StandoutVerdict = _judged("QS 5S 2D", "J:9S W:2D E:JS", "5S")
+	var verdict: StandoutVerdict = _judged("QS 5S 8C", "J:9S W:7C E:JS", "5S")
 	assert_bool(verdict.is_standout).is_false()
 	assert_str(_reason(verdict)).is_equal("no_worse_choice")
 	assert_int(verdict.table_points).is_equal(0)
@@ -199,20 +199,20 @@ func test_policy_the_first_trick_bar_leaves_the_queen_no_choice() -> void:
 
 
 func test_the_queen_under_a_higher_spade_sheds_her_points() -> void:
-	var verdict: StandoutVerdict = _judged("QS 5S 2D", "E:KS", "QS")
+	var verdict: StandoutVerdict = _judged("QS 5S 8C", "E:KS", "QS")
 	assert_bool(verdict.is_standout).is_true()
 	assert_str(String(verdict.case_key())).is_equal("under_higher")
 	assert_str(String(verdict.objective_key())).is_equal("penalty_points_shed")
 	assert_int(verdict.points).is_equal(13)
 	assert_str(HandTestSupport.ids([verdict.alternative, verdict.winning])).is_equal("5S KS")
 	# The ace would take the trick and shed nothing: as certain.
-	var with_ace: StandoutVerdict = _judged("QS AS 2D", "E:KS", "QS")
+	var with_ace: StandoutVerdict = _judged("QS AS 8C", "E:KS", "QS")
 	assert_bool(with_ace.is_standout).is_true()
 	assert_str(String(with_ace.alternative.id)).is_equal("AS")
 	# Over a lower spade the queen may win the trick: nothing is certain.
-	assert_str(_reason(_judged("QS 5S 2D", "E:JS", "QS"))).is_equal("risks_trick")
+	assert_str(_reason(_judged("QS 5S 8C", "E:JS", "QS"))).is_equal("risks_trick")
 	# Keeping her and playing the low spade sheds nothing.
-	assert_str(_reason(_judged("QS 5S 2D", "E:KS", "5S"))).is_equal("no_worse_choice")
+	assert_str(_reason(_judged("QS 5S 8C", "E:KS", "5S"))).is_equal("no_worse_choice")
 
 
 func test_policy_while_a_moon_is_possible_the_judge_says_nothing() -> void:
@@ -222,7 +222,7 @@ func test_policy_while_a_moon_is_possible_the_judge_says_nothing() -> void:
 	assert_str(_reason(open_moon)).is_equal("moon_open")
 	assert_int(open_moon.points).is_equal(13)
 	# Only the learner holds one: taking the queen could be their own moon.
-	var own: Array[String] = ["W:2C E:TC L:AC J:6C", "L:KD J:3D W:2H E:4D"]
+	var own: Array[String] = ["W:2C E:TC L:AC J:6C", "L:KD J:2H W:3D E:4D"]
 	assert_str(_reason(_judged("5C KC 4S", QUEEN_ON_CLUBS, "5C", own))).is_equal("moon_open")
 	# Only James holds one and James is winning the trick: his moon lives.
 	var to_james: String = "J:JC W:QS E:9C"

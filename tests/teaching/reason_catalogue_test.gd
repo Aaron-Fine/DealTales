@@ -6,7 +6,7 @@ extends GdUnitTestSuite
 
 const EMILY: Hearts.Seat = Hearts.Seat.EMILY
 const JAMES: Hearts.Seat = Hearts.Seat.JAMES
-const OPENING: String = "W:2C E:KC L:AC J:QC"
+const OPENING: String = "W:2C E:TC L:AC J:QC"
 
 
 func _text(kind: StrategyProfile.Kind, seen: SeatObservation) -> String:

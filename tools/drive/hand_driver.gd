@@ -682,13 +682,11 @@ func _score_and_compare(route: String) -> void:
 ##
 ## [param note_hand] is false while the exchange is in the air: the session
 ## holds the received cards by then and the table may not have shown them.
-## A received card counts as seen from the frame the table puts it in the
-## learner's own hand, which can be a frame before the session hears that
-## the exchange has been shown.
+## A received card is seen from the frame [method _shown_ids] finds its face.
 func _check_table(when: String, note_hand: bool = true) -> void:
-	var in_hand: Array[StringName] = _learner_ids()
+	var shown: Array[StringName] = _shown_ids()
 	for card: PlayingCard in _learner_cards():
-		if note_hand or in_hand.has(card.id):
+		if note_hand or shown.has(card.id):
 			_seen[card.id] = true
 	if not _concealed:
 		return
@@ -884,6 +882,21 @@ func _to_input() -> bool:
 
 func _learner_cards() -> Array[PlayingCard]:
 	return _stage.session.observe().table.seats[Hearts.Seat.LEARNER].cards
+
+
+## The learner's cards whose faces are drawn, not transparent and on screen.
+func _shown_ids() -> Array[StringName]:
+	var screen: Rect2 = Rect2(Vector2.ZERO, Vector2(get_viewport().get_visible_rect().size))
+	var shown: Array[StringName] = []
+	for node: Card in _stage.board.hand_nodes(Hearts.Seat.LEARNER):
+		var data: LessonCardData = node.card_data as LessonCardData
+		if data == null or data.playing_card == null or node is CardTable.CardBack:
+			continue
+		var clear: bool = node.modulate.a > 0.0 and node.self_modulate.a > 0.0
+		var drawn: bool = clear and node.is_front_face and node.is_visible_in_tree()
+		if drawn and screen.intersects(node.get_global_rect()):
+			shown.append(data.playing_card.id)
+	return shown
 
 
 func _learner_ids() -> Array[StringName]:
