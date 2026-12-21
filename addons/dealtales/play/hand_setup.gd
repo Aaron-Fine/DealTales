@@ -45,6 +45,12 @@ var commentary: Commentary.Level = Commentary.Level.OFF
 ## The [TeachingConcept] IDs the learner has already been through, so they
 ## are not explained again. A resumed match brings them in its snapshot.
 var introduced_concepts: Array[StringName] = []
+## How large a turn of the score must be for a major_reversal or a
+## comeback_win cue. Both are off by default.
+var cue_thresholds: CueThresholds = CueThresholds.new()
+## The cue IDs this match has already handed out, from a stored snapshot.
+## A cue raised again under one of them is not fresh.
+var consumed_cue_ids: Array[StringName] = []
 
 
 ## A match dealt from a seed under a complete ruleset.
@@ -117,6 +123,8 @@ func validate() -> SetupReport:
 		report.add_error(Hearts.SetupError.INVALID_PROFILE)
 	if not Commentary.is_level(commentary):
 		report.add_error(Hearts.SetupError.INVALID_COMMENTARY)
+	if cue_thresholds == null or not cue_thresholds.is_valid():
+		report.add_error(Hearts.SetupError.INVALID_THRESHOLD)
 	if source == Source.DEAL:
 		if deal == null or not deal.is_complete():
 			report.add_error(Hearts.SetupError.INVALID_DEAL)

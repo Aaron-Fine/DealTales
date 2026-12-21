@@ -98,10 +98,16 @@ func score_delta(seat: Hearts.Seat) -> int:
 
 
 func has_cue(kind: StringName) -> bool:
+	return not cues_of(kind).is_empty()
+
+
+## The cues of one kind, oldest first.
+func cues_of(kind: StringName) -> Array[NarrativeCue]:
+	var found: Array[NarrativeCue] = []
 	for cue: NarrativeCue in _cues:
 		if cue.kind == kind:
-			return true
-	return false
+			found.append(cue)
+	return found
 
 
 ## Every fact of the result as text, one line per hand and one for the end.

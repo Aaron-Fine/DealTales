@@ -396,7 +396,12 @@ func _check_end(hand: HeartsRound) -> void:
 	if shooter >= 0 and hand.score.has_shooter:
 		_expect(hand.score.shooter == shooter, "the wrong seat was named as the shooter")
 	_expect(game.scored != null and game.is_match_over(), "one hand must end a one-hand match")
-	var queen_cues: int = game.scored.cues.size() if game.scored != null else -1
+	var queen_cues: int = -1
+	if game.scored != null:
+		queen_cues = 0
+		for cue: NarrativeCue in game.scored.cues:
+			if cue.kind == NarrativeCue.QUEEN_TAKEN:
+				queen_cues += 1
 	_expect(queen_cues == 1, "exactly one queen cue a hand, found %d" % queen_cues)
 
 

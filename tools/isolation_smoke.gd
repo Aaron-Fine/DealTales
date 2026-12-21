@@ -73,7 +73,8 @@ func _initialize() -> void:
 			MatchLength.fixed_hands(2)
 		)
 	)
-	if played == null or played.hands_played != 2 or played.cues.size() != 2:
+	var queens: int = played.cues_of(NarrativeCue.QUEEN_TAKEN).size() if played != null else 0
+	if played == null or played.hands_played != 2 or queens != 2:
 		failures.append("the headless match did not play two hands: %s" % runner.failure)
 	for failure: String in failures:
 		printerr("ISOLATION FAILED: %s" % failure)

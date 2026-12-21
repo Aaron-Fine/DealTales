@@ -66,8 +66,8 @@ func test_h03_k09_a_fixed_count_plays_exactly_that_many_hands() -> void:
 	assert_array(result.totals).is_equal(running)
 	assert_array(result.score_deltas).is_equal(running)
 	assert_int(result.boundary.next_hand_number).is_equal(4)
-	assert_int(result.cues.size()).is_equal(3)
-	assert_int(result.boundary.consumed_cue_ids.size()).is_equal(3)
+	assert_int(result.cues_of(NarrativeCue.QUEEN_TAKEN).size()).is_equal(3)
+	assert_array(result.boundary.consumed_cue_ids).is_equal(result.cue_ids)
 	assert_int(result.hands[1].deal.random_before).is_equal(result.hands[0].deal.random_after)
 	assert_int(result.boundary.random_state).is_equal(result.hands[2].deal.random_after)
 

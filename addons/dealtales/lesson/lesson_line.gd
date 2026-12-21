@@ -70,6 +70,13 @@ const EXPLAIN_HEARTS_BROKEN: StringName = &"explain_hearts_broken"
 ## with [member pass_decision]. [member cards] are the cards it passed.
 const REASON_PASS_DANGER: StringName = &"reason_pass_danger"
 const REASON_PASS_SHORT_SUIT: StringName = &"reason_pass_short_suit"
+## One line for the cues a scored hand raised, keyed by the weightiest:
+## [member cues] holds them all and [member score_board] the score.
+const CUE_MOON_SHOT: StringName = &"cue_moon_shot"
+const CUE_LEAD_CHANGE: StringName = &"cue_lead_change"
+const CUE_TIE: StringName = &"cue_tie"
+const CUE_MAJOR_REVERSAL: StringName = &"cue_major_reversal"
+const CUE_COMEBACK_WIN: StringName = &"cue_comeback_win"
 
 const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.MUST_FOLLOW: REFUSAL_MUST_FOLLOW,
@@ -125,6 +132,8 @@ var pass_request: PassRequest
 var pass_result: PassResult
 ## Set on [constant RESULT_HAND_SCORED] and [constant RESULT_MATCH_OVER].
 var score_board: ScoreBoard
+## Set on a cue line: every cue of the beat, the weightiest first.
+var cues: Array[NarrativeCue] = []
 ## Factual text from [HeartsRuleText] that fits this line. A presenter may
 ## show it beside the authored text, or alone when no line is authored.
 var rule_text: String = ""
@@ -164,6 +173,11 @@ func about_seat(line_seat: Hearts.Seat) -> LessonLine:
 	seat = line_seat
 	has_seat = true
 	return self
+
+
+## The key of the line for a beat whose weightiest cue has this kind.
+static func cue_key(kind: StringName) -> StringName:
+	return StringName("cue_%s" % kind)
 
 
 static func reason_key(reason: Hearts.StrategyReason) -> StringName:

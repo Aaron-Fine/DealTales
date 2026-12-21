@@ -170,6 +170,42 @@ static func trick_request(line: LessonLine, concepts: Array[StringName]) -> Teac
 	return TeachingRequest.new(TeachingRequest.Kind.CONCEPT, line, concepts)
 
 
+## The one line for the cues a scored hand raised, said after the score.
+## Several cues make one line, keyed by the weightiest, so a hand gets one
+## reaction. At RULES only a beat that holds more than routine news is
+## said: a moon, a reversal or a comeback. At FULL a lead change and a tie
+## are said too, and a bot the beat is about says the line itself. Scores
+## are public, so this is the same with hands concealed.
+static func hand_end(
+	context: TeachingContext, beat: CueBeat, board: ScoreBoard
+) -> Array[TeachingRequest]:
+	var requests: Array[TeachingRequest] = []
+	if beat == null or context.level == Commentary.Level.OFF:
+		return requests
+	var headline: NarrativeCue = beat.headline
+	var full: bool = context.level == Commentary.Level.FULL
+	if headline.is_minor and not full:
+		return requests
+	var speaker: Hearts.Speaker = Hearts.Speaker.TABLE
+	if full and headline.has_subject and not Hearts.is_learner(headline.subject):
+		speaker = Hearts.speaker_for(headline.subject)
+	var none: Array[PlayingCard] = []
+	var line: LessonLine = LessonLine.new(LessonLine.cue_key(headline.kind), speaker, true, none)
+	line.cues = beat.cues
+	line.score_board = board
+	line.rule_text = HeartsCueText.beat_text(beat, board)
+	if headline.has_subject:
+		line.about_seat(headline.subject)
+	var concepts: Array[StringName] = []
+	if beat.has_kind(NarrativeCue.MOON_SHOT):
+		concepts.append(TeachingConcept.MOON)
+	var observed: Array[ReasonEntry.Ground] = [ReasonEntry.Ground.OBSERVATION]
+	requests.append(
+		TeachingRequest.new(TeachingRequest.Kind.CUE, line, concepts).saying("", observed)
+	)
+	return requests
+
+
 static func _is_worth_saying(context: TeachingContext, entry: ReasonEntry, said: String) -> bool:
 	if entry.voice == ReasonEntry.Voice.SILENT:
 		return false

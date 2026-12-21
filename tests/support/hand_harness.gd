@@ -13,6 +13,10 @@ var results: Array[MatchResult] = []
 ## Everything the session sent to either port, in order.
 var audience: AudienceLog = AudienceLog.new()
 var setup: SetupReport
+## Every beat the session released to the host, in order.
+var beats: Array[CueBeat] = []
+## Runs once inside the next beat, the way a host might restart from it.
+var on_beat: Callable
 
 
 func _init() -> void:
@@ -21,6 +25,7 @@ func _init() -> void:
 	lines.audience_log = audience
 	session = HandSession.new(table, lines)
 	session.finished.connect(_on_finished)
+	session.cues_released.connect(_on_beat)
 
 
 static func started(hand_setup: HandSetup) -> HandHarness:
@@ -135,3 +140,11 @@ func played_ids() -> String:
 
 func _on_finished(result: MatchResult) -> void:
 	results.append(result)
+
+
+func _on_beat(beat: CueBeat) -> void:
+	beats.append(beat)
+	if on_beat.is_valid():
+		var hook: Callable = on_beat
+		on_beat = Callable()
+		hook.call()

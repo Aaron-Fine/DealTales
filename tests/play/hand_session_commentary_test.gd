@@ -224,7 +224,11 @@ func test_n02_concealed_play_voices_no_bot_at_any_level() -> void:
 			assert_bool(String(line.key).begins_with("reason_")).is_false()
 			assert_object(line.decision).is_null()
 			assert_object(line.pass_decision).is_null()
-			if _is_teaching_key(String(line.key)):
+			# A bot may speak of the score, which everyone sees, and of
+			# nothing else.
+			if String(line.key).begins_with("cue_"):
+				assert_array(line.cards).is_empty()
+			elif _is_teaching_key(String(line.key)):
 				assert_int(line.speaker).is_equal(Hearts.Speaker.TABLE)
 
 

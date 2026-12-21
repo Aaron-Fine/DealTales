@@ -41,6 +41,10 @@ extends RefCounted
 
 ## The match ended. Emitted once per run of its last hand.
 signal finished(result: MatchResult)
+## Cues may be reacted to now: after a play, after a trick or after the
+## score is shown. One beat per moment, whatever the commentary level. A
+## host that restarts or closes from here is obeyed.
+signal cues_released(beat: CueBeat)
 
 ## What happens once the queued teaching lines have been advanced past.
 enum Next { PASS = 1, TURN = 2, COMMIT = 3, PLAYED = 4, COLLECT = 5, HAND_DONE = 6 }
@@ -88,6 +92,8 @@ var _pending_play: TrickPlay
 var _pending_trick: TrickResult
 var _last_verdict: RuleResult
 var _prompt_concept: StringName = &""
+var _score_beat: CueBeat
+var _score_board: ScoreBoard
 
 
 func _init(table: HandTableView, lines: LinePresenter) -> void:
@@ -363,6 +369,8 @@ func _begin_hand(release_first: bool) -> void:
 	_pending_trick = null
 	_last_verdict = null
 	_prompt_concept = &""
+	_score_beat = null
+	_score_board = null
 	_quiet = false
 	_memory.begin_hand()
 	if release_first and not _release_presentation(step_id):
@@ -634,10 +642,12 @@ func _leave_input(step_id: int) -> bool:
 
 
 func _after_play() -> void:
-	_take_step(HandObservation.Phase.BUSY)
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	if not _release(NarrativeCue.Release.AFTER_PLAY, step_id):
+		return
 	var play: TrickPlay = _table_trick[_table_trick.size() - 1]
 	_say(
-		TeachingPlanner.after_play(_context(), play, _last_verdict, _game.last_play_broke_hearts()),
+		TeachingPlanner.after_play(_context(), play, _last_verdict, _game.last_play_broke_hearts),
 		Next.PLAYED
 	)
 
@@ -691,10 +701,24 @@ func _after_trick() -> void:
 	_table.clear_highlights()
 	if not _is_current(step_id):
 		return
+	if not _release(NarrativeCue.Release.AFTER_TRICK, step_id):
+		return
 	if _game.scored == null:
 		_begin_turn()
 	else:
 		_present_score()
+
+
+## Hands the host the cues due at this moment, if any. Returns false when
+## the host restarted or closed the session from inside the signal.
+func _release(moment: NarrativeCue.Release, step_id: int) -> bool:
+	var beat: CueBeat = _game.take_beat(moment)
+	if beat == null:
+		return true
+	if moment == NarrativeCue.Release.AFTER_SCORE_DISPLAY:
+		_score_beat = beat
+	cues_released.emit(beat)
+	return _is_current(step_id)
 
 
 func _present_score() -> void:
@@ -713,14 +737,29 @@ func _present_score() -> void:
 		line.rule_text += " " + HandText.match_result(board)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	_quiet = false
+	_score_board = board
 	_table.show_scores(board)
-	if _is_current(step_id):
-		_show_line(line, HandObservation.Phase.HAND_RESULT_LINE)
+	if not _is_current(step_id):
+		return
+	if not _show_line(line, HandObservation.Phase.HAND_RESULT_LINE):
+		return
+	_release(NarrativeCue.Release.AFTER_SCORE_DISPLAY, step_id)
 
 
-## The learner advanced past the score.
+## The learner advanced past the score. What the hand's cues add is said
+## now, as one line, before the next deal.
 func _leave_score() -> void:
-	_finish_hand()
+	var requests: Array[TeachingRequest] = TeachingPlanner.hand_end(
+		_context(), _score_beat, _score_board
+	)
+	if requests.is_empty():
+		_finish_hand()
+		return
+	var step_id: int = _take_step(HandObservation.Phase.BUSY)
+	_current_line = null
+	_lines.dismiss()
+	if _is_current(step_id):
+		_say(requests, Next.HAND_DONE)
 
 
 ## Deal the next hand or finish.

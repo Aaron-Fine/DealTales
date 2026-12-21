@@ -121,8 +121,8 @@ func test_exactly_one_queen_cue_per_hand_names_who_took_her() -> void:
 	for seed_value: int in [1, 2, 3]:
 		var harness: HandHarness = HandHarness.started(HandTestSupport.seeded(seed_value))
 		var result: MatchResult = harness.play_out()
-		assert_int(result.cues.size()).is_equal(1)
-		var cue: NarrativeCue = result.cues[0]
+		assert_int(result.cues_of(NarrativeCue.QUEEN_TAKEN).size()).is_equal(1)
+		var cue: NarrativeCue = result.cues_of(NarrativeCue.QUEEN_TAKEN)[0]
 		assert_str(String(cue.kind)).is_equal("queen_taken")
 		assert_str(String(cue.id)).starts_with("hearts.match/hand1/trick")
 		assert_str(String(cue.id)).ends_with("/queen_taken")
@@ -196,7 +196,12 @@ func test_a_learner_who_shoots_the_moon_is_scored_through_the_session() -> void:
 	harness.lines.advance()
 	assert_array(harness.results[0].winners).contains_exactly([LEARNER])
 	assert_bool(harness.results[0].is_tie).is_false()
-	assert_int(harness.results[0].cues[0].recipient).is_equal(LEARNER)
+	var result: MatchResult = harness.results[0]
+	assert_int(result.cues_of(NarrativeCue.QUEEN_TAKEN)[0].recipient).is_equal(LEARNER)
+	var moon: Array[NarrativeCue] = result.cues_of(NarrativeCue.MOON_SHOT)
+	assert_int(moon.size()).is_equal(1)
+	assert_int(moon[0].subject).is_equal(LEARNER)
+	assert_str(String(moon[0].id)).is_equal("hearts.match/hand4/settle/moon_shot/learner")
 
 
 func test_prompt_keys_follow_the_evaluation() -> void:

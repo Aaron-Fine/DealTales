@@ -47,6 +47,26 @@ var hand_id: StringName:
 	get:
 		return _hand_id
 
+## True when the last accepted play was the one that opened hearts.
+var last_play_broke_hearts: bool:
+	get:
+		return _broke_hearts
+
+## Every cue ID the match has handed out, the ones carried in at setup
+## included. A host stores it so that no reward is granted twice.
+var consumed_cue_ids: Array[StringName]:
+	get:
+		return _ledger.duplicate()
+
+## How the score cues see the match before the current hand.
+var standing: MatchStanding:
+	get:
+		return _standing
+
+var cue_thresholds: CueThresholds:
+	get:
+		return _thresholds.duplicate_thresholds()
+
 var _rules: HeartsRules
 var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var _length: MatchLength
@@ -67,6 +87,12 @@ var _hand_cues: Array[NarrativeCue] = []
 var _scored: HandRecord
 var _pass_decisions: Array[PassDecision] = []
 var _broke_hearts: bool = false
+var _thresholds: CueThresholds = CueThresholds.new()
+var _standing: MatchStanding = MatchStanding.new()
+## Every cue ID the match has handed out, the carried ones first.
+var _ledger: Array[StringName] = []
+var _fresh: Array[NarrativeCue] = []
+var _unreleased: Array[NarrativeCue] = []
 
 
 ## Validates the setup and takes session-owned copies. Deals nothing. When
@@ -98,6 +124,11 @@ func prepare(setup: HandSetup) -> SetupReport:
 	_records.clear()
 	_start_totals = setup.starting_totals.duplicate()
 	_totals = _start_totals.duplicate()
+	_thresholds = setup.cue_thresholds.duplicate_thresholds()
+	_standing = MatchStanding.starting(_totals)
+	_ledger = setup.consumed_cue_ids.duplicate()
+	_fresh.clear()
+	_unreleased.clear()
 	_deal = null
 	_position = null
 	_random_state = 0
@@ -124,13 +155,16 @@ func begin_hand() -> void:
 		_hand_id = StringName(HAND_ID % [_match_id, _hand_number])
 		_round = HeartsRound.from_deal(_rules, _deal, _hand_id)
 	_hand_cues.clear()
+	_fresh.clear()
+	_unreleased.clear()
 	_pass_decisions.clear()
 	_broke_hearts = false
 	_scored = null
 
 
 ## Plays the same hand again from the same deal. Totals and the cues of
-## earlier hands stay. The cues of this hand are dropped.
+## earlier hands stay. The cues of this hand are dropped. Their IDs stay
+## in the ledger, so a cue raised again under the same ID is not fresh.
 func restart_hand() -> void:
 	begin_hand()
 
@@ -174,14 +208,15 @@ func pass_decisions() -> Array[PassDecision]:
 ## here, so both record the same facts about a play.
 func play(seat: Hearts.Seat, card: PlayingCard) -> RuleResult:
 	var was_broken: bool = _round.hearts_broken
+	var number: int = _round.tricks().size() + 1
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
+	var restricted: bool = (
+		_rules.snapshot.policies.hearts_breaking != HeartsPolicies.HeartsBreaking.ANY_TIME
+	)
+	if _broke_hearts and restricted:
+		_add_cue(NarrativeCue.hearts_broken(_trick_id(number), TrickPlay.new(seat, card)))
 	return verdict
-
-
-## True when the last accepted play was the one that opened hearts.
-func last_play_broke_hearts() -> bool:
-	return _broke_hearts
 
 
 ## What a bot would play, decided from its own observation alone.
@@ -197,11 +232,20 @@ func settle_trick() -> TrickResult:
 	if trick == null:
 		return null
 	if trick.queen_of_spades_taken():
-		var trick_id: StringName = StringName("%s/trick%d" % [_hand_id, number])
-		_hand_cues.append(
-			NarrativeCue.new(NarrativeCue.QUEEN_TAKEN, trick_id, trick.winner, trick.points)
+		_add_cue(
+			NarrativeCue.new(
+				NarrativeCue.QUEEN_TAKEN, _trick_id(number), trick.winner, trick.points
+			)
 		)
 	if _round.phase == HeartsRound.Phase.SCORED:
+		_scored = HandRecord.new(_hand_id, _round, _hand_cues, _totals)
+		# Whether the match is over is read from the record. Then the
+		# score cues join it.
+		var over: bool = is_match_over()
+		for cue: NarrativeCue in ScoreCues.resolve(
+			_hand_id, _standing, _totals, _round.score, _thresholds, over
+		):
+			_add_cue(cue)
 		_scored = HandRecord.new(_hand_id, _round, _hand_cues, _totals)
 	return trick
 
@@ -209,6 +253,32 @@ func settle_trick() -> TrickResult:
 ## The cues of the current hand so far.
 func hand_cues() -> Array[NarrativeCue]:
 	return _hand_cues.duplicate()
+
+
+## The cues that may be released now and have not been, as one beat, or
+## null when there is none. A cue is handed out once per run of a hand.
+func take_beat(release: NarrativeCue.Release) -> CueBeat:
+	var due: Array[NarrativeCue] = []
+	for cue: NarrativeCue in _unreleased:
+		if cue.release == release:
+			due.append(cue)
+	if due.is_empty():
+		return null
+	for cue: NarrativeCue in due:
+		_unreleased.erase(cue)
+	return CueBeat.new(due, _fresh)
+
+
+func _trick_id(number: int) -> StringName:
+	return StringName("%s/trick%d" % [_hand_id, number])
+
+
+func _add_cue(cue: NarrativeCue) -> void:
+	_hand_cues.append(cue)
+	_unreleased.append(cue)
+	if not _ledger.has(cue.id):
+		_ledger.append(cue.id)
+		_fresh.append(cue)
 
 
 ## True when the scored hand is the last of the match.
@@ -231,6 +301,7 @@ func advance() -> void:
 		return
 	_records.append(_scored)
 	_totals = _scored.totals_after
+	_standing = _standing.after(_totals)
 	_random_state = _deal.random_after
 	_hand_number += 1
 	_deal = null

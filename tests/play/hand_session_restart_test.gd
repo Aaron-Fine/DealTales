@@ -132,7 +132,8 @@ func test_restart_after_the_match_replays_its_last_hand_and_finishes_again() -> 
 	var second: MatchResult = harness.play_out()
 	assert_int(harness.results.size()).is_equal(2)
 	assert_str(second.fingerprint()).is_equal(first.fingerprint())
-	assert_int(second.cues.size()).is_equal(1)
+	assert_int(second.cues_of(NarrativeCue.QUEEN_TAKEN).size()).is_equal(1)
+	assert_array(second.cue_ids).is_equal(first.cue_ids)
 
 
 func test_restart_before_start_and_after_close_does_nothing() -> void:

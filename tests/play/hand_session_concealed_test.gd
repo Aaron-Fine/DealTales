@@ -283,15 +283,19 @@ func test_p10_h1_the_same_cards_under_another_private_identity_look_the_same() -
 
 func test_cue_ids_are_unique_within_a_match_and_name_no_seed() -> void:
 	var harness: HandHarness = _played(42, Hearts.Visibility.CONCEALED, 3)
-	var ids: Array[StringName] = harness.results[0].cue_ids
-	assert_int(ids.size()).is_equal(3)
+	var result: MatchResult = harness.results[0]
+	var ids: Array[StringName] = result.cue_ids
 	var distinct: Dictionary[StringName, bool] = {}
 	for id: StringName in ids:
 		distinct[id] = true
 		assert_str(String(id)).not_contains("42")
-		assert_str(String(id)).ends_with("/queen_taken")
-	assert_int(distinct.size()).is_equal(3)
-	assert_str(String(ids[1])).starts_with("hearts.match/hand2/trick")
+		assert_str(String(id)).starts_with("hearts.match/hand")
+	assert_int(distinct.size()).is_equal(ids.size())
+	var queens: Array[NarrativeCue] = result.cues_of(NarrativeCue.QUEEN_TAKEN)
+	assert_int(queens.size()).is_equal(3)
+	for cue: NarrativeCue in queens:
+		assert_str(String(cue.id)).ends_with("/queen_taken")
+	assert_str(String(queens[1].id)).starts_with("hearts.match/hand2/trick")
 
 
 func test_p10_h2_who_holds_the_two_of_clubs_is_unknown_until_the_pass_is_shown() -> void:

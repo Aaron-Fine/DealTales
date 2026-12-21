@@ -150,7 +150,7 @@ func test_every_length_ends_with_one_result_headlessly() -> void:
 	var target: MatchResult = runner.run(HandTestSupport.seeded(3, MatchLength.to_target()))
 	var highest: int = target.totals.max()
 	assert_int(highest).is_greater_equal(100)
-	assert_int(target.cues.size()).is_equal(target.hands_played)
+	assert_int(target.cues_of(NarrativeCue.QUEEN_TAKEN).size()).is_equal(target.hands_played)
 	var scenario: MatchResult = runner.run(
 		HandSetup.from_fixture(LessonTestSupport.load_fixture(), Hearts.Visibility.OPEN)
 	)
