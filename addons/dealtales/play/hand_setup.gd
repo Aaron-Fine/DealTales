@@ -42,6 +42,8 @@ var profiles: ProfileAssignment = ProfileAssignment.all_casual()
 ## and scores. It never changes legality, a decision or a score. The
 ## learner may change it during play.
 var commentary: Commentary.Level = Commentary.Level.OFF
+## The host may offer a look back at a scored deal.
+var allow_review: bool = false
 ## The [TeachingConcept] IDs the learner has already been through, so they
 ## are not explained again. A resumed match brings them in its snapshot.
 var introduced_concepts: Array[StringName] = []

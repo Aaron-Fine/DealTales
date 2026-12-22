@@ -36,3 +36,50 @@ static func why_hidden(node: Card, screen: Rect2) -> String:
 	if box.has_area() and not screen.intersects(box):
 		return "off the screen at %s" % box
 	return ""
+
+
+## Review cards overlap only within a fan, leaving every rank and suit exposed.
+static func review_layout(panel: Control) -> PackedStringArray:
+	var problems: PackedStringArray = PackedStringArray()
+	var screen: Rect2 = panel.get_global_rect()
+	var boxes: Dictionary[Control, Rect2] = {}
+	for node: Node in panel.find_children("*", "Control", true, false):
+		var item: Control = node as Control
+		if not (item is Label or item is Button or item is LessonCardFace or item is SpeakerBadge):
+			continue
+		var box: Rect2 = item.get_global_rect()
+		var label: Label = item as Label
+		if not item.is_visible_in_tree() or not box.has_area() or not screen.encloses(box):
+			problems.append("%s outside review at %s" % [item, box])
+		if label != null and label.get_visible_line_count() < label.get_line_count():
+			problems.append("Clipped: %s" % label.text)
+		for other: Control in boxes:
+			if not box.intersects(boxes[other]):
+				continue
+			var offset: Vector2 = (box.position - boxes[other].position).abs()
+			if (
+				item is LessonCardFace
+				and (item as LessonCardFace).fanned
+				and other is LessonCardFace
+				and (other as LessonCardFace).fanned
+				and offset.y <= 12
+				and offset.x >= 28
+			):
+				continue
+			problems.append("%s %s overlaps %s %s" % [item, box, other, boxes[other]])
+		boxes[item] = box
+	return problems
+
+
+static func review_cards(panel: Control, marked: bool) -> Array[StringName]:
+	var cards: Array[StringName] = []
+	for node: Node in panel.find_children("*", "", true, false):
+		var face: LessonCardFace = node as LessonCardFace
+		if (
+			face != null
+			and face.fanned
+			and face.is_visible_in_tree()
+			and (not marked or face.winner)
+		):
+			cards.append(CardPicture.card_of(face).id)
+	return cards

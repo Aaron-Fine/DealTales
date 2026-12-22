@@ -18,9 +18,9 @@ extends Control
 ## Keys: R deals the current hand again, S skips the talk until the
 ## learner's turn, C changes how much the table says, T looks back at the
 ## last trick, H opens the rules of this match, F switches the pace, M
-## mutes, V reduces motion and Esc asks to leave. The four in the middle
-## are also small buttons along the top. A host or the menu listens to
-## [signal exit_requested].
+## mutes, V reviews at the score or reduces motion during play, and Esc leaves.
+## The four in the middle are also small buttons along the top.
+## A host or the menu listens to [signal exit_requested].
 
 ## The match ended. Emitted once per run of its last hand.
 signal match_finished(result: MatchResult)
@@ -29,6 +29,7 @@ signal exit_requested
 ## At a hosted table: the learner answered the score of the last hand.
 signal continue_requested
 
+const ReviewPanel = preload("res://examples/play/review_panel.gd")
 const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H]
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
 ## The balloon fills the band between the trick and the learner's cards
@@ -92,6 +93,7 @@ var talk: LessonBalloon:
 	get:
 		return _balloon
 
+var review_panel: ReviewPanel
 var trick_panel: TrickPanel:
 	get:
 		return _trick_panel
@@ -120,6 +122,7 @@ var _hud: HandHud
 var _balloon: LessonBalloon
 var _trick_panel: TrickPanel
 var _edge: EdgeLight = EdgeLight.new()
+var _prior_focus: Control
 var _rules: RulesScreen
 var _table: HandTable
 var _lines: HandLinePresenter
@@ -153,6 +156,7 @@ func _ready() -> void:
 	_trick_panel.closed.connect(_on_overlay_closed)
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
+	_hud.review_pressed.connect(open_review)
 	_hud.menu_pressed.connect(exit_requested.emit)
 	_session.finished.connect(_on_session_finished)
 	fast = settings.fast
@@ -291,13 +295,36 @@ func _open_edge(box: Rect2) -> void:
 		_edge.flash([box], 0.25)
 
 
-## True while the last trick or the rules page covers the table.
+func open_review() -> void:
+	if is_overlay_open() or not _hud.offers_review or not _hud.is_score_ready():
+		return
+	var review: HandSession.Review = _session.review()
+	if review == null:
+		return
+	_prior_focus = get_viewport().gui_get_focus_owner()
+	_cover(true)
+	review_panel = ReviewPanel.new()
+	review_panel.review = review
+	review_panel.closed.connect(close_overlay)
+	add_child(review_panel)
+
+
+## True while another panel covers the table.
 func is_overlay_open() -> bool:
-	return _rules != null or _trick_panel.is_open()
+	return review_panel != null or _rules != null or _trick_panel.is_open()
 
 
 ## Takes down whatever covers the table and gives the input back.
 func close_overlay() -> void:
+	if review_panel != null:
+		remove_child(review_panel)
+		review_panel.queue_free()
+		review_panel = null
+		_on_overlay_closed()
+		if is_instance_valid(_prior_focus) and _prior_focus.is_visible_in_tree():
+			_prior_focus.grab_focus()
+		_prior_focus = null
+		return
 	if _trick_panel.is_open():
 		_trick_panel.close()
 	if _rules == null:
@@ -317,7 +344,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# The panel over the table has the keyboard. Esc and its own key
 		# close it. No other key reaches the table under it.
 		get_viewport().set_input_as_handled()
-		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
+		if review_panel != null and key.keycode == KEY_R:
+			restart()
+		elif key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
 			close_overlay()
 		return
 	if not KEYS.has(key.keycode):
@@ -332,7 +361,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_H:
 			open_rules()
 		KEY_V:
-			reduced_motion = not reduced_motion
+			if _hud.offers_review:
+				open_review()
+			else:
+				reduced_motion = not reduced_motion
 		KEY_M:
 			muted = not muted
 		KEY_F:

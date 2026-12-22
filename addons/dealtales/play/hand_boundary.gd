@@ -23,7 +23,8 @@ extends RefCounted
 ## one, so it is not migrated: it is refused like any other unknown schema.
 ## Schema 2 adds the first hand's number and the praise said in the hand in
 ## play. From here on a change to the fields is a new number.
-const SCHEMA: int = 2
+## Schema 3 remembers foreknowledge on a replay of the current deal.
+const SCHEMA: int = 3
 ## The version of the code that wrote the snapshot. Informative: a
 ## snapshot of another version is restored from its own values.
 const IMPLEMENTATION: String = "0.3.0"
@@ -78,6 +79,8 @@ var praise_last: Array[int] = [0, 0, 0]
 ## Praise lines said in the hand that is in play, or zero between hands.
 ## The limit of a hand counts for the hand however often it is dealt.
 var praise_in_hand: int = 0
+## The current deal has already been seen in review.
+var reviewed: bool = false
 ## Why this snapshot cannot be resumed as read. Empty for a snapshot the
 ## game wrote. Filled by [method from_data].
 var problems: Array[Hearts.SetupError] = []
@@ -267,7 +270,7 @@ func fingerprint() -> String:
 ## was taught and how the score cues stand.
 func teaching_fingerprint() -> String:
 	return (
-		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s praise=%s:%d:%s:%d"
+		"profiles=%s commentary=%d concepts=%s standing=%s thresholds=%s praise=%s:%d:%s:%d reviewed=%s"
 		% [
 			profiles.fingerprint(),
 			commentary,
@@ -278,5 +281,6 @@ func teaching_fingerprint() -> String:
 			praise_count,
 			praise_last,
 			praise_in_hand,
+			reviewed,
 		]
 	)

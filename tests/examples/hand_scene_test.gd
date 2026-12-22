@@ -87,6 +87,12 @@ func test_the_pass_is_chosen_put_back_and_confirmed_by_keyboard() -> void:
 		var face: LessonCardFace = board.card_node(play.card.id).get_layout() as LessonCardFace
 		assert_bool(face.winner).is_equal(play == high)
 		assert_str(face.tag).is_equal("HIGH" if play == high else "")
+	var winning: LessonCardFace = board.card_node(high.card.id).get_layout() as LessonCardFace
+	winning.tag = ""
+	winning.winner = false
+	board.cancel_motion()
+	assert_str(winning.tag).is_equal("HIGH")
+	assert_bool(winning.winner).is_true()
 	var now: Array[StringName] = board.hand_card_ids(LEARNER)
 	assert_int(now.size()).is_equal(13 - _stage.session.observe().tricks_settled)
 	for card_id: StringName in plan:
@@ -151,6 +157,23 @@ func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 	assert_str(score).contains(
 		"Your 7 points: trick 5 (2), trick 7 (1), trick 10 (2), trick 11 (1), trick 13 (1)."
 	)
+	await _driver.until(_stage.hud.is_score_ready)
+	await _driver.press(KEY_LEFT)
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	await _driver.press(KEY_V)
+	assert_int(_stage.review_panel.index).is_equal(4)
+	await _driver.press(KEY_TAB)
+	assert_bool(_stage.review_panel.pips[0].has_focus()).is_true()
+	await _driver.press(KEY_ENTER)
+	assert_int(_stage.review_panel.index).is_equal(0)
+	await _driver.press(KEY_END)
+	assert_int(_stage.review_panel.index).is_equal(12)
+	await _driver.press(KEY_ESCAPE)
+	assert_object(get_viewport().gui_get_focus_owner()).is_same(focused)
+	await _driver.press(KEY_V)
+	await _driver.press(KEY_R)
+	assert_bool(_stage.is_overlay_open()).is_false()
+	assert_object(_stage.session.review()).is_null()
 
 
 func test_legal_cards_are_told_apart_without_colour() -> void:

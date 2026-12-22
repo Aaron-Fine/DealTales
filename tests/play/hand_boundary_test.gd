@@ -60,7 +60,7 @@ func test_s03_the_host_receives_a_snapshot_after_every_completed_hand() -> void:
 		cues_so_far.append_array(
 			record.cues.map(func(cue: NarrativeCue) -> StringName: return cue.id)
 		)
-		assert_int(mark.schema).is_equal(2)
+		assert_int(mark.schema).is_equal(3)
 		assert_str(mark.implementation).is_equal("0.3.0")
 		assert_int(mark.hands_played).is_equal(index + 1)
 		assert_int(mark.next_hand_number).is_equal(index + 2)
@@ -111,7 +111,7 @@ func test_the_snapshot_survives_its_plain_data_form() -> void:
 		assert_int(stored.seed_value).is_equal(5)
 	# Only plain values: text, numbers, flags, lists and dictionaries.
 	var text: String = JSON.stringify(runner.boundaries[0].to_data())
-	assert_str(text).contains('"schema":2')
+	assert_str(text).contains('"schema":3')
 	assert_str(text).contains('"queen_of_spades_points":13')
 	assert_str(text).contains('"standout_points":3')
 	assert_str(text).contains(
@@ -305,7 +305,7 @@ func test_g03_a_snapshot_restores_its_own_rules_not_the_installed_defaults() -> 
 
 func test_g03_a_snapshot_of_another_schema_is_refused_whole() -> void:
 	# Schema 1, the first draft of v0.3, is refused like any other.
-	for schema: Variant in [1, 3, 0, "2", null, 2.5]:
+	for schema: Variant in [1, 2, 4, 0, "3", null, 3.5]:
 		var data: Dictionary = _data()
 		data["schema"] = schema
 		assert_array(_errors(data)).contains_exactly([Hearts.SetupError.SNAPSHOT_UNKNOWN_SCHEMA])
@@ -353,6 +353,7 @@ func test_g03_a_damaged_snapshot_is_refused_and_never_repaired() -> void:
 		"match_id": "",
 		"resumable": 1,
 		"match_over": "no",
+		"reviewed": 1,
 		"visibility": 3,
 		"length": [2, 3],
 		"introduced_concepts": ["hearts.objective", "hearts.unknown"],

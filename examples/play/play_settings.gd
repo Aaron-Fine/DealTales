@@ -153,6 +153,7 @@ func standout_in_force() -> int:
 ## Adds the choices that are not rules: who plays how, how much is said
 ## and what earns praise.
 func _teach(setup: HandSetup) -> HandSetup:
+	setup.allow_review = true
 	setup.profiles = profiles()
 	setup.commentary = commentary
 	setup.cue_thresholds.standout_points = standout_in_force()

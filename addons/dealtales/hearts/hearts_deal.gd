@@ -114,6 +114,14 @@ func is_complete() -> bool:
 	return true
 
 
+## Private identity of the four sorted hands, independent of replay metadata.
+func hands_key() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for pile: CardList in _hands:
+		parts.append(pile.ids())
+	return "|".join(parts)
+
+
 func fingerprint() -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append(

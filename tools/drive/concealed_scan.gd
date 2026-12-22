@@ -48,6 +48,11 @@ func leaks(
 	stage: HandStage, seen: Dictionary[StringName, bool], top: Node = null
 ) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
+	if not stage.hud.is_score_shown():
+		if stage.review_panel != null or stage.hud.offers_review:
+			found.append("review offered before the score")
+		if stage.session.review() != null:
+			found.append("review reachable during play")
 	for seat: Hearts.Seat in HIDDEN_SEATS:
 		for node: Card in stage.board.hand_nodes(seat):
 			if not node is CardTable.CardBack or node.card_data != null:

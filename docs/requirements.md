@@ -42,7 +42,7 @@ See the [typed contract](rules.md) and [test procedures](verification.md).
 
 | ID | Pass condition |
 |---|---|
-| P10 | A concealed run with identical choices leaks no opponent-hand detail through cards, lines, highlights or focus text. Hidden cards are card backs, never real cards turned over. |
+| P10 | A concealed run with identical choices leaks no opponent-hand detail through cards, lines, highlights or focus text. Hidden cards are card backs, never real cards turned over. Concealed hands may be shown in review only after the hand is scored and only at the learner’s request. |
 | H03 | The host sets the length before dealing. One hand, a fixed count and play-to-score all end with one typed result. |
 
 V02, V04 and V05 from [verification](verification.md#toolchain-checks) become required here.
@@ -57,7 +57,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | T02 | Changing visibility at setup changes authorized presentation only. Swapping undisclosed cards leaves the acting player's ordinary decision unchanged. |
 | T03 | Explain legal restrictions at the decision, highlight playable cards, and provide an illustrated or worked example for each core rule. Never invent a choice on a forced play. |
 | N01 | Score and outcome cues remain distinct from skill judgments. Lucky and forced plays earn no automatic strategy praise. Praise is requested only for a `standout_play` cue, which the [standout judge](narrative-events.md#the-standout-judge--v03) raises from the acting seat's own view before the play, with two legal cards and a certain difference. It reads no result and no other hand. |
-| N02 | No private information escapes through speech, highlights, history or delayed cues. |
+| N02 | No private information escapes through speech, highlights, history or delayed cues. Concealed hands may be shown in review only after the hand is scored and only at the learner’s request. |
 | S02 | Review the previous trick’s plays, winner and penalties without advancing the session or exposing private hands. |
 | S03 | After each completed hand the host receives a snapshot of scores, hand number, seed state, taught concepts and consumed cue IDs. Resuming from it replays no reward. Leaving mid-hand restarts that hand from the same deal. |
 | H01 | Godot desktop export and headless rules agree on the same deal and actions. |

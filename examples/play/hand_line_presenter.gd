@@ -79,13 +79,7 @@ func present_line(step_id: int, line: LessonLine) -> void:
 		return
 	_serial += 1
 	var serial: int = _serial
-	if line.awaits_advance:
-		# Keep the session's order. Only the reason balloon waits, and
-		# dismiss invalidates this continuation before clearing the bubble.
-		if line.decision != null and _bubble.visible:
-			await _bubble.cleared
-			if serial != _serial:
-				return
+	if line.awaits_advance and line.decision == null:
 		clear_remark()
 	_step_id = step_id if line.awaits_advance else -1
 	if line.awaits_advance:
@@ -146,6 +140,7 @@ func advance() -> void:
 	var step_id: int = _step_id
 	_step_id = -1
 	if step_id >= 0:
+		clear_remark()
 		report_advanced(step_id)
 
 

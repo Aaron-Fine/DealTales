@@ -58,6 +58,8 @@ enum Next {
 	HAND_DONE = 6,
 }
 
+const TeachingQueue = preload("res://addons/dealtales/play/teaching_queue.gd")
+const Review = preload("res://addons/dealtales/play/hand_review.gd")
 const Remarks = preload("res://addons/dealtales/teaching/public_remarks.gd")
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 
@@ -81,6 +83,10 @@ const AWAITED_IN: Dictionary[PortEvent.Kind, HandObservation.Phase] = {
 var _table: HandTableView
 var _lines: LinePresenter
 var _game: HeartsGame
+var _allow_review: bool
+var _reasons: Dictionary[PlayingCard, Review.Reason] = {}
+## Play again can start a new match with the same typed seed.
+var _reviewed_deals: Dictionary[String, bool] = {}
 var _phase: HandObservation.Phase = HandObservation.Phase.IDLE
 var _step_id: int = 0
 var _events: Array[PortEvent] = []
@@ -95,8 +101,7 @@ var _result: MatchResult
 var _memory: TeachingMemory = TeachingMemory.new()
 var _commentary: Commentary.Level = Commentary.Level.OFF
 var _quiet: bool = false
-var _queue: Array[TeachingRequest] = []
-var _spoken: TeachingRequest
+var _delivery: TeachingQueue = TeachingQueue.new()
 var _next: Next = Next.TURN
 var _pending_play: TrickPlay
 var _pending_decision: PlayDecision
@@ -131,6 +136,7 @@ func start(setup: HandSetup) -> SetupReport:
 		return report
 	var had_run: bool = _game != null
 	_game = game
+	_allow_review = setup.allow_review
 	_multiple = setup.length.kind == MatchLength.Kind.TO_TARGET or setup.length.hand_count > 1
 	_commentary = setup.commentary
 	_voices = setup.praise_voices.duplicate_voices()
@@ -229,6 +235,18 @@ func result() -> MatchResult:
 ## deal. Null before start. Host side only.
 func boundary() -> HandBoundary:
 	return _stamp(_game.boundary()) if _game != null else null
+
+
+## Opening a review disqualifies this deal from future standout awards.
+func review() -> Review:
+	if not _allow_review or _phase == HandObservation.Phase.CLOSED or _game.scored == null:
+		return null
+	# Settlement precedes the last sweep. Wait for the score presentation.
+	if _score_board == null or _game.scored.deal == null:
+		return null
+	_game.reviewed = true
+	_reviewed_deals[_game.scored.deal.hands_key()] = true
+	return Review.new(_game.scored, _game.current_round.pass_exchange, _reasons)
 
 
 ## The last settled trick of the hand in play, or null before the first.
@@ -410,7 +428,19 @@ func _on_advanced(step_id: int) -> void:
 	_post(PortEvent.new(PortEvent.Kind.ADVANCED, step_id))
 
 
+func _restore_review() -> void:
+	var deal: HeartsDeal = _game.current_round.deal
+	if deal == null:
+		return
+	if _game.reviewed:
+		_reviewed_deals[deal.hands_key()] = true
+	else:
+		_game.reviewed = _reviewed_deals.has(deal.hands_key())
+
+
 func _begin_hand(release_first: bool) -> void:
+	_restore_review()
+	_reasons.clear()
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
@@ -421,8 +451,7 @@ func _begin_hand(release_first: bool) -> void:
 	_current_line = null
 	_highlights.clear()
 	_input_enabled = false
-	_queue.clear()
-	_spoken = null
+	_delivery.clear()
 	_pending_play = null
 	_pending_decision = null
 	_pending_trick = null
@@ -461,48 +490,17 @@ func _context() -> TeachingContext:
 ## so a silent hand makes the port calls it always made. Called with the
 ## phase BUSY and no line up.
 func _say(requests: Array[TeachingRequest], next: Next) -> void:
-	_queue = requests
+	_delivery.pending = requests
 	_next = next
 	_say_next()
 
 
 func _say_next() -> void:
-	if _quiet:
-		# The learner asked to hurry. What was still queued is dropped
-		# unsaid and stays untold.
-		_queue.clear()
-	# The level may have been lowered since these lines were planned. A
-	# line the level in force would not have planned is dropped unsaid.
-	while not _queue.is_empty() and not _is_still_wanted(_queue[0]):
-		_queue.pop_front()
-	if _queue.is_empty():
-		_spoken = null
+	var request: TeachingRequest = _delivery.take(_quiet, _commentary, _score_beat)
+	if request == null:
 		_continue()
-		return
-	_spoken = _queue.pop_front()
-	if _is_current(_take_step(HandObservation.Phase.BUSY)):
-		_show_line(_spoken.line, HandObservation.Phase.TEACHING_LINE)
-
-
-## True when the commentary level in force still allows a planned line:
-## the planner's first rule, asked again at the moment of saying. OFF says
-## nothing, RULES says the table's explanations and the weightier score
-## cues, FULL says everything. A trick's result line is the table's own
-## and is always said.
-func _is_still_wanted(request: TeachingRequest) -> bool:
-	if request.line.key == LessonLine.RESULT_TRICK_TAKEN:
-		return true
-	match _commentary:
-		Commentary.Level.OFF:
-			return false
-		Commentary.Level.FULL:
-			return true
-	match request.kind:
-		TeachingRequest.Kind.CONCEPT:
-			return true
-		TeachingRequest.Kind.CUE:
-			return _score_beat != null and not _score_beat.headline.is_minor
-	return false
+	elif _is_current(_take_step(HandObservation.Phase.BUSY)):
+		_show_line(request.line, HandObservation.Phase.TEACHING_LINE)
 
 
 ## The learner advanced past a teaching line. Only now does it count as
@@ -512,10 +510,7 @@ func _is_still_wanted(request: TeachingRequest) -> bool:
 ## the hand from inside [method TableView.note_step_id] then deals a hand
 ## that already knows the line was read, and does not say it again.
 func _after_teaching_line() -> void:
-	var told: TeachingRequest = _spoken
-	_spoken = null
-	if told != null:
-		_memory.note(told)
+	_delivery.acknowledge(_memory)
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
@@ -634,12 +629,11 @@ func _begin_turn() -> void:
 	var seat: Hearts.Seat = hand.turn
 	if not Hearts.is_learner(seat):
 		var decision: PlayDecision = _game.bot_play(seat)
+		var seen: SeatObservation = hand.observation(seat)
+		_reasons[decision.card] = Review.Reason.new(decision, seen)
 		_pending_play = TrickPlay.new(seat, decision.card)
 		_pending_decision = decision
-		_say(
-			TeachingPlanner.before_bot_play(_context(), decision, hand.observation(seat)),
-			Next.COMMIT
-		)
+		_say(TeachingPlanner.before_bot_play(_context(), decision, seen), Next.COMMIT)
 		return
 	_options = hand.evaluate(seat)
 	var legal: Array[PlayingCard] = []
@@ -939,6 +933,7 @@ func _finish_hand() -> void:
 		var marker: int = _step_id
 		_phase = HandObservation.Phase.BUSY
 		_game.advance()
+		_restore_review()
 		_memory.next_hand()
 		hand_completed.emit(_stamp(_game.boundary()))
 		if _is_current(marker):

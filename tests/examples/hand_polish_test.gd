@@ -330,3 +330,33 @@ func test_effects_can_be_held_at_one_moment_and_released() -> void:
 	assert_bool(fx.is_idle()).is_true()
 	fx.release()
 	assert_bool(fx.is_processing()).is_false()
+
+
+func test_remark_never_blocks_the_waiting_reason() -> void:
+	await _driver.to_input()
+	var bubble: Control = _stage.hud.get_node("RemarkBubble") as Control
+	var remark: LessonLine = LessonLine.new(&"remark_out_1_emily", Hearts.Speaker.EMILY, false, [])
+	remark.kind = LessonLine.Kind.REMARK
+	var reason: LessonLine = LessonLine.new(&"fallback", Hearts.Speaker.JAMES, true, [])
+	reason.decision = PlayDecision.new(
+		Hearts.Seat.JAMES, PlayingCard.from_id(&"2C"), Hearts.StrategyReason.FORCED_PLAY, []
+	)
+	reason.about_seat(Hearts.Seat.JAMES)
+	reason.rule_text = "James has only one legal card."
+	for action: String in ["skip", "off", "advance"]:
+		_stage.set_commentary(Commentary.Level.FULL)
+		await _stage.lines.present_line(1, remark)
+		_stage.lines.present_line(2, reason)
+		await get_tree().process_frame
+		assert_bool(bubble.visible).is_true()
+		assert_str(_stage.lines.text_shown).is_equal(reason.rule_text)
+		if action == "skip":
+			_stage.skip_to_turn()
+		elif action == "off":
+			_stage.set_commentary(Commentary.Level.OFF)
+		if action != "advance":
+			assert_bool(bubble.visible).is_false()
+			assert_str(_stage.lines.text_shown).is_equal(reason.rule_text)
+		_stage.lines.advance()
+		assert_bool(bubble.visible).is_false()
+		_stage.lines.dismiss()

@@ -12,6 +12,7 @@ extends Control
 
 ## The learner pressed the button that goes on from the score.
 signal advance_pressed
+signal review_pressed
 ## The learner asked for the menu from the score panel.
 signal menu_pressed
 ## A snapshot showed hearts broken for the first time in this hand.
@@ -50,6 +51,10 @@ var quick: bool = false:
 ## "Continue" and the panel offers no menu, since the host decides what
 ## comes next.
 var hosted: bool = false
+
+var offers_review: bool:
+	get:
+		return _review.is_visible_in_tree()
 
 ## True while something covers the table. The score panel's buttons then
 ## take no press and hold no focus, even when the read guard runs out
@@ -129,6 +134,8 @@ var _panel_seed: Label
 var _strip: PanelContainer
 var _grid: GridContainer = GridContainer.new()
 var _cells: Array[Label] = []
+var _allow_review: bool
+var _review: Button
 var _advance: Button
 var _menu: Button
 var _tools: TableTools = TableTools.new()
@@ -182,6 +189,7 @@ func _ready() -> void:
 ## it while a hand is in play. It is given with the score, where the deal
 ## can be noted and played again. An open table shows it all along.
 func show_setup(setup: HandSetup, rules: HeartsRulesSnapshot, changed_rules: String) -> void:
+	_allow_review = setup.allow_review and setup.source != HandSetup.Source.FIXTURE
 	var open: bool = setup.visibility == Hearts.Visibility.OPEN
 	# The words of the menu: a concealed table is "face down" to a player.
 	var shown: String = "face up" if open else "face down"
@@ -326,6 +334,8 @@ func show_scores(board: ScoreBoard) -> void:
 	_advance.text = "Play again (Enter)" if board.match_over else "Next hand (Enter)"
 	if hosted:
 		_advance.text = "Continue (Enter)"
+	_review.visible = _allow_review
+	_help.visible = not _allow_review
 	_menu.visible = not hosted
 	_awake = false
 	_arm()
@@ -365,6 +375,8 @@ func hide_scores() -> void:
 	_awake = false
 	_arm()
 	_panel.hide()
+	_review.hide()
+	_help.show()
 	_panel_seed.text = ""
 	_board = null
 
@@ -468,7 +480,7 @@ func _wake() -> void:
 ## nothing covers the table. Enter then answers the score.
 func _arm() -> void:
 	var live: bool = _awake and not covered and _panel.visible
-	for button: Button in [_advance, _menu]:
+	for button: Button in [_advance, _menu, _review]:
 		if not live and button.has_focus():
 			button.release_focus()
 		button.disabled = not live
@@ -629,7 +641,9 @@ func _build_panel() -> void:
 	_panel.add_child(column)
 	_panel_title = ExampleStyle.label("", 26, true)
 	_panel_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
-	column.add_child(_panel_title)
+	var heading_row: HBoxContainer = HBoxContainer.new()
+	column.add_child(heading_row)
+	heading_row.add_child(_panel_title)
 	_panel_note = ExampleStyle.label("", 18, true)
 	_panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_panel_note)
@@ -671,7 +685,12 @@ func _build_panel() -> void:
 	_panel_seed.name = "ScoreReplay"
 	_panel_seed.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	_panel_seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_panel_seed)
+	_panel_seed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	heading_row.add_child(_panel_seed)
+	_review = ExampleStyle.button("Review the hand (V)", 18)
+	_review.pressed.connect(review_pressed.emit)
+	_review.disabled = true
+	row.add_child(_review)
 	_menu = ExampleStyle.button("Menu (Esc)", 18)
 	_menu.pressed.connect(menu_pressed.emit)
 	_menu.disabled = true

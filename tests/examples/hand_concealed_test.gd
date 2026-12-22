@@ -85,6 +85,23 @@ func test_the_scan_finds_a_card_that_is_shown_or_named() -> void:
 	assert_array(_driver.leaks()).contains(["%s is drawn by a face" % hidden.id])
 	planted.free()
 	assert_array(_driver.leaks()).is_empty()
+	# Put a scored session behind a live table, then expose its panel too.
+	var setup: HandSetup = StandoutScript.setup(11, Hearts.Visibility.CONCEALED)
+	setup.allow_review = true
+	var scored: HandHarness = HandHarness.started(setup)
+	StandoutScript.follow(scored, StandoutScript.learner_actions(StandoutScript.headless(setup)))
+	var live: HandSession = _stage.session
+	_stage._session = scored.session
+	_stage.review_panel = HandStage.ReviewPanel.new()
+	_stage.review_panel.review = scored.session.review()
+	add_child(_stage.review_panel)
+	assert_array(_driver.leaks()).contains_exactly(
+		["review offered before the score", "review reachable during play"]
+	)
+	_stage.review_panel.free()
+	_stage.review_panel = null
+	_stage._session = live
+	assert_array(_driver.leaks()).is_empty()
 
 
 ## V9 of the v0.3 review: the queen of spades is named by the rules, in

@@ -129,7 +129,7 @@ func test_m2_a_number_with_a_fraction_is_refused_however_large() -> void:
 	var fraction: Dictionary = _data()
 	fraction["hands_played"] = 1.0000001
 	_assert_refused(fraction, "hands_played")
-	for schema: float in [2.000001, 2.0000001, 1.9999999]:
+	for schema: float in [3.000001, 3.0000001, 2.9999999]:
 		var data: Dictionary = _data()
 		data["schema"] = schema
 		assert_array(_read(data).problems).contains_exactly(
@@ -137,7 +137,7 @@ func test_m2_a_number_with_a_fraction_is_refused_however_large() -> void:
 		)
 	# A whole number written as a fraction, as JSON gives it, is read.
 	var whole: Dictionary = _data()
-	whole["schema"] = 2.0
+	whole["schema"] = 3.0
 	assert_array(_read(whole).problems).is_empty()
 
 

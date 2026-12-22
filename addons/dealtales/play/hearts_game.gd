@@ -73,6 +73,7 @@ var cue_thresholds: CueThresholds:
 	get:
 		return _thresholds.duplicate_thresholds()
 
+var reviewed: bool = false
 var _rules: HeartsRules
 var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var _length: MatchLength
@@ -131,6 +132,7 @@ func prepare(setup: HandSetup) -> SetupReport:
 	if not report.is_ok():
 		return report
 	# The snapshot the report validated is the only source of rules.
+	reviewed = false
 	_rules = HeartsRules.new(report.rules)
 	_match_id = setup.match_id
 	_round = null
@@ -181,6 +183,7 @@ func prepare(setup: HandSetup) -> SetupReport:
 ## random state and what the score cues remember. The rules, the profiles
 ## and the rest came through the setup, which was built from the snapshot.
 func _resume(mark: HandBoundary) -> void:
+	reviewed = mark.reviewed
 	_totals = mark.totals.duplicate()
 	_random_state = mark.random_state
 	_hands_before = mark.hands_played
@@ -264,7 +267,7 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 	# What the learner could know before the card leaves the hand. Only
 	# the learner's plays are judged, so no bot is ever praised.
 	var seen: SeatObservation = null
-	if Hearts.is_learner(seat) and _thresholds.standout_points > 0:
+	if not reviewed and Hearts.is_learner(seat) and _thresholds.standout_points > 0:
 		seen = _round.observation(seat)
 	# The reason kept for the look back at the trick is worked out from
 	# the card and the public state, before the play and with no hand
@@ -303,7 +306,7 @@ func settle_trick() -> TrickResult:
 	var trick: TrickResult = _round.capture()
 	if trick == null:
 		return null
-	# A bot's reason rests on its hand. It is kept only for an open table.
+	# A bot's reason rests on its hand. Only an open table gets it during play.
 	var open: bool = _visibility == Hearts.Visibility.OPEN
 	var none: Array[PlayDecision] = []
 	_previous = TrickView.new(
@@ -405,6 +408,7 @@ func advance() -> void:
 	_standing = _standing.after(_totals)
 	_random_state = _deal.random_after
 	_hand_number += 1
+	reviewed = false
 	_praise_in_hand = 0
 	_deal = null
 	begin_hand()
@@ -440,6 +444,7 @@ func boundary() -> HandBoundary:
 	if over:
 		mark.random_state = _deal.random_after if _deal != null else 0
 	mark.match_over = over
+	mark.reviewed = reviewed
 	mark.visibility = _visibility
 	mark.profiles = _profiles
 	mark.commentary = _commentary

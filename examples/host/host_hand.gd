@@ -160,6 +160,7 @@ static func make_setup(seed_value: int, shown: Hearts.Visibility) -> HandSetup:
 	var setup: HandSetup = HandSetup.seeded(
 		HeartsSettings.default_ruleset(), seed_value, shown, MatchLength.fixed_hands(HANDS)
 	)
+	setup.allow_review = true
 	setup.profiles = ProfileAssignment.teaching()
 	setup.commentary = Commentary.Level.FULL
 	return setup
@@ -192,6 +193,7 @@ func _read_stored() -> HandSetup:
 		refusal = "the stored match is over"
 		return null
 	var setup: HandSetup = HandSetup.resuming(mark)
+	setup.allow_review = true
 	if not setup.validate().is_ok():
 		refusal = "the stored match cannot be resumed"
 		return null

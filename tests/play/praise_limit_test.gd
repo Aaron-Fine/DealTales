@@ -4,6 +4,7 @@ extends GdUnitTestSuite
 ## often it is dealt: a restart or a resume does not earn a second line.
 ## J3 of the judge review.
 
+const Review = preload("res://addons/dealtales/play/hand_review.gd")
 const OPEN: Hearts.Visibility = Hearts.Visibility.OPEN
 const SEED: int = StandoutScript.TWO_IN_A_HAND
 
@@ -110,3 +111,65 @@ func test_j6_setup_and_snapshot_share_their_bounds() -> void:
 		var read: HandBoundary = HandBoundary.from_data(parsed)
 		assert_array(Array(read.problem_fields)).is_empty()
 		assert_str(read.teaching_fingerprint()).is_equal(written.teaching_fingerprint())
+
+
+func test_review_discloses_only_after_score_and_disables_standouts_on_redeal() -> void:
+	for mode: Hearts.Visibility in [OPEN, Hearts.Visibility.CONCEALED]:
+		var setup: HandSetup = StandoutScript.setup(SEED, mode)
+		setup.allow_review = true
+		var harness: HandHarness = HandHarness.started(setup)
+		assert_object(harness.session.review()).is_null()
+		var original: MatchResult = StandoutScript.follow(harness, _script())
+		assert_int(StandoutScript.praise_lines(harness).size()).is_equal(1)
+		var review: Review = harness.session.review()
+		assert_str(review.hand_id).is_equal(original.hands[0].hand_id)
+		assert_int(review.steps.size()).is_equal(13)
+		for giver: Hearts.Seat in Hearts.seats():
+			var receiver: Hearts.Seat = review.exchange.target(giver)
+			for card: PlayingCard in review.exchange.given(giver):
+				assert_bool(review.initial[giver].has(card)).is_true()
+				assert_bool(review.steps[0].hands[receiver].has(card)).is_true()
+		for step: Review.Step in review.steps:
+			assert_int(step.reasons.size()).is_equal(3)
+			for play: TrickPlay in step.trick.plays:
+				assert_bool(step.hands[play.seat].has(play.card)).is_true()
+				if not Hearts.is_learner(play.seat):
+					assert_object(step.reasons[play.seat].decision.card).is_same(play.card)
+					assert_str(step.reasons[play.seat].sentence).contains(
+						HandText.seat_name(play.seat)
+					)
+		harness.session.restart()
+		assert_object(harness.session.review()).is_null()
+		var mark: HandBoundary = HandBoundary.from_data(harness.session.boundary().to_data())
+		var resumed: HandHarness = HandHarness.started(HandSetup.resuming(mark))
+		for replay: HandHarness in [harness, resumed]:
+			var result: MatchResult = StandoutScript.follow(replay, _script())
+			for cue: NarrativeCue in result.hands[0].cues:
+				assert_str(cue.kind).is_not_equal(NarrativeCue.STANDOUT_PLAY)
+		assert_array(StandoutScript.praise_lines(resumed)).is_empty()
+		assert_object(resumed.session.review()).is_null()
+
+
+func test_second_deal_is_marked_before_the_host_receives_it() -> void:
+	var setup: HandSetup = StandoutScript.setup(
+		StandoutScript.TWO_HANDS, OPEN, Commentary.Level.FULL, 2
+	)
+	setup.allow_review = true
+	var script: MatchResult = StandoutScript.headless(setup)
+	var harness: HandHarness = HandHarness.started(setup)
+	StandoutScript.follow(harness, StandoutScript.learner_actions(script))
+	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(2)
+	assert_object(harness.session.review()).is_not_null()
+	harness.boundaries.clear()
+	setup.first_hand_number += 4
+	harness.session.start(setup)
+	StandoutScript.follow(harness, StandoutScript.learner_actions(script))
+	var mark: HandBoundary = HandBoundary.from_data(harness.boundaries[0].to_data())
+	assert_bool(mark.reviewed).is_true()
+	var resumed: HandSetup = HandSetup.resuming(mark)
+	var replay: HandHarness = HandHarness.started(resumed)
+	var result: MatchResult = StandoutScript.follow(
+		replay, StandoutScript.learner_actions(StandoutScript.headless(resumed))
+	)
+	assert_array(StandoutScript.standouts(result)).is_empty()
+	assert_array(StandoutScript.praise_lines(replay)).is_empty()

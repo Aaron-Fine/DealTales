@@ -34,6 +34,7 @@ const HELD_FLIGHT: float = 60.0
 ## A sweep long enough to stand in and look at.
 const SLOW_SWEEP: float = 1.5
 
+var _reviewed: Array[HandSession.Review.Step] = []
 var _stage: HandStage
 var _pointer: bool = false
 ## True when the match on the table hides the other hands. Read from the
@@ -494,6 +495,71 @@ func _play_hand_fast() -> void:
 #region The score, the runner and the concealed table
 
 
+func _review_hand() -> void:
+	var prior: Control = get_viewport().gui_get_focus_owner()
+	await _key(KEY_V)
+	var panel: HandStage.ReviewPanel = _stage.review_panel
+	_check(panel != null, "V opens the review")
+	if panel == null:
+		return
+	await _shot("11a-review")
+	await _key(KEY_TAB)
+	_check(panel.pips[0].has_focus(), "Tab enters the trick row")
+	await _key(KEY_ENTER)
+	_check(panel.index == 0, "Enter jumps to the focused trick")
+	await _click(panel.pips[6].get_global_rect().get_center())
+	_check(panel.index == 6, "Click jumps to trick seven")
+	await _key(KEY_END)
+	_check(panel.index == 12, "End jumps to trick thirteen")
+	await _key(KEY_LEFT)
+	_check(panel.index == 11, "Left steps back")
+	await _key(KEY_HOME)
+	for i: int in range(13):
+		if i > 0:
+			await _key(KEY_RIGHT)
+		else:
+			await _shot("11b-review-first")
+		_check(panel.index == i, "review trick %d" % (i + 1))
+		_reviewed.append(panel.step)
+		var problems: PackedStringArray = ShownFaces.review_layout(panel)
+		_check(problems.is_empty(), "Review trick %d: %s" % [i + 1, problems])
+		var faces: Array[StringName] = ShownFaces.review_cards(panel, false)
+		var played: Array[StringName] = ShownFaces.review_cards(panel, true)
+		var held: Array[StringName] = []
+		for pile: CardList in panel.step.hands:
+			held.append_array(_card_ids(pile.cards()))
+		_check(_sorted(faces) == _sorted(held), "all four hands are face up")
+		_check(_ids(played) == _play_ids(panel.step.trick.plays), "each played card is marked")
+		var words: String = _all_text(panel)
+		for why: HandSession.Review.Reason in panel.step.reasons.values():
+			_check(words.contains(why.sentence), "the recorded reason is on screen")
+	await _key(KEY_ESCAPE)
+	_check(_stage.review_panel == null and _stage.hud.is_score_ready(), "Esc returns to score")
+	_check(prior == get_viewport().gui_get_focus_owner(), "score focus restored")
+	_check_frames(FRAMES_SEARCHED)
+
+
+## The cards still to be played are exactly the hands before each trick.
+func _check_review(record: HandRecord) -> void:
+	_check(_reviewed.size() == record.tricks.size(), "reviewed every trick")
+	var held: Array[CardList] = [CardList.new(), CardList.new(), CardList.new(), CardList.new()]
+	for i: int in range(_reviewed.size() - 1, -1, -1):
+		var expected: TrickResult = record.tricks[i]
+		var shown: TrickResult = _reviewed[i].trick
+		_check(
+			shown.winner == expected.winner and shown.points == expected.points, "winner and cost"
+		)
+		for j: int in range(expected.plays.size()):
+			var play: TrickPlay = expected.plays[j]
+			_check(str(shown.plays[j]) == str(play), "same seat and card in play order")
+			held[play.seat].add(play.card)
+			var cards: Array[PlayingCard] = _reviewed[i].hands[play.seat].cards()
+			_check(
+				_sorted(_card_ids(cards)) == _sorted(_card_ids(held[play.seat].cards())),
+				"the hand before trick %d for seat %d" % [i + 1, play.seat]
+			)
+
+
 ## Reads the score panel, answers it and compares the typed result with the
 ## headless runner on the same setup and learner actions.
 func _score_and_compare(route: String) -> void:
@@ -523,6 +589,8 @@ func _score_and_compare(route: String) -> void:
 		# The light under the leaders' names has ended: a kept image.
 		await _rest()
 		await _shot("11-hand-score")
+	if route == "concealed":
+		await _review_hand()
 	# Enter on the panel: the match ends with one result and a new one starts.
 	await _key(KEY_ENTER)
 	await _after_score()
@@ -553,6 +621,8 @@ func _score_and_compare(route: String) -> void:
 	var runner: HeartsRunner = HeartsRunner.new()
 	var headless: MatchResult = runner.run(setup, _learner_actions(result))
 	_check(runner.failure.is_empty(), "the runner accepts the same actions: %s" % runner.failure)
+	if route == "concealed" and headless != null:
+		_check_review(headless.hands[0])
 	var same: bool = headless != null and headless.fingerprint() == result.fingerprint()
 	_check(same, "the scene and the headless runner agree on the whole result")
 	_check(headless != null and headless.cue_ids == result.cue_ids, "and on the cue IDs")

@@ -54,6 +54,7 @@ static func write(mark: HandBoundary) -> Dictionary:
 		"totals": mark.totals.duplicate(),
 		"random_state": mark.random_state,
 		"match_over": mark.match_over,
+		"reviewed": mark.reviewed,
 		"visibility": mark.visibility,
 		"profiles": mark.profiles.values(),
 		"commentary": mark.commentary,
@@ -113,6 +114,7 @@ func _read() -> HandBoundary:
 	if _mark.resumable and not DealRandom.is_state(_mark.random_state):
 		_fail("random_state")
 	_mark.match_over = _flag("match_over")
+	_mark.reviewed = _flag("reviewed")
 	_mark.visibility = _whole(_data, "visibility", 1, 2) as Hearts.Visibility
 	if not Hearts.Visibility.values().has(_mark.visibility):
 		_fail("visibility")

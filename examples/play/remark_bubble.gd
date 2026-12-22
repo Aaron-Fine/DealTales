@@ -2,8 +2,6 @@
 extends PanelContainer
 ## The gaps below the three fans, outside the trick and the status strip.
 
-signal cleared
-
 const POSITIONS: Dictionary[String, Vector2] = {
 	"William": Vector2(306, 156),
 	"Emily": Vector2(960, 337),
@@ -56,4 +54,3 @@ func clear() -> void:
 	hide()
 	_words.text = ""
 	_words.accessibility_name = ""
-	cleared.emit()
