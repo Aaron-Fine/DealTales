@@ -4,9 +4,15 @@ Created 2026-12-17 · Revised 2026-12-21 · Draft 0.6
 
 The v0.1 headless checks run under `just verify`, including keyboard-driven tests of the two example scenes. `just screenshot` and `just export-play` run the pointer, rendering and export checks by script on a virtual display. The headless half of v0.2 runs there too: the convention checks, full hands and matches against fake ports, the concealed comparison, 300 generated hands and the V02 probe. `just test-random` runs 10,000 generated hands. The full-hand table, the v0.3 teaching on it and the CI lanes for rendering and export run as [described below](#v04-and-v05-status). The learner checks, a person's review of the baselines and a launch of the export by a person are still open.
 
+## Headless test evidence
+
+`just test` checks each shard against its assignment and the merged report against every `*_test.gd` under `tests/`, using both directory and suite name. Each suite must appear exactly once. Each shard must execute at least one unskipped test. A crash, a nonzero exit, a 600-second timeout, missing or inconsistent XML and failed tests all fail the run. Check the printed test names and messages and the numbered `engine.log` files under `reports/headless/`. Use `TEST_JOBS=1 just test` to reproduce with one process. The rendered scene run stays serial.
+
+`just probe-tests` first runs the selected suites unchanged in a temporary copy. Each entry in [the probe list](../tools/mutation_probe.py) must match once. The probe changes one fragment at a time and counts selected suites reporting failures or errors. A survivor indicates a possible gap in those suites. Missing reports and incomplete coverage invalidate the probe. This diagnostic is outside CI and `just verify`.
+
 ## Toolchain checks
 
-Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. `just setup`, `doctor`, `format`, `lint`, `check`, `check-typing`, `test`, `test-scenes`, `test-random`, `verify`, `play`, `play-hand`, `play-lesson`, `play-host`, `screenshot`, `baselines`, `export-linux` and `export-play` exist. V02 is `just check-typing`, part of `just verify` and so of the fast CI lane. It builds a scratch project with the real warning settings, so no disposable checkout is needed. V04 is the `rendered` CI lane and V05 the `export` lane. See [their status](#v04-and-v05-status).
+Follow the [development guide](tooling.md). Run these checks without MCP. V01 and V03 gate v0.1. V02, V04 and V05 gate v0.2. The spike runs none of them. `just setup`, `doctor`, `format`, `lint`, `check`, `check-typing`, `test`, `test-tools`, `probe-tests`, `test-scenes`, `test-random`, `verify`, `play`, `play-hand`, `play-lesson`, `play-host`, `screenshot`, `baselines`, `export-linux` and `export-play` exist. V02 is `just check-typing`, part of `just verify` and so of the fast CI lane. It builds a scratch project with the real warning settings, so no disposable checkout is needed. V04 is the `rendered` CI lane and V05 the `export` lane. See [their status](#v04-and-v05-status).
 
 | ID | Procedure | Required evidence |
 |---|---|---|

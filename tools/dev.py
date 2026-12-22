@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -20,11 +21,16 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 import zipfile
 import zlib
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,13 +45,94 @@ class DevError(Exception):
     """A failure with a message the developer can act on."""
 
 
+_live_groups: dict[int, bool] = {}
+_stopping = 0
+_launching_on_main = False
+
+
+def kill_group(pid: int, sig: int = signal.SIGKILL) -> bool:
+    try:
+        os.killpg(pid, sig)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def stop_children(sig: int, _frame) -> None:
+    global _stopping
+    if _stopping:
+        return
+    _stopping = sig
+    # Only verify stages need a grace period to relay cancellation. Waiting
+    # at both levels could kill a coordinator before it kills its engines.
+    groups = _live_groups.copy()
+    for pid, coordinator in groups.items():
+        kill_group(pid, signal.SIGTERM if coordinator else signal.SIGKILL)
+    if any(groups.values()):
+        time.sleep(0.25)
+        for pid in _live_groups.copy():
+            kill_group(pid)
+    if not _launching_on_main:
+        raise SystemExit(128 + sig)
+
+
+def install_handlers() -> None:
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, stop_children)
+
+
+def run_group(
+    command: list[str],
+    *,
+    timeout: float = 600,
+    reject_orphans: bool = False,
+    coordinator: bool = False,
+    **kwargs,
+) -> subprocess.CompletedProcess:
+    """Own the entire session, even when the wrapper exits before its children."""
+    global _launching_on_main
+    if _stopping:
+        raise SystemExit(128 + _stopping)
+    on_main = threading.current_thread() is threading.main_thread()
+    process = None
+    try:
+        if on_main:
+            _launching_on_main = True
+        process = subprocess.Popen(command, start_new_session=True, **kwargs)
+        _live_groups[process.pid] = coordinator
+        if on_main:
+            _launching_on_main = False
+        if _stopping:
+            raise SystemExit(128 + _stopping)
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            # Like cancellation, give nested coordinators time to stop their groups.
+            if coordinator:
+                kill_group(process.pid, signal.SIGTERM)
+                time.sleep(0.25)
+            kill_group(process.pid)
+            error.output, error.stderr = process.communicate()
+            raise
+    finally:
+        if on_main:
+            _launching_on_main = False
+        if process is not None:
+            leftovers = kill_group(process.pid)
+            process.wait()
+            _live_groups.pop(process.pid, None)
+    if leftovers and reject_orphans:
+        raise DevError("engine left orphan processes")
+    return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+
+
 def manifest() -> dict:
     with MANIFEST.open("rb") as handle:
         return tomllib.load(handle)
 
 
 def run(args: list[str], cwd: Path | None = None) -> str:
-    result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=False)
+    result = run_group(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if result.returncode != 0:
         raise DevError(
             f"command failed ({result.returncode}): {' '.join(args)}\n{result.stdout}{result.stderr}"
@@ -187,7 +274,7 @@ def gdtoolkit_version() -> str:
     if not python.is_file():
         return ""
     code = "import importlib.metadata as m; print(m.version('gdtoolkit'))"
-    result = subprocess.run([str(python), "-c", code], capture_output=True, text=True, check=False)
+    result = run_group([str(python), "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -282,7 +369,7 @@ def run_engine(
     """
     command = [engine, "--headless", "--path", str(project), *arguments]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=300)
+        result = run_group(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=300)
     except subprocess.TimeoutExpired as error:
         raise DevError(f"{label} timed out: {' '.join(command)}") from error
     raw = (result.stdout + result.stderr).splitlines()
@@ -303,9 +390,10 @@ def import_project(engine: str) -> None:
     run_engine(engine, ["--import"], "project import", quiet=True)
 
 
-def cmd_check(_args: argparse.Namespace) -> None:
+def cmd_check(args: argparse.Namespace) -> None:
     engine, _version = check_engine()
-    import_project(engine)
+    if not args.skip_import:
+        import_project(engine)
     run_engine(engine, ["--script", "res://tools/check.gd"], "native project validation")
 
 
@@ -430,7 +518,7 @@ def engine_output(engine: str, project: Path, arguments: list[str]) -> tuple[int
     """Run Godot headless and return its exit code and clean output lines."""
     command = [engine, "--headless", "--path", str(project), *arguments]
     try:
-        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+        result = run_group(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
     except subprocess.TimeoutExpired as error:
         raise DevError(f"typing probe timed out: {' '.join(command)}") from error
     raw = (result.stdout + result.stderr).splitlines()
@@ -539,19 +627,20 @@ DRIVE_SCRIPTS = (
 # The method does not follow from the club. A lesson run plays its first
 # club, restarts and plays the other club by the same method, so the two
 # lesson runs play each club by pointer and by keyboard.
+# Longest first by approximate wall time in serial llvmpipe runs.
 DRIVES = [
+    ("play", "concealed", "keyboard"),
+    ("story", "resume", "keyboard"),
+    ("play", "open", "pointer"),
+    ("story", "concealed", "keyboard"),
+    ("teach", "concealed", "keyboard"),
+    ("teach", "open", "pointer"),
     ("lesson", "king", "pointer"),
     ("lesson", "five", "keyboard"),
     ("host", "king", "pointer"),
     ("menu", "tour", "pointer"),
-    ("play", "open", "pointer"),
-    ("play", "concealed", "keyboard"),
-    ("play", "moon", "keyboard"),
     ("play", "match", "pointer"),
-    ("teach", "open", "pointer"),
-    ("teach", "concealed", "keyboard"),
-    ("story", "resume", "keyboard"),
-    ("story", "concealed", "keyboard"),
+    ("play", "moon", "keyboard"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
@@ -597,7 +686,9 @@ EXPORT_REQUIRED = (
 )
 
 
-def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, list[str]]:
+def run_on_display(
+    command: list[str], label: str, timeout: int, *, log: Path | None = None, display: int = 99
+) -> tuple[int, list[str]]:
     """Run a program on a private virtual display. Return its exit code and output.
 
     Xvfb gives the run its own X server, so nothing opens on the desktop of
@@ -606,27 +697,47 @@ def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, l
     """
     if shutil.which("xvfb-run") is None:
         raise DevError("xvfb-run is not installed. Rendered runs need Xvfb.")
-    environment = dict(os.environ)
+    with tempfile.TemporaryDirectory(prefix="dealtales-display-") as home:
+        environment = isolated_env(Path(home))
+        environment["MESA_SHADER_CACHE_DIR"] = home
+        if log is not None:
+            environment["LP_NUM_THREADS"] = "1"
+        return capture_display(command, label, timeout, environment, log, display)
+
+
+def capture_display(
+    command: list[str],
+    label: str,
+    timeout: int,
+    environment: dict[str, str],
+    log: Path | None,
+    display: int,
+) -> tuple[int, list[str]]:
     environment.pop("WAYLAND_DISPLAY", None)
-    wrapped = ["xvfb-run", "-a", "-s", f"-screen 0 {DISPLAY_SIZE}x24", *command]
-    process = subprocess.Popen(
-        wrapped,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        env=environment,
-        start_new_session=True,
-    )
+    wrapped = ["xvfb-run", "-n", str(display), "-a", "-s", f"-screen 0 {DISPLAY_SIZE}x24", *command]
     try:
-        output, _ = process.communicate(timeout=timeout)
+        result = run_group(
+            wrapped,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
+            env=environment,
+            timeout=timeout,
+        )
+        output = result.stdout
     except subprocess.TimeoutExpired as error:
-        os.killpg(process.pid, signal.SIGTERM)
-        output, _ = process.communicate()
-        for line in output.splitlines()[:60]:
-            print(f"  {ANSI.sub('', line)}")
+        output = error.output or ""
+        if log is not None:
+            log.write_text(output, encoding="utf-8")
+        else:
+            for line in output.splitlines()[:60]:
+                print(f"  {ANSI.sub('', line)}")
         raise DevError(f"{label} timed out: {' '.join(command)}") from error
+    if log is not None:
+        log.write_text(output, encoding="utf-8")
     lines = [ANSI.sub("", line) for line in output.splitlines()]
-    return process.returncode, [line for line in lines if not RENDER_NOISE.search(line)]
+    return result.returncode, [line for line in lines if not RENDER_NOISE.search(line)]
 
 
 # The virtual display every rendered run gets, and the one record of it a
@@ -651,23 +762,66 @@ def display_record(lines: list[str]) -> str:
     return records[0]
 
 
-def run_rendered(command: list[str], label: str, timeout: int = 300) -> str:
-    """Run a scripted drive on a private virtual display and return its output."""
-    returncode, lines = run_on_display(command, label, timeout)
+def run_rendered(command: list[str], log: Path, display: int, exported: bool) -> list[str]:
+    returncode, lines = run_on_display(command, log.stem, 300, log=log, display=display)
     # No exit-leak filter here: a leak in a rendered or exported run is real.
-    problems = diagnostics(lines)
-    passed = returncode == 0 and not problems and "DRIVE OK" in lines
-    for line in lines:
-        if line.startswith("drive:") or line.startswith("DRIVE") or not passed:
-            if line.strip():
-                print(f"  {line}")
-    if not passed:
-        raise DevError(f"{label} failed with exit code {returncode}: {' '.join(command)}")
-    try:
-        display_record(lines)
-    except DevError as error:
-        raise DevError(f"{label}: {error}") from error
-    return "\n".join(lines)
+    if returncode or diagnostics(lines) or "DRIVE OK" not in lines:
+        raise DevError(f"failed with exit code {returncode}: {' '.join(command)}")
+    display_record(lines)
+    if exported and not any("template=true" in line for line in lines):
+        raise DevError("the run did not report an export template build.")
+    return lines
+
+
+def run_drives(
+    command: list[str], shots: Path, jobs: int, *, only: str = "", exported: bool = False
+) -> None:
+    logs = shots / "logs"
+    logs.mkdir()
+    combined = []
+    failures = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        pending = {}
+        for index, drive in enumerate(chosen_drives(only)):
+            log = logs / ("-".join(drive) + ".log")
+            args = command + drive_arguments(*drive, shots)
+            # Older xvfb-run versions race when -a starts at the same number.
+            future = pool.submit(run_rendered, args, log, 100 + 10 * index, exported)
+            pending[future] = (" ".join(drive), log)
+        for future in as_completed(pending):
+            label, log = pending[future]
+            print(f"## {label} ({log})")
+            combined.append(f"## {label}")
+            try:
+                lines = future.result()
+            except (DevError, OSError, subprocess.SubprocessError) as error:
+                failures.append(f"{label}: {error}")
+                lines = []
+                try:
+                    if log.exists():
+                        lines = log.read_text(encoding="utf-8").splitlines()
+                        print(*lines, sep="\n")
+                    else:
+                        log.write_text(f"{error}\n", encoding="utf-8")
+                except OSError as log_error:
+                    failures.append(f"{log}: {log_error}")
+                print(f"{label}: {error}", flush=True)
+            else:
+                for line in lines:
+                    if line.startswith(("drive:", "DRIVE")):
+                        print(f"  {line}", flush=True)
+            combined.extend(lines)
+    if exported:
+        (shots.parent / "export-play.log").write_text("\n".join(combined) + "\n", encoding="utf-8")
+    if only:
+        print(f"screenshot: only {only}, so the outcomes are not compared")
+    else:
+        try:
+            report_outcomes(combined)
+        except DevError as error:
+            failures.append(str(error))
+    if failures:
+        raise DevError("\n".join(failures))
 
 
 def drive_arguments(scene: str, route: str, method: str, shots: Path) -> list[str]:
@@ -806,28 +960,22 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
     engine, _version = check_engine()
     import_project(engine)
     shots = prepare_output(Path(args.directory))
-    seen: list[str] = []
-    for scene, route, method in chosen_drives(args.only):
-        print(f"{scene} {route} {method}")
-        seen += run_rendered(
-            [
-                engine,
-                "--path",
-                str(ROOT),
-                "--display-driver",
-                "x11",
-                "--audio-driver",
-                "Dummy",
-                "--script",
-                "res://tools/drive/drive.gd",
-                *drive_arguments(scene, route, method, shots),
-            ],
-            f"rendered run {scene} {route} {method}",
-        ).splitlines()
-    if args.only:
-        print(f"screenshot: only {args.only}, so the outcomes are not compared")
-    else:
-        report_outcomes(seen)
+    run_drives(
+        [
+            engine,
+            "--path",
+            str(ROOT),
+            "--display-driver",
+            "x11",
+            "--audio-driver",
+            "Dummy",
+            "--script",
+            "res://tools/drive/drive.gd",
+        ],
+        shots,
+        args.jobs,
+        only=args.only,
+    )
     saved = sorted(shots.glob("*.png"))
     if not saved:
         raise DevError(f"no screenshot was saved under {shots}.")
@@ -1363,34 +1511,22 @@ def cmd_export_play(args: argparse.Namespace) -> None:
     inspect_pack(binary.with_suffix(".pck"))
     stage = stage_export_drive(output)
     shots = prepare_output(output / "shots")
-    log: list[str] = []
-    for scene, route, method in DRIVES:
-        print(f"{scene} {route} {method}")
-        log.append(f"## {scene} {route} {method}")
-        result = run_rendered(
-            [
-                str(stage / "DealTales.x86_64"),
-                "--display-driver",
-                "x11",
-                "--audio-driver",
-                "Dummy",
-                *drive_arguments(scene, route, method, shots),
-            ],
-            f"exported build {scene} {route} {method}",
-        )
-        if "template=true" not in result:
-            raise DevError("the run did not report an export template build.")
-        log.append(result)
-    report_outcomes("\n".join(log).splitlines())
-    (output / "export-play.log").write_text("\n".join(log) + "\n", encoding="utf-8")
+    run_drives(
+        [str(stage / "DealTales.x86_64"), "--display-driver", "x11", "--audio-driver", "Dummy"],
+        shots,
+        args.jobs,
+        exported=True,
+    )
     print(f"export-play: ok, log in {output / 'export-play.log'}")
 
 
-def summarize_reports(directory: Path) -> dict[str, int]:
-    """Total the JUnit reports under a folder. Raise unless tests ran and passed.
+def summarize_reports(
+    directory: Path, collected: list[ElementTree.Element] | None = None, *, allow_failures: bool = False
+) -> dict[str, int]:
+    """Validate JUnit reports and optionally collect their suites for merging.
 
     A report must exist, parse, agree with itself, record at least one test
-    that was not skipped, and record no failure or error.
+    that was not skipped, and by default record no failure or error.
     """
     # The report is written by our own test run a moment earlier, so the
     # standard library parser is acceptable here.
@@ -1404,6 +1540,8 @@ def summarize_reports(directory: Path) -> dict[str, int]:
         except ElementTree.ParseError as error:
             raise DevError(f"{report} cannot be read: {error}") from error
         suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+        if collected is not None:
+            collected.extend(suites)
         for suite in suites:
             try:
                 counts = {name: int(suite.get(name, "0") or "0") for name in totals}
@@ -1431,12 +1569,239 @@ def summarize_reports(directory: Path) -> dict[str, int]:
             f"no test ran ({totals['tests']} listed, {totals['skipped']} skipped). "
             "A run without an executed test is a failure."
         )
-    if totals["failures"] or totals["errors"]:
+    if not allow_failures and (totals["failures"] or totals["errors"]):
         raise DevError(
             f"the report records failed tests: {totals['failures']} failures, "
             f"{totals['errors']} errors."
         )
     return totals
+
+
+def shard_files(
+    sizes: dict[str, int], durations: dict[str, float], jobs: int
+) -> list[tuple[float, list[str]]]:
+    """Place longest suites first. Estimate new suites from seconds per known byte."""
+    if jobs < 1 or not sizes:
+        raise DevError("need positive shard count and at least one *_test.gd file")
+    known = [p for p in sorted(sizes) if p in durations]
+    rate = sum(durations[p] for p in known) / max(1, sum(sizes[p] for p in known))
+    weights = {p: durations.get(p, size * (rate or 1 / 2000)) for p, size in sizes.items()}
+    groups = [[] for _ in range(min(jobs, len(sizes)))]
+    loads = [0.0] * len(groups)
+    for path in sorted(sizes, key=lambda p: (-weights[p], p)):
+        index = min(range(len(groups)), key=lambda i: (loads[i], len(groups[i])))
+        groups[index].append(path)
+        loads[index] += weights[path]
+    return list(zip(loads, groups))
+
+
+def suite_path(suite: ElementTree.Element) -> str:
+    return f"{suite.get('package')}/{suite.get('name')}.gd"
+
+
+def check_coverage(files: list[str], suites: list[ElementTree.Element]) -> None:
+    for suite in suites:
+        if suite.find("testcase") is None or suite.get("tests") == "0":
+            raise DevError(f"{suite_path(suite)}: zero test cases")
+    expected = Counter(files)
+    actual = Counter(map(suite_path, suites))
+    if expected != actual or len(expected) != len(files):
+        raise DevError(
+            f"suite mismatch: missing {list(expected - actual)}, "
+            f"unexpected or repeated {list(actual - expected)}"
+        )
+
+
+def failure_messages(suites: list[ElementTree.Element]) -> list[str]:
+    messages = []
+    for suite in suites:
+        for case in suite.findall("testcase"):
+            for issue in case.findall("failure") + case.findall("error"):
+                detail = " ".join(filter(None, [issue.get("message"), (issue.text or "").strip()]))
+                messages.append(f"{suite_path(suite)} {case.get('name')}: {detail}")
+    return messages
+
+
+def isolated_env(home: Path) -> dict[str, str]:
+    env = os.environ.copy()
+    for key in ("DATA", "CONFIG", "CACHE", "STATE"):
+        env[f"XDG_{key}_HOME"] = str(home / key)
+    return env
+
+
+def run_shard(engine: str, project: Path, folder: Path, files: list[str]) -> int:
+    folder.mkdir(parents=True)
+    command = [
+        engine,
+        "--headless",
+        "--path",
+        str(project),
+        "-s",
+        "-d",
+        "--remote-debug",
+        "tcp://127.0.0.1:0",
+        "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",
+        "--ignoreHeadlessMode",
+        "-c",
+    ]
+    for path in files:
+        command.extend(["-a", "res://" + path])
+    command.extend(["-rd", "res://" + folder.relative_to(project).as_posix()])
+    with tempfile.TemporaryDirectory(dir=folder) as home, (folder / "engine.log").open("w") as log:
+        try:
+            return run_group(
+                command,
+                env=isolated_env(Path(home)),
+                cwd=project,
+                stdout=log,
+                reject_orphans=True,
+                stderr=subprocess.STDOUT,
+                timeout=600,
+            ).returncode
+        except subprocess.TimeoutExpired as error:
+            raise DevError("timed out after 600s") from error
+
+
+def run_stage(command: list[str]) -> subprocess.CompletedProcess:
+    return run_group(
+        command, cwd=ROOT, coordinator=True, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True, errors="replace",
+    )
+
+
+def run_tests(
+    engine: str, jobs: int, start: float | None = None,
+    stages: dict[str, tuple[float, list[str]]] | None = None,
+) -> None:
+    if start is None:
+        start = time.monotonic()
+    sizes = {
+        p.relative_to(ROOT).as_posix(): p.stat().st_size
+        for p in (ROOT / "tests").rglob("*_test.gd")
+        if p.is_file()
+    }
+    cache = ROOT / "build" / "suite-times.json"
+    try:
+        durations = json.loads(cache.read_text())
+        if not isinstance(durations, dict) or not all(
+            isinstance(t, (float, int)) and math.isfinite(t) and t >= 0 for t in durations.values()
+        ):
+            durations = {}
+    except (OSError, ValueError):
+        durations = {}
+    groups = shard_files(sizes, durations, 3 * jobs)
+    reports = ROOT / "reports" / "headless"
+    if reports.resolve() != reports:
+        raise DevError("refusing symlinked reports directory")
+    if reports.exists():
+        shutil.rmtree(reports)
+    merged = ElementTree.Element("testsuites")
+    problems = []
+    counts = Counter()
+    reports.mkdir(parents=True)
+    # Submit in decreasing estimated seconds. No worker waits for another worker.
+    work = [
+        (seconds, name, partial(run_stage, command))
+        for name, (seconds, command) in (stages or {}).items()
+    ]
+    shards = {}
+    for index, (seconds, files) in enumerate(groups, 1):
+        name = f"shard-{index}"
+        folder = reports / str(index)
+        shards[name] = (folder, files)
+        work.append((seconds, name, partial(run_shard, engine, ROOT, folder, files)))
+    work.sort(key=lambda item: item[0], reverse=True)
+    failures = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        pending = {pool.submit(run): name for _, name, run in work}
+        for future in as_completed(pending):
+            name = pending[future]
+            if name not in shards:
+                print(f"## {name}")
+                try:
+                    result = future.result()
+                    print(result.stdout, flush=True)
+                    if result.returncode:
+                        failures.append(name)
+                except (OSError, subprocess.SubprocessError, DevError) as error:
+                    print(error)
+                    failures.append(name)
+                continue
+            folder, files = shards[name]
+            try:
+                code = future.result()
+                suites = []
+                totals = summarize_reports(folder, suites, allow_failures=True)
+                merged.extend(suites)
+                counts.update(totals)
+                problems.extend(failure_messages(suites))
+                check_coverage(files, suites)
+                if code or totals["failures"] or totals["errors"]:
+                    raise DevError(
+                        f"exit {code}, {totals['failures']} failures, {totals['errors']} errors"
+                    )
+            except (DevError, OSError) as error:
+                problems.append(f"{folder}/engine.log: {error}")
+    for key in ("tests", "failures", "errors", "skipped"):
+        merged.set(key, str(counts[key]))
+    total = counts["tests"]
+    if stages:
+        print("## test")
+    ElementTree.ElementTree(merged).write(reports / "merged.xml", encoding="utf-8")
+    print(
+        f"{total} tests, {len(merged)} suites, {len(groups)} shards in {time.monotonic() - start:.2f}s"
+    )
+    times = {suite_path(s): float(s.get("time", "0")) for s in merged}
+    for path in sorted(times, key=times.get, reverse=True)[:10]:
+        print(f"  {times[path]:7.3f}s  {path}")
+    if failures:
+        problems.append("failed stages: " + ", ".join(failures))
+    if problems:
+        raise DevError("\n".join(problems))
+    check_coverage(list(sizes), list(merged))
+    cache.parent.mkdir(exist_ok=True)
+    cache.write_text(json.dumps(times, indent=2))
+
+
+def cmd_test(args: argparse.Namespace) -> None:
+    start = time.monotonic()
+    if args.jobs < 1:
+        raise DevError("TEST_JOBS must be positive")
+    engine, _ = check_engine()
+    if not args.skip_import:
+        import_project(engine)
+    stages = {"isolation": ISOLATION_STAGE} if args.isolation else {}
+    run_tests(engine, args.jobs, start, stages)
+
+
+def cpu_count() -> int:
+    return getattr(os, "process_cpu_count", os.cpu_count)() or 1
+
+
+def positive_jobs(value: str) -> int:
+    jobs = int(value)
+    if jobs < 1:
+        raise argparse.ArgumentTypeError("job count must be positive")
+    return jobs
+
+
+DEV_COMMAND = [sys.executable, str(Path(__file__).resolve())]
+ISOLATION_STAGE = (2.0, [*DEV_COMMAND, "isolation"])
+
+
+def cmd_verify(args: argparse.Namespace) -> None:
+    start = time.monotonic()
+    engine, _ = check_engine()
+    import_project(engine)
+    stages = {
+        "lint": (10.0, ["just", "lint"]),
+        "check-typing": (2.0, ["just", "check-typing"]),
+        "test-tools": (3.0, ["just", "test-tools"]),
+        "check": (1.0, [*DEV_COMMAND, "check", "--skip-import"]),
+        "isolation": ISOLATION_STAGE,
+    }
+    run_tests(engine, args.jobs, start, stages)
+    print("verify: ok")
 
 
 def cmd_test_report(args: argparse.Namespace) -> None:
@@ -1457,9 +1822,8 @@ def main() -> int:
     commands.add_parser("doctor", help="report versions and fail on a mismatch").set_defaults(
         handler=cmd_doctor
     )
-    commands.add_parser("check", help="import and load every project file").set_defaults(
-        handler=cmd_check
-    )
+    check = commands.add_parser("check", help="import and load every project file")
+    check.set_defaults(handler=cmd_check)
     commands.add_parser(
         "check-typing", help="prove an untyped project declaration fails the check"
     ).set_defaults(handler=cmd_check_typing)
@@ -1489,6 +1853,23 @@ def main() -> int:
     export_play = commands.add_parser("export-play", help="drive the exported build under Xvfb")
     export_play.add_argument("directory")
     export_play.set_defaults(handler=cmd_export_play)
+    test = commands.add_parser("test", help="shard headless tests")
+    verify = commands.add_parser("verify", help="run independent checks after one import")
+    verify.set_defaults(handler=cmd_verify)
+    for recipe in (test, check):
+        recipe.add_argument("--skip-import", action="store_true", help=argparse.SUPPRESS)
+    for recipe in (test, verify):
+        recipe.add_argument(
+            "--jobs", type=positive_jobs, default=os.getenv("TEST_JOBS", min(6, cpu_count()))
+        )
+    for recipe in (shots, export_play):
+        recipe.add_argument(
+            "--jobs",
+            type=positive_jobs,
+            default=os.getenv("RENDER_JOBS", max(1, min(4, cpu_count() // 2))),
+        )
+    test.add_argument("--isolation", action="store_true", help="include add-on smoke test")
+    test.set_defaults(handler=cmd_test)
     report = commands.add_parser("test-report", help="check the GdUnit4 JUnit report")
     report.add_argument("directory")
     report.set_defaults(handler=cmd_test_report)
@@ -1502,4 +1883,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    install_handlers()
     sys.exit(main())

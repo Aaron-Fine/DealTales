@@ -8,16 +8,19 @@ the repository. Nothing here deletes inside the real checkout.
 from __future__ import annotations
 
 import os
+import select
 import struct
 import sys
 import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import dev  # noqa: E402
+import mutation_probe  # noqa: E402
 
 IMPORT_NOISE = [
     "WARNING: 507 ObjectDB instances were leaked at exit (run with `--verbose` for details).",
@@ -102,6 +105,215 @@ def suite(tests: int, failures: int = 0, errors: int = 0, skipped: int = 0, case
 
 def suites(*items: str) -> str:
     return f'<testsuites name="report_1">{"".join(items)}</testsuites>'
+
+
+class ShardTest(unittest.TestCase):
+    def test_largest_first_and_normalized_estimate_for_unseen_files(self):
+        sizes = {"a": 2, "b": 8, "c": 4, "d": 1}
+        self.assertEqual([g for _, g in dev.shard_files(sizes, {}, 2)], [["b"], ["c", "a", "d"]])
+        self.assertEqual(dev.shard_files(sizes, {"a": 8, "b": 2}, 2), [(8, ["a"]), (7, ["c", "b", "d"])])
+
+    def test_zero_durations_and_more_workers_than_files(self):
+        self.assertEqual(dev.shard_files({"b": 1, "a": 2}, {"a": 0, "b": 0}, 6), [(0, ["a"]), (0, ["b"])])
+        for sizes, jobs in [({}, 1), ({"a": 2}, 0)]:
+            with self.assertRaises(dev.DevError):
+                dev.shard_files(sizes, {}, jobs)
+
+    def test_package_distinguishes_same_named_suites(self):
+        files = ["tests/play/a_test.gd", "tests/lesson/a_test.gd"]
+        nodes = [
+            dev.ElementTree.Element("testsuite", package=str(Path(p).parent), name="a_test")
+            for p in files
+        ]
+        for node in nodes:
+            node.set("tests", "1")
+            dev.ElementTree.SubElement(node, "testcase")
+        dev.check_coverage(files, nodes[::-1])
+        for bad in [nodes[:1], nodes * 2, nodes[:1] * 2]:
+            with self.assertRaises(dev.DevError):
+                dev.check_coverage(files, bad)
+
+    def test_failure_name_message_and_body(self):
+        node = dev.ElementTree.fromstring(
+            '<testsuite package="tests" name="a_test"><testcase name="loses">'
+            '<failure message="expected win">got loss</failure></testcase></testsuite>'
+        )
+        self.assertEqual(
+            dev.failure_messages([node]), ["tests/a_test.gd loses: expected win got loss"]
+        )
+
+    def test_replacements_must_match_exactly_once(self):
+        self.assertEqual(mutation_probe.replace_once("abc", "b", "c"), "acc")
+        for old in ("ab", "a"):
+            with self.assertRaises(dev.DevError):
+                mutation_probe.replace_once("aa", old, "x")
+
+    def test_probe_selection(self):
+        self.assertEqual(
+            mutation_probe.selected("a/win b/win"), ["tests/a/win_test.gd", "tests/b/win_test.gd"]
+        )
+
+    def test_probe_rejects_broken_scripts_and_orphans_even_with_failure_xml(self):
+        for diagnostic in (
+            "SCRIPT ERROR: Parse Error: bad token",
+            "SCRIPT ERROR: Compile Error: bad type",
+            'ERROR: Failed to load script "res://a.gd"',
+            "Overall Summary: 1 failures | 2 orphans |",
+        ):
+            with self.subTest(diagnostic=diagnostic), tempfile.TemporaryDirectory() as scratch:
+                project = Path(scratch)
+                folder = project / "reports" / "mutant"
+                folder.mkdir(parents=True)
+                (folder / "engine.log").write_text(diagnostic)
+                (folder / "results.xml").write_text(
+                    '<testsuite package="tests" name="a_test" tests="1" failures="1">'
+                    '<testcase><failure/></testcase></testsuite>'
+                )
+                with (
+                    mock.patch.object(dev, "run_shard", return_value=100),
+                    self.assertRaises(dev.DevError) as failure,
+                ):
+                    mutation_probe.failing_suites("engine", project, "mutant", ["tests/a_test.gd"])
+                self.assertIn(diagnostic, str(failure.exception))
+
+    def test_probe_baselines_each_group_and_continues_after_timeout(self):
+        probes = [("change " + group, "code", "old", "new", group) for group in ("a", "b", "a")]
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            for name in ("addons/dealtales", "examples", "tests", "tools"):
+                (root / name).mkdir(parents=True)
+            (root / "project.godot").touch()
+            (root / "addons/dealtales/code.gd").write_text("old")
+            project = root / "copy"
+            results = [0, 0, dev.DevError("timed out"), 1, 0]
+            with (
+                mock.patch.object(dev, "ROOT", root),
+                mock.patch.object(mutation_probe, "PROBES", probes),
+                mock.patch.object(
+                    dev, "run_group", return_value=dev.subprocess.CompletedProcess([], 0, "", "")
+                ),
+                mock.patch.object(mutation_probe, "failing_suites", side_effect=results) as runs,
+                mock.patch("builtins.print") as output,
+                self.assertRaisesRegex(dev.DevError, "inconclusive"),
+            ):
+                mutation_probe.probe("engine", project)
+            self.assertEqual(
+                [call.args[-1] for call in runs.call_args_list],
+                [mutation_probe.selected(group) for group in "ababa"],
+            )
+            output.assert_called_with("1 caught, 1 survived, 1 inconclusive", flush=True)
+            self.assertEqual((project / "addons/dealtales/code.gd").read_text(), "old")
+
+    def test_isolated_user_directories(self):
+        a = dev.isolated_env(Path("/one"))
+        b = dev.isolated_env(Path("/two"))
+        for key in ("XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"):
+            self.assertNotEqual(a[key], b[key])
+
+    def test_wall_clock_starts_before_import(self):
+        with (
+            mock.patch.dict(os.environ, {}, clear=True),
+            mock.patch.object(dev, "check_engine", return_value=("engine", "version")),
+            mock.patch.object(dev.time, "monotonic", return_value=10) as clock,
+            mock.patch.object(
+                dev, "import_project", side_effect=lambda _: setattr(clock, "return_value", 20)
+            ),
+            mock.patch.object(dev, "run_tests") as run,
+        ):
+            dev.cmd_test(dev.argparse.Namespace(jobs=1, skip_import=False, isolation=True))
+            run.assert_called_once_with("engine", 1, 10, {"isolation": dev.ISOLATION_STAGE})
+
+    def test_timeout_is_a_failure(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            project = Path(scratch)
+            with mock.patch.object(
+                dev, "run_group", side_effect=dev.subprocess.TimeoutExpired("engine", 600)
+            ):
+                with self.assertRaisesRegex(dev.DevError, "timed out"):
+                    dev.run_shard("engine", project, project / "reports", ["tests/a_test.gd"])
+
+    def test_timeout_kills_grandchild(self):
+        # Only the grandchild keeps the pipe open after the wrapper dies.
+        read, write = os.pipe()
+        script = """
+import os, signal, sys, time
+if os.fork() == 0:
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    os.write(int(sys.argv[1]), b'ready')
+else:
+    os.close(int(sys.argv[1]))
+time.sleep(30)
+"""
+        with os.fdopen(read, "rb") as reader, os.fdopen(write, "wb") as writer:
+            with self.assertRaises(dev.subprocess.TimeoutExpired):
+                dev.run_group(
+                    [sys.executable, "-c", script, str(write)], pass_fds=(write,), timeout=1
+                )
+            writer.close()
+            self.assertEqual(reader.read(5), b"ready")
+            self.assertTrue(select.select([reader], [], [], 2)[0])
+            self.assertEqual(reader.read(1), b"")
+
+    def test_exited_engine_leaving_a_worker_is_inconclusive(self):
+        script = "import os, time; time.sleep(30) if os.fork() == 0 else None"
+        with self.assertRaisesRegex(dev.DevError, "orphan processes"):
+            dev.run_group([sys.executable, "-c", script], reject_orphans=True)
+
+    def check_bad_shard(self, xml, message):
+        def run(engine, project, folder, files):
+            folder.mkdir(parents=True)
+            (folder / "results.xml").write_text(xml)
+            return 0
+
+        with tempfile.TemporaryDirectory() as scratch:
+            project = Path(scratch)
+            (project / "tests").mkdir()
+            for name in ("a", "b"):
+                (project / f"tests/{name}_test.gd").touch()
+            with (
+                mock.patch.object(dev, "ROOT", project),
+                mock.patch.object(dev, "run_shard", run),
+                mock.patch("builtins.print"),
+                self.assertRaisesRegex(dev.DevError, message),
+            ):
+                dev.run_tests("engine", 1)
+            self.assertFalse((project / "build/suite-times.json").exists())
+
+    def test_shard_omits_assigned_suite(self):
+        self.check_bad_shard(
+            '<testsuite package="tests" name="a_test" tests="1"><testcase/></testsuite>',
+            "missing .*b_test",
+        )
+
+    def test_shard_runs_zero_tests(self):
+        self.check_bad_shard('<testsuite package="tests" name="a_test" tests="0"/>', "no test ran")
+
+    def test_empty_suite_among_passing_suites(self):
+        self.check_bad_shard(
+            '<testsuites><testsuite package="tests" name="a_test" tests="1"><testcase/></testsuite>'
+            '<testsuite package="tests" name="b_test" tests="0"/></testsuites>',
+            "zero test cases",
+        )
+
+    def test_bad_exit_rejected_even_with_passing_xml(self):
+        def crash(engine, project, folder, files):
+            folder.mkdir(parents=True)
+            (folder / "results.xml").write_text(
+                '<testsuite package="tests" name="a_test" tests="1"><testcase/></testsuite>'
+            )
+            return -11
+
+        with tempfile.TemporaryDirectory() as scratch:
+            project = Path(scratch)
+            (project / "tests").mkdir()
+            (project / "tests/a_test.gd").touch()
+            with (
+                mock.patch.object(dev, "ROOT", project),
+                mock.patch.object(dev, "run_shard", crash),
+            ):
+                with mock.patch("builtins.print"), self.assertRaisesRegex(dev.DevError, "exit -11"):
+                    dev.run_tests("engine", 1)
+            self.assertFalse((project / "build/suite-times.json").exists())
 
 
 class TestReportTest(unittest.TestCase):

@@ -10,7 +10,6 @@ dev := python + " tools/dev.py"
 owned := "addons/dealtales examples tests tools"
 gdformat := ".venv/bin/gdformat"
 gdlint := ".venv/bin/gdlint"
-reports := "reports"
 screenshots := "build/screenshots"
 export := "build/linux"
 
@@ -41,17 +40,13 @@ lint:
 check:
     {{ dev }} check
 
-# The --remote-debug port is never bound. It keeps a parse error from
-# dropping the engine into its interactive debugger. The isolation step
-# plays the lesson in an empty project that holds only addons/dealtales.
-# Run the headless GdUnit4 tests and require a report with tests in it.
+# Run headless shards (override with TEST_JOBS), alongside the isolation smoke.
 test:
-    rm -rf {{ reports }}
-    timeout 600 {{ godot }} --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 \
-        res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
-        --ignoreHeadlessMode -c -a res://tests -rd res://{{ reports }}
-    {{ dev }} test-report {{ reports }}
-    {{ dev }} isolation
+    {{ dev }} test --isolation
+
+# Check selected suites against deliberate changes in a disposable project.
+probe-tests:
+    {{ python }} tools/mutation_probe.py
 
 # `just test` runs the same suites headless. This run has a display and a
 # renderer, so focus, layout and drawing code really execute. Underlying
@@ -61,7 +56,7 @@ test:
 test-scenes:
     {{ dev }} test-scenes build/reports-scenes
 
-# Run the unit tests for tools/dev.py. Standard library only.
+# Run the development tool unit tests. Standard library only.
 test-tools:
     {{ python }} -m unittest discover -s tools/tests
 
@@ -86,10 +81,9 @@ sample-standout count="400" start="0":
 check-typing:
     {{ dev }} check-typing
 
-# Run doctor, lint, check, the typing probe and both test suites. Changes
-# no tracked file. A bounded 300-run invariant sweep is part of `test`.
-verify: doctor lint check check-typing test-tools test
-    @echo "verify: ok"
+# Run doctor, import once, then run checks and headless tests in parallel.
+verify: doctor
+    {{ dev }} verify
 
 # Launch the example project in a window: the menu, a full hand of Hearts,
 # the rules settings, the teaching trick and the host story.
@@ -111,8 +105,7 @@ play-host:
 # Underlying call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path .
 # --script res://tools/drive/drive.gd -- --scene=lesson --route=king
 # --shots=DIR`. A failed check in the scripted run fails the recipe.
-# Play the menu, the lesson, the host story and full hands on a private
-# Xvfb display and save named checkpoints.
+# Save checkpoints on private Xvfb displays (override with RENDER_JOBS).
 screenshot:
     {{ dev }} screenshot {{ screenshots }}
 
@@ -129,6 +122,6 @@ baselines:
 export-linux:
     {{ dev }} export-linux {{ export }}
 
-# Play the same scripted routes in the exported build under Xvfb.
+# Play exported routes on private Xvfb displays (override with RENDER_JOBS).
 export-play:
     {{ dev }} export-play {{ export }}

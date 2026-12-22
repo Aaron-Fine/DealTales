@@ -14,6 +14,8 @@ The Godot project, the pinned [manifest](dependencies.toml), the `justfile`, v0.
 
 Recipes that exist today: `just setup`, `just doctor`, `just verify` (doctor, lint, check, check-typing, test-tools and the headless tests, 300 generated hands included), `just test-scenes` (the scene suites on a private Xvfb display), `just screenshot` (scripted runs with named checkpoints), `just baselines` (compares some of those checkpoints with the images under `tests/baselines/`), `just export-linux`, `just export-play` (the same runs in the exported build), `just test-random` (10,000 generated hands, about nine minutes), `just sample-standout` (how often the standout judge fires over 1,600 hands, for the content bill) and `just check-typing`. `just play`, `just play-hand`, `just play-lesson` and `just play-host` open a window, so do not use them on a shared desktop. CI runs three lanes: fast (`just verify`), rendered (`just test-scenes` and `just screenshot`) and export.
 
+`just test` imports once, runs up to six headless shards by CPU count and then checks add-on isolation. Override with `TEST_JOBS=2 just test`. See `reports/headless/` for logs and merged XML and `build/suite-times.json` for the last successful suite durations. `just probe-tests` checks 24 deliberate changes in a disposable copy under `build/`. Run it separately from `just verify`.
+
 Two rules for anything an audience is given, in either visibility mode: it names a hand by the public ID (`hearts.match/hand1`), never by the seed or the deal's ID, and it names no leader while seats pass. See ADR 002 in [the architecture](docs/architecture.md).
 
 For documentation changes verify relative links, requirement IDs, fixture arithmetic and consistency with the plan. Report which checks actually ran.
