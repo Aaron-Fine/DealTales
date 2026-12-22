@@ -1,17 +1,17 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Revised 2026-12-21 · Draft 0.3 · Size decided, the 32 lines authored
+Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · Size decided, 34 lines authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The 32 chosen lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The 34 lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
 
 ## Decided by the owner • 2026-12-20
 
-1. **Size: moderate.** The 23 authored reason lines below.
+1. **Size: moderate.** Originally 23 reasons and reactions.
 2. **Praise is added.** Nine lines, three for each bot. A bot may hold from two to four, and the count per bot is data on the setup.
 3. **Praise only through the judge.** A character praises the learner only for a play the [standout judge](narrative-events.md#the-standout-judge--v03) accepts. No other line says a play is good.
 4. **One tone per character,** each unlike the others. See [the character note](#three-tones).
 
-That makes **32 lines**: 23 reasons and reactions, and 9 of praise. All 32 are written.
+That makes **32 lines**: 23 reasons and reactions, and 9 of praise. On 2026-12-22 the two teachers gained opening-club lines, bringing the total to 34.
 
 ## What the product says with nothing authored
 
@@ -51,7 +51,7 @@ Prompts, refusals, the trick result and the score lines of v0.1 and v0.2 are out
 
 A bot speaks these at the full commentary level. Its reasons are voiced only with every hand face up. Its reaction to the score is voiced in both modes, since scores are public.
 
-Sixteen reasons can be voiced: fourteen for a play and two for a pass. `forced_play` and `lowest_legal` are never voiced. The count column is the number of times the line was requested in the 1,600 sample hands.
+Nineteen reasons can be voiced, seventeen for a play and two for a pass. The sample predates the three new fallback lines marked “new”. `forced_play` and `lowest_legal` are never voiced. The count column is the number of times the line was requested in the 1,600 sample hands.
 
 | Reason key | William | Emily | James | Fallback text, as shipped |
 |---|---|---|---|---|
@@ -66,13 +66,16 @@ Sixteen reasons can be voiced: fourteen for a play and two for a pass. `forced_p
 | `reason_duck_under` | 77 | 69 | 254 | James plays the nine of clubs under the king of clubs. A lower card of the suit led cannot win the trick. |
 | `reason_take_safe_trick` | 140 | 182 | 77 | William plays last and no heart or queen of spades is in the trick, so William takes it with the king of spades at no cost. |
 | `reason_shed_high_spade` | · | 273 | · | The queen of spades has not been played. Emily has no clubs and discards the ace of spades, a spade she could be played under. |
-| `reason_pass_danger` | 244 | · | · | William passes the ace of spades, the ace of clubs and the king of clubs to Emily. High cards and penalty cards are the ones a seat usually wants to give away. |
+| `reason_pass_danger` | 244 | · | · | William passes the ace of spades, the ace of clubs and the king of clubs to Emily. Lower cards in the same suit are easier to play under a winner. |
 | `reason_discard_high` | 133 | 62 | 4 | James has no clubs and discards the ace of diamonds, the highest card that may be played. A discard cannot win the trick. |
 | `reason_keep_queen` | 55 | 36 | 49 | James holds the queen of spades and plays the two of diamonds instead. |
 | `reason_discard_heart` | 22 | 10 | 26 | William has no spades and discards the jack of hearts, the highest heart in that hand. A discard cannot win the trick. |
 | `reason_unload_queen` | 30 | 14 | · | Emily plays the queen of spades under the king of spades. The higher spade is winning, so the queen cannot take this trick. |
+| `reason_opening_club` | new | new | · | On the first trick, William plays the king of clubs, the highest club in hand. |
+| `reason_costly_win` | new | new | · | With one play left, every legal card takes the points on the table. Emily plays the ace of spades. |
+| `reason_avoid_high_spade` | new | new | · | The queen of spades is still out. William plays the six of diamonds to avoid leading a lone high spade. |
 
-A dot means the bot's profile never gives that reason, or, for a pass, that William is always asked first. Under the teaching assignment that is 12 combinations for William, 14 for Emily and 6 for James: **32**.
+A dot means the bot's profile never gives that reason, or, for a pass, that William is always asked first. Under the teaching assignment that is 15 combinations for William, 17 for Emily and 6 for James, **38** in total.
 
 The requests add up to 10,865, about 6.8 bot reasons in a hand of 39 bot plays. That rate is the planner's repetition rule at work and is the first thing to tune if the table feels talkative.
 
@@ -90,27 +93,27 @@ That is **12** cue combinations. The reversal and the comeback need a threshold,
 | Scope | Combinations |
 |---|---|
 | Table lines the planner requests | 12 |
-| Bot reasons under the teaching assignment | 32 |
+| Bot reasons under the teaching assignment | 38 |
 | Bot reactions to the score | 12 |
 | Bot praise for a standout play (3 variations × 3 bots) | 9 |
-| **Everything the planner can request as shipped** | **65** |
-| Bot reasons under any assignment of profiles (16 reasons × 3 bots, less the two pass lines only William can reach) | 46 |
-| **Everything under any assignment** | **79** |
+| **Everything the planner can request as shipped** | **71** |
+| Bot reasons under any assignment of profiles (19 reasons × 3 bots, less two pass_danger combinations unavailable to Emily and James) | 55 |
+| **Everything under any assignment** | **88** |
 
-The table's twelve need no voice. The authoring question is the bot lines: 44 reasons and reactions as shipped, 58 under any assignment, and 9 of praise either way.
+The table's twelve need no voice. The authoring question is the bot lines: 50 reasons and reactions as shipped, 67 under any assignment, and 9 of praise either way.
 
 ## Three sizes of authored set
 
-Each line is one sentence or two with slots for cards and suits. Coverage is the share of the 10,865 sampled bot reasons that would be heard in character.
+Each line is one sentence or two with slots for cards and suits. Coverage comes from the December 2026 v0.3 sample, before the teacher corrections and opening-club lines. Of 10,865 bot reasons, the minimal set covered 6,974 (64%) and the original moderate set covered 10,403 (96%). The line counts below include the two new lines.
 
-| Option | Lines to write | What is in it | Coverage of bot reasons |
+| Option | Lines to write | What is in it | Historical coverage of bot reasons |
 |---|---|---|---|
 | None | 0 | Fallback only, attributed to the table. | 0% |
 | Minimal | 9 | Three signature reasons per character. | 64% |
-| **Moderate, chosen** | **23** | Minimal, plus eleven more reasons and each bot's lead change. | 96% |
-| Full | 44 | Every combination under the teaching assignment. 58 if profiles may be reassigned and still speak in character. | 100% |
+| **Moderate, chosen** | **25** | Minimal, plus thirteen more reasons and each bot's lead change. | 96% |
+| Full | 50 | Every combination under the teaching assignment. 67 if profiles may be reassigned and still speak in character. | 100% |
 
-Moderate was proposed and the owner chose it. It covers nearly every reason heard, gives each character a voice for the tactic the [profiles table](teaching.md) assigns it, and leaves the rare lines to the factual fallback. Changing which profile plays which seat keeps working: a combination with no authored line falls back.
+Moderate was proposed and the owner chose it. It covered nearly every reason heard in that sample, gives each character a voice for the tactic the [profiles table](teaching.md) assigns it, and leaves the rare lines to the factual fallback. Changing which profile plays which seat keeps working: a combination with no authored line falls back.
 
 ## Praise lines
 
@@ -173,7 +176,7 @@ With three variations each and praise in about one hand in eight, a bot repeats 
 
 ## The authored set
 
-**Authored 2026-12-21.** These 23 lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
+**Authored 2026-12-21, extended 2026-12-22.** These 25 lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
 
 A slot in double braces is filled from the typed line by `CharacterLines.slots`: `card` and `Card` the card played, `suit` and `a_suit` the suit the reason is about in the plural and singular, `led` the suit led, `winning` and `Winning` the card now winning the trick, `count` the size of the suit as a word, `seat`, `Seat` and `seat_has` the seat that showed a void, `shown` the card that showed it, `margin` the lead in points. A capital letter marks the form that starts a sentence. A card is always worded with its article, “the eight of clubs”, so no line needs “a” or “an” before a rank. `seat_has` reads “you have” when the learner is the seat that showed the void. `margin` reads “1 point” or “11 points”. A cue is used only when the line supplies every slot it asks for. Otherwise the table says the fallback.
 
@@ -192,7 +195,7 @@ The first nine are the minimal set.
 | 9 | James | `reason_take_safe_trick` | “I’m last, and there’s no heart or queen of spades in this trick. Zero points. Even I can count that high. Mine.” |
 | 10 | William | `reason_discard_queen` | “I have no {{led}}, so the rules let me discard. I’ll use that to part with the queen of spades. She can’t win a trick in a suit that isn’t hers.” |
 | 11 | William | `reason_preserve_low` | “{{Winning}} is winning this trick. I’ll play the highest card I hold beneath it and keep what is lower for later. Low cards are worth saving.” |
-| 12 | William | `reason_pass_danger` | “These are the cards I’d least like to be holding. High cards take tricks whether you want them or not, and the tricks you don’t want are the ones they take.” |
+| 12 | William | `reason_pass_danger` | “I’d like to keep cards I can slip under a winner. Even a five can take a trick if everyone else plays lower.” |
 | 13 | William | `reason_take_safe_trick` | “I’m the last to play, and nobody has put a heart or the queen of spades on this trick. Taking it costs me nothing, so I will.” |
 | 14 | William | `reason_discard_high` | “I have no {{led}}, so I may discard. I’ll let go of {{card}}, the highest card I’m allowed to play. A discard can’t win the trick, so a high card can leave quietly.” |
 | 15 | Emily | `reason_create_void` | “My only {{a_suit}}. Once it is gone, I may discard when {{suit}} are led.” |
@@ -204,10 +207,12 @@ The first nine are the minimal set.
 | 21 | William | `cue_lead_change` | “That puts me in front by {{margin}}. Remember, in Hearts the lowest score is the one that leads.” |
 | 22 | Emily | `cue_lead_change` | “I lead by {{margin}}.” |
 | 23 | James | `cue_lead_change` | “Wait, I’m in the lead? By {{margin}}? Somebody check the sums.” |
+| 33 | William | `reason_opening_club` | “I’ll play {{card}}, my highest club. Anyone holding a club must follow, so I can save my lower clubs for later.” |
+| 34 | Emily | `reason_opening_club` | “First trick. {{Card}} is my highest club. I keep the lower ones.” |
 
 Notes on safety, for whoever edits these:
 
-- **No praise except through the standout judge.** None of these 23 lines says a play is good, best or clever. A reason is a preference or a fact, and the cue lines state the score only. James’s jokes are at his own expense. Praise has its own nine lines below and is requested only on a verdict of the [standout judge](narrative-events.md#the-standout-judge--v03). `tests/examples/character_lines_test.gd` searches every resolved reason and cue line for a word of judgment.
+- **No praise except through the standout judge.** None of these 25 lines says a play is good, best or clever. A reason is a preference or a fact, and the cue lines state the score only. James’s jokes are at his own expense. Praise has its own nine lines below and is requested only on a verdict of the [standout judge](narrative-events.md#the-standout-judge--v03). `tests/examples/character_lines_test.gd` searches every resolved reason and cue line for a word of judgment.
 - **Line 1 and 15** say “free to discard” and “may discard”, not “free to play anything”: the first-trick rule can still bar a penalty card.
 - **Line 3** says what was passed. It does not promise a void, and says why: the cards that arrive in the pass may hold that suit.
 - **Line 4** is the card tracker’s deduction. It holds because every card of the suit not played and not in her hand is in another hand.
@@ -222,7 +227,7 @@ Notes on safety, for whoever edits these:
 
 ## Three tones
 
-The owner asked that each character have one tone, unlike the other two. All 32 lines are written to these.
+The owner asked that each character have one tone, unlike the other two. All 34 lines are written to these.
 
 | Character | Role | Tone |
 |---|---|---|

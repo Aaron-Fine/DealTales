@@ -20,6 +20,42 @@ import dev  # noqa: E402
 
 
 class ParallelRecipes(unittest.TestCase):
+    def test_arena_clusters_four_seats_and_preserves_the_seed_range(self):
+        # Deal means of 0 and 2 give mean 1 and standard error 1.
+        rows = [[20, 20, 0, 0, 0, 0, 0, 0], [28, 20, 0, 0, 1, 0, 0, 0]]
+        output = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["dev.py", "compare-strategies", "positional",
+                                            "casual", "2", "7", "--jobs", "4"]),
+            mock.patch.object(dev, "check_engine", return_value=("engine", "")),
+            mock.patch.object(dev, "arena_shard",
+                              side_effect=lambda _, args, span: rows[span[0]-7:span[1]-7]) as run,
+            redirect_stdout(output),
+        ):
+            self.assertEqual(dev.main(), 0)
+        self.assertCountEqual([call.args[2] for call in run.call_args_list], [(7, 8), (8, 9)])
+        self.assertIn("A minus B +1.0000", output.getvalue())
+        self.assertIn("[-0.9600, +2.9600]", output.getvalue())
+        self.assertIn("n/a/1/0", output.getvalue())
+
+    def test_arena_labels_the_experimental_variants(self):
+        for name, tactic, label in (
+            ("positional", "guards", "with"),
+            ("card_tracking", "guards", "without"),
+            ("card_tracking", "pass_memory", "with"),
+        ):
+            output = io.StringIO()
+            with (
+                self.subTest(name=name, tactic=tactic),
+                mock.patch.object(sys, "argv", ["dev.py", "compare-strategies", name,
+                                                name, "1", "0", tactic]),
+                mock.patch.object(dev, "check_engine", return_value=("engine", "")),
+                mock.patch.object(dev, "arena_shard", return_value=[[0] * 8]),
+                redirect_stdout(output),
+            ):
+                self.assertEqual(dev.main(), 0)
+                self.assertIn(f"A {name} {label} {tactic}:", output.getvalue())
+
     def test_headless_slots_default_to_available_cpus_up_to_six(self):
         for recipe in ("verify", "test"):
             for cpus, expected in ((1, 1), (4, 4), (12, 6)):

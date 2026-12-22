@@ -86,8 +86,8 @@ func test_m1_totals_no_hand_could_have_left_are_refused() -> void:
 
 
 func test_m1_a_standing_the_totals_contradict_is_refused() -> void:
-	var data: Dictionary = _data()
-	var totals: Array[int] = _runner(5).boundaries[0].totals
+	var data: Dictionary = _data(3)
+	var totals: Array[int] = _runner(3).boundaries[0].totals
 	var leading: Array[Hearts.Seat] = MatchStanding.leaders(totals)
 	assert_int(leading.size()).is_equal(1)
 	assert_int(data["last_sole_leader"]).is_equal(leading[0])

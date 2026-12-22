@@ -90,6 +90,21 @@ static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 				)
 				% [_does(seat, "has"), led, _verb(seat, "discards"), card]
 			)
+		Hearts.StrategyReason.OPENING_CLUB:
+			text = (
+				"On the first trick, %s %s, the highest club in hand."
+				% [_mid_does(seat, "plays"), card]
+			)
+		Hearts.StrategyReason.COSTLY_WIN:
+			text = (
+				"With one play left, every legal card takes the points on the table. %s %s."
+				% [_does(seat, "plays"), card]
+			)
+		Hearts.StrategyReason.AVOID_HIGH_SPADE:
+			text = (
+				"The queen of spades is still out. %s %s to avoid leading a lone high spade."
+				% [_does(seat, "plays"), card]
+			)
 		Hearts.StrategyReason.TAKE_SAFE_TRICK:
 			text = (
 				(
@@ -159,10 +174,7 @@ static func pass_text(decision: PassDecision, target: Hearts.Seat) -> String:
 				]
 			)
 		Hearts.StrategyReason.PASS_DANGER:
-			return (
-				"%s High cards and penalty cards are the ones a seat usually wants to give away."
-				% given
-			)
+			return "%s Lower cards in the same suit are easier to play under a winner." % given
 	return given
 
 

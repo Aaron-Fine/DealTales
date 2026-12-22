@@ -125,3 +125,11 @@ export-linux:
 # Play exported routes on private Xvfb displays (override with RENDER_JOBS).
 export-play:
     {{ dev }} export-play {{ export }}
+
+# Compare A against B on paired deals. Optionally vary one tactic for A.
+compare-strategies a b count="1000" start="0" without="none":
+    {{ dev }} compare-strategies {{quote(a)}} {{quote(b)}} {{quote(count)}} {{quote(start)}} {{quote(without)}}
+
+# Check the mixed sample for direction and ownership correlations.
+check-arena:
+    {{ godot }} --headless --path . --script res://tools/strategy_arena.gd -- check-deals

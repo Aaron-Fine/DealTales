@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## The 32 authored character lines of a full hand: each is a key the
+## The 34 authored character lines of a full hand: each is a key the
 ## planner can ask for, each uses only slots the typed line supplies, and
 ## each resolves, with every slot filled, wherever it comes up in a set of
 ## seeded matches. No brace reaches the screen.
@@ -16,6 +16,7 @@ const NOTHING_AT_STAKE: Array[String] = ["costs nothing", "costs me nothing", "z
 const AUTHORED: Dictionary[String, Array] = {
 	"william":
 	[
+		"reason_opening_club",
 		"reason_create_void",
 		"reason_shorten_suit",
 		"reason_pass_short_suit",
@@ -31,6 +32,7 @@ const AUTHORED: Dictionary[String, Array] = {
 		"reason_safe_low_lead",
 		"reason_flush_queen",
 		"reason_avoid_shown_void",
+		"reason_opening_club",
 		"reason_create_void",
 		"reason_discard_queen",
 		"reason_shed_high_spade",
@@ -58,14 +60,14 @@ const BAD_GRAMMAR: Array[String] = [
 var _lines: CharacterLines = CharacterLines.new()
 
 
-func test_the_file_holds_exactly_the_chosen_32_lines() -> void:
+func test_the_file_holds_exactly_the_chosen_34_lines() -> void:
 	var expected: Array[String] = []
 	for bot: String in AUTHORED:
 		for key: String in AUTHORED[bot]:
 			expected.append("%s_%s" % [key, bot])
 		for variation: int in range(1, 4):
 			expected.append("%s_%s" % [LessonLine.praise_key(variation), bot])
-	assert_int(expected.size()).is_equal(32)
+	assert_int(expected.size()).is_equal(34)
 	assert_array(Array(_lines.cues())).contains_exactly_in_any_order(expected)
 
 

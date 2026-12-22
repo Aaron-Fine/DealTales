@@ -6,6 +6,10 @@ extends RefCounted
 ##
 ## No other hand is reachable from here, so a strategy cannot peek.
 
+var rule_snapshot: HeartsRulesSnapshot:
+	get:
+		return _rules
+
 var seat: Hearts.Seat:
 	get:
 		return _seat
@@ -29,6 +33,7 @@ var knowledge: HandKnowledge:
 	get:
 		return _knowledge
 
+var _rules: HeartsRulesSnapshot
 var _knowledge: HandKnowledge
 var _seat: Hearts.Seat
 var _hand: Array[PlayingCard] = []
@@ -40,8 +45,10 @@ func _init(
 	observed_seat: Hearts.Seat,
 	observed_hand: Array[PlayingCard],
 	observed_trick: Array[TrickPlay],
-	observed_options: Array[RuleResult]
+	observed_options: Array[RuleResult],
+	snapshot: HeartsRulesSnapshot = null
 ) -> void:
+	_rules = snapshot
 	_seat = observed_seat
 	_hand = observed_hand.duplicate()
 	_trick = observed_trick.duplicate()
@@ -55,7 +62,8 @@ static func from_state(
 		observed_seat,
 		state.hand(observed_seat),
 		state.trick(),
-		rules.evaluate(state, observed_seat)
+		rules.evaluate(state, observed_seat),
+		rules.snapshot
 	)
 
 
@@ -74,8 +82,13 @@ func fingerprint() -> String:
 	for option: RuleResult in _options:
 		verdicts.append("%s:%s:%d" % [option.card.id, option.allowed, option.reason])
 	return (
-		"seat=%d hand=[%s] trick=[%s] options=[%s] %s"
+		"policy=%s seat=%d hand=[%s] trick=[%s] options=[%s] %s"
 		% [
+			(
+				[_rules.policies.fingerprint(), _rules.heart_points, _rules.queen_of_spades_points]
+				if _rules != null
+				else []
+			),
 			_seat,
 			CardList.new(_hand).ids(),
 			" ".join(plays),

@@ -1,9 +1,13 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name VoidByDiscardRule
 extends StrategyRule
-## When void in the led suit, discard the only card of another suit, so a
+## When void in the led suit, discard the only card of another suit if ten or higher, so a
 ## second suit is empty too. Hearts and the queen of spades are left to the
 ## rules that shed them.
+
+
+func _eligible(card: PlayingCard) -> bool:
+	return card.rank >= PlayingCard.Rank.TEN and not card.is_penalty_card()
 
 
 func decide(observation: SeatObservation) -> PlayDecision:
@@ -11,7 +15,7 @@ func decide(observation: SeatObservation) -> PlayDecision:
 		return null
 	var singletons: Array[PlayingCard] = []
 	for card: PlayingCard in observation.allowed_cards():
-		if observation.count_in_suit(card.suit) == 1 and not card.is_penalty_card():
+		if _eligible(card) and observation.count_in_suit(card.suit) == 1:
 			singletons.append(card)
 	if singletons.is_empty():
 		return null

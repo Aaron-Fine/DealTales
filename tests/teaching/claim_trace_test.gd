@@ -122,6 +122,38 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 			holds = void_now and card.is_heart() and card.rank == _top(same_suit)
 		Hearts.StrategyReason.DISCARD_HIGH:
 			holds = void_now and card.rank == _top(legal)
+		Hearts.StrategyReason.OPENING_CLUB:
+			holds = (
+				follows
+				and hand.position().opening_trick
+				and card.suit == PlayingCard.Suit.CLUBS
+				and card.rank == _top(same_suit)
+				and (
+					hand.observation(seat).rule_snapshot.policies.first_trick
+					== HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
+				)
+			)
+		Hearts.StrategyReason.COSTLY_WIN:
+			var cost: int = 0
+			var rules: HeartsRulesSnapshot = hand.observation(seat).rule_snapshot
+			for play: TrickPlay in trick:
+				cost += rules.penalty_for(play.card)
+			holds = follows and trick.size() == 3 and cost > 0 and not card.is_queen_of_spades()
+			for other: PlayingCard in legal:
+				holds = (
+					holds
+					and other.rank > _winner(trick).rank
+					and (other.is_queen_of_spades() or other.rank <= card.rank)
+				)
+		Hearts.StrategyReason.AVOID_HIGH_SPADE:
+			var spades: Array[PlayingCard] = _own(hand, seat, PlayingCard.Suit.SPADES)
+			holds = (
+				leads
+				and _queen_elsewhere(hand, seat)
+				and spades.size() == 1
+				and spades[0].rank > PlayingCard.Rank.QUEEN
+				and card.suit != PlayingCard.Suit.SPADES
+			)
 		Hearts.StrategyReason.TAKE_SAFE_TRICK:
 			var wins: bool = follows and card.rank > _winner(trick).rank
 			var free: bool = not _has_penalty(trick) and not card.is_penalty_card()
@@ -232,6 +264,9 @@ func test_every_claim_of_every_decision_holds_on_the_whole_table() -> void:
 	]
 	for seed_value: int in range(SEEDS):
 		_trace(seed_value, tables[seed_value % tables.size()])
+	# With all positional seats, trick four leads 3D instead of a lone KS.
+	# Five diamonds leave no short suit to explain the alternative lead.
+	_trace(11, ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL))
 	assert_array(_problems.slice(0, 5)).is_empty()
 	# Every reason fired, so every claim was put to the test.
 	var missing: Array[String] = []

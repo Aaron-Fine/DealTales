@@ -412,7 +412,7 @@ func _check_hidden_twins_look_alike() -> void:
 	var compared_entries: int = 0
 	var pairs: int = 0
 	var late: int = 0
-	for seed_value: int in range(24):
+	for seed_value: int in range(36):
 		var hand_number: int = 4 if seed_value % 3 == 0 else 1
 		var deal: HeartsDeal = DealTestSupport.seed_deal(seed_value, hand_number)
 		var random: DealRandom = DealRandom.from_seed(seed_value + 500)

@@ -58,16 +58,20 @@ Three named profiles are built from ordered rules over the seat's own observatio
 | Profile | Rules in order, after the forced play | Pass |
 |---|---|---|
 | Casual | Discard the queen when void. Discard the highest heart when void. Discard the highest card when void. Duck under the winning card. Last to play with no points on the table, take the trick. Keep the queen back. | The three most dangerous cards: `pass_danger`. |
-| Positional | Discard the queen when void. Empty a suit by discarding its last card. Discard hearts, then high cards. Follow under a higher spade with the queen. Last to play with no points on the table, take the trick with the highest card. Preserve low cards. Duck. Lead a singleton. Lead from a suit of two or three. Keep the queen back. | With three spades or fewer, the queen, king and ace of spades. Then the shorter of clubs and diamonds whole when it fits: `pass_short_suit`. The rest as casual, except that four spades or more keep their high spades: `pass_danger`. |
-| Card-tracking | The positional rules without the short-suit lead, and from the public history alone: when void and the queen is unplayed, discard the ace or king of spades. Lead a low spade while the queen is unplayed. Lead a card that cannot win because every lower card of its suit is played or held. Stay out of a suit another seat failed to follow. | As positional. |
+| Positional | When void, discard the queen, a singleton ten or higher, hearts, then high cards. Unload the queen under a higher spade. On the restricted first trick follow clubs high. Last to play, spend the highest non-queen winner if points are unavoidable. Take a free trick high through trick eight, then only with an exit. Preserve low cards and duck. Lead a singleton or shorten a side suit. Keep the queen back. Avoid leading a lone A♠ or K♠ while the queen is out and worth points if another lead is legal. Retry the normal lead rules without that spade. | Pass Q♠, K♠ and A♠ first with three spades or fewer, highest first. With four or more spades, keep those high cards. Empty the shorter side suit when it fits. Rank hearts below ten like ordinary cards. |
+| Card-tracking | As positional without the short-suit lead. Discard A♠ or K♠ ahead of other singletons while the queen is out. Lead low spades to flush her, lead a certain loser or avoid a shown void. | Count spades below the queen. Keep those low spades and protect the high ones with at least three lower cards. Otherwise pass the exposed high spades first. Handle other suits as positional does. |
 
-`CardMemory` is the tracker's whole memory. It is rebuilt for every decision from the settled tricks and the open trick in the seat's observation, so it holds only cards played face up and voids shown by a failure to follow. It refuses to count when the history is partial, as in a mid-hand scenario.
+Only the teacher who counts can afford to build a pass around keeping the queen behind low spades. In the [arena](tooling.md#comparing-hearts-strategies) this tactic helped card-tracking and hurt positional, which keeps its original length test. For example, with 9♠ J♠ Q♠ A♠, positional counts four spades and keeps the queen. The tracker counts only two guards and passes the ace and queen. A required pass takes precedence over keeping spades. With all ten lower spades and the queen, only two other cards exist, so the tracker gives up the jack to keep the queen.
+
+An exit is a remaining card with a higher card of its suit in another hand.
+
+`CardMemory` uses the seat's hand, settled and open plays. Counts require complete history. The [arena](tooling.md#comparing-hearts-strategies) tested using the recipient of a passed queen. Neither profile showed a clear gain, so the teachers do not track the recipient.
 
 A decision carries the card, the reason and the supporting cards, for plays and for passes. A reason never grants permission: the profile chooses among the allowed cards of the shared evaluation. A seat with one legal card reports `forced_play` and nothing else.
 
 `HandSetup.profiles` seats the profiles. The default is `ProfileAssignment.all_casual()`, the v0.2 bots, so existing matches play as before. `ProfileAssignment.teaching()` gives William the positional profile, Emily the card-tracking one and James and the learner's stand-in the casual one. The assignment travels in the hand-boundary snapshot.
 
-Four positions in `tests/strategy/strategy_profile_test.gd` show the three choosing differently, each with its reason asserted:
+Selected positions from `tests/strategy/strategy_profile_test.gd` illustrate the choices and reasons.
 
 | Position | Casual | Positional | Card-tracking |
 |---|---|---|---|
@@ -75,6 +79,11 @@ Four positions in `tests/strategy/strategy_profile_test.gd` show the three choos
 | On lead with the queen unplayed | 3♣ `lowest_legal` | 6♦ `shorten_suit` | 4♠ `flush_queen` |
 | Void in the suit led | 9♥ `discard_heart` | K♦ `create_void` | A♠ `shed_high_spade` |
 | Last to play, no points on the table | 8♣ `duck_under` | K♣ `take_safe_trick` | K♣ `take_safe_trick` |
+| Following 2♣ with 3♣ K♣ under the standard opening restriction | 3♣ `lowest_legal` | K♣ `opening_club` | K♣ `opening_club` |
+| Last with J♠ Q♠ A♠ after 5♠ 9♥ 10♠ | J♠ `keep_queen` | A♠ `costly_win` | A♠ `costly_win` |
+| On lead with 6♦ 8♦ A♠ and the queen out | 6♦ `lowest_legal` | 6♦ `shorten_suit` | 6♦ `avoid_high_spade` |
+| Void in clubs with 6♦ 4♥ 9♥ | 9♥ `discard_heart` | 9♥ `discard_heart` | 9♥ `discard_heart` |
+| Trick nine with J♦ A♦ and no exit, K♦ winning | J♦ `duck_under` | J♦ `duck_under` | J♦ `duck_under` |
 
 ## The teaching planner as built • v0.3
 
@@ -129,7 +138,7 @@ The example project shows all of the above at the full-hand table, `examples/pla
 
 - **Where a line goes.** `HandLinePresenter` sends a line that waits for the learner to a low balloon between the trick and the learner's cards. A prompt, a refusal and a trick's short result stay in the status strip, and the score keeps its panel. The balloon holds two lines of text at 1280×720. Longer words are set smaller, and the scripted runs check at every line that the balloon covers no card of the trick and none of the learner's.
 - **Who says it.** `CharacterLines` looks up the cue `<key>_<speaker>` in `examples/play/character_lines.dialogue` and fills its slots from the typed line. A cue is used only when the line supplies every slot it asks for. A bot's reason with no cue of its own is said by the table in the factual words of `rule_text`, which are in the third person. Every balloon names its speaker and carries the speaker's mark from `SpeakerStyle`: a circle for William, a diamond for Emily, a triangle for James and a square for the table, each in its own colour.
-- **What is authored.** The 32 lines of the [content bill](content-bill.md#the-authored-set): 23 reasons and reactions and nine of praise, in three tones. `tests/examples/character_lines_test.gd` checks the authored keys against the content bill, plays 48 seeded matches and requires each of the 32 to resolve wherever it comes up with no brace left, no article or plural wrong, and no word of judgment outside praise.
+- **What is authored.** The 34 lines of the [content bill](content-bill.md#the-authored-set): 25 reasons and reactions and nine of praise, in three tones. `tests/examples/character_lines_test.gd` checks the authored keys against the content bill, plays 48 seeded matches and requires each of the 34 to resolve wherever it comes up with no brace left, no article or plural wrong, and no word of judgment outside praise.
 - **The level.** The chooser sets it before the deal. At the table C, or the button that shows the level, steps it: full, off, rules only. It takes effect from the next line and moves no card (H02). A match made from the settings keeps the level for the next one.
 - **Skip.** S, or its button, calls `skip_to_learner()` and plays the other seats' cards at once.
 - **The last trick.** T, or its button, opens `TrickPanel`: the four cards where their seats played them, the order, who took the trick, what it cost and the rule's sentence about it. It is drawn from `previous_trick()` alone, so it is the same with hands open and concealed.

@@ -225,8 +225,10 @@ func observation(seat: Hearts.Seat) -> SeatObservation:
 	var options: Array[RuleResult] = []
 	if _phase == Phase.PLAYING:
 		options = _rules.evaluate(_state, seat)
-	return SeatObservation.new(seat, _state.hand(seat), _state.trick(), options).with_knowledge(
-		knowledge
+	return (
+		SeatObservation
+		. new(seat, _state.hand(seat), _state.trick(), options, _rules.snapshot)
+		. with_knowledge(knowledge)
 	)
 
 

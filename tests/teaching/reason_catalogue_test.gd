@@ -130,6 +130,6 @@ func test_fallback_text_for_a_pass_names_the_cards_and_the_plan() -> void:
 	assert_str(HeartsReasonText.pass_text(casual, JAMES)).is_equal(
 		(
 			"Emily passes the queen of spades, the ace of hearts and the jack of hearts to James."
-			+ " High cards and penalty cards are the ones a seat usually wants to give away."
+			+ " Lower cards in the same suit are easier to play under a winner."
 		)
 	)

@@ -12,7 +12,7 @@ const RULES: Commentary.Level = Commentary.Level.RULES
 const FULL: Commentary.Level = Commentary.Level.FULL
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 const STANDOUT: StringName = NarrativeCue.STANDOUT_PLAY
-const QUEEN_CUE: String = "hearts.match/hand1/trick9/standout_play"
+const QUEEN_CUE: String = "hearts.match/hand1/trick6/standout_play"
 
 
 func _result(seed_value: int, visibility: Hearts.Visibility, hands: int = 1) -> MatchResult:
@@ -59,7 +59,7 @@ func test_the_cue_carries_the_judgment_as_skill_credit() -> void:
 				"evidence": "seat_view",
 				"unit": "points",
 				"penalty": 0,
-				"cards": ["QS", "TH"],
+				"cards": ["QS", "2H"],
 				"seats": [],
 				"related": ["queen_taken"],
 				"skill_credit":
@@ -70,8 +70,8 @@ func test_the_cue_carries_the_judgment_as_skill_credit() -> void:
 					"points": 13,
 					"threshold": 3,
 					"chosen": "QS",
-					"compared_count": 4,
-					"compared_with": ["KC", "7D", "JD", "AS"],
+					"compared_count": 7,
+					"compared_with": ["KC", "6D", "7D", "JD", "AD", "2S", "AS"],
 				},
 			}
 		)
@@ -82,7 +82,7 @@ func test_the_cue_carries_the_judgment_as_skill_credit() -> void:
 	assert_int(cue.release).is_equal(NarrativeCue.Release.AFTER_TRICK)
 	assert_int(cue.evidence).is_equal(NarrativeCue.Evidence.SEAT_VIEW)
 	assert_bool(cue.verdict.is_standout).is_true()
-	assert_str(HandTestSupport.ids(cue.verdict.alternatives)).is_equal("KC 7D JD AS")
+	assert_str(HandTestSupport.ids(cue.verdict.alternatives)).is_equal("KC 6D 7D JD AD 2S AS")
 
 
 func test_every_other_cue_still_carries_no_skill_credit() -> void:
@@ -166,7 +166,7 @@ func test_zero_switches_the_cue_off_and_a_higher_threshold_drops_the_small_one()
 		. is_equal(
 			[
 				"hearts.match/hand1/trick5/standout_play 3",
-				"hearts.match/hand1/trick8/standout_play 13",
+				"hearts.match/hand1/trick7/standout_play 13",
 			]
 		)
 	)
@@ -209,12 +209,12 @@ func test_the_beat_is_released_after_the_trick_and_leads_with_the_standout() -> 
 	assert_array(beat.cues[0].related).is_equal([NarrativeCue.QUEEN_TAKEN])
 	# The queen's cue is public in every mode and does not name the other.
 	assert_array(beat.cues[1].related).is_empty()
-	# One line of praise, after the ninth trick's result and before the
+	# One line of praise, after the sixth trick's result and before the
 	# next card is played.
 	var praise: Array[LessonLine] = StandoutScript.praise_lines(harness)
 	assert_int(praise.size()).is_equal(1)
 	var at: int = harness.lines.lines.find(praise[0])
-	assert_int(harness.lines.plays_before[at]).is_equal(36)
+	assert_int(harness.lines.plays_before[at]).is_equal(24)
 	var earlier: LessonLine = harness.lines.lines[at - 1]
 	assert_str(String(earlier.key)).is_equal("result_trick_taken")
 	assert_bool(earlier.trick_result.queen_of_spades_taken()).is_true()
@@ -270,7 +270,7 @@ func test_a_hand_hears_one_praise_unless_the_host_allows_more() -> void:
 	assert_array(_speakers(StandoutScript.praise_lines(usual))).is_equal(
 		["william praise_standout_1"]
 	)
-	assert_str(String(StandoutScript.praise_lines(usual)[0].card.id)).is_equal("4H")
+	assert_str(String(StandoutScript.praise_lines(usual)[0].card.id)).is_equal("3H")
 	var script: Array[HandAction] = StandoutScript.learner_actions(usual.results[0])
 	var generous_setup: HandSetup = StandoutScript.setup(seed_value, OPEN)
 	generous_setup.praise_voices = PraiseVoices.of([3, 3, 3], 2)
@@ -315,6 +315,7 @@ func test_s03_a_restart_tells_the_cue_again_and_praises_once() -> void:
 
 
 func test_s03_a_resume_tells_the_cue_again_and_the_turns_go_on() -> void:
+	const FIRST_CUE: String = "hearts.match/hand1/trick9/standout_play"
 	var seed_value: int = StandoutScript.TWO_HANDS
 	var script: Array[HandAction] = StandoutScript.learner_actions(_result(seed_value, OPEN, 3))
 	var first: HandHarness = HandHarness.started(StandoutScript.setup(seed_value, OPEN, FULL, 3))
@@ -329,17 +330,17 @@ func test_s03_a_resume_tells_the_cue_again_and_the_turns_go_on() -> void:
 	assert_array(mark.problems).is_empty()
 	assert_int(mark.praise_count).is_equal(1)
 	assert_array(mark.praise_last).is_equal([1, 0, 0])
-	assert_array(mark.consumed_cue_ids).contains([StringName(QUEEN_CUE)])
+	assert_array(mark.consumed_cue_ids).contains([StringName(FIRST_CUE)])
 	var resumed: HandHarness = HandHarness.started(HandSetup.resuming(mark))
 	assert_bool(resumed.setup.is_ok()).is_true()
 	var result: MatchResult = StandoutScript.follow(resumed, script.duplicate())
 	assert_object(result).is_not_null()
 	# Hand 1 is dealt again: its standout is told, not fresh, not praised.
-	var again: CueBeat = _beat_with(resumed, QUEEN_CUE)
+	var again: CueBeat = _beat_with(resumed, FIRST_CUE)
 	assert_object(again).is_not_null()
 	assert_array(again.fresh).is_empty()
 	# Hand 2's is new, and it is Emily's turn.
-	var second: CueBeat = _beat_with(resumed, "hearts.match/hand2/trick7/standout_play")
+	var second: CueBeat = _beat_with(resumed, "hearts.match/hand2/trick11/standout_play")
 	assert_int(second.fresh.size()).is_equal(2)
 	assert_array(_speakers(StandoutScript.praise_lines(resumed))).is_equal(
 		["emily praise_standout_1"]

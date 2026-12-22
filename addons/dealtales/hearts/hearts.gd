@@ -69,6 +69,9 @@ enum StrategyReason {
 	SHED_HIGH_SPADE = 16,
 	AVOID_SHOWN_VOID = 17,
 	SAFE_LOW_LEAD = 18,
+	OPENING_CLUB = 19,
+	COSTLY_WIN = 20,
+	AVOID_HIGH_SPADE = 21,
 }
 
 enum SetupError {
@@ -227,6 +230,9 @@ const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
 	StrategyReason.SHED_HIGH_SPADE: &"shed_high_spade",
 	StrategyReason.AVOID_SHOWN_VOID: &"avoid_shown_void",
 	StrategyReason.SAFE_LOW_LEAD: &"safe_low_lead",
+	StrategyReason.OPENING_CLUB: &"opening_club",
+	StrategyReason.COSTLY_WIN: &"costly_win",
+	StrategyReason.AVOID_HIGH_SPADE: &"avoid_high_spade",
 }
 
 

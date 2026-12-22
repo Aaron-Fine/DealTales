@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# What William, Emily and James say at a full hand: 23 reasons and
+# What William, Emily and James say at a full hand: 25 reasons and
 # reactions and 9 lines of praise, the set counted in docs/content-bill.md.
 # One cue per line, named <key>_<speaker>. CharacterLines looks a cue up
 # by the line's key and speaker and fills the slots from the typed line.
@@ -18,6 +18,14 @@
 # Winning, the card now winning the trick. count, how many cards of the
 # suit are held, as a word. seat, Seat and seat_has, the seat that showed
 # a void. shown, the card that showed it. margin, the lead in points.
+
+~ reason_opening_club_william
+William: I’ll play {{card}}, my highest club. Anyone holding a club must follow, so I can save my lower clubs for later.
+=> END
+
+~ reason_opening_club_emily
+Emily: First trick. {{Card}} is my highest club. I keep the lower ones.
+=> END
 
 ~ reason_create_void_william
 William: This is my only {{a_suit}}, so I’ll let it go. Remember the rule: once I have none left, I’m free to discard whenever {{suit}} are led.
@@ -40,7 +48,7 @@ William: {{Winning}} is winning this trick. I’ll play the highest card I hold 
 => END
 
 ~ reason_pass_danger_william
-William: These are the cards I’d least like to be holding. High cards take tricks whether you want them or not, and the tricks you don’t want are the ones they take.
+William: I’d like to keep cards I can slip under a winner. Even a five can take a trick if everyone else plays lower.
 => END
 
 ~ reason_take_safe_trick_william

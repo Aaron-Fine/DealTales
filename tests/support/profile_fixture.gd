@@ -67,7 +67,7 @@ static func observation(
 	knowledge.with_public(state, tricks)
 	return (
 		SeatObservation
-		. new(seat, state.hand(seat), state.trick(), rules.evaluate(state, seat))
+		. new(seat, state.hand(seat), state.trick(), rules.evaluate(state, seat), rules.snapshot)
 		. with_knowledge(knowledge)
 	)
 

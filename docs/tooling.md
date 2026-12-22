@@ -57,6 +57,8 @@ Run from the repository root once the recipes exist. Each check should print act
 | `just check` | Import, load project scripts, resources and scenes, and surface native diagnostics. |
 | `just test` | Import once, run headless GdUnit4 shards, check complete suite coverage, and run the isolation smoke in the same pool. Use `TEST_JOBS=2 just test` to choose the slot count. |
 | `just probe-tests` | Try 40 deliberate behaviour changes in a disposable project under `build/`. Run occasionally, outside `verify`. |
+| `just check-arena` | Check pass direction and shared ownership across 2,000 mixed deals. |
+| `just compare-strategies A B [count] [start] [without]` | Compare paired scores outside verification. Defaults to 1,000 deals starting at index 0 with no omission. |
 | `just test-tools` | Run the standard-library unit tests for the development tools under `tools/tests/`. |
 | `just check-typing` | V02. In a scratch project with the real warning settings, load an untyped script under a third-party add-on folder (must load), the same text under `addons/dealtales/` (must fail on the missing type), then a typed one (must load). Writes nothing in the checkout. |
 | `just verify` | Run doctor, lint, check, check-typing, test-tools and test without rendering or modifying tracked files. `test` includes 300 generated hands. |
@@ -100,3 +102,39 @@ At the learner turn of [the fixture](teaching.md), expect J♣ then 9♣ on the 
 [Godot Tools](https://github.com/godotengine/godot-vscode-plugin) provides editor integration. A standalone [GDScript analyzer](https://github.com/reactive-ui-toolkit/gdscript-analyzer) may provide advisory feedback. Neither replaces native validation.
 
 **MCP is optional.** No default installation, required server, CI dependency or release gate. A developer may separately evaluate [satelliteoflove/godot-mcp](https://github.com/satelliteoflove/godot-mcp) for input, stepping and screenshots, or [Coding-Solo](https://github.com/Coding-Solo/godot-mcp) for editor and debug operations. Review and pin any bridge before use. Keep it local to a trusted development checkout and out of shared autoloads and exports. Reproduce findings with the regular fixtures and tests. An agent without MCP uses the same recipes, diagnostic snapshots and rendered artifacts.
+
+## Comparing Hearts strategies
+
+Run `just compare-strategies positional old_positional` or `just compare-strategies card_tracking old_card_tracking`. Either side can also be `casual`. The old orders live in [the arena](../tools/strategy_arena.gd). It uses the standard rules and up to four workers, limited by `TEST_JOBS`.
+
+Each index selects left, right, across or hold in rotation. The arena applies SplitMix64 to the index and bounds the low 31 bits to 1 through 2,147,483,646 before calling `DealRandom.from_seed`. The game's own seeded deals are unchanged.
+
+Each seat plays as A against three B opponents and is paired with its score from the identical all-B hand. When every decision agrees, the deterministic replay has the same result and the arena reuses it. The four differences after moon scoring average to one observation per deal. The 95% interval uses the sample standard error across deals times 1.96. Negative A minus B favors A. Moon counts cover 4,000 seat comparisons per side in a 1,000-deal run. Attempts are `n/a` until a profile declares a shooting plan.
+
+For example, `just compare-strategies positional positional 1000 0 opening_club` removes the opening tactic from A alone. Positive differences favor keeping it. The `pass_memory` trial instead **adds** a candidate tactic to A. In third seat on a spade trick with no penalties showing, spend a king or ace if the recipient of the still-unplayed queen has already played. The fourth seat could still discard a heart.
+
+### Mixed deals, 2026-12-22
+
+`just check-arena` checked indices 0–1,999. The last card's original deck index modulo four against direction gave Pearson χ² = 3.195 with 9 degrees of freedom (limit 27.88). The mean numbers of cards with the same owner at lags 1, 4, 13 and 52 were 13.023, 13.086, 12.902 and 12.998 respectively (target 13 ± 0.35).
+
+Both tables use indices 0–999, with 250 deals per direction. Moon pairs give successes/concessions.
+
+| Teacher vs its previous version | New mean | Old mean | New minus old [95% CI] | New moons | Old moons |
+|---|---:|---:|---|---:|---:|
+| `positional` | 5.9028 | 6.7600 | -0.8572 [-1.0042, -0.7103] | 12/69 | 20/60 |
+| `card_tracking` | 6.2177 | 6.9420 | -0.7242 [-0.8861, -0.5624] | 21/114 | 34/102 |
+
+For the second table, use the same profile on both sides and supply the row key as the last argument. Each cell gives A minus B and its 95% interval. B is always the shipped teacher (positional 6.7210, 17/51 moons, card-tracking 6.8640, 28/84). A omits the named tactic except where marked **add**.
+
+| Tactic | Positional | Card-tracking |
+|---|---|---|
+| `pass_memory` | **add** -0.0003 [-0.0041, +0.0036] | **add** -0.0118 [-0.0244, +0.0009] |
+| `guards` | **add** +0.1777 [+0.1058, +0.2497] | +0.1308 [+0.0574, +0.2041] |
+| `low_hearts` | +0.3473 [+0.2431, +0.4514] | +0.0725 [-0.0226, +0.1676] |
+| `opening_club` | +0.3317 [+0.2342, +0.4293] | +0.2305 [+0.1230, +0.3380] |
+| `costly_win` | +0.0850 [+0.0511, +0.1189] | +0.1760 [+0.1232, +0.2288] |
+| `singleton` | +0.0470 [+0.0221, +0.0719] | +0.0250 [+0.0061, +0.0439] |
+| `high_discard` | +0.0335 [-0.0207, +0.0877] | -0.0130 [-0.0678, +0.0418] |
+| `late_exit` | +0.0097 [+0.0014, +0.0181] | +0.0203 [+0.0058, +0.0347] |
+
+Adding the lower-spade guard to positional raised its score. Removing it from card-tracking also raised its score. Only the tracker keeps that correction. The pass-memory trial had no clear benefit for either seat, so it stays in the arena alone. For the other specified rules, we kept estimates consistent with zero unless the entire interval indicated harm. These are individual intervals on a shared sample, without adjustment for multiple comparisons.

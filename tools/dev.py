@@ -1789,6 +1789,48 @@ DEV_COMMAND = [sys.executable, str(Path(__file__).resolve())]
 ISOLATION_STAGE = (2.0, [*DEV_COMMAND, "isolation"])
 
 
+def arena_shard(engine: str, args: argparse.Namespace, bounds: tuple[int, int]) -> list[list[int]]:
+    start, end = bounds
+    command = [engine, "--headless", "--path", str(ROOT), "-s", "res://tools/strategy_arena.gd",
+               "--", args.a, args.b, args.without, str(start), str(end)]
+    with tempfile.TemporaryDirectory() as home:
+        result = run_group(
+            command, env=isolated_env(Path(home)), text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+    rows = [json.loads(line[5:]) for line in result.stdout.splitlines() if line.startswith("DEAL ")]
+    if result.returncode or "ERROR:" in result.stdout or len(rows) != end - start:
+        raise DevError(f"arena shard {start}..{end} failed\n{result.stdout[-1500:]}")
+    return rows
+
+
+def cmd_arena(args: argparse.Namespace) -> None:
+    if args.start < 0 or args.count < 1:
+        raise DevError("need nonnegative start and positive count")
+    engine, _ = check_engine()
+    jobs = min(args.jobs, args.count, 4)
+    edges = [args.start + args.count * i // jobs for i in range(jobs + 1)]
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        groups = pool.map(partial(arena_shard, engine, args), zip(edges, edges[1:]))
+        rows = [row for group in groups for row in group]
+    differences = [(row[0] - row[1]) / 4 for row in rows]
+    mean = sum(differences) / args.count
+    interval = "undefined for one deal"
+    if args.count > 1:
+        ss = sum((d - mean) ** 2 for d in differences)
+        margin = 1.96 * math.sqrt(ss / (args.count * (args.count - 1)))
+        interval = f"[{mean - margin:+.4f}, {mean + margin:+.4f}]"
+    print(f"{args.count} deals from {args.start}, A minus B {mean:+.4f} points/hand, "
+          f"deal-clustered 95% CI {interval}")
+    tactic = args.without.lower()
+    added = tactic == "pass_memory" or (tactic == "guards" and args.a == "positional")
+    variant = "" if tactic == "none" else f" {'with' if added else 'without'} {tactic}"
+    for i, name in enumerate((f"A {args.a}{variant}", f"B {args.b}")):
+        totals = [sum(row[j] for row in rows) for j in (i, i + 2, i + 4, i + 6)]
+        print(f"{name}: {totals[0] / (4 * args.count):.4f} points/hand, "
+              f"moons attempted/achieved/conceded n/a/{totals[2]}/{totals[3]}")
+
+
 def cmd_verify(args: argparse.Namespace) -> None:
     start = time.monotonic()
     engine, _ = check_engine()
@@ -1853,6 +1895,14 @@ def main() -> int:
     export_play = commands.add_parser("export-play", help="drive the exported build under Xvfb")
     export_play.add_argument("directory")
     export_play.set_defaults(handler=cmd_export_play)
+    arena = commands.add_parser("compare-strategies")
+    arena.add_argument("a")
+    arena.add_argument("b")
+    arena.add_argument("count", type=int, nargs="?", default=1000)
+    arena.add_argument("start", type=int, nargs="?", default=0)
+    arena.add_argument("without", nargs="?", default="none")
+    arena.add_argument("--jobs", type=positive_jobs, default=os.getenv("TEST_JOBS", 4))
+    arena.set_defaults(handler=cmd_arena)
     test = commands.add_parser("test", help="shard headless tests")
     verify = commands.add_parser("verify", help="run independent checks after one import")
     verify.set_defaults(handler=cmd_verify)

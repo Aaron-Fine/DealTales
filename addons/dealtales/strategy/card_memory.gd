@@ -4,8 +4,7 @@ extends RefCounted
 ## What a seat that counts cards remembers. Read-only.
 ##
 ## It is built from one [SeatObservation] and from nothing else: the settled
-## tricks, the open trick and the seat's own hand. Every fact in it follows
-## from a card played face up in front of the whole table, so a seat that
+## tricks, the open trick and the seat's own hand. A seat that
 ## cannot tell two deals apart remembers the same thing in both.
 ##
 ## Two kinds of fact are kept apart. A shown void is an observation: a seat

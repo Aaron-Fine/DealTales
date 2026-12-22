@@ -22,7 +22,23 @@ func decide(observation: SeatObservation) -> PlayDecision:
 	if winning.is_empty():
 		return null
 	var chosen: PlayingCard = StrategyRule.highest(winning)
+	if (
+		observation.knowledge != null
+		and observation.knowledge.tricks.size() >= 8
+		and not _has_exit(observation, chosen)
+	):
+		return null
 	var supporting: Array[PlayingCard] = [chosen]
 	return PlayDecision.new(
 		observation.seat, chosen, Hearts.StrategyReason.TAKE_SAFE_TRICK, supporting
 	)
+
+
+func _has_exit(seen: SeatObservation, spent: PlayingCard) -> bool:
+	var memory: CardMemory = CardMemory.from_observation(seen)
+	for held: PlayingCard in seen.hand:
+		if held != spent:
+			for other: PlayingCard in memory.outstanding(held.suit):
+				if other.rank > held.rank:
+					return true
+	return false

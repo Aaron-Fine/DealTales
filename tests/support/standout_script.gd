@@ -7,13 +7,13 @@ extends RefCounted
 ## answer the same way in both. Expected results never live here.
 
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
-## One hand. The learner discards the queen of spades in trick 9.
+## One hand. The learner discards the queen of spades in trick 6.
 const QUEEN_DISCARD: int = 19
 ## One hand. Two standouts: three hearts ducked in trick 5 and the queen
-## ducked in trick 8.
-const TWO_IN_A_HAND: int = 16
+## ducked in trick 7.
+const TWO_IN_A_HAND: int = 220
 ## Three hands. The queen is discarded in hand 1 and again in hand 2.
-const TWO_HANDS: int = 25
+const TWO_HANDS: int = 61
 const GUARD: int = 5000
 
 

@@ -23,7 +23,7 @@ extends "hand_driver.gd"
 
 const HOST_PATH: String = "res://examples/host/host_hand.tscn"
 ## StandoutScript.QUEEN_DISCARD of the tests: the learner discards the
-## queen of spades in trick 9 and is praised for it.
+## queen of spades in trick 6 and is praised for it.
 const TEACH_SEED: int = 19
 const TEACH_CHECKS: Dictionary[String, int] = {"open": 400, "concealed": 400, "resume": 500}
 ## The moment of their rise the sparkles of praise are held at.

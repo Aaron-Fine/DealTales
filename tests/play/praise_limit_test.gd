@@ -13,7 +13,7 @@ func _script() -> Array[HandAction]:
 
 
 ## A session in which William has praised the duck of trick 5 and the
-## learner has advanced past the line. The second standout, in trick 8, is
+## learner has advanced past the line. The second standout, in trick 7, is
 ## still to come.
 func _after_first_praise() -> HandHarness:
 	var harness: HandHarness = HandHarness.started(StandoutScript.setup(SEED, OPEN))
@@ -29,7 +29,7 @@ func test_j3_a_restart_does_not_earn_the_hand_a_second_praise() -> void:
 	harness.session.restart()
 	var result: MatchResult = StandoutScript.follow(harness, _script())
 	assert_object(result).is_not_null()
-	# Trick 8's standout is fresh this time. The hand has had its praise.
+	# Trick 7's standout is fresh this time. The hand has had its praise.
 	var fresh: int = 0
 	for beat: CueBeat in harness.beats:
 		for cue: NarrativeCue in beat.fresh:

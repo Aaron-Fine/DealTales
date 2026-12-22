@@ -67,6 +67,12 @@ func test_t01_last_to_play_the_casual_seat_ducks_and_the_others_take_a_free_tric
 	)
 	assert_str(ProfileFixture.choice(POSITIONAL, costly)).is_equal("8C preserve_low")
 
+	var unavoidable: SeatObservation = ProfileFixture.observation(
+		JAMES, "JS QS AS", [OPENING], "W:5S E:9H L:TS"
+	)
+	for kind: StrategyProfile.Kind in [POSITIONAL, TRACKING]:
+		assert_str(ProfileFixture.choice(kind, unavoidable)).is_equal("AS costly_win")
+
 
 func test_each_decision_names_the_cards_and_the_subject_that_support_it() -> void:
 	var void_lead: PlayDecision = StrategyProfile.strategy(POSITIONAL).choose(
@@ -153,7 +159,7 @@ func test_card_tracker_leads_the_queen_under_the_only_spades_left() -> void:
 	assert_str(ProfileFixture.choice(CASUAL, seen)).is_equal("4S keep_queen")
 
 
-func test_card_memory_holds_only_what_was_played_in_the_open() -> void:
+func test_card_memory_counts_public_plays() -> void:
 	var seen: SeatObservation = ProfileFixture.observation(
 		JAMES, "4D TD 6C KS 9H", ["W:2C E:5C L:AC J:9C", "L:3D J:KD W:7H E:8D"], "W:2S"
 	)
@@ -213,15 +219,29 @@ func test_t01_profiles_pass_differently_from_the_same_thirteen_cards() -> void:
 		assert_int(planned.subject_suit).is_equal(PlayingCard.Suit.CLUBS)
 
 
-func test_positional_pass_keeps_a_queen_guarded_by_four_spades() -> void:
+func test_spade_guards_must_be_below_the_queen_and_stay_home() -> void:
 	var hand: String = "2C 5C 9C KC 3D 9D JD 4S 6S 9S QS 5H AH"
 	assert_str(HandTestSupport.ids(_passed(POSITIONAL, hand).cards)).is_equal("JD 9D 3D")
 	assert_str(HandTestSupport.ids(_passed(CASUAL, hand).cards)).is_equal("QS AH 5H")
 
+	var exposed: String = "2C 3C 4C 5C 2D 3D 4D 5D 9S JS QS AS 2H"
+	var guarded: String = "2C 3C 4C 5C 2D 3D 4D 5D 9S TS JS QS 2H"
+	assert_str(HandTestSupport.ids(_passed(TRACKING, exposed).cards)).is_equal("AS QS 5C")
+	assert_str(HandTestSupport.ids(_passed(TRACKING, guarded).cards)).is_equal("5C 5D 4C")
+	assert_str(HandTestSupport.ids(_passed(POSITIONAL, exposed).cards)).is_equal("JS 9S 5C")
+	assert_str(HandTestSupport.ids(_passed(POSITIONAL, guarded).cards)).is_equal("JS TS 9S")
+
+	# With all ten guards and the queen, a legal three-card pass needs one guard.
+	var packed: String = "2S 3S 4S 5S 6S 7S 8S 9S TS JS QS KS AS"
+	var forced: Array[PlayingCard] = _passed(TRACKING, packed).cards
+	assert_int(forced.size()).is_equal(3)
+	assert_array(forced).contains_exactly(HandTestSupport.cards("KS AS JS"))
+	assert_array(forced).not_contains(HandTestSupport.cards("QS"))
+
 
 func test_positional_pass_without_a_short_suit_passes_danger() -> void:
 	var planned: PassDecision = _passed(POSITIONAL, "2C 5C 9C KC 3D 9D JD QD 4S 2H 5H 8H AH")
-	assert_str(HandTestSupport.ids(planned.cards)).is_equal("AH 8H 5H")
+	assert_str(HandTestSupport.ids(planned.cards)).is_equal("AH KC QD")
 	assert_int(planned.reason).is_equal(Hearts.StrategyReason.PASS_DANGER)
 	assert_bool(planned.has_subject_suit).is_false()
 
@@ -246,3 +266,54 @@ func test_setup_refuses_a_profile_that_does_not_exist() -> void:
 	assert_bool(setup.validate().has_error(Hearts.SetupError.INVALID_PROFILE)).is_true()
 	setup.profiles = null
 	assert_bool(setup.validate().has_error(Hearts.SetupError.INVALID_PROFILE)).is_true()
+
+
+func test_teachers_spend_high_clubs_only_under_the_opening_restriction() -> void:
+	var free: HeartsRuleset = HandTestSupport.ruleset_with(
+		&"first_trick", HeartsPolicies.FirstTrick.ANY_CARD
+	)
+	var opening: SeatObservation = ProfileFixture.observation(EMILY, "3C KC", [], "W:2C")
+	var unrestricted: SeatObservation = ProfileFixture.observation(EMILY, "3C KC", [], "W:2C", free)
+	assert_array(ProfileFixture.choices(opening)).is_equal(
+		["3C lowest_legal", "KC opening_club", "KC opening_club"]
+	)
+	assert_str(ProfileFixture.choice(TRACKING, unrestricted)).is_equal("3C lowest_legal")
+	assert_str(opening.fingerprint()).is_not_equal(unrestricted.fingerprint())
+
+
+func test_teachers_keep_a_high_singleton_spade_and_a_low_discard() -> void:
+	var lead: SeatObservation = ProfileFixture.observation(LEARNER, "6D 8D AS", [OPENING])
+	var discard: SeatObservation = ProfileFixture.observation(EMILY, "6D 4H 9H", [OPENING], "W:7C")
+	assert_str(ProfileFixture.choice(POSITIONAL, lead)).is_equal("6D shorten_suit")
+	assert_str(ProfileFixture.choice(TRACKING, lead)).is_equal("6D avoid_high_spade")
+	var mixed: SeatObservation = ProfileFixture.observation(LEARNER, "3C 4C 5C 6D 8D AS", [OPENING])
+	assert_str(ProfileFixture.choice(POSITIONAL, mixed)).is_equal("6D shorten_suit")
+	var free: HeartsRuleset = HandTestSupport.ruleset_with(&"queen_of_spades_points", 0)
+	var harmless: SeatObservation = ProfileFixture.observation(
+		LEARNER, "6D 8D AS", [OPENING], "", free
+	)
+	for kind: StrategyProfile.Kind in [POSITIONAL, TRACKING]:
+		assert_str(ProfileFixture.choice(kind, harmless)).is_equal("AS create_void")
+		assert_str(ProfileFixture.choice(kind, discard)).is_equal("9H discard_heart")
+
+
+func test_late_free_win_needs_a_higher_card_outstanding_after_play() -> void:
+	var history: Array[String] = [
+		OPENING,
+		"L:5C J:6C W:KC E:7C",
+		"W:5S E:4S L:3S J:2S",
+		"W:9S E:8S L:7S J:6S",
+		"W:5D E:4D L:3D J:2D",
+		"W:9D E:8D L:7D J:6D",
+		"W:9C E:2H L:3H J:8C",
+		"W:7H E:6H L:5H J:4H"
+	]
+	var locked: SeatObservation = ProfileFixture.observation(
+		JAMES, "JD AD AS AH JC", history, "W:TD E:KD L:QD"
+	)
+	var exit_card: SeatObservation = ProfileFixture.observation(
+		JAMES, "JD AD TS AH JC", history, "W:TD E:KD L:QD"
+	)
+	for kind: StrategyProfile.Kind in [POSITIONAL, TRACKING]:
+		assert_str(ProfileFixture.choice(kind, locked)).is_equal("JD duck_under")
+		assert_str(ProfileFixture.choice(kind, exit_card)).is_equal("AD take_safe_trick")
