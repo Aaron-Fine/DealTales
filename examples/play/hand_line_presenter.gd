@@ -62,6 +62,8 @@ func present_line(step_id: int, line: LessonLine) -> void:
 	_serial += 1
 	var serial: int = _serial
 	_step_id = step_id if line.awaits_advance else -1
+	if line.awaits_advance:
+		_hud.show_turn(line.seat if line.decision != null else -1)
 	if SCORE_KEYS.has(line.key):
 		_balloon.clear()
 		_hud.set_line("")
@@ -81,7 +83,11 @@ func present_line(step_id: int, line: LessonLine) -> void:
 			return
 	if line.awaits_advance:
 		_hud.set_line("")
-		_balloon.show_text(speaker, text, "", "", true)
+		var footer: String = line.rule_text if line.is_praise() else ""
+		if line.pass_decision != null and speaker != TABLE:
+			footer = line.rule_text.get_slice(".", 0) + "."
+		_hud.show_turn(line.seat if line.decision != null else -1, speaker)
+		_balloon.show_text(speaker, text, footer, "", true)
 	else:
 		_balloon.clear()
 		_hud.set_line(text)
@@ -89,6 +95,7 @@ func present_line(step_id: int, line: LessonLine) -> void:
 
 
 func dismiss() -> void:
+	_hud.show_turn(-1)
 	_serial += 1
 	_step_id = -1
 	_hud.set_line("")

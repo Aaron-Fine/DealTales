@@ -57,6 +57,8 @@ func test_a_full_open_hand_names_each_speaker_and_plays_as_the_runner_does() -> 
 				assert_str(speaker).is_equal(BalloonLinePresenter.SPEAKER_NAMES[line.speaker])
 			if line.is_praise():
 				praised = true
+				assert_int(_stage.board.trick_card_ids().size()).is_equal(4)
+				assert_str(_stage.talk.footer_text()).is_equal(line.rule_text)
 				assert_str(speaker).is_not_equal("Table")
 			_check_room()
 			for card: PlayingCard in line.cards:

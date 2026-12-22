@@ -172,8 +172,23 @@ func _hear() -> void:
 		_check(raised == wanted, "%s raises exactly %s: %s" % [key, wanted, raised])
 		if key.begins_with("reason_"):
 			_reasons_heard += 1
+		if line.decision != null:
+			var seen: HandObservation = _stage.session.observe()
+			_check(
+				seen.has_active_seat and Hearts.speaker_for(seen.active_seat) == line.speaker,
+				"the acting seat explains"
+			)
+			for seat: Hearts.Seat in Hearts.seats():
+				var plate: String = _stage.hud.plate_text(seat)
+				var active: bool = plate.contains("playing") or plate.contains("your turn")
+				_check(
+					active == (Hearts.speaker_for(seat) == line.speaker),
+					"only the acting bot is marked"
+				)
 		if line.is_praise():
 			_praise_heard += 1
+			_check(_stage.board.trick_card_ids().size() == 4, "praise holds the trick")
+			_check(_stage.talk.footer_text() == line.rule_text, "the facts accompany praise")
 			_check(speaker != "Table", "praise is a character's: %s" % speaker)
 			_check(line.speaker != Hearts.Speaker.TABLE, "and the session names the character")
 			# The sparkles stand at one moment of their rise for the capture,

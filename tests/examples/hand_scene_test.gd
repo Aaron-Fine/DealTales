@@ -125,6 +125,12 @@ func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 			earlier = later
 		await _driver.act()
 	assert_int(refused).is_equal(3)
+	var score: String = _stage.hud.score_text()
+	assert_str(score).starts_with("Hand over")
+	assert_str(score).contains("You placed 3rd of 4.")
+	assert_str(score).contains(
+		"Your 7 points: trick 5 (2), trick 7 (1), trick 10 (2), trick 11 (1), trick 13 (1)."
+	)
 
 
 func test_legal_cards_are_told_apart_without_colour() -> void:
@@ -260,7 +266,8 @@ func test_reduced_motion_still_runs_every_step_in_order() -> void:
 	assert_object(result).is_not_null()
 	assert_int(_driver.plays_started.size()).is_equal(52)
 	assert_bool(result.hands[0].score.has_shooter).is_true()
-	assert_str(_stage.hud.score_text()).contains("shot the moon")
+	assert_str(_stage.hud.score_text()).contains("William shot the moon")
+	assert_str(_stage.hud.score_text()).contains("You tied for 2nd of 4.")
 	assert_bool(_stage.board.fx.is_idle()).is_true()
 
 

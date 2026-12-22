@@ -30,14 +30,14 @@ func _run() -> void:
 func _drive_menu() -> void:
 	var menu: MainMenu = _open(MENU_PATH) as MainMenu
 	await _pause(0.4)
-	_check(menu.button(&"play").has_focus(), "the menu opens with focus on Play a normal hand")
+	_check(menu.button(&"lesson").has_focus(), "the menu opens with focus on the lesson")
 	for key: StringName in [
-		&"play", &"play_open", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
+		&"lesson", &"play", &"play_open", &"host", &"host_hand", &"rules", &"settings", &"quit"
 	]:
 		_check(menu.button(key) != null and menu.button(key).visible, "the menu offers %s" % key)
 		_check(_screen().encloses(menu.button(key).get_global_rect()), "%s is on screen" % key)
-	_check(menu.button(&"play").text == "Play a normal hand", "the first entry is the normal hand")
-	_check(menu.button(&"play_open").text == "Play with hands face up", "the second is face up")
+	_check(menu.button(&"play").text == "Play a normal hand", "the second entry is the normal hand")
+	_check(menu.button(&"play_open").text == "Play with hands face up", "the third is face up")
 	_check(
 		menu.hint_text(&"play").contains("face down"), "the normal hand says hands are face down"
 	)
@@ -169,9 +169,7 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	)
 	_check(menu.summary_text().contains("Changed rules."), "the menu states the changed rules")
 	await _shot("05-menu-changed")
-	for _index: int in range(2):
-		await _key(KEY_DOWN)
-	_check(menu.button(&"lesson").has_focus(), "Down twice reaches Teaching trick")
+	_check(menu.button(&"lesson").has_focus(), "The lesson has first focus")
 	await _key(KEY_ENTER)
 	_check(menu.current is LessonStage, "Teaching trick opens the lesson")
 	await _pause(0.5)
@@ -183,7 +181,9 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	await _pause(0.5)
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "the menu is back with focus")
+	_check(
+		menu.current == null and menu.button(&"lesson").has_focus(), "the menu is back with focus"
+	)
 	_check(
 		get_tree().root.find_children("*", "LessonStage", true, false).is_empty(),
 		"no lesson is left"
@@ -194,7 +194,7 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 	await _pause(0.5)
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "and Esc leaves it")
+	_check(menu.current == null and menu.button(&"lesson").has_focus(), "and Esc leaves it")
 	_check_frames(MENU_FRAMES)
 
 
@@ -204,9 +204,10 @@ func _change_rules(menu: MainMenu, screen: SettingsScreen) -> void:
 ## second shows every hand. Each starts a new table and frees the last.
 func _play_both_entries(menu: MainMenu) -> void:
 	menu.settings.seed_text = str(ENTRY_SEED)
+	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	var normal: HandStage = menu.current as HandStage
-	_check(normal != null, "Enter on the first entry opens a table")
+	_check(normal != null, "Enter on the second entry opens a table")
 	if normal == null:
 		return
 	_adopt(normal)
@@ -225,21 +226,24 @@ func _play_both_entries(menu: MainMenu) -> void:
 	await _shot("00a-normal-hand")
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "Esc comes back to the menu")
+	_check(
+		menu.current == null and menu.button(&"lesson").has_focus(), "Esc comes back to the menu"
+	)
 	_check(
 		get_tree().root.find_children("*", "HandStage", true, false).is_empty(),
 		"the normal table is gone"
 	)
 	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
 	_check(menu.button(&"play_open").has_focus(), "Down reaches Play with hands face up")
 	await _key(KEY_ENTER)
 	var open: HandStage = menu.current as HandStage
-	_check(open != null and open != normal, "Enter on the second entry opens a new table")
+	_check(open != null and open != normal, "Enter on the third entry opens a new table")
 	if open == null:
 		return
 	_adopt(open)
 	await _until(_dealt.bind(open))
-	_check(open.setup.visibility == Hearts.Visibility.OPEN, "the second entry shows every hand")
+	_check(open.setup.visibility == Hearts.Visibility.OPEN, "the third entry shows every hand")
 	_check(open.setup.seed_value == ENTRY_SEED, "the same deal, as the settings say")
 	_check(
 		open.hud.facts_text().contains("Seed %d  ·  hands face up" % ENTRY_SEED),
@@ -253,7 +257,7 @@ func _play_both_entries(menu: MainMenu) -> void:
 	await _shot("00b-face-up-hand")
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "Esc comes back again")
+	_check(menu.current == null and menu.button(&"lesson").has_focus(), "Esc comes back again")
 	_check(
 		get_tree().root.find_children("*", "HandStage", true, false).is_empty(),
 		"the open table is gone"
@@ -311,7 +315,7 @@ func _tour_rules(menu: MainMenu) -> void:
 	_check(not words.contains("costs 13 points"), "and not the default")
 	await _key(KEY_ESCAPE)
 	await _pause(0.3)
-	_check(menu.current == null and menu.button(&"play").has_focus(), "Esc leaves the rules page")
+	_check(menu.current == null and menu.button(&"lesson").has_focus(), "Esc leaves the rules page")
 
 
 func _first_choice() -> HeartsSetting:

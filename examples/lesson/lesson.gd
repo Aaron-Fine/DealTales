@@ -8,7 +8,7 @@ extends Control
 ## only wires things up and shows the result. The session owns the rules,
 ## the turn order and the score.
 ##
-## Alone, the result panel offers "Play again" and R restarts at any time. A
+## Alone, the result panel offers the other club and R restarts at any time. A
 ## host sets [member hosted] before adding the scene, calls [method begin]
 ## and waits for [signal completed], which carries the one typed result.
 
@@ -24,7 +24,7 @@ const GOAL_LEFT: float = 836.0
 const GOAL_WIDTH: float = 420.0
 
 ## True when a host story runs the lesson. The stage then waits for
-## [method begin], offers "Continue" instead of "Play again" and does not
+## [method begin], offers "Continue" instead of the other club and does not
 ## restart.
 @export var hosted: bool = false
 ## When false the stage waits for [method begin] even if it is not hosted.
@@ -195,6 +195,11 @@ func _show_result(result: LessonResult) -> void:
 		totals.append((_start_scores[seat] if seat < _start_scores.size() else 0) + delta)
 	_result_scores.text = "This trick:  %s" % "   ".join(parts)
 	_board.show_scores(totals)
+	if not hosted:
+		for play: TrickPlay in trick.plays:
+			if Hearts.is_learner(play.seat):
+				var other: String = "king" if play.card.id == &"5C" else "five"
+				_result_button.text = "Try the %s of clubs (Enter)" % other
 	_result_panel.show()
 	_result_button.grab_focus()
 
@@ -263,7 +268,7 @@ func _build_result_panel() -> void:
 	column.add_child(_result_body)
 	_result_scores = ExampleStyle.label("", 19, true)
 	column.add_child(_result_scores)
-	var button_text: String = "Continue (Enter)" if hosted else "Play again (R or Enter)"
+	var button_text: String = "Continue (Enter)" if hosted else ""
 	_result_button = ExampleStyle.button(button_text)
 	_result_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_result_button.pressed.connect(_on_result_button_pressed)

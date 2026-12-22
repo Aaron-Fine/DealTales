@@ -151,6 +151,7 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 			_speaker.modulate = Color(1.0, 1.35, 2.0)
 			_transition.tween_property(_speaker, "modulate", Color.WHITE, 0.35)
 	_speaker.text = speaker
+	queue_redraw()
 	_speaker.add_theme_color_override("font_color", SpeakerStyle.color(speaker))
 	_badge.shape = SpeakerStyle.shape(speaker)
 	_badge.color = SpeakerStyle.color(speaker)
@@ -372,3 +373,27 @@ func _is_advance_press(event: InputEvent) -> bool:
 		return true
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	return click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT
+
+
+func _draw() -> void:
+	if not compact or _speaker == null:
+		return
+	var anchor: Vector2
+	var direction: Vector2
+	match _speaker.text:
+		"James":
+			anchor = Vector2(1, size.y * 0.5)
+			direction = Vector2.LEFT
+		"Emily":
+			anchor = Vector2(size.x - 1, size.y * 0.5)
+			direction = Vector2.RIGHT
+		"William":
+			anchor = Vector2(size.x * 0.32, 1)
+			direction = Vector2.UP
+		_:
+			return
+	var edge: Vector2 = direction.orthogonal() * 8
+	draw_colored_polygon(
+		PackedVector2Array([anchor - edge, anchor + direction * 14, anchor + edge]),
+		SpeakerStyle.color(_speaker.text)
+	)

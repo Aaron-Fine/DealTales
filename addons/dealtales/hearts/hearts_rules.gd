@@ -171,12 +171,10 @@ func commit_play(state: HeartsState, seat: Hearts.Seat, card: PlayingCard) -> Ru
 func settle_trick(plays: Array[TrickPlay]) -> TrickResult:
 	if plays.size() != Hearts.SEAT_COUNT:
 		return null
-	var winning: TrickPlay = plays[0]
+	var winning: TrickPlay = current_winner(plays)
 	var penalty_cards: Array[PlayingCard] = []
 	var penalty_values: Array[int] = []
 	for play: TrickPlay in plays:
-		if play.card.suit == winning.card.suit and play.card.rank > winning.card.rank:
-			winning = play
 		var value: int = _snapshot.penalty_for(play.card)
 		if play.card.is_penalty_card():
 			penalty_cards.append(play.card)
@@ -346,3 +344,13 @@ func _holds(held: Array[PlayingCard], suit: PlayingCard.Suit) -> bool:
 		if card.suit == suit:
 			return true
 	return false
+
+
+static func current_winner(plays: Array[TrickPlay]) -> TrickPlay:
+	if plays.is_empty():
+		return null
+	var winning: TrickPlay = plays[0]
+	for play: TrickPlay in plays:
+		if play.card.suit == winning.card.suit and play.card.rank > winning.card.rank:
+			winning = play
+	return winning

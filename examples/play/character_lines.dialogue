@@ -36,7 +36,7 @@ William: I hold just {{count}} {{suit}}, so I’ll lead one of them. An empty su
 => END
 
 ~ reason_pass_short_suit_william
-William: I’m passing every {{a_suit}} I was dealt. I’d like to be rid of the suit, though the cards coming my way may have other ideas.
+William: I passed every {{a_suit}} I held. I hoped to be rid of the suit.
 => END
 
 ~ reason_discard_queen_william
@@ -48,7 +48,7 @@ William: {{Winning}} is winning this trick. I’ll play the highest card I hold 
 => END
 
 ~ reason_pass_danger_william
-William: I’d like to keep cards I can slip under a winner. Even a five can take a trick if everyone else plays lower.
+William: I passed the raised cards to keep lower ones I can slip under a winner.
 => END
 
 ~ reason_take_safe_trick_william

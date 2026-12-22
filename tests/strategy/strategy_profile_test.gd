@@ -228,8 +228,8 @@ func test_spade_guards_must_be_below_the_queen_and_stay_home() -> void:
 	var guarded: String = "2C 3C 4C 5C 2D 3D 4D 5D 9S TS JS QS 2H"
 	assert_str(HandTestSupport.ids(_passed(TRACKING, exposed).cards)).is_equal("AS QS 5C")
 	assert_str(HandTestSupport.ids(_passed(TRACKING, guarded).cards)).is_equal("5C 5D 4C")
-	assert_str(HandTestSupport.ids(_passed(POSITIONAL, exposed).cards)).is_equal("JS 9S 5C")
-	assert_str(HandTestSupport.ids(_passed(POSITIONAL, guarded).cards)).is_equal("JS TS 9S")
+	assert_str(HandTestSupport.ids(_passed(POSITIONAL, exposed).cards)).is_equal("5C 5D 4C")
+	assert_str(HandTestSupport.ids(_passed(POSITIONAL, guarded).cards)).is_equal("5C 5D 4C")
 
 	# With all ten guards and the queen, a legal three-card pass needs one guard.
 	var packed: String = "2S 3S 4S 5S 6S 7S 8S 9S TS JS QS KS AS"

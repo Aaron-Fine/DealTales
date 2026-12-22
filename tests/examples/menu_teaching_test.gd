@@ -129,7 +129,7 @@ func test_the_rules_page_from_the_menu_shows_the_chosen_rules() -> void:
 	await _driver.frames(4)
 	assert_object(_menu.current).is_null()
 	assert_array(_menu.find_children("*", "RulesScreen", true, false)).is_empty()
-	assert_bool(_menu.button(&"play").has_focus()).is_true()
+	assert_bool(_menu.button(&"lesson").has_focus()).is_true()
 	# The default again: the page follows the settings, not the first visit.
 	_menu.settings.reset_rules()
 	_menu.open_rules()

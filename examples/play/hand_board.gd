@@ -74,6 +74,9 @@ const HEART_REACH: float = 20.0
 const RAISE_LEGAL: float = -12.0
 const RAISE_CHOSEN: float = -18.0
 const RAISE_FOCUS: float = -24.0
+const FLIGHT_SECONDS: float = 0.30
+const BEAT_SECONDS: float = 0.15
+const TRICK_SECONDS: float = 1.5
 const FAST_FACTOR: float = 0.4
 const CAPTION_PLAY: String = "Left and Right choose a card. Enter or Space plays it."
 const CAPTION_PASS: String = "Enter or Space chooses a card, again to put it back. P passes."
@@ -84,11 +87,11 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 ]
 
 ## Seconds a played card is in the air.
-@export var move_seconds: float = 0.3
+@export var move_seconds: float = FLIGHT_SECONDS
 ## Seconds between a card landing and the next thing happening.
-@export var beat_seconds: float = 0.16
+@export var beat_seconds: float = BEAT_SECONDS
 ## Seconds a finished trick lies on the table before it is swept away.
-@export var hold_seconds: float = 0.8
+@export var hold_seconds: float = TRICK_SECONDS
 ## Seconds a sweep or a pass is in the air.
 @export var sweep_seconds: float = 0.34
 ## Seconds the received cards are shown before play starts.
@@ -164,7 +167,9 @@ var _selected: Array[StringName] = []
 var _received: Array[StringName] = []
 var _focus_id: StringName = &""
 var _last_focus_id: StringName = &""
+var _pass_count: int = HeartsPolicies.PASS_COUNT
 var _pass_button: Button
+var _plays: Array[TrickPlay] = []
 ## The card a play has taken out of its hand and not yet sent on its way.
 ## It exists only while [signal card_played] is being emitted.
 var _launching: Card
@@ -238,7 +243,8 @@ func enable_play_input(options: Array[RuleResult]) -> void:
 
 
 ## Lets the learner choose cards to pass. The session judges the offer.
-func enable_pass_input() -> void:
+func enable_pass_input(count: int = HeartsPolicies.PASS_COUNT) -> void:
+	_pass_count = count
 	_selected.clear()
 	_pass_button.show()
 	_describe_pass()
@@ -279,6 +285,7 @@ func play_card(token: int, seat: Hearts.Seat, card: PlayingCard) -> void:
 	node.position_offset = Vector2.ZERO
 	_reset_card(node)
 	sound.play(TableSound.SLIDE, -11.0, randf_range(0.94, 1.08))
+	_plays.append(TrickPlay.new(seat, card))
 	_trick_shape.seats.append(seat)
 	# A listener may restart or close the session from the hook. The table
 	# was then halted, and maybe rebuilt, and this play is over: the card
@@ -321,13 +328,10 @@ func pass_cards(token: int, view: PassView) -> void:
 func collect(token: int, trick: TrickResult) -> void:
 	for card_id: StringName in _received:
 		if _cards.has(card_id):
-			_face(_cards[card_id]).tag = ""
+			if _face(_cards[card_id]).tag == TAG_NEW:
+				_face(_cards[card_id]).tag = ""
 	_received.clear()
 	_refresh_offsets()
-	var winner: Card = _cards.get(trick.winning_card.id)
-	if winner != null:
-		_face(winner).winner = true
-		_face(winner).queue_redraw()
 	if trick.points > 0 and not reduced_motion and not skipping:
 		var point: Vector2 = SEAT_ANCHORS[trick.winner] + Vector2(0.0, -8.0)
 		if Hearts.is_learner(trick.winner):
@@ -348,6 +352,7 @@ func clear_trick() -> void:
 		_cards.erase(card.card_id)
 	_trick.clear_and_free()
 	_trick_shape.seats.clear()
+	_plays.clear()
 
 
 ## The moon: a bigger effect and its own sound over the shooter's seat.
@@ -542,6 +547,7 @@ func _fill(view: TableSnapshot) -> void:
 	_pass_button.hide()
 	_trick.clear_and_free()
 	_trick_shape.seats.clear()
+	_plays.clear()
 	# A card of the old table that was in no hand and not yet in the trick.
 	_launching = null
 	for stray: Node in get_children():
@@ -564,9 +570,11 @@ func _fill(view: TableSnapshot) -> void:
 		else:
 			for _index: int in range(seat_view.card_count):
 				_put(_make_back(), hand)
-	for play: TrickPlay in view.trick:
+	_plays = view.trick
+	for play: TrickPlay in _plays:
 		_trick_shape.seats.append(play.seat)
 		_put(_make_card(play.card, LessonCardData.FACE_LAYOUT), _trick)
+	_mark_high()
 	_set_interactive(false)
 
 
@@ -640,7 +648,12 @@ func _describe_pass() -> void:
 	for card: Card in _hands[Hearts.Seat.LEARNER].get_cards():
 		var chosen: bool = _selected.has(card.card_id)
 		card.accessibility_description = "Chosen to pass." if chosen else "Not chosen."
-	_pass_button.text = "Pass %d chosen (P)" % _selected.size()
+	_pass_button.disabled = _selected.size() != _pass_count
+	_pass_button.text = (
+		"%d of %d chosen" % [_selected.size(), _pass_count]
+		if _pass_button.disabled
+		else "Pass %d chosen (P)" % _pass_count
+	)
 
 
 func _offer_pass() -> void:
@@ -706,10 +719,21 @@ func _leave_fan(seat: Hearts.Seat, held: Card, card: PlayingCard) -> Card:
 	return played
 
 
+func _mark_high() -> void:
+	var high: TrickPlay = HeartsRules.current_winner(_plays)
+	for play: TrickPlay in _plays:
+		var node: Card = _cards[play.card.id]
+		var face: LessonCardFace = _face(node)
+		face.winner = play == high
+		face.tag = "HIGH" if face.winner else ""
+		node.accessibility_description = "Currently winning the trick." if face.winner else ""
+
+
 func _on_play_landed(_card: Card, token: int, generation: int) -> void:
 	if generation != _generation:
 		return
 	_flying_id = &""
+	_mark_high()
 	sound.play(TableSound.PLACE, -10.0, randf_range(0.95, 1.05))
 	_after(_wait(beat_seconds), play_finished.emit.bind(token))
 
@@ -771,7 +795,9 @@ func _refresh_offsets() -> void:
 		var lift: float = 0.0
 		# A received card stands up only until the learner must choose. From
 		# then on a raised card always means a card that may be played.
-		var arrived: bool = input_mode == Mode.LOCKED and _received.has(card.card_id)
+		var arrived: bool = (
+			input_mode == Mode.LOCKED and _highlighted.is_empty() and _received.has(card.card_id)
+		)
 		if _highlighted.has(card.card_id) or arrived:
 			lift = RAISE_LEGAL
 		if _selected.has(card.card_id):
@@ -806,7 +832,9 @@ func _reset_card(card: Card) -> void:
 	card.rotation = 0.0
 	var face: LessonCardFace = card.get_layout() as LessonCardFace
 	if face != null:
+		var winning: bool = face.winner
 		face.reset_motion()
+		face.winner = winning
 		face.still = reduced_motion
 		face.calm = true
 

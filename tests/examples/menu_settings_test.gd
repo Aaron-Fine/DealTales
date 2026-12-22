@@ -188,7 +188,7 @@ func test_the_menu_is_walked_by_keyboard() -> void:
 	_open_menu()
 	await _driver.frames(4)
 	var order: Array[StringName] = [
-		&"play", &"play_open", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
+		&"lesson", &"play", &"play_open", &"host", &"host_hand", &"rules", &"settings", &"quit"
 	]
 	assert_bool(_menu.button(order[0]).has_focus()).is_true()
 	for index: int in range(1, order.size()):
@@ -202,7 +202,7 @@ func test_the_menu_is_walked_by_keyboard() -> void:
 	await _driver.press(KEY_ESCAPE)
 	await _driver.frames(4)
 	assert_object(_menu.current).is_null()
-	assert_bool(_menu.button(&"play").has_focus()).is_true()
+	assert_bool(_menu.button(&"lesson").has_focus()).is_true()
 	assert_array(_menu.find_children("*", "SettingsScreen", true, false)).is_empty()
 
 
@@ -210,6 +210,7 @@ func test_the_menu_opens_each_scene_and_frees_it_on_the_way_back() -> void:
 	_open_menu()
 	await _driver.frames(4)
 	_menu.settings.seed_text = "6"
+	await _driver.press(KEY_DOWN)
 	await _driver.press(KEY_ENTER)
 	var stage: HandStage = _menu.current as HandStage
 	assert_object(stage).is_not_null()
@@ -236,15 +237,16 @@ func test_the_menu_opens_each_scene_and_frees_it_on_the_way_back() -> void:
 	assert_array(_menu.find_children("*", "LessonStage", true, false)).is_empty()
 
 
-## The first entry is the ordinary game. The other seats hold card backs
+## The second entry is the ordinary game. The other seats hold card backs
 ## and the table is searched for a hidden card at every turn of a hand.
-func test_the_first_entry_plays_a_normal_hand_with_the_other_hands_face_down() -> void:
+func test_the_second_entry_plays_a_normal_hand_with_the_other_hands_face_down() -> void:
 	_open_menu()
 	await _driver.frames(4)
 	_quiet("11")
 	assert_str(_menu.button(&"play").text).is_equal("Play a normal hand")
 	assert_str(_menu.hint_text(&"play")).contains("face down")
-	assert_bool(_menu.button(&"play").has_focus()).is_true()
+	assert_bool(_menu.button(&"lesson").has_focus()).is_true()
+	await _driver.press(KEY_DOWN)
 	await _driver.press(KEY_ENTER)
 	var stage: HandStage = _menu.current as HandStage
 	assert_object(stage).is_not_null()
@@ -280,12 +282,13 @@ func test_the_first_entry_plays_a_normal_hand_with_the_other_hands_face_down() -
 	assert_array(table.leaks()).is_empty()
 
 
-func test_the_second_entry_plays_with_every_hand_face_up() -> void:
+func test_the_third_entry_plays_with_every_hand_face_up() -> void:
 	_open_menu()
 	await _driver.frames(4)
 	_quiet("11")
 	assert_str(_menu.button(&"play_open").text).is_equal("Play with hands face up")
 	assert_str(_menu.hint_text(&"play_open")).contains("Every hand is shown")
+	await _driver.press(KEY_DOWN)
 	await _driver.press(KEY_DOWN)
 	assert_bool(_menu.button(&"play_open").has_focus()).is_true()
 	await _driver.press(KEY_ENTER)
@@ -316,7 +319,7 @@ func test_the_menu_entries_and_their_hints_fit_the_screen() -> void:
 	var screen: Rect2 = Rect2(0.0, 0.0, 1280.0, 720.0)
 	var boxes: Array[Rect2] = []
 	for key: StringName in [
-		&"play", &"play_open", &"lesson", &"host", &"host_hand", &"rules", &"settings", &"quit"
+		&"lesson", &"play", &"play_open", &"host", &"host_hand", &"rules", &"settings", &"quit"
 	]:
 		boxes.append(_menu.button(key).get_global_rect())
 	for key: StringName in [&"play", &"play_open"]:

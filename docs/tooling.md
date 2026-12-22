@@ -117,14 +117,14 @@ For example, `just compare-strategies positional positional 1000 0 opening_club`
 
 `just check-arena` checked indices 0–1,999. The last card's original deck index modulo four against direction gave Pearson χ² = 3.195 with 9 degrees of freedom (limit 27.88). The mean numbers of cards with the same owner at lags 1, 4, 13 and 52 were 13.023, 13.086, 12.902 and 12.998 respectively (target 13 ± 0.35).
 
-Both tables use indices 0–999, with 250 deals per direction. Moon pairs give successes/concessions.
+Both tables record the original Task 3 runs before the positional follow-up. They use indices 0–999, with 250 deals per direction. Moon pairs give successes/concessions.
 
 | Teacher vs its previous version | New mean | Old mean | New minus old [95% CI] | New moons | Old moons |
 |---|---:|---:|---|---:|---:|
 | `positional` | 5.9028 | 6.7600 | -0.8572 [-1.0042, -0.7103] | 12/69 | 20/60 |
 | `card_tracking` | 6.2177 | 6.9420 | -0.7242 [-0.8861, -0.5624] | 21/114 | 34/102 |
 
-For the second table, use the same profile on both sides and supply the row key as the last argument. Each cell gives A minus B and its 95% interval. B is always the shipped teacher (positional 6.7210, 17/51 moons, card-tracking 6.8640, 28/84). A omits the named tactic except where marked **add**.
+For the second table, use the same profile on both sides and supply the row key as the last argument. Each cell gives A minus B and its 95% interval. B was the teacher at the time (positional 6.7210, 17/51 moons, card-tracking 6.8640, 28/84). A omits the named tactic except where marked **add**.
 
 | Tactic | Positional | Card-tracking |
 |---|---|---|
@@ -137,4 +137,8 @@ For the second table, use the same profile on both sides and supply the row key 
 | `high_discard` | +0.0335 [-0.0207, +0.0877] | -0.0130 [-0.0678, +0.0418] |
 | `late_exit` | +0.0097 [+0.0014, +0.0181] | +0.0203 [+0.0058, +0.0347] |
 
-Adding the lower-spade guard to positional raised its score. Removing it from card-tracking also raised its score. Only the tracker keeps that correction. The pass-memory trial had no clear benefit for either seat, so it stays in the arena alone. For the other specified rules, we kept estimates consistent with zero unless the entire interval indicated harm. These are individual intervals on a shared sample, without adjustment for multiple comparisons.
+Adding the lower-spade guard to positional raised its score. Removing it from card-tracking also raised its score. Only the tracker counts lower spades when deciding whether to keep the queen. The pass-memory trial had no clear benefit for either seat, so it stays in the arena alone. For the other specified rules, we kept estimates consistent with zero unless the entire interval indicated harm. These are individual intervals on a shared sample, without adjustment for multiple comparisons.
+
+### Positional follow-up, 2026-12-22
+
+On the same 1,000 deals we kept the four-spade length test on both sides. Only A protected lower spades whenever the queen stayed. Against the previous positional profile, A averaged 6.7185 points per hand (16 moons, 51 conceded) and B averaged 6.7210 (17 moons, 51 conceded). The paired difference was −0.0025 with a deal-clustered 95% interval of [−0.0104, +0.0054]. The interval includes zero and showed no clear harm, so positional keeps the guards. A legal pass still comes first if too few other cards exist.

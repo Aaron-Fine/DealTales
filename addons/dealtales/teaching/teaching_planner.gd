@@ -34,7 +34,10 @@ extends RefCounted
 
 ## Before the first action of a hand: the objective, then the pass.
 static func hand_start(
-	context: TeachingContext, view: TableSnapshot, direction: Hearts.PassDirection
+	context: TeachingContext,
+	view: TableSnapshot,
+	direction: Hearts.PassDirection,
+	multiple: bool = true
 ) -> Array[TeachingRequest]:
 	var requests: Array[TeachingRequest] = []
 	if not context.explains_rules():
@@ -51,7 +54,9 @@ static func hand_start(
 		requests.append(_concept(objective, TeachingConcept.OBJECTIVE))
 	var passes: bool = direction != Hearts.PassDirection.HOLD
 	var none: Array[PlayingCard] = []
-	var later: Array[Hearts.PassDirection] = _later_passes(rules, view.hand_number)
+	var later: Array[Hearts.PassDirection] = []
+	if multiple:
+		later = _later_passes(rules, view.hand_number)
 	if passes and not context.memory.knows(TeachingConcept.PASSING):
 		var passing: LessonLine = LessonLine.new(
 			LessonLine.EXPLAIN_PASSING, Hearts.Speaker.TABLE, true, none
@@ -59,6 +64,8 @@ static func hand_start(
 		passing.rule_text = HeartsReasonText.passing_text(
 			direction, rules.policies.pass_count, later
 		)
+		if context.level == Commentary.Level.FULL:
+			passing.rule_text += " Try passing high spades and other high cards. Keep low cards."
 		requests.append(_concept(passing, TeachingConcept.PASSING))
 	elif not passes and not later.is_empty() and not context.memory.told_no_pass(view.hand_number):
 		# A passing hand's prompt names its direction. A hand with no pass

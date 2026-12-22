@@ -51,6 +51,11 @@ var hearts_broken: bool:
 	get:
 		return _hearts_broken
 
+var tricks_settled: int:
+	get:
+		return _tricks_settled
+
+var _tricks_settled: int = 0
 var _hand_number: int = 0
 var _totals: Array[int] = []
 var _hearts_broken: bool = false
@@ -121,6 +126,7 @@ static func audience_view(
 	var view: TableSnapshot = TableSnapshot.new(
 		state.fixture_id, seat_views, state.trick(), leader_shown, state.scores()
 	)
+	view._tricks_settled = state.tricks_settled
 	view._hand_number = number
 	view._totals = match_totals.duplicate()
 	view._hearts_broken = state.hearts_broken

@@ -50,6 +50,11 @@ var is_tie: bool:
 	get:
 		return _leaders.size() > 1
 
+var trick_costs: Array[int]:
+	get:
+		return _costs.duplicate()
+
+var _costs: Array[int] = []
 var _hand_number: int
 var _score: HandScore
 var _totals_before: Array[int] = []
@@ -61,6 +66,8 @@ var _leaders: Array[Hearts.Seat] = []
 func _init(record: HandRecord, before: Array[int], is_last_hand: bool) -> void:
 	_hand_number = record.hand_number
 	_score = record.score
+	for trick: TrickResult in record.tricks:
+		_costs.append(trick.points if Hearts.is_learner(trick.winner) else 0)
 	_totals_before = before.duplicate()
 	_totals_after = record.totals_after
 	_match_over = is_last_hand

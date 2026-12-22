@@ -59,9 +59,9 @@ enum Next {
 	TURN = 2,
 	COMMIT = 3,
 	PLAYED = 4,
-	COLLECT = 5,
+	TRICK_RESULT = 5,
+	COLLECT = 7,
 	HAND_DONE = 6,
-	TRICK_DONE = 7,
 }
 
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
@@ -110,7 +110,7 @@ var _last_verdict: RuleResult
 var _prompt_concept: StringName = &""
 var _score_beat: CueBeat
 var _score_board: ScoreBoard
-var _trick_beat: CueBeat
+var _multiple: bool
 var _voices: PraiseVoices = PraiseVoices.new()
 
 
@@ -135,6 +135,7 @@ func start(setup: HandSetup) -> SetupReport:
 		return report
 	var had_run: bool = _game != null
 	_game = game
+	_multiple = setup.length.kind == MatchLength.Kind.TO_TARGET or setup.length.hand_count > 1
 	_commentary = setup.commentary
 	_voices = setup.praise_voices.duplicate_voices()
 	_memory = TeachingMemory.knowing(setup.introduced_concepts).with_praise(
@@ -443,7 +444,6 @@ func _begin_hand(release_first: bool) -> void:
 	_prompt_concept = &""
 	_score_beat = null
 	_score_board = null
-	_trick_beat = null
 	_quiet = false
 	_memory.begin_hand()
 	if release_first and not _release_presentation(step_id):
@@ -455,7 +455,7 @@ func _begin_hand(release_first: bool) -> void:
 	var hand: HeartsRound = _game.current_round
 	var passing: bool = hand.phase == HeartsRound.Phase.PASSING
 	_say(
-		TeachingPlanner.hand_start(_context(), view, hand.pass_direction),
+		TeachingPlanner.hand_start(_context(), view, hand.pass_direction, _multiple),
 		Next.PASS if passing else Next.TURN
 	)
 
@@ -553,12 +553,13 @@ func _continue() -> void:
 			_commit(_pending_play.seat, _pending_play.card, _pending_decision)
 		Next.PLAYED:
 			_after_play_said()
+		Next.TRICK_RESULT:
+			if not _offer_praise(_pending_trick, _step_id):
+				_collect(_pending_trick)
 		Next.COLLECT:
 			_collect(_pending_trick)
 		Next.HAND_DONE:
 			_finish_hand()
-		Next.TRICK_DONE:
-			_after_trick_said()
 
 
 ## Clears the line, the input and the highlights. Returns false when a port
@@ -797,12 +798,14 @@ func _after_play_said() -> void:
 	if not concepts.is_empty():
 		_pending_trick = trick
 		var waiting: Array[TeachingRequest] = [TeachingPlanner.trick_request(line, concepts)]
-		_say(waiting, Next.COLLECT)
+		_say(waiting, Next.TRICK_RESULT)
 		return
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
 	if not _show_line(line, HandObservation.Phase.BUSY):
+		return
+	if _offer_praise(trick, step_id):
 		return
 	_table_trick.clear()
 	_phase = HandObservation.Phase.COLLECTING
@@ -833,17 +836,31 @@ func _after_trick() -> void:
 		return
 	if not _release(NarrativeCue.Release.AFTER_TRICK, step_id):
 		return
-	# With nothing to praise this goes straight on and takes no step.
-	var beat: CueBeat = _trick_beat
-	_trick_beat = null
-	_say(TeachingPlanner.after_trick(_context(), beat), Next.TRICK_DONE)
-
-
-func _after_trick_said() -> void:
 	if _game.scored == null:
 		_begin_turn()
 	else:
 		_present_score()
+
+
+## Full commentary needs the beat before collection. Otherwise the ordinary
+## release after the sweep still delivers it. A beat can only be taken once.
+func _offer_praise(trick: TrickResult, step_id: int) -> bool:
+	if not _context().praises():
+		return false
+	var beat: CueBeat = _game.take_beat(NarrativeCue.Release.AFTER_TRICK)
+	if beat == null:
+		return false
+	cues_released.emit(beat)
+	if not _is_current(step_id):
+		return true
+	var praise: Array[TeachingRequest] = TeachingPlanner.after_trick(_context(), beat)
+	if praise.is_empty():
+		return false
+	if not _leave_input(step_id):
+		return true
+	_pending_trick = trick
+	_say(praise, Next.COLLECT)
+	return true
 
 
 ## Hands the host the cues due at this moment, if any. Returns false when
@@ -854,8 +871,6 @@ func _release(moment: NarrativeCue.Release, step_id: int) -> bool:
 		return true
 	if moment == NarrativeCue.Release.AFTER_SCORE_DISPLAY:
 		_score_beat = beat
-	elif moment == NarrativeCue.Release.AFTER_TRICK:
-		_trick_beat = beat
 	cues_released.emit(beat)
 	return _is_current(step_id)
 

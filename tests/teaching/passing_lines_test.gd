@@ -35,24 +35,19 @@ func _start(hand_number: int, ruleset: HeartsRuleset = null) -> Array[TeachingRe
 func test_m11_the_explanation_names_this_hand_and_the_hands_that_follow() -> void:
 	var first: Array[TeachingRequest] = _start(1)
 	assert_int(first.size()).is_equal(1)
-	assert_str(first[0].line.rule_text).is_equal(
-		(
-			"Before play, each seat passes 3 cards. This hand they go to the left."
-			+ " The direction changes each hand: the next hand passes to the right,"
-			+ " the one after it passes across the table and the one after that has no pass."
-			+ " Then the round starts again."
-			+ " Every seat chooses before any passed card arrives."
-		)
-	)
-	# A match that starts at its third hand, or was resumed there.
+	assert_str(first[0].line.rule_text).contains("to the left")
+	assert_str(first[0].line.rule_text).contains("then right, across, hold")
+	assert_str(first[0].line.rule_text).not_contains("high spades")
 	var third: Array[TeachingRequest] = _start(3)
-	assert_str(third[0].line.rule_text).contains("This hand they go across the table.")
-	assert_str(third[0].line.rule_text).contains(
-		(
-			"the next hand has no pass, the one after it passes to the left"
-			+ " and the one after that passes to the right."
-		)
+	assert_str(third[0].line.rule_text).contains("across the table, then hold, left, right")
+	var full: TeachingContext = TeachingContext.new(
+		Commentary.Level.FULL, OPEN, _context().rules, _memory
 	)
+	var single: LessonLine = (
+		TeachingPlanner.hand_start(full, _view(1), Hearts.PassDirection.LEFT, false)[0].line
+	)
+	assert_str(single.rule_text).contains("high spades")
+	assert_str(single.rule_text).not_contains("then right")
 
 
 func test_m11_a_pass_that_never_changes_is_not_said_to_change() -> void:
@@ -62,7 +57,7 @@ func test_m11_a_pass_that_never_changes_is_not_said_to_change() -> void:
 	var requests: Array[TeachingRequest] = _start(2, always)
 	assert_str(requests[0].line.rule_text).is_equal(
 		(
-			"Before every hand, each seat passes 3 cards to the left."
+			"Before play, each seat passes 3 cards to the left."
 			+ " Every seat chooses before any passed card arrives."
 		)
 	)

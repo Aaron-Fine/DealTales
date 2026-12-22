@@ -136,8 +136,10 @@ func _pass(thorough: bool) -> void:
 	)
 	var face: LessonCardFace = board.card_node(plan[0]).get_layout() as LessonCardFace
 	_check(face.tag == HandBoard.TAG_PASS, "a chosen card is tagged in words")
+	var button: Button = board.find_child("PassButton", true, false) as Button
+	_check(button.disabled and button.text == "2 of 3 chosen", "partial pass is disabled")
 	await _shot("02-pass-two-chosen")
-	await _confirm_pass()
+	await _key(KEY_P)
 	await _pause(0.4)
 	var after: HandObservation = _stage.session.observe()
 	_check(after.phase == HandObservation.Phase.PASS_INPUT, "two cards are not a pass")
@@ -154,6 +156,7 @@ func _pass(thorough: bool) -> void:
 	await _pick(plan[1])
 	await _pick(plan[2])
 	_check(board.selected_ids() == plan, "three cards are chosen")
+	_check(not button.disabled, "complete pass is enabled")
 	await _shot("04-pass-three-chosen")
 	# The exchange is slowed down, so the run stands in it by condition.
 	var pace: float = board.sweep_seconds
@@ -186,6 +189,20 @@ func _confirm_pass() -> void:
 func _take_turn(turn: int) -> void:
 	var board: HandBoard = _stage.board
 	var observation: HandObservation = _stage.session.observe()
+	var status: String = _stage.hud.facts_text()
+	_check(
+		status.contains("Trick %d of 13" % (observation.tricks_settled + 1)), "current trick number"
+	)
+	if not observation.trick.is_empty():
+		var high: TrickPlay = HeartsRules.current_winner(observation.trick)
+		_check(
+			status.contains(HeartsRuleText.suit_name(high.card.suit).capitalize() + " led"),
+			"led suit"
+		)
+		for id: StringName in board.trick_card_ids():
+			var node: Card = board.card_node(id)
+			var face: LessonCardFace = node.get_layout() as LessonCardFace
+			_check((face.tag == "HIGH") == (id == high.card.id), "only the led suit winner is high")
 	var chosen: StringName = _lowest(observation.legal_cards)
 	var held: int = _learner_ids().size()
 	_check(board.input_mode == HandBoard.Mode.PLAY, "turn %d: the table takes a play" % turn)
@@ -489,7 +506,9 @@ func _score_and_compare(route: String) -> void:
 	var panel: String = _stage.hud.score_text()
 	var shown_totals: Array[String] = _stage.hud.score_totals
 	var plate_totals: Array[String] = _stage.hud.plate_totals
-	_check(panel.contains("Match over"), "the last score ends the match")
+	var single: bool = setup.length.hand_count == 1
+	_check(panel.begins_with("Hand over" if single else "Match over"), "score title matches length")
+	_check(panel.contains("You placed") or panel.contains("You tied"), "score gives your place")
 	_check(not _stage.hud.strip_shown, "the empty strip under the score is hidden")
 	# The seed is given with the score, whatever the table shows during play.
 	_check(
@@ -514,6 +533,11 @@ func _score_and_compare(route: String) -> void:
 	var result: MatchResult = _results[0]
 	for seat: Hearts.Seat in Hearts.seats():
 		var row: String = panel.split("\n")[seat + 1]
+		if single:
+			_check(row.begins_with(HandText.seat_name(seat)), "the score names the seat")
+			_check(shown_totals[seat].is_empty(), "no duplicate total")
+			_check(plate_totals[seat].is_empty(), "no total on the plate")
+			continue
 		_check(
 			row.begins_with(HandText.seat_name(seat)) and row.ends_with(str(result.totals[seat])),
 			"the panel shows the result's total for seat %d: %s" % [seat, row]

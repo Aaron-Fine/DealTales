@@ -12,7 +12,11 @@ static func choose_by_length(observation: SeatObservation, count: int) -> PassDe
 	var high: Array[PlayingCard] = high_spades(observation.hand)
 	var protected: Array[PlayingCard] = []
 	if observation.count_in_suit(PlayingCard.Suit.SPADES) >= 4:
-		protected = high
+		protected = high.duplicate()
+		if not high.is_empty() and high[0].is_queen_of_spades():
+			for card: PlayingCard in observation.hand:
+				if card.suit == PlayingCard.Suit.SPADES and card.rank < PlayingCard.Rank.QUEEN:
+					protected.append(card)
 	return _plan(observation, count, high, protected)
 
 

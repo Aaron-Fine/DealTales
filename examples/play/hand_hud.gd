@@ -85,7 +85,7 @@ var score_totals: Array[String]:
 		var shown: Array[String] = []
 		for seat: Hearts.Seat in Hearts.seats():
 			var cell: Label = _cells[seat * COLUMNS.size() + 3]
-			shown.append(cell.text if _panel.visible else "")
+			shown.append(cell.text if _panel.visible and cell.visible else "")
 		return shown
 
 ## The seed as the score panel gives it, "Seed 11". Empty while the panel
@@ -99,6 +99,10 @@ var strip_shown: bool:
 	get:
 		return _strip.visible
 
+var _single: bool
+var _number: int
+var _led: String = ""
+var _badge: SpeakerBadge = SpeakerBadge.new()
 var _goal: Label
 var _rules: Label
 var _help: Label
@@ -123,6 +127,7 @@ var _panel_note: Label
 var _panel_result: Label
 var _panel_seed: Label
 var _strip: PanelContainer
+var _grid: GridContainer = GridContainer.new()
 var _cells: Array[Label] = []
 var _advance: Button
 var _menu: Button
@@ -164,6 +169,7 @@ func _ready() -> void:
 	_build_strip()
 	_build_panel()
 	add_child(_light)
+	add_child(_badge)
 
 
 #region What the adapter and the stage set
@@ -185,6 +191,7 @@ func show_setup(setup: HandSetup, rules: HeartsRulesSnapshot, changed_rules: Str
 		_seed_text = "Seed %d" % setup.seed_value
 		if open:
 			_setup_text = "%s  ·  hands %s" % [_seed_text, shown]
+	_single = setup.length.hand_count == 1
 	match setup.length.kind:
 		MatchLength.Kind.ONE_HAND:
 			_length_text = "One hand"
@@ -202,12 +209,14 @@ func show_view(view: TableSnapshot) -> void:
 	if view.hand_number != _hand_number:
 		_hearts_broken = false
 	_hand_number = view.hand_number
+	_number = mini(view.tricks_settled + 1, HeartsDeal.HAND_SIZE) if view.has_leader else 0
+	_led = ""
 	var totals: Array[int] = view.totals
 	var scores: Array[int] = view.scores
 	for seat_view: TableSeatView in view.seats:
 		var seat: Hearts.Seat = seat_view.seat
 		_plate_hand[seat] = scores[seat]
-		_plate_total[seat] = str(totals[seat]) if seat < totals.size() else ""
+		_plate_total[seat] = str(totals[seat]) if not _single and seat < totals.size() else ""
 		_plate_cards[seat] = 0 if seat_view.face_up else seat_view.card_count
 		_write_plate(seat)
 	var broke: bool = view.hearts_broken and not _hearts_broken
@@ -218,7 +227,11 @@ func show_view(view: TableSnapshot) -> void:
 
 
 ## Marks the seat that is playing. Pass -1 for nobody.
-func show_turn(seat: int) -> void:
+func show_turn(seat: int, speaker: String = "", play: TrickPlay = null) -> void:
+	if play != null and _led.is_empty():
+		_led = HeartsRuleText.suit_name(play.card.suit)
+		_refresh_facts()
+	_badge.hide()
 	_light.clear()
 	for each: Hearts.Seat in Hearts.seats():
 		var active: bool = each == seat
@@ -236,6 +249,20 @@ func show_turn(seat: int) -> void:
 		_names[each].add_theme_color_override(
 			"font_color", ExampleStyle.ACCENT if active else ExampleStyle.TEXT
 		)
+
+		if not speaker.is_empty() and speaker == HandText.seat_name(each):
+			var color: Color = SpeakerStyle.color(speaker)
+			_names[each].add_theme_color_override("font_color", color)
+			_badge.shape = SpeakerStyle.shape(speaker)
+			_badge.color = color
+			var right: bool = _names[each].horizontal_alignment == HORIZONTAL_ALIGNMENT_RIGHT
+			var room: Rect2 = PLATES[each]
+			var x: float = (
+				room.end.x - _names[each].get_minimum_size().x - 20
+				if right
+				else room.position.x + _names[each].get_minimum_size().x + 4
+			)
+			_badge.position = Vector2(x, room.position.y + 6)
 
 
 func set_pass_text(text: String) -> void:
@@ -270,7 +297,11 @@ func set_help(muted: bool, reduced: bool, fast: bool) -> void:
 func show_scores(board: ScoreBoard) -> void:
 	halt()
 	_board = board
-	_panel_title.text = "Match over" if board.match_over else "Hand %d" % board.hand_number
+	_panel_title.text = (
+		"Hand over"
+		if _single
+		else ("Match over" if board.match_over else "Hand %d" % board.hand_number)
+	)
 	_panel_note.text = ""
 	if board.has_shooter:
 		_panel_note.text = (
@@ -278,8 +309,12 @@ func show_scores(board: ScoreBoard) -> void:
 			% HandText.seat_name(board.shooter)
 		)
 	_panel_note.visible = board.has_shooter
-	_panel_result.text = HandText.match_result(board) if board.match_over else ""
-	_panel_result.visible = board.match_over
+	_panel_result.text = _summary(board)
+	if board.match_over:
+		_panel_result.text += "\n" + HandText.match_result(board)
+	for index: int in range(3, _grid.get_child_count(), COLUMNS.size()):
+		(_grid.get_child(index) as Label).visible = not _single
+	_grid.columns = 3 if _single else 4
 	_panel_seed.text = _seed_text
 	for seat: Hearts.Seat in Hearts.seats():
 		_plate_hand[seat] = board.taken[seat]
@@ -395,7 +430,9 @@ func score_text() -> String:
 	for row: int in range(Hearts.SEAT_COUNT):
 		var cells: PackedStringArray = PackedStringArray()
 		for column: int in range(COLUMNS.size()):
-			cells.append(_cells[row * COLUMNS.size() + column].text)
+			var cell: Label = _cells[row * COLUMNS.size() + column]
+			if cell.visible:
+				cells.append(cell.text)
 		lines.append(" ".join(cells))
 	for label: Label in [_panel_note, _panel_result, _panel_seed]:
 		if label.visible and not label.text.is_empty():
@@ -445,6 +482,11 @@ func _refresh_facts() -> void:
 		lines.append(hand)
 	if not _pass_text.is_empty():
 		lines.append(_pass_text)
+	if _number > 0:
+		var progress: String = "Trick %d of %d" % [_number, HeartsDeal.HAND_SIZE]
+		if not _led.is_empty():
+			progress += "  ·  %s led" % _led.capitalize()
+		lines.append(progress)
 	lines.append("Hearts are broken" if _hearts_broken else "Hearts not broken yet")
 	lines.append(_setup_text)
 	_facts.text = "\n".join(lines)
@@ -456,13 +498,13 @@ func _fit_strip() -> void:
 
 
 func _write_plate(seat: Hearts.Seat) -> void:
-	var text: String = "Hand %d" % _plate_hand[seat]
+	var text: String = "Taken %d" % _plate_hand[seat]
 	if not _plate_total[seat].is_empty():
 		text += "  ·  Total %s" % _plate_total[seat]
 	if _plate_cards[seat] > 0:
 		# The top plate is narrow: its count goes on a line of its own.
 		var joint: String = "\n" if seat == Hearts.Seat.WILLIAM else "  ·  "
-		text += "%s%d cards" % [joint, _plate_cards[seat]]
+		text += "%s%d card%s" % [joint, _plate_cards[seat], "" if _plate_cards[seat] == 1 else "s"]
 	_points[seat].text = text
 
 
@@ -481,7 +523,7 @@ func _fill_cells(progress: float) -> void:
 		_cells[row + 1].text = str(_board.taken[seat])
 		_cells[row + 2].text = "%+d" % _board.points[seat] if _board.points[seat] != 0 else "0"
 		_cells[row + 3].text = str(before + roundi((after - before) * progress))
-		_plate_total[seat] = _cells[row + 3].text
+		_plate_total[seat] = "" if _single else _cells[row + 3].text
 		_write_plate(seat)
 		var leads: bool = progress >= 1.0 and _board.leaders.has(seat)
 		for column: int in range(width):
@@ -489,7 +531,44 @@ func _fill_cells(progress: float) -> void:
 				"font_color", ExampleStyle.ACCENT if leads else ExampleStyle.TEXT
 			)
 		if leads:
-			_cells[row].text += "  ·  lowest"
+			var title: String = "winner" if _board.match_over else "lowest"
+			if _board.is_tie:
+				title = "tied " + title
+			_cells[row].text += "  ·  " + title
+
+
+func _summary(board: ScoreBoard) -> String:
+	var learner: int = Hearts.Seat.LEARNER
+	var totals: Array[int] = board.totals_after
+	var rank: int = 0
+	for total: int in totals:
+		if total < totals[learner]:
+			rank += 1
+	var verb: String = "tied for" if totals.count(totals[learner]) > 1 else "placed"
+	var place: String = "You %s %s of 4." % [verb, ["1st", "2nd", "3rd", "4th"][rank]]
+	if board.has_shooter:
+		var points: int = board.taken[board.shooter]
+		if board.points[board.shooter] < 0:
+			var who: String = (
+				"You lose"
+				if Hearts.is_learner(board.shooter)
+				else "%s loses" % HandText.seat_name(board.shooter)
+			)
+			return (
+				"%s %s %s for shooting the moon." % [place, who, HeartsRuleText.points_text(points)]
+			)
+		return "%s Each other player adds %s." % [place, HeartsRuleText.points_text(points)]
+	var parts: PackedStringArray = []
+	var costs: Array[int] = board.trick_costs
+	for index: int in range(costs.size()):
+		if costs[index] > 0:
+			parts.append("trick %d (%d)" % [index + 1, costs[index]])
+	if parts.is_empty():
+		return place + " You took no points."
+	return (
+		"%s\nYour %s: %s."
+		% [place, HeartsRuleText.points_text(board.taken[learner]), ", ".join(parts)]
+	)
 
 
 func _text(text: String, font_size: int, bold: bool, box: Rect2) -> Label:
@@ -541,11 +620,13 @@ func _build_panel() -> void:
 	# Above the table's effects, so a moon never covers the score.
 	_panel.z_index = 200
 	_panel.add_theme_stylebox_override("panel", ExampleStyle.panel_box())
-	_panel.position = Vector2(350.0, 132.0)
-	_panel.custom_minimum_size = Vector2(580.0, 350.0)
-	_panel.size = Vector2(580.0, 350.0)
+	# Grow toward the empty top hand, keeping the score reaction clear.
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_panel.position = Vector2(330.0, 128.0)
+	_panel.custom_minimum_size = Vector2(620.0, 338.0)
+	_panel.size = Vector2(620.0, 338.0)
 	var column: VBoxContainer = VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 4)
 	_panel.add_child(column)
 	_panel_title = ExampleStyle.label("", 26, true)
 	_panel_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
@@ -553,27 +634,33 @@ func _build_panel() -> void:
 	_panel_note = ExampleStyle.label("", 18, true)
 	_panel_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_panel_note)
-	var grid: GridContainer = GridContainer.new()
-	grid.columns = COLUMNS.size()
-	grid.add_theme_constant_override("h_separation", 26)
-	grid.add_theme_constant_override("v_separation", 4)
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(grid)
+	_grid.columns = COLUMNS.size()
+	_grid.add_theme_constant_override("h_separation", 26)
+	_grid.add_theme_constant_override("v_separation", 2)
+	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_grid)
 	for heading: String in COLUMNS:
 		var head: Label = ExampleStyle.label(heading, 17)
 		head.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		grid.add_child(head)
+		_grid.add_child(head)
 	for index: int in range(Hearts.SEAT_COUNT * COLUMNS.size()):
-		var cell: Label = ExampleStyle.label("", 22, index % COLUMNS.size() == 0)
+		var learner: bool = floori(float(index) / COLUMNS.size()) == Hearts.Seat.LEARNER
+		var cell: Label = ExampleStyle.label("", 20, learner or index % COLUMNS.size() == 0)
 		if index % COLUMNS.size() == 0:
 			cell.custom_minimum_size = Vector2(220.0, 0.0)
 		else:
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			cell.custom_minimum_size = Vector2(84.0, 0.0)
-		grid.add_child(cell)
+		if index == Hearts.Seat.LEARNER * COLUMNS.size():
+			var chip: StyleBoxFlat = ExampleStyle.panel_box(1)
+			chip.bg_color = Color(ExampleStyle.FOCUS, 0.15)
+			chip.set_content_margin_all(0)
+			chip.content_margin_left = 8
+			cell.add_theme_stylebox_override("normal", chip)
+		_grid.add_child(cell)
 		_cells.append(cell)
-	_panel_result = ExampleStyle.label("", 20, true)
+	_panel_result = ExampleStyle.label("", 17, true)
 	_panel_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_panel_result)
 	var row: HBoxContainer = HBoxContainer.new()

@@ -19,8 +19,10 @@ func _after_first_praise() -> HandHarness:
 	var harness: HandHarness = HandHarness.started(StandoutScript.setup(SEED, OPEN))
 	var todo: Array[HandAction] = _script()
 	assert_bool(StandoutScript.follow_to_praise(harness, todo)).is_true()
-	assert_int(harness.table.collected.size()).is_equal(5)
+	assert_int(harness.table.collected.size()).is_equal(4)
+	assert_int(harness.session.observe().trick.size()).is_equal(4)
 	harness.lines.advance()
+	assert_int(harness.table.collected.size()).is_equal(5)
 	return harness
 
 

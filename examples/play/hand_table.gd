@@ -6,8 +6,8 @@ extends HandTableView
 ## step ID the session handed over. Legality, turn order and the score stay
 ## in the session: every pick and every offer is reported, legal or not.
 ##
-## The bots of a full hand play without a line, so this adapter paces them
-## through the board's waits. It reports nothing before it is asked and
+## The board paces the bots between lines and on a silent hand
+## through its waits. The adapter reports nothing before it is asked and
 ## nothing for a request the session has since replaced.
 
 var board: HandBoard:
@@ -84,7 +84,7 @@ func lock_input() -> void:
 
 func animate_play(step_id: int, play: TrickPlay) -> void:
 	_note_no_pass()
-	_hud.show_turn(play.seat)
+	_hud.show_turn(play.seat, "", play)
 	_board.play_card(step_id, play.seat, play.card)
 
 
@@ -106,7 +106,7 @@ func enable_pass_input(step_id: int, request: PassRequest) -> void:
 		)
 	)
 	_hud.show_turn(-1)
-	_board.enable_pass_input()
+	_board.enable_pass_input(request.count)
 
 
 func animate_pass(step_id: int, view: PassView) -> void:
@@ -150,6 +150,7 @@ func _on_pass_offered(card_ids: Array[StringName]) -> void:
 
 func _on_pass_finished(token: int) -> void:
 	if _passing != null:
+		_hud.set_pass_text("")
 		_hud.show_view(_passing.after)
 	_passing = null
 	report_pass_animated(token)

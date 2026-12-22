@@ -126,14 +126,14 @@ func test_fallback_text_for_a_pass_names_the_cards_and_the_plan() -> void:
 	)
 	assert_str(HeartsReasonText.pass_text(planned, Hearts.Seat.LEARNER)).is_equal(
 		(
-			"Emily passes the queen of spades, the five of clubs and the two of clubs to you."
+			"Emily passed the queen of spades, the five of clubs and the two of clubs to you."
 			+ " That is every club Emily held: the plan is a void in clubs."
 		)
 	)
 	var casual: PassDecision = StrategyProfile.choose_pass(StrategyProfile.Kind.CASUAL, seen, 3)
 	assert_str(HeartsReasonText.pass_text(casual, JAMES)).is_equal(
 		(
-			"Emily passes the queen of spades, the ace of hearts and the jack of hearts to James."
+			"Emily passed the queen of spades, the ace of hearts and the jack of hearts to James."
 			+ " Lower cards in the same suit are easier to play under a winner."
 		)
 	)

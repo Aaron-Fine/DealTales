@@ -171,7 +171,7 @@ func _draw() -> void:
 	var k: float = size.x / FULL_WIDTH
 	_paper.set_corner_radius_all(roundi(CORNER * k))
 	_paper.bg_color = PAPER if data != null else BACK
-	if highlighted:
+	if highlighted or winner:
 		_paper.shadow_size = roundi((22.0 if winner else 15.0) * k)
 		_paper.shadow_offset = Vector2.ZERO
 		var glow: float = 0.5 if calm else 0.68 + 0.21 * sin(_pulse * 3.8)

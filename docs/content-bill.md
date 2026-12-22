@@ -30,7 +30,7 @@ The table speaks these. Each is said once per session and waits for the learner.
 | Key | When | Fallback text, as shipped |
 |---|---|---|
 | `intro_objective` | Start of the first hand | Lowest score wins. Each heart costs 1 point. The queen of spades costs 13 points. |
-| `explain_passing` | Start of the first hand with a pass | Before play, each seat passes 3 cards. This hand they go to the left. The direction changes each hand: the next hand passes to the right, the one after it passes across the table and the one after that has no pass. Then the round starts again. Every seat chooses before any passed card arrives. |
+| `explain_passing` | First pass. Rotation only in a changing multi-hand match, last two sentences only at full commentary | Before play, each seat passes 3 cards to the left, then right, across, hold. Every seat chooses before any passed card arrives. Try passing high spades and other high cards. Keep low cards. |
 | `note_no_pass` | Start of each hand with no pass, in a match whose direction changes. Said once per such hand, not once per session | Nobody passes cards this hand. The next hand passes to the left. |
 | `explain_opening_lead` | A bot has led the two of clubs | The two of clubs starts every hand. William held it and led. |
 | `explain_void_discard` | A seat has played off suit for the first time | James has no clubs, so James may play another suit. A card of another suit cannot win the trick. |
@@ -58,7 +58,7 @@ Nineteen reasons can be voiced, seventeen for a play and two for a pass. The sam
 | `reason_create_void` | 2,143 | 1,209 | · | Emily plays the jack of diamonds, the only diamond in that hand. With none left, Emily may discard when diamonds are led. |
 | `reason_shorten_suit` | 1,257 | · | · | William leads the seven of clubs from a short suit, one of 3 clubs held. An empty suit lets a seat discard when it is led. |
 | `reason_safe_low_lead` | · | 1,220 | · | Emily leads the two of spades. No lower spade is in another hand and a higher one is, so it cannot win the trick. |
-| `reason_pass_short_suit` | 880 | 57 | · | Emily passes the king of spades, the king of clubs and the two of clubs to William. That is every club Emily held: the plan is a void in clubs. |
+| `reason_pass_short_suit` | 880 | 57 | · | Emily passed the king of spades, the king of clubs and the two of clubs to William. That is every club Emily held: the plan is a void in clubs. |
 | `reason_discard_queen` | 395 | 404 | 167 | James has no clubs and may discard. James discards the queen of spades, which cannot win a trick in another suit. |
 | `reason_flush_queen` | · | 511 | · | The queen of spades has not been played. Emily leads the two of spades, a spade below her, which cannot win a trick she is played to. |
 | `reason_avoid_shown_void` | · | 465 | · | William played the seven of hearts when diamonds were led, so William has no diamonds. James leads the six of clubs instead of a diamond. |
@@ -66,7 +66,7 @@ Nineteen reasons can be voiced, seventeen for a play and two for a pass. The sam
 | `reason_duck_under` | 77 | 69 | 254 | James plays the nine of clubs under the king of clubs. A lower card of the suit led cannot win the trick. |
 | `reason_take_safe_trick` | 140 | 182 | 77 | William plays last and no heart or queen of spades is in the trick, so William takes it with the king of spades at no cost. |
 | `reason_shed_high_spade` | · | 273 | · | The queen of spades has not been played. Emily has no clubs and discards the ace of spades, a spade she could be played under. |
-| `reason_pass_danger` | 244 | · | · | William passes the ace of spades, the ace of clubs and the king of clubs to Emily. Lower cards in the same suit are easier to play under a winner. |
+| `reason_pass_danger` | 244 | · | · | William passed the ace of spades, the ace of clubs and the king of clubs to Emily. Lower cards in the same suit are easier to play under a winner. |
 | `reason_discard_high` | 133 | 62 | 4 | James has no clubs and discards the ace of diamonds, the highest card that may be played. A discard cannot win the trick. |
 | `reason_keep_queen` | 55 | 36 | 49 | James holds the queen of spades and plays the two of diamonds instead. |
 | `reason_discard_heart` | 22 | 10 | 26 | William has no spades and discards the jack of hearts, the highest heart in that hand. A discard cannot win the trick. |
@@ -186,7 +186,7 @@ The first nine are the minimal set.
 |---|---|---|---|
 | 1 | William | `reason_create_void` | “This is my only {{a_suit}}, so I’ll let it go. Remember the rule: once I have none left, I’m free to discard whenever {{suit}} are led.” |
 | 2 | William | `reason_shorten_suit` | “I hold just {{count}} {{suit}}, so I’ll lead one of them. An empty suit lets a seat discard when it is led, and that is what I’m working toward.” |
-| 3 | William | `reason_pass_short_suit` | “I’m passing every {{a_suit}} I was dealt. I’d like to be rid of the suit, though the cards coming my way may have other ideas.” |
+| 3 | William | `reason_pass_short_suit` | “I passed every {{a_suit}} I held. I hoped to be rid of the suit.” |
 | 4 | Emily | `reason_safe_low_lead` | “Every lower {{a_suit}} is played or in my hand. A higher one is still out. This lead cannot win the trick.” |
 | 5 | Emily | `reason_flush_queen` | “The queen of spades is unplayed. I lead a spade below her. It cannot take a trick she falls on.” |
 | 6 | Emily | `reason_avoid_shown_void` | “{{Seat}} played {{shown}} on a {{a_suit}} lead, so {{seat_has}} no {{suit}}. I lead another suit.” |
@@ -195,7 +195,7 @@ The first nine are the minimal set.
 | 9 | James | `reason_take_safe_trick` | “I’m last, and there’s no heart or queen of spades in this trick. Zero points. Even I can count that high. Mine.” |
 | 10 | William | `reason_discard_queen` | “I have no {{led}}, so the rules let me discard. I’ll use that to part with the queen of spades. She can’t win a trick in a suit that isn’t hers.” |
 | 11 | William | `reason_preserve_low` | “{{Winning}} is winning this trick. I’ll play the highest card I hold beneath it and keep what is lower for later. Low cards are worth saving.” |
-| 12 | William | `reason_pass_danger` | “I’d like to keep cards I can slip under a winner. Even a five can take a trick if everyone else plays lower.” |
+| 12 | William | `reason_pass_danger` | “I passed the raised cards to keep lower ones I can slip under a winner.” |
 | 13 | William | `reason_take_safe_trick` | “I’m the last to play, and nobody has put a heart or the queen of spades on this trick. Taking it costs me nothing, so I will.” |
 | 14 | William | `reason_discard_high` | “I have no {{led}}, so I may discard. I’ll let go of {{card}}, the highest card I’m allowed to play. A discard can’t win the trick, so a high card can leave quietly.” |
 | 15 | Emily | `reason_create_void` | “My only {{a_suit}}. Once it is gone, I may discard when {{suit}} are led.” |

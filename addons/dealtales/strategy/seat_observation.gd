@@ -111,13 +111,7 @@ func led_suit() -> PlayingCard.Suit:
 
 ## The play currently winning the trick, or null before the lead.
 func current_winner() -> TrickPlay:
-	if _trick.is_empty():
-		return null
-	var winning: TrickPlay = _trick[0]
-	for play: TrickPlay in _trick:
-		if play.card.suit == winning.card.suit and play.card.rank > winning.card.rank:
-			winning = play
-	return winning
+	return HeartsRules.current_winner(_trick)
 
 
 func allowed_cards() -> Array[PlayingCard]:

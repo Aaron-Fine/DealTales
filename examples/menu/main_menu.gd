@@ -55,7 +55,7 @@ func _ready() -> void:
 	add_child(_edge)
 	get_viewport().gui_focus_changed.connect(_on_focus)
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_buttons[&"lesson"].grab_focus()
 
 
 #region Opening and closing
@@ -155,7 +155,7 @@ func close_current() -> void:
 	_hint.hide()
 	_panel.show()
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_buttons[&"lesson"].grab_focus()
 	returned.emit()
 
 
@@ -277,11 +277,11 @@ func _build() -> void:
 	column.custom_minimum_size = Vector2(380.0, 0.0)
 	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
+	_add_button(column, &"lesson", "Learn Hearts in one trick", open_lesson)
 	_add_button(column, &"play", "Play a normal hand", open_normal_hand)
 	_add_hint(column, &"play", NORMAL_HINT)
 	_add_button(column, &"play_open", "Play with hands face up", open_face_up_hand)
 	_add_hint(column, &"play_open", OPEN_HINT)
-	_add_button(column, &"lesson", "Teaching trick", open_lesson)
 	_add_button(column, &"host", "Host story: one trick", open_host)
 	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
 	_add_button(column, &"rules", "Rules reference", open_rules)
