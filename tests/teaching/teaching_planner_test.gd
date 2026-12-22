@@ -335,3 +335,35 @@ func test_the_first_trick_and_the_first_points_wait_to_be_read() -> void:
 	)
 	_memory.introduce(TeachingConcept.PENALTIES)
 	assert_array(TeachingPlanner.trick_concepts(context, costly)).is_empty()
+
+
+func test_public_remarks_count_cards_even_when_all_are_free() -> void:
+	const Planner = preload("res://addons/dealtales/teaching/public_remarks.gd")
+	var rules: HeartsRules = HeartsRules.new(HeartsRulesSnapshot.new(&"free", 1, 0, 0))
+	var tricks: Array[TrickResult] = []
+	var said: Array[int] = []
+	var occasions: Array[String] = ["void", "", "out", "alone", "landed"]
+	for cards: String in [
+		"W:2C E:AC L:3C J:2D",
+		"E:AS L:2S J:3S W:4S",
+		"E:KS L:5S J:2H W:6S",
+		"E:AH L:3H J:4H W:5H",
+		"E:AD L:3D J:4D W:QS",
+	]:
+		tricks.append(rules.settle_trick(ProfileFixture.plays(cards)))
+		var line: LessonLine = Planner.plan(tricks, FULL, said)
+		if tricks.size() == 2:
+			assert_object(line).is_null()
+			continue
+		if tricks.size() == 5:
+			assert_object(line).is_null()
+			line = Planner.plan(tricks, FULL, [])
+			assert_str(line.rule_text).is_equal("Emily took the queen of spades.")
+		assert_str(String(line.key)).starts_with("remark_%s_" % occasions[tricks.size() - 1])
+		assert_bool(line.awaits_advance).is_false()
+		if line.has_seat:
+			assert_int(line.speaker).is_not_equal(Hearts.speaker_for(line.seat))
+		said.append(tricks.size())
+		assert_object(Planner.plan(tricks, FULL, said)).is_null()
+		assert_object(Planner.plan(tricks, RULES, [])).is_null()
+		assert_object(Planner.plan(tricks, Commentary.Level.OFF, [])).is_null()

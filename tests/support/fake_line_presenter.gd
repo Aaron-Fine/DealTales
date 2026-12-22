@@ -28,12 +28,24 @@ func present_line(step_id: int, line: LessonLine) -> void:
 	lines.append(line)
 	plays_before.append(play_clock.animations.size() if play_clock != null else 0)
 	step_ids.append(step_id)
-	current = line
-	current_step_id = step_id
+	if line.kind != LessonLine.Kind.REMARK:
+		current = line
+		current_step_id = step_id
 	calls.append("line %s %s" % [Hearts.speaker_key(line.speaker), line.key])
 	if answers_at_once:
 		report_advanced(step_id)
 	_fire("present_line")
+
+
+func clear_remark() -> void:
+	if audience_log != null:
+		audience_log.note("lines.clear_remark", [])
+
+
+func dismiss_result() -> void:
+	if audience_log != null:
+		audience_log.note("lines.dismiss_result", [])
+	dismiss()
 
 
 func dismiss() -> void:

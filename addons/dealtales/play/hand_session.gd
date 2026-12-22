@@ -1,9 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name HandSession
 extends RefCounted
-## Runs a match of complete hands for one learner and three bots. The
-## single owner of the game: it holds a [HeartsGame] and shows it through
-## the two ports.
+## Owns a [HeartsGame] for one learner and three bots and shows the
+## match through the two ports.
 ##
 ## A host creates a session with a [HandTableView] and a [LinePresenter],
 ## calls [method start] with a [HandSetup] and waits for [signal finished],
@@ -18,25 +17,19 @@ extends RefCounted
 ## request. Answers are queued and handled one at a time, so a port that
 ## answers at once cannot nest a whole match on the call stack.
 ##
-## One hand: show the table, fix the bots' passes, ask the learner for a
-## pass, exchange all four at once, then play. A bot's turn is select and
-## commit. The learner's turn is prompt, input, refuse or commit. After
-## four plays the trick is settled, at most one cue is recorded and the
-## table collects it. After the last trick the score is shown and one line
-## waits for the learner. Then the next hand is dealt or the match ends.
+## The table shows the deal. On a passing hand the bots choose first,
+## then the learner chooses and all four exchange at once. Each bot
+## chooses before explaining and committing its card. The learner gets
+## a prompt and may retry a refused play. After four plays the session
+## settles the trick and the table collects it. After the last collection
+## the learner advances past the score to the next hand or the match end.
 ##
 ## [method restart] plays the current hand again from its recorded deal.
 ## Earlier hands, their totals and their cues stay.
 ##
-## Commentary is planned by [TeachingPlanner] and delivered here with the
-## lesson's discipline: raise the evidence, present the line, wait for the
-## learner to advance, then go on. A bot's reason comes after its card is
-## chosen and before it is played, so it cannot change the choice. At
-## [constant Commentary.Level.FULL] a bot praises a play of the learner's
-## that the game's judge found particularly good, once the trick is
-## collected and its cues are released. At
-## [constant Commentary.Level.OFF], the default, no such line exists and a
-## hand makes exactly the port calls it made in v0.2.
+## Teaching lines wait for an advance. At full commentary a fresh
+## standout can earn praise before the sweep. Public remarks accompany
+## collection and never wait. Off keeps the original v0.2 port trace.
 ##
 ## What reaches the ports is filtered by the visibility chosen at setup. A
 ## concealed seat is sent as a count. The bots decide from their own
@@ -46,6 +39,7 @@ extends RefCounted
 signal finished(result: MatchResult)
 ## Cues may be reacted to now: after a play, after a trick or after the
 ## score is shown. One beat per moment, whatever the commentary level. A
+## full-level after-trick beat arrives before the sweep unless skipped. A
 ## host that restarts or closes from here is obeyed.
 signal cues_released(beat: CueBeat)
 ## A hand is complete and added to the match. The snapshot is what the
@@ -64,6 +58,7 @@ enum Next {
 	HAND_DONE = 6,
 }
 
+const Remarks = preload("res://addons/dealtales/teaching/public_remarks.gd")
 const BOTS: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
 
 ## What a prompt has told the learner once they have acted on it.
@@ -108,6 +103,7 @@ var _pending_decision: PlayDecision
 var _pending_trick: TrickResult
 var _last_verdict: RuleResult
 var _prompt_concept: StringName = &""
+var _remarks: Array[int] = []
 var _score_beat: CueBeat
 var _score_board: ScoreBoard
 var _multiple: bool
@@ -184,8 +180,10 @@ func close() -> void:
 ## are said only if the new level allows them. It changes nothing else:
 ## not what is legal, not what a bot plays, not a score.
 func set_commentary(level: Commentary.Level) -> void:
-	if Commentary.is_level(level):
+	if Commentary.is_level(level) and level != _commentary:
 		_commentary = level
+		if _game != null and _phase != HandObservation.Phase.CLOSED:
+			_lines.clear_remark()
 
 
 func commentary() -> Commentary.Level:
@@ -212,6 +210,7 @@ func skip_to_learner() -> bool:
 	if _game.scored != null:
 		return false
 	_quiet = true
+	_lines.clear_remark()
 	return true
 
 
@@ -301,15 +300,8 @@ func state_digest() -> String:
 	return _game.fingerprint().sha256_text() if _game != null else ""
 
 
-## Takes a step ID no session has used on either port, makes it current
-## and enters the given phase. Whatever was waiting on the old step is now
-## stale.
-##
-## The step and the phase are set before the ports are told, and the ID
-## returned is the one taken here. A port that closes or restarts the
-## session from inside [method TableView.note_step_id] has then moved the
-## session on, and the caller finds its own step stale: every caller checks
-## [method _is_current] before it does anything else.
+## Reserve a fresh ID across both ports before notifying either. A port
+## can restart or close from note_step_id, so callers check _is_current.
 func _take_step(phase: HandObservation.Phase) -> int:
 	var taken: int = maxi(_step_id, maxi(_table.highest_step_id(), _lines.highest_step_id())) + 1
 	_step_id = taken
@@ -337,14 +329,8 @@ func _run_hand(release_first: bool) -> void:
 		_draining = false
 
 
-## Queues a report that answers the request now open. Handles it at once
-## unless the session is already handling one, in which case the handler in
-## progress picks it up when it is done.
-##
-## A report is judged twice: here, when it arrives, and again when its turn
-## comes. A report that arrives before its request is open is dropped, even
-## when it guesses the step ID the request will carry. Otherwise a port
-## could answer a question it has not been asked yet.
+## Check a report on arrival and again when draining the queue. Reject
+## early answers even if the port guessed the next step ID correctly.
 func _post(event: PortEvent) -> void:
 	if not _is_awaited(event):
 		return
@@ -445,6 +431,7 @@ func _begin_hand(release_first: bool) -> void:
 	_score_beat = null
 	_score_board = null
 	_quiet = false
+	_remarks.clear()
 	_memory.begin_hand()
 	if release_first and not _release_presentation(step_id):
 		return
@@ -554,7 +541,7 @@ func _continue() -> void:
 		Next.PLAYED:
 			_after_play_said()
 		Next.TRICK_RESULT:
-			if not _offer_praise(_pending_trick, _step_id):
+			if not _offer_trick_commentary(_pending_trick, _step_id):
 				_collect(_pending_trick)
 		Next.COLLECT:
 			_collect(_pending_trick)
@@ -757,7 +744,10 @@ func _leave_input(step_id: int) -> bool:
 		if not _is_current(step_id):
 			return false
 	if had_line:
-		_lines.dismiss()
+		if was_taking_input and _remark_this_trick():
+			_lines.dismiss_result()
+		else:
+			_lines.dismiss()
 		if not _is_current(step_id):
 			return false
 		_table.clear_highlights()
@@ -805,7 +795,7 @@ func _after_play_said() -> void:
 		return
 	if not _show_line(line, HandObservation.Phase.BUSY):
 		return
-	if _offer_praise(trick, step_id):
+	if _offer_trick_commentary(trick, step_id):
 		return
 	_table_trick.clear()
 	_phase = HandObservation.Phase.COLLECTING
@@ -822,13 +812,20 @@ func _collect(trick: TrickResult) -> void:
 	_table.collect_trick(step_id, trick, _audience_view())
 
 
+func _remark_this_trick() -> bool:
+	return not _remarks.is_empty() and _remarks.back() == _game.current_round.tricks().size()
+
+
 func _after_trick() -> void:
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
 	_current_line = null
 	_highlights.clear()
-	_lines.dismiss()
+	if _remark_this_trick():
+		_lines.dismiss_result()
+	else:
+		_lines.dismiss()
 	if not _is_current(step_id):
 		return
 	_table.clear_highlights()
@@ -844,23 +841,35 @@ func _after_trick() -> void:
 
 ## Full commentary needs the beat before collection. Otherwise the ordinary
 ## release after the sweep still delivers it. A beat can only be taken once.
-func _offer_praise(trick: TrickResult, step_id: int) -> bool:
+func _offer_trick_commentary(trick: TrickResult, step_id: int) -> bool:
 	if not _context().praises():
 		return false
 	var beat: CueBeat = _game.take_beat(NarrativeCue.Release.AFTER_TRICK)
 	if beat == null:
-		return false
+		return _offer_remark(step_id)
 	cues_released.emit(beat)
 	if not _is_current(step_id):
 		return true
 	var praise: Array[TeachingRequest] = TeachingPlanner.after_trick(_context(), beat)
 	if praise.is_empty():
-		return false
+		return _offer_remark(step_id)
 	if not _leave_input(step_id):
 		return true
 	_pending_trick = trick
 	_say(praise, Next.COLLECT)
 	return true
+
+
+## A side comment never owns a step, a highlight or an advance.
+func _offer_remark(step_id: int) -> bool:
+	if _quiet or _game.is_scenario:
+		return false
+	var tricks: Array[TrickResult] = _game.current_round.tricks()
+	var line: LessonLine = Remarks.plan(tricks, _commentary, _remarks)
+	if line != null:
+		_remarks.append(tricks.size())
+		_lines.present_line(step_id, line)
+	return not _is_current(step_id)
 
 
 ## Hands the host the cues due at this moment, if any. Returns false when

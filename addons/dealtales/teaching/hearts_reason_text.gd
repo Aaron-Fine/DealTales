@@ -189,7 +189,10 @@ static func passing_text(
 	if not later.is_empty():
 		var rotation: PackedStringArray = []
 		for step: Hearts.PassDirection in later:
-			rotation.append(String(Hearts.pass_direction_key(step)))
+			var word: String = String(Hearts.pass_direction_key(step))
+			if step == Hearts.PassDirection.HOLD:
+				word = "no pass" if rotation.is_empty() else "then no pass"
+			rotation.append(word)
 		text += ", then " + ", ".join(rotation)
 	return text + ". Every seat chooses before any passed card arrives."
 

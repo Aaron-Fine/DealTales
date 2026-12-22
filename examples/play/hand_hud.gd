@@ -210,7 +210,7 @@ func show_view(view: TableSnapshot) -> void:
 		_hearts_broken = false
 	_hand_number = view.hand_number
 	_number = mini(view.tricks_settled + 1, HeartsDeal.HAND_SIZE) if view.has_leader else 0
-	_led = ""
+	_led = "" if view.trick.is_empty() else HeartsRuleText.suit_name(view.trick[0].card.suit)
 	var totals: Array[int] = view.totals
 	var scores: Array[int] = view.scores
 	for seat_view: TableSeatView in view.seats:
@@ -228,6 +228,9 @@ func show_view(view: TableSnapshot) -> void:
 
 ## Marks the seat that is playing. Pass -1 for nobody.
 func show_turn(seat: int, speaker: String = "", play: TrickPlay = null) -> void:
+	if play != null and _plate_cards[play.seat] > 0:
+		_plate_cards[play.seat] -= 1
+		_write_plate(play.seat)
 	if play != null and _led.is_empty():
 		_led = HeartsRuleText.suit_name(play.card.suit)
 		_refresh_facts()
@@ -312,9 +315,11 @@ func show_scores(board: ScoreBoard) -> void:
 	_panel_result.text = _summary(board)
 	if board.match_over:
 		_panel_result.text += "\n" + HandText.match_result(board)
+	var show_points: bool = not _single or board.taken != board.points
 	for index: int in range(3, _grid.get_child_count(), COLUMNS.size()):
 		(_grid.get_child(index) as Label).visible = not _single
-	_grid.columns = 3 if _single else 4
+		(_grid.get_child(index - 1) as Label).visible = show_points
+	_grid.columns = 2 + int(show_points) + int(not _single)
 	_panel_seed.text = _seed_text
 	for seat: Hearts.Seat in Hearts.seats():
 		_plate_hand[seat] = board.taken[seat]
@@ -539,13 +544,7 @@ func _fill_cells(progress: float) -> void:
 
 func _summary(board: ScoreBoard) -> String:
 	var learner: int = Hearts.Seat.LEARNER
-	var totals: Array[int] = board.totals_after
-	var rank: int = 0
-	for total: int in totals:
-		if total < totals[learner]:
-			rank += 1
-	var verb: String = "tied for" if totals.count(totals[learner]) > 1 else "placed"
-	var place: String = "You %s %s of 4." % [verb, ["1st", "2nd", "3rd", "4th"][rank]]
+	var place: String = "You " + board.placement(Hearts.Seat.LEARNER)
 	if board.has_shooter:
 		var points: int = board.taken[board.shooter]
 		if board.points[board.shooter] < 0:

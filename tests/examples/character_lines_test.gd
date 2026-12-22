@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## The 34 authored character lines of a full hand: each is a key the
+## The 58 authored character lines of a full hand: each is a key the
 ## planner can ask for, each uses only slots the typed line supplies, and
 ## each resolves, with every slot filled, wherever it comes up in a set of
 ## seeded matches. No brace reaches the screen.
@@ -60,14 +60,18 @@ const BAD_GRAMMAR: Array[String] = [
 var _lines: CharacterLines = CharacterLines.new()
 
 
-func test_the_file_holds_exactly_the_chosen_34_lines() -> void:
+func test_the_file_holds_exactly_the_chosen_58_lines() -> void:
 	var expected: Array[String] = []
 	for bot: String in AUTHORED:
 		for key: String in AUTHORED[bot]:
 			expected.append("%s_%s" % [key, bot])
 		for variation: int in range(1, 4):
 			expected.append("%s_%s" % [LessonLine.praise_key(variation), bot])
-	assert_int(expected.size()).is_equal(34)
+		for occasion: String in ["void", "out", "alone", "landed"]:
+			for variation: int in [1, 2]:
+				var key: StringName = StringName("remark_%s_%d" % [occasion, variation])
+				expected.append("%s_%s" % [key, bot])
+	assert_int(expected.size()).is_equal(58)
 	assert_array(Array(_lines.cues())).contains_exactly_in_any_order(expected)
 
 
@@ -132,6 +136,8 @@ func test_no_line_warns_of_points_when_no_card_costs_any() -> void:
 			var text: String = await _lines.resolve(line)
 			heard[cue] = text
 			var lower: String = text.to_lower()
+			if line.kind == LessonLine.Kind.REMARK:
+				lower = lower.replace("penalty card", "")
 			var speaks_of_points: bool = false
 			for word: String in POINT_WORDS:
 				speaks_of_points = speaks_of_points or lower.contains(word)

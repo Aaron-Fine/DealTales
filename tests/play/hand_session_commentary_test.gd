@@ -179,7 +179,7 @@ func test_each_concept_is_explained_once_in_a_session() -> void:
 	assert_array(harness.session.observe().introduced_concepts).is_equal(known)
 
 
-func test_n02_concealed_play_voices_no_bot_at_any_level() -> void:
+func test_n02_concealed_bots_can_remark_without_giving_private_reasons() -> void:
 	for seed_value: int in [3, 7, 19]:
 		var harness: HandHarness = HandHarness.started(
 			TeachingTestSupport.setup(seed_value, CONCEALED, FULL, MatchLength.fixed_hands(2))
@@ -190,9 +190,11 @@ func test_n02_concealed_play_voices_no_bot_at_any_level() -> void:
 			assert_bool(String(line.key).begins_with("reason_")).is_false()
 			assert_object(line.decision).is_null()
 			assert_object(line.pass_decision).is_null()
-			# A bot may speak of the score, which everyone sees, and of
-			# nothing else.
-			if String(line.key).begins_with("cue_"):
+			if line.kind == LessonLine.Kind.REMARK:
+				assert_bool(line.awaits_advance).is_false()
+				assert_int(line.speaker).is_not_equal(Hearts.Speaker.TABLE)
+				assert_array(line.cards).is_empty()
+			elif String(line.key).begins_with("cue_"):
 				assert_array(line.cards).is_empty()
 			elif _is_teaching_key(String(line.key)):
 				assert_int(line.speaker).is_equal(Hearts.Speaker.TABLE)
@@ -322,3 +324,13 @@ func test_h4_lowering_to_rules_keeps_a_queued_explanation() -> void:
 	harness.lines.advance()
 	assert_int(harness.phase()).is_equal(TEACHING)
 	assert_str(String(harness.lines.current.key)).is_equal("explain_passing")
+
+
+func test_partial_fixture_history_never_earns_a_public_remark() -> void:
+	var setup: HandSetup = HandSetup.from_fixture(LessonTestSupport.load_fixture(), OPEN)
+	setup.commentary = FULL
+	var harness: HandHarness = HandHarness.started(setup)
+	harness.play_out()
+	assert_int(harness.results.size()).is_equal(1)
+	for line: LessonLine in harness.lines.lines:
+		assert_int(line.kind).is_not_equal(LessonLine.Kind.REMARK)

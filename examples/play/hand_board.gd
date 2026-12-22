@@ -77,6 +77,13 @@ const RAISE_FOCUS: float = -24.0
 const FLIGHT_SECONDS: float = 0.30
 const BEAT_SECONDS: float = 0.15
 const TRICK_SECONDS: float = 1.5
+const SWEEP_SECONDS: float = 0.34
+const RECEIVED_SECONDS: float = 0.9
+const DEAL_STAGGER: float = 0.011
+const SETTLE_SECONDS: float = 0.14
+const DEAL_SECONDS: float = 0.3
+const REFUSAL_SECONDS: float = 0.25
+const PASS_DURATION_FACTOR: float = 1.25
 const FAST_FACTOR: float = 0.4
 const CAPTION_PLAY: String = "Left and Right choose a card. Enter or Space plays it."
 const CAPTION_PASS: String = "Enter or Space chooses a card, again to put it back. P passes."
@@ -93,13 +100,13 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 ## Seconds a finished trick lies on the table before it is swept away.
 @export var hold_seconds: float = TRICK_SECONDS
 ## Seconds a sweep or a pass is in the air.
-@export var sweep_seconds: float = 0.34
+@export var sweep_seconds: float = SWEEP_SECONDS
 ## Seconds the received cards are shown before play starts.
-@export var received_seconds: float = 0.9
+@export var received_seconds: float = RECEIVED_SECONDS
 ## Seconds between two cards of the deal. The deal takes 52 of these.
-@export var deal_stagger: float = 0.011
+@export var deal_stagger: float = DEAL_STAGGER
 ## Seconds a card takes to rise, sink or close a gap in its hand.
-@export var settle_seconds: float = 0.14:
+@export var settle_seconds: float = SETTLE_SECONDS:
 	set(value):
 		settle_seconds = value
 		_update_durations()
@@ -320,7 +327,7 @@ func pass_cards(token: int, view: PassView) -> void:
 				fx.backs(SEAT_ANCHORS[seat], to, view.count, seconds, TRICK_CENTER)
 	for card: Card in leaving:
 		card.hide()
-	_after(seconds * 1.25, _show_received.bind(token, view))
+	_after(seconds * PASS_DURATION_FACTOR, _show_received.bind(token, view))
 
 
 ## Holds the finished trick for a moment, sweeps it to its winner and emits
@@ -377,15 +384,14 @@ func react(_step_id: int, line: LessonLine) -> void:
 	if line.is_praise() and not skipping and not _stopped:
 		sound.play(TableSound.QUEEN, -16.0, 1.45)
 		sound.play(TableSound.TICK, -13.0, 1.82)
-		if not reduced_motion:
-			fx.praise(HandHud.PLATES[Hearts.Seat.LEARNER].get_center())
+		fx.praise(HandHud.PLATES[Hearts.Seat.LEARNER].position)
 		return
 	if not String(line.key).begins_with("refusal_"):
 		return
 	sound.play(TableSound.REFUSE, -9.0, 0.78)
 	var refused: Card = _cards.get(line.card.id) if line.card != null else null
 	if refused != null and not reduced_motion:
-		_face(refused).refusal = 0.25
+		_face(refused).refusal = REFUSAL_SECONDS
 
 
 ## Stops every flight, wait, effect and sound and puts each card down in
@@ -400,6 +406,7 @@ func cancel_motion() -> void:
 	for hand: CardHand in _hands.values():
 		hand.arrange(0.0)
 	_trick.arrange(0.0)
+	_mark_high()
 
 
 #endregion
@@ -595,7 +602,7 @@ func _deal_in() -> void:
 			_face(card).deal_time = -_wait(deal_stagger) * index
 			index += 1
 	dealing = true
-	_after(_wait(deal_stagger) * index + 0.3, _on_dealt)
+	_after(_wait(deal_stagger) * index + DEAL_SECONDS, _on_dealt)
 
 
 func _on_dealt() -> void:
@@ -670,7 +677,7 @@ func _show_received(token: int, view: PassView) -> void:
 			_received.append(card.id)
 			var face: LessonCardFace = _face(_cards[card.id])
 			face.tag = TAG_NEW
-			if _motion(received_seconds) >= 0.3:
+			if _motion(received_seconds) >= DEAL_SECONDS:
 				face.deal_from = Vector2.UP * 14.0
 				face.deal_time = 0.0
 	_refresh_offsets()

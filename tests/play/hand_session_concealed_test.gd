@@ -409,11 +409,19 @@ func test_n02_hidden_twins_look_alike_until_play_shows_it_with_full_commentary()
 
 func _check_hidden_twins_look_alike() -> void:
 	var two: PlayingCard = PlayingCard.from_id(&"2C")
+	var remarks: int = 0
 	var compared_entries: int = 0
 	var pairs: int = 0
 	var late: int = 0
-	for seed_value: int in range(36):
-		var hand_number: int = 4 if seed_value % 3 == 0 else 1
+	var reason_pairs: Array[int] = [88, 536, 966]
+	var seeds: Array[int] = []
+	seeds.assign(range(36))
+	if _talking:
+		# Hold hands where a bot gives different reasons for the same
+		# public play just before a remark. See the pending-decision probe.
+		seeds.append_array(reason_pairs)
+	for seed_value: int in seeds:
+		var hand_number: int = 4 if reason_pairs.has(seed_value) or seed_value % 3 == 0 else 1
 		var deal: HeartsDeal = DealTestSupport.seed_deal(seed_value, hand_number)
 		var random: DealRandom = DealRandom.from_seed(seed_value + 500)
 		var first_seat: Hearts.Seat = OPPONENTS[random.next_below(3)]
@@ -454,8 +462,16 @@ func _check_hidden_twins_look_alike() -> void:
 		)
 		pairs += 1
 		compared_entries += reveal
+		var remarks_before: int = remarks
+		for index: int in range(reveal):
+			if first.audience.entries[index].contains("remark_"):
+				remarks += 1
+		if reason_pairs.has(seed_value):
+			assert_int(remarks).is_greater(remarks_before)
 		if reveal > 40:
 			late += 1
+	if _talking:
+		assert_int(remarks).is_greater(15)
 	assert_int(pairs).is_greater(18)
 	assert_int(late).is_greater(5)
 	# The three profiles part ways sooner than four casual seats do.

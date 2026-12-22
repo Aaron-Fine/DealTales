@@ -99,6 +99,10 @@ func resolve(line: LessonLine) -> String:
 ## cannot fill is left out, and a cue that needs it is not used.
 static func slots(line: LessonLine) -> Dictionary[String, String]:
 	var given: Dictionary[String, String] = {}
+	if line.kind == LessonLine.Kind.REMARK and line.has_seat:
+		given["Seat"] = HandText.seat_name(line.seat)
+		given["seat"] = "you" if Hearts.is_learner(line.seat) else given["Seat"]
+		given["Has"] = "You have" if Hearts.is_learner(line.seat) else given["Seat"] + " has"
 	if line.card != null:
 		_put_card(given, "card", line.card)
 	if line.has_led_suit:

@@ -74,7 +74,7 @@ func clear() -> void:
 	queue_redraw()
 
 
-## Sparkles rise over a point: the learner's plate, for a praised play.
+## A stationary glow on the learner's name, also in reduced motion.
 func praise(at: Vector2) -> void:
 	_add(Kind.PRAISE, at, 0)
 
@@ -243,14 +243,14 @@ func _draw() -> void:
 
 func _draw_praise(at: Vector2, t: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.52, 1.0, t)
-	var gold: Color = Color(ExampleStyle.ACCENT, fade)
-	var white: Color = Color(ExampleStyle.TEXT, fade)
-	for i: int in range(15):
-		var u: float = clampf(t * 1.32 - (i % 4) * 0.09, 0.0, 1.0)
-		var p: Vector2 = at + Vector2((i * 53) % 165 - 82, -36 - ease(u, 0.4) * (16 + i % 5 * 7))
-		var r: float = sin(PI * u) * (3.0 + i % 4)
-		draw_line(p - Vector2.UP * r, p + Vector2.UP * r, gold, 1.7, true)
-		draw_line(p - Vector2.RIGHT * r * 0.68, p + Vector2.RIGHT * r * 0.68, white, 1.5, true)
+	var ring: StyleBoxFlat = StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.set_corner_radius_all(10)
+	ring.set_border_width_all(2)
+	ring.border_color = Color(ExampleStyle.ACCENT, 0.9 * fade)
+	ring.shadow_color = Color(ExampleStyle.ACCENT, 0.35 * fade)
+	ring.shadow_size = 6
+	draw_style_box(ring, Rect2(at, Vector2(176, 26)).grow(4))
 
 
 func _sparks(at: Vector2, t: float, rays: int, reach: float) -> void:

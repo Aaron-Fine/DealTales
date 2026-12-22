@@ -1,8 +1,8 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · Size decided, 34 lines authored
+Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · 58 lines authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The 34 lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The original 34 lines and 24 public remarks are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
 
 ## Decided by the owner • 2026-12-20
 
@@ -174,6 +174,17 @@ Random legal card, 20,800 plays of which 4,498 were forced:
 
 With three variations each and praise in about one hand in eight, a bot repeats a line after about seventy hands of good play.
 
+## Public remarks
+
+Each of William, Emily and James has two wordings for each of four observations. That adds 4 × 3 × 2 = 24 lines to the 25 reasons and reactions and nine praise lines, for 58. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording in each voice. Keys take the form `remark_void_1_james`.
+
+| Occasion | Evidence | Slots |
+|---|---|---|
+| `void` | First failure to follow that suit by this seat | Seat, verb and led suit |
+| `out` | Two spade leads settled without the queen | None |
+| `alone` | One seat takes the fourth penalty card and still has them all | Winner |
+| `landed` | The settled trick contains the queen of spades | Winner |
+
 ## The authored set
 
 **Authored 2026-12-21, extended 2026-12-22.** These 25 lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
@@ -227,7 +238,7 @@ Notes on safety, for whoever edits these:
 
 ## Three tones
 
-The owner asked that each character have one tone, unlike the other two. All 34 lines are written to these.
+The owner asked that each character have one tone, unlike the other two. All 58 lines are written to these.
 
 | Character | Role | Tone |
 |---|---|---|

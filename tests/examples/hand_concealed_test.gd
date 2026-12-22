@@ -47,6 +47,18 @@ func test_hidden_seats_hold_card_backs_and_a_count() -> void:
 	assert_int(_stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
 	assert_str(_stage.hud.facts_text()).contains("Hands face down")
 	assert_str(_stage.hud.facts_text()).not_contains("Seed")
+	var played: Array[Hearts.Seat] = []
+	var check: Callable = func(_id: StringName, seat: Hearts.Seat) -> void:
+		if not Hearts.is_learner(seat) and not played.has(seat):
+			played.append(seat)
+			assert_int(_stage.board.hand_nodes(seat).size()).is_equal(12)
+			assert_str(_stage.hud.plate_text(seat)).contains("12 cards")
+	_stage.board.card_played.connect(check)
+	await _driver.act()
+	await _driver.to_input()
+	await _driver.act()
+	await _driver.to_input()
+	assert_int(played.size()).is_equal(3)
 
 
 func test_the_scan_finds_a_card_that_is_shown_or_named() -> void:

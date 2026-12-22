@@ -12,13 +12,25 @@ signal advanced(step_id: int)
 
 var _highest_step_id: int = 0
 
-## Show one line, replacing any line still on screen. When
+## Show a remark beside the current line, or update the main line. When
 ## [member LessonLine.awaits_advance] is true, report the learner's advance
 ## through [method report_advanced] with the same step ID. When it is false
 ## the line stays up while the table takes input, and no report is expected.
 @abstract func present_line(step_id: int, line: LessonLine) -> void
 
-## Remove the line on screen, if any.
+
+## A remark accompanies the current result without replacing it. It
+## can outlast a strip update. Skip clears just the remark.
+func clear_remark() -> void:
+	pass
+
+
+## Clear the result or prompt strip. A remark can outlast the sweep.
+func dismiss_result() -> void:
+	dismiss()
+
+
+## Remove all lines, including any remark still resolving.
 @abstract func dismiss() -> void
 
 

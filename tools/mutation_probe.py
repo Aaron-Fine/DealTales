@@ -24,6 +24,9 @@ BOT = "strategy/hearts_strategy strategy/full_hand_strategy"
 
 # Description, source stem, unique fragment, replacement, relevant suite stems.
 PROBES = [
+    ("leak a pending bot decision into a remark", "play/hand_session", "_remarks.append(tricks.size())",
+     'line.rule_text += str(_pending_decision.reason)\n\t\t_remarks.append(tricks.size())',
+     "play/hand_session_concealed"),
     ("ignore follow suit", RULES, "else obliged", "else held", LEGAL),
     ("free opening", RULES, "elif _opens_with_two_of_clubs(state):",
      "elif not _opens_with_two_of_clubs(state):", LEGAL),

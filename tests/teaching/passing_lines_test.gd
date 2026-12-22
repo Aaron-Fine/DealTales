@@ -36,10 +36,10 @@ func test_m11_the_explanation_names_this_hand_and_the_hands_that_follow() -> voi
 	var first: Array[TeachingRequest] = _start(1)
 	assert_int(first.size()).is_equal(1)
 	assert_str(first[0].line.rule_text).contains("to the left")
-	assert_str(first[0].line.rule_text).contains("then right, across, hold")
+	assert_str(first[0].line.rule_text).contains("then right, across, then no pass")
 	assert_str(first[0].line.rule_text).not_contains("high spades")
 	var third: Array[TeachingRequest] = _start(3)
-	assert_str(third[0].line.rule_text).contains("across the table, then hold, left, right")
+	assert_str(third[0].line.rule_text).contains("across the table, then no pass, left, right")
 	var full: TeachingContext = TeachingContext.new(
 		Commentary.Level.FULL, OPEN, _context().rules, _memory
 	)

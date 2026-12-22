@@ -26,7 +26,7 @@ const HOST_PATH: String = "res://examples/host/host_hand.tscn"
 ## queen of spades in trick 6 and is praised for it.
 const TEACH_SEED: int = 19
 const TEACH_CHECKS: Dictionary[String, int] = {"open": 400, "concealed": 400, "resume": 500}
-## The moment of their rise the sparkles of praise are held at.
+## Hold the learner’s name plate glow at this age for captures.
 const PRAISE_MOMENT: float = 0.3
 ## The moment of its fall the story's rain is held at for the captures.
 const RAIN_MOMENT: float = 2.0
@@ -44,6 +44,7 @@ var _lines_shown: int = 0
 ## The key of every line any table of this run has shown, oldest first.
 var _keys: Array[StringName] = []
 var _heard: Dictionary[String, int] = {}
+var _remark_seen: bool = false
 var _praise_heard: int = 0
 var _reasons_heard: int = 0
 ## Lines shown up to this count were on screen when skip was pressed.
@@ -118,7 +119,7 @@ func _drive_teach(route: String) -> void:
 	_check(_praise_heard == 1, "the learner was praised once: %d" % _praise_heard)
 	if _concealed:
 		# A bot's reason would speak of a hand nobody sees, so none is
-		# given. The praise is the one line a character has here.
+		# given. Only praise puts a character in the waiting balloon.
 		_check(_reasons_heard == 0, "no bot explained a play from a hidden hand")
 		_check(_heard.size() == 2, "one character spoke, to praise: %s" % str(_heard.keys()))
 	else:
@@ -191,10 +192,10 @@ func _hear() -> void:
 			_check(_stage.talk.footer_text() == line.rule_text, "the facts accompany praise")
 			_check(speaker != "Table", "praise is a character's: %s" % speaker)
 			_check(line.speaker != Hearts.Speaker.TABLE, "and the session names the character")
-			# The sparkles stand at one moment of their rise for the capture,
+			# Hold the name plate glow for the capture,
 			# a kept image, then run on.
 			var fx: TableFx = _stage.board.fx
-			_check(fx.count_of(TableFx.Kind.PRAISE) == 1, "the praised play has its sparkles")
+			_check(fx.count_of(TableFx.Kind.PRAISE) == 1, "the praised play lights the name plate")
 			await _talk_shot("03-praise")
 			fx.release()
 	_check_table("the line %s" % key)
@@ -406,6 +407,11 @@ func _on_stage_made() -> void:
 
 
 func _on_line_shown(_step_id: int, line: LessonLine) -> void:
+	if line.kind == LessonLine.Kind.REMARK:
+		if _shots_wanted and not _remark_seen:
+			_remark_seen = true
+			_shot("02b-public-remark")
+		return
 	if line.is_praise():
 		_hold_praise.call_deferred()
 	_line = line

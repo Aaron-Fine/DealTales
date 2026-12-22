@@ -25,6 +25,9 @@ extends RefCounted
 ## [constant RESULT_QUEEN_TAKEN] the winner is the queen's recipient and
 ## [member card] is the queen.
 
+## A remark is a transient aside alongside the ordinary result.
+enum Kind { STANDARD, REMARK }
+
 ## The table states the objective of the game before the first turn.
 ## Shown once per session, for a fixture that lists
 ## [constant CONCEPT_OBJECTIVE].
@@ -97,6 +100,7 @@ const REFUSAL_KEYS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED: REFUSAL_HEARTS_NOT_BROKEN,
 }
 
+var kind: Kind = Kind.STANDARD
 var key: StringName:
 	get:
 		return _key
@@ -195,8 +199,8 @@ func about_seat(line_seat: Hearts.Seat) -> LessonLine:
 
 
 ## The key of the line for a beat whose weightiest cue has this kind.
-static func cue_key(kind: StringName) -> StringName:
-	return StringName("cue_%s" % kind)
+static func cue_key(cue_kind: StringName) -> StringName:
+	return StringName("cue_%s" % cue_kind)
 
 
 ## The key of one variation of the generic praise line, from 1:

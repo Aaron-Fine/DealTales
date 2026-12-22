@@ -57,7 +57,7 @@ func test_motion_and_audio_switches_are_independent() -> void:
 	_stage.reduced_motion = true
 	_stage.muted = false
 	_stage.board.react(3, line)
-	assert_bool(_stage.board.fx.is_idle()).is_true()
+	assert_int(_stage.board.fx.count_of(TableFx.Kind.PRAISE)).is_equal(1)
 	assert_int(sound.started).is_greater(started_before)
 	_stage.session.close()
 	assert_int(sound.active_voices()).is_zero()
@@ -195,10 +195,19 @@ func test_passing_backs_bow_inward_and_cross_no_count_of_cards() -> void:
 
 
 ## P4: nothing an effect started outlives a restart, reduced motion or the
-## close of the table, and with reduced motion on nothing starts.
+## close of the table. Reduced motion still permits a stationary glow.
 func test_restart_reduced_motion_and_close_leave_no_effect_running() -> void:
 	await _driver.to_input()
+	var bubble: Control = _stage.hud.get_node("RemarkBubble") as Control
+	var remark: LessonLine = LessonLine.new(&"remark_out_1_emily", Hearts.Speaker.EMILY, false, [])
+	remark.kind = LessonLine.Kind.REMARK
 	for way: String in ["reduce", "restart", "close"]:
+		await _stage.lines.present_line(_stage.session.observe().step_id, remark)
+		assert_bool(bubble.visible).is_true()
+		assert_bool(_stage.lines.is_waiting()).is_false()
+		if way == "reduce":
+			assert_bool(_stage.session.skip_to_learner()).is_true()
+			assert_bool(bubble.visible).is_false()
 		_start_every_effect()
 		assert_int(_running().size()).is_greater(3)
 		match way:
@@ -208,11 +217,14 @@ func test_restart_reduced_motion_and_close_leave_no_effect_running() -> void:
 				_stage.restart()
 			"close":
 				_stage.session.close()
+		assert_bool(bubble.visible).is_false()
 		assert_array(_running()).override_failure_message("%s: %s" % [way, _running()]).is_empty()
 		assert_bool(_stage.is_overlay_open() and way != "reduce").is_false()
 		if way == "reduce":
 			_stage.close_overlay()
 			_start_every_effect(false)
+			assert_int(_stage.board.fx.count_of(TableFx.Kind.PRAISE)).is_equal(1)
+			_stage.board.fx.advance(TableFx.LIFE[TableFx.Kind.PRAISE])
 			assert_array(_running()).is_empty()
 			_stage.close_overlay()
 			_stage.reduced_motion = false

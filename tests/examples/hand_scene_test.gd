@@ -46,6 +46,9 @@ func test_the_pass_is_chosen_put_back_and_confirmed_by_keyboard() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()
 	var board: HandBoard = _stage.board
+	var button: Button = board.get_node("PassButton") as Button
+	assert_bool(button.disabled).is_true()
+	assert_str(button.text).is_equal("0 of 3 chosen")
 	var plan: Array[StringName] = HandSceneDriver.highest(_driver.learner_cards(), 3)
 	var held: Array[StringName] = board.hand_card_ids(LEARNER)
 	await _driver.pick(plan[0])
@@ -65,11 +68,27 @@ func test_the_pass_is_chosen_put_back_and_confirmed_by_keyboard() -> void:
 	await _driver.focus(plan[2])
 	await _driver.press(KEY_SPACE)
 	assert_array(board.selected_ids()).is_equal(plan)
+	assert_bool(button.disabled).is_false()
+	assert_str(button.text).is_equal("Pass 3 chosen (P)")
 	assert_array(board.hand_card_ids(LEARNER)).is_equal(held)
 	await _driver.press(KEY_P)
 	await _driver.to_phase(HandObservation.Phase.LEARNER_INPUT)
+	if _stage.session.observe().trick.is_empty():
+		await _driver.act()
+		await _driver.to_input()
+	var turn: HandObservation = _stage.session.observe()
+	_stage.hud.show_view(turn.table)
+	var trick: Array[TrickPlay] = turn.trick
+	assert_array(trick).is_not_empty()
+	var led: String = HeartsRuleText.suit_name(trick[0].card.suit)
+	assert_str(_stage.hud.facts_text()).contains(led.capitalize() + " led")
+	var high: TrickPlay = HeartsRules.current_winner(trick)
+	for play: TrickPlay in trick:
+		var face: LessonCardFace = board.card_node(play.card.id).get_layout() as LessonCardFace
+		assert_bool(face.winner).is_equal(play == high)
+		assert_str(face.tag).is_equal("HIGH" if play == high else "")
 	var now: Array[StringName] = board.hand_card_ids(LEARNER)
-	assert_int(now.size()).is_equal(13)
+	assert_int(now.size()).is_equal(13 - _stage.session.observe().tricks_settled)
 	for card_id: StringName in plan:
 		assert_bool(now.has(card_id)).is_false()
 	assert_array(board.selected_ids()).is_empty()
@@ -127,6 +146,7 @@ func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 	assert_int(refused).is_equal(3)
 	var score: String = _stage.hud.score_text()
 	assert_str(score).starts_with("Hand over")
+	assert_str(score.split("\n")[LEARNER + 1]).is_equal("You 7")
 	assert_str(score).contains("You placed 3rd of 4.")
 	assert_str(score).contains(
 		"Your 7 points: trick 5 (2), trick 7 (1), trick 10 (2), trick 11 (1), trick 13 (1)."
@@ -232,13 +252,18 @@ func test_a_match_of_four_hands_holds_on_the_fourth_and_can_be_played_again() ->
 	settings.hand_count = 4
 	_start(settings)
 	var passes: Array[int] = []
+	var first_score: Array[String] = []
 	var note: Callable = func(_step_id: int, line: LessonLine) -> void:
+		if line.score_board != null and line.score_board.hand_number == 1:
+			first_score.append(_stage.hud.score_text())
 		if line.key == LessonLine.PROMPT_PASS:
 			passes.append(_stage.session.observe().hand_number)
 	_stage.lines.line_shown.connect(note)
 	var result: MatchResult = await _driver.play_out()
 	assert_object(result).is_not_null()
 	assert_int(result.hands_played).is_equal(4)
+	assert_int(first_score.size()).is_equal(1)
+	assert_str(first_score[0]).contains("You are 2nd of 4.")
 	assert_array(passes).is_equal([2, 3])
 	assert_str(_stage.hud.facts_text()).contains("Hand 4 of 4")
 	assert_str(_stage.hud.facts_text()).contains("No pass this hand")
@@ -284,6 +309,27 @@ func test_mute_speed_and_motion_keys_change_only_presentation() -> void:
 	assert_bool(_stage.board.fast).is_true()
 	assert_str(_stage.session.state_digest()).is_equal(earlier)
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
+
+
+func test_a_remark_outlasts_collection_when_the_learner_leads_next() -> void:
+	var settings: PlaySettings = _settings(7, Hearts.Visibility.CONCEALED)
+	settings.commentary = Commentary.Level.FULL
+	_start(settings)
+	# Pass the three highest, then play the lowest legal card each time.
+	for index: int in range(300):
+		if _driver.phase() == HandObservation.Phase.LEARNER_INPUT:
+			if _stage.session.observe().tricks_settled == 5:
+				break
+		await _driver.act()
+	assert_int(_driver.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
+	assert_int(_stage.session.previous_trick().result.winner).is_equal(LEARNER)
+	assert_int(_driver.lines[-2].kind).is_equal(LessonLine.Kind.REMARK)
+	var bubble: Control = _stage.hud.get_node("RemarkBubble") as Control
+	assert_bool(bubble.visible).is_true()
+	await get_tree().create_timer(2.5).timeout
+	assert_bool(bubble.visible).is_true()
+	_stage.set_commentary(Commentary.Level.RULES)
+	assert_bool(bubble.visible).is_false()
 
 
 func _last_board() -> ScoreBoard:

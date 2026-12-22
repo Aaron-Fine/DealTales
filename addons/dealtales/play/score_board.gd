@@ -75,3 +75,15 @@ func _init(record: HandRecord, before: Array[int], is_last_hand: bool) -> void:
 	for seat: Hearts.Seat in Hearts.seats():
 		if _totals_after[seat] == lowest:
 			_leaders.append(seat)
+
+
+func placement(seat: Hearts.Seat) -> String:
+	var totals: Array[int] = _totals_after
+	var rank: int = 0
+	for total: int in totals:
+		if total < totals[seat]:
+			rank += 1
+	var verb: String = "placed" if match_over else "are"
+	if totals.count(totals[seat]) > 1:
+		verb = "tied for" if match_over else "are tied for"
+	return "%s %s of 4." % [verb, ["1st", "2nd", "3rd", "4th"][rank]]

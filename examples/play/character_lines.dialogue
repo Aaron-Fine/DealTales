@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 # What William, Emily and James say at a full hand: 25 reasons and
-# reactions and 9 lines of praise, the set counted in docs/content-bill.md.
+# reactions and 9 lines of praise plus 24 public remarks, the set counted in docs/content-bill.md.
 # One cue per line, named <key>_<speaker>. CharacterLines looks a cue up
 # by the line's key and speaker and fills the slots from the typed line.
 # A key with no cue here is said by the table in the session's own words.
@@ -153,4 +153,100 @@ James: Okay, who’s been teaching you? That was good.
 
 ~ praise_standout_3_james
 James: Hey, that was sharp. I’d clap, but I’m holding cards.
+=> END
+
+~ remark_void_1_william
+William: {{Has}} no {{led}} left.
+=> END
+
+~ remark_void_2_william
+William: Now we know. No {{led}} left for {{seat}}.
+=> END
+
+~ remark_out_1_william
+William: Two spade leads, and the spade queen is still out.
+=> END
+
+~ remark_out_2_william
+William: We’ve seen spades led twice. No spade queen yet.
+=> END
+
+~ remark_alone_1_william
+William: So far, every penalty card went to {{seat}}.
+=> END
+
+~ remark_alone_2_william
+William: {{Seat}} took all the penalty cards we’ve seen.
+=> END
+
+~ remark_landed_1_william
+William: {{Seat}} took the spade queen.
+=> END
+
+~ remark_landed_2_william
+William: The spade queen went to {{seat}}.
+=> END
+
+~ remark_void_1_emily
+Emily: No {{led}} left for {{seat}}.
+=> END
+
+~ remark_void_2_emily
+Emily: {{Has}} no {{led}} left.
+=> END
+
+~ remark_out_1_emily
+Emily: Two spade leads. No queen of that suit yet.
+=> END
+
+~ remark_out_2_emily
+Emily: Spades led twice. Spade queen still out.
+=> END
+
+~ remark_alone_1_emily
+Emily: All the penalty cards so far went to {{seat}}.
+=> END
+
+~ remark_alone_2_emily
+Emily: {{Seat}} took every penalty card played.
+=> END
+
+~ remark_landed_1_emily
+Emily: Spade queen to {{seat}}.
+=> END
+
+~ remark_landed_2_emily
+Emily: {{Seat}} took the spade queen.
+=> END
+
+~ remark_void_1_james
+James: Well, {{seat}} ran out of {{led}}!
+=> END
+
+~ remark_void_2_james
+James: No more {{led}} for {{seat}}!
+=> END
+
+~ remark_out_1_james
+James: Spades twice and the queen’s still in play!
+=> END
+
+~ remark_out_2_james
+James: Two spade leads. Still nobody’s played the queen!
+=> END
+
+~ remark_alone_1_james
+James: Every penalty card so far went to {{seat}}!
+=> END
+
+~ remark_alone_2_james
+James: {{Seat}} swept up every penalty card so far!
+=> END
+
+~ remark_landed_1_james
+James: Look who caught the spade queen! {{Seat}}!
+=> END
+
+~ remark_landed_2_james
+James: There she goes! Spade queen to {{seat}}.
 => END

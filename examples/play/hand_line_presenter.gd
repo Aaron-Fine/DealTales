@@ -3,8 +3,8 @@ class_name HandLinePresenter
 extends LinePresenter
 ## [LinePresenter] adapter for a full hand.
 ##
-## Three places take a line. A line that does not wait, a prompt, a
-## refusal or a trick's short result, goes to the status strip of the
+## A remark goes beside its speaker and expires independently.
+## Prompts, refusals and short trick results go to the status strip of the
 ## [HandHud]. The score of a hand wakes the score panel. Every other line
 ## that waits for the learner is commentary and goes to the balloon over
 ## the table with its speaker named: a rule explained, a bot's reason, a
@@ -23,6 +23,7 @@ signal dismissed
 ## Hook: a line is now on screen.
 signal line_shown(step_id: int, line: LessonLine)
 
+const RemarkBubble = preload("res://examples/play/remark_bubble.gd")
 const LINES_PATH: String = "res://examples/play/hand_lines.dialogue"
 const TABLE: String = "Table"
 const SCORE_KEYS: Array[StringName] = [LessonLine.RESULT_HAND_SCORED, LessonLine.RESULT_MATCH_OVER]
@@ -47,20 +48,45 @@ var _balloon: LessonBalloon
 var _resource: DialogueResource
 var _characters: CharacterLines = CharacterLines.new()
 var _step_id: int = -1
+var _bubble: RemarkBubble = RemarkBubble.new()
+var _remark_serial: int = 0
 var _serial: int = 0
 
 
 func _init(hand_hud: HandHud, talk: LessonBalloon) -> void:
 	_hud = hand_hud
+	_hud.add_child(_bubble)
 	_balloon = talk
 	_resource = load(LINES_PATH) as DialogueResource
 	_hud.advance_pressed.connect(_on_score_pressed)
 	_balloon.advance_requested.connect(advance)
 
 
+func clear_remark() -> void:
+	_remark_serial += 1
+	_bubble.clear()
+
+
 func present_line(step_id: int, line: LessonLine) -> void:
+	if line.kind == LessonLine.Kind.REMARK:
+		clear_remark()
+		var ticket: int = _remark_serial
+		var words: String = await _characters.resolve(line)
+		if ticket == _remark_serial:
+			var voice: String = BalloonLinePresenter.SPEAKER_NAMES[line.speaker]
+			_bubble.say(voice, line.rule_text if words.is_empty() else words)
+			line_shown.emit(step_id, line)
+		return
 	_serial += 1
 	var serial: int = _serial
+	if line.awaits_advance:
+		# Keep the session's order. Only the reason balloon waits, and
+		# dismiss invalidates this continuation before clearing the bubble.
+		if line.decision != null and _bubble.visible:
+			await _bubble.cleared
+			if serial != _serial:
+				return
+		clear_remark()
 	_step_id = step_id if line.awaits_advance else -1
 	if line.awaits_advance:
 		_hud.show_turn(line.seat if line.decision != null else -1)
@@ -95,6 +121,12 @@ func present_line(step_id: int, line: LessonLine) -> void:
 
 
 func dismiss() -> void:
+	_serial += 1
+	clear_remark()
+	dismiss_result()
+
+
+func dismiss_result() -> void:
 	_hud.show_turn(-1)
 	_serial += 1
 	_step_id = -1

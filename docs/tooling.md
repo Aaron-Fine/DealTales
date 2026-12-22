@@ -56,7 +56,7 @@ Run from the repository root once the recipes exist. Each check should print act
 | `just lint` | Check formatting without edits and run gdlint on the same files. |
 | `just check` | Import, load project scripts, resources and scenes, and surface native diagnostics. |
 | `just test` | Import once, run headless GdUnit4 shards, check complete suite coverage, and run the isolation smoke in the same pool. Use `TEST_JOBS=2 just test` to choose the slot count. |
-| `just probe-tests` | Try 40 deliberate behaviour changes in a disposable project under `build/`. Run occasionally, outside `verify`. |
+| `just probe-tests` | Try 41 deliberate behaviour changes in a disposable project under `build/`. Run occasionally, outside `verify`. |
 | `just check-arena` | Check pass direction and shared ownership across 2,000 mixed deals. |
 | `just compare-strategies A B [count] [start] [without]` | Compare paired scores outside verification. Defaults to 1,000 deals starting at index 0 with no omission. |
 | `just test-tools` | Run the standard-library unit tests for the development tools under `tools/tests/`. |
