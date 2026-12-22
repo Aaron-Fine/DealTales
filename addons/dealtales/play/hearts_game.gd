@@ -204,6 +204,7 @@ func begin_hand() -> void:
 			_deal = HeartsDeal.from_random(_prefix, _hand_number, _random_state)
 		_hand_id = StringName(HAND_ID % [_match_id, _hand_number])
 		_round = HeartsRound.from_deal(_rules, _deal, _hand_id)
+	_round.set_match(_totals, _length, _hands_before + _records.size())
 	_hand_cues.clear()
 	_unreleased.clear()
 	_pass_decisions.clear()

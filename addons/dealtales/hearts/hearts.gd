@@ -72,6 +72,9 @@ enum StrategyReason {
 	OPENING_CLUB = 19,
 	COSTLY_WIN = 20,
 	AVOID_HIGH_SPADE = 21,
+	BLOCK_MOON = 22,
+	PAY_TO_STOP = 24,
+	KEEP_STOPPER = 25,
 }
 
 enum SetupError {
@@ -233,6 +236,9 @@ const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
 	StrategyReason.OPENING_CLUB: &"opening_club",
 	StrategyReason.COSTLY_WIN: &"costly_win",
 	StrategyReason.AVOID_HIGH_SPADE: &"avoid_high_spade",
+	StrategyReason.BLOCK_MOON: &"block_moon",
+	StrategyReason.PAY_TO_STOP: &"pay_to_stop",
+	StrategyReason.KEEP_STOPPER: &"keep_stopper",
 }
 
 

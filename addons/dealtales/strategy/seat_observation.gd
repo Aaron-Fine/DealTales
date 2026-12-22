@@ -33,6 +33,24 @@ var knowledge: HandKnowledge:
 	get:
 		return _knowledge
 
+## Match scores before this hand, in seat order.
+var totals: Array[int]:
+	get:
+		return _totals.duplicate()
+
+## Zero for a fixed length.
+var target: int:
+	get:
+		return _target
+
+## Includes this hand. Zero for a target match.
+var hands_remaining: int:
+	get:
+		return _remaining
+
+var _totals: Array[int] = [0, 0, 0, 0]
+var _target: int = 0
+var _remaining: int = 1
 var _rules: HeartsRulesSnapshot
 var _knowledge: HandKnowledge
 var _seat: Hearts.Seat
@@ -67,6 +85,13 @@ static func from_state(
 	)
 
 
+func with_match(scores: Array[int], goal: int, remaining: int) -> SeatObservation:
+	_totals = scores.duplicate()
+	_target = goal
+	_remaining = remaining
+	return self
+
+
 func with_knowledge(seat_knowledge: HandKnowledge) -> SeatObservation:
 	_knowledge = seat_knowledge
 	return self
@@ -82,8 +107,11 @@ func fingerprint() -> String:
 	for option: RuleResult in _options:
 		verdicts.append("%s:%s:%d" % [option.card.id, option.allowed, option.reason])
 	return (
-		"policy=%s seat=%d hand=[%s] trick=[%s] options=[%s] %s"
+		"match=%s/%d/%d policy=%s seat=%d hand=[%s] trick=[%s] options=[%s] %s"
 		% [
+			_totals,
+			_target,
+			_remaining,
 			(
 				[_rules.policies.fingerprint(), _rules.heart_points, _rules.queen_of_spades_points]
 				if _rules != null

@@ -274,7 +274,7 @@ func _begin_turn() -> void:
 
 func _begin_npc_turn(seat: Hearts.Seat) -> void:
 	var observation: SeatObservation = SeatObservation.new(
-		seat, _state.hand(seat), _state.trick(), _options
+		seat, _state.hand(seat), _state.trick(), _options, _rules.snapshot
 	)
 	_decision = HeartsStrategy.for_seat(seat).choose(observation)
 	_pending_lines.clear()

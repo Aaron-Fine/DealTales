@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
 ## Verification row 3 and T02: changing only cards the acting seat cannot
-## know leaves what it observes, and what each of the three strategy
+## know leaves what it observes, and what each of the four strategy
 ## profiles decides and why, exactly as they were. The card tracker's
 ## memory is part of that: it is rebuilt from the observation each time.
 ##
@@ -88,7 +88,7 @@ func _twin_deal(
 	return null
 
 
-## What each of the three profiles would do here, and why: T02.
+## What each of the four profiles would do here, and why: T02.
 func _decision_text(hand: HeartsRound, seat: Hearts.Seat) -> String:
 	var seen: SeatObservation = hand.observation(seat)
 	var parts: PackedStringArray = PackedStringArray()

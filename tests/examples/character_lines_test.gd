@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## The 58 authored character lines of a full hand: each is a key the
+## The 67 authored character lines of a full hand: each is a key the
 ## planner can ask for, each uses only slots the typed line supplies, and
 ## each resolves, with every slot filled, wherever it comes up in a set of
 ## seeded matches. No brace reaches the screen.
@@ -13,6 +13,11 @@ const ZERO_POINT_MATCHES: int = 12
 const POINT_WORDS: Array[String] = ["point", "cost", "score", "penalt"]
 const NOTHING_AT_STAKE: Array[String] = ["costs nothing", "costs me nothing", "zero points"]
 ## The set the owner chose, as counted in docs/content-bill.md.
+const STRATEGIST: Array[StringName] = [
+	&"reason_block_moon",
+	&"reason_pay_to_stop",
+	&"reason_keep_stopper",
+]
 const AUTHORED: Dictionary[String, Array] = {
 	"william":
 	[
@@ -60,9 +65,11 @@ const BAD_GRAMMAR: Array[String] = [
 var _lines: CharacterLines = CharacterLines.new()
 
 
-func test_the_file_holds_exactly_the_chosen_58_lines() -> void:
+func test_the_file_holds_exactly_the_chosen_67_lines() -> void:
 	var expected: Array[String] = []
 	for bot: String in AUTHORED:
+		for key: StringName in STRATEGIST:
+			expected.append("%s_%s" % [key, bot])
 		for key: String in AUTHORED[bot]:
 			expected.append("%s_%s" % [key, bot])
 		for variation: int in range(1, 4):
@@ -71,7 +78,7 @@ func test_the_file_holds_exactly_the_chosen_58_lines() -> void:
 			for variation: int in [1, 2]:
 				var key: StringName = StringName("remark_%s_%d" % [occasion, variation])
 				expected.append("%s_%s" % [key, bot])
-	assert_int(expected.size()).is_equal(58)
+	assert_int(expected.size()).is_equal(67)
 	assert_array(Array(_lines.cues())).contains_exactly_in_any_order(expected)
 
 
@@ -111,6 +118,16 @@ func test_each_line_resolves_wherever_it_comes_up_in_seeded_matches() -> void:
 						. is_false()
 					)
 			heard[cue] = heard.get(cue, 0) + 1
+			texts[cue] = text
+	# The default lineup never uses the optional strategist. Exercise its slots directly.
+	for speaker: Hearts.Speaker in CharacterLines.BOTS:
+		for key: StringName in STRATEGIST:
+			var line: LessonLine = LessonLine.new(key, speaker, true, [])
+			line.card = PlayingCard.from_id(&"8D")
+			var cue: String = _lines.cue_for(line)
+			var text: String = await _lines.resolve(line)
+			assert_bool(text.is_empty() or text.contains("{")).is_false()
+			heard[cue] = 1
 			texts[cue] = text
 	for cue: String in _lines.cues():
 		(

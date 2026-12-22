@@ -53,6 +53,9 @@ var score: HandScore:
 	get:
 		return _score
 
+var _totals: Array[int] = [0, 0, 0, 0]
+var _goal: int = 0
+var _remaining: int = 1
 var _rules: HeartsRules
 var _deal: HeartsDeal
 var _hand_number: int = 1
@@ -210,6 +213,14 @@ func tricks() -> Array[TrickResult]:
 	return _tricks.duplicate()
 
 
+func set_match(scores: Array[int], length: MatchLength, completed: int) -> void:
+	_totals = scores.duplicate()
+	_goal = (
+		_rules.snapshot.policies.target_score if length.kind == MatchLength.Kind.TO_TARGET else 0
+	)
+	_remaining = 0 if _goal else length.hand_count - completed
+
+
 ## Everything one seat may know: its own cards, the open trick, the rules'
 ## verdict on each of its cards, the public course of the hand and its own
 ## side of the pass. No other seat's cards are in it.
@@ -229,6 +240,7 @@ func observation(seat: Hearts.Seat) -> SeatObservation:
 		SeatObservation
 		. new(seat, _state.hand(seat), _state.trick(), options, _rules.snapshot)
 		. with_knowledge(knowledge)
+		. with_match(_totals, _goal, _remaining)
 	)
 
 

@@ -118,7 +118,7 @@ static func choice(kind: StrategyProfile.Kind, seen: SeatObservation) -> String:
 	return "%s %s" % [decision.card.id, Hearts.strategy_reason_key(decision.reason)]
 
 
-## The three profiles' choices, casual, positional, card tracking.
+## The profile choices in stored order.
 static func choices(seen: SeatObservation) -> Array[String]:
 	var found: Array[String] = []
 	for kind: StrategyProfile.Kind in StrategyProfile.kinds():

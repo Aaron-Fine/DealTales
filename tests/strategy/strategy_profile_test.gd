@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## T01: the three profiles choose differently on the same position, each
+## T01: the four profiles choose differently on the same position, each
 ## for a reason it can state, and every one of them reports a forced play
 ## as forced. The positions are written out in [ProfileFixture].
 
@@ -36,21 +36,21 @@ func _discard_with_the_queen_out() -> SeatObservation:
 	return ProfileFixture.observation(EMILY, "AS 5S KD 9H 4H", [OPENING], "W:7C")
 
 
-func test_t01_three_profiles_lead_three_cards_once_the_queen_is_gone() -> void:
+func test_t01_four_profiles_lead_three_cards_once_the_queen_is_gone() -> void:
 	assert_array(ProfileFixture.choices(_lead_after_the_queen())).is_equal(
-		["3S lowest_legal", "7D create_void", "5H safe_low_lead"]
+		["3S lowest_legal", "7D create_void", "5H safe_low_lead", "5H safe_low_lead"]
 	)
 
 
-func test_t01_three_profiles_lead_three_cards_while_the_queen_is_out() -> void:
+func test_t01_four_profiles_lead_three_cards_while_the_queen_is_out() -> void:
 	assert_array(ProfileFixture.choices(_lead_with_the_queen_out())).is_equal(
-		["3C lowest_legal", "6D shorten_suit", "4S flush_queen"]
+		["3C lowest_legal", "6D shorten_suit", "4S flush_queen", "4S flush_queen"]
 	)
 
 
-func test_t01_three_profiles_discard_three_cards_when_void() -> void:
+func test_t01_four_profiles_discard_three_cards_when_void() -> void:
 	assert_array(ProfileFixture.choices(_discard_with_the_queen_out())).is_equal(
-		["9H discard_heart", "KD create_void", "AS shed_high_spade"]
+		["9H discard_heart", "KD create_void", "AS shed_high_spade", "AS shed_high_spade"]
 	)
 
 
@@ -59,7 +59,7 @@ func test_t01_last_to_play_the_casual_seat_ducks_and_the_others_take_a_free_tric
 		JAMES, "3C 8C KC 2D", [OPENING], "W:5C E:9C L:JC"
 	)
 	assert_array(ProfileFixture.choices(seen)).is_equal(
-		["8C duck_under", "KC take_safe_trick", "KC take_safe_trick"]
+		["8C duck_under", "KC take_safe_trick", "KC take_safe_trick", "KC take_safe_trick"]
 	)
 	# With a heart on the table the trick is not free and nobody takes it.
 	var costly: SeatObservation = ProfileFixture.observation(
@@ -253,8 +253,9 @@ func test_teaching_assignment_gives_each_bot_a_different_profile() -> void:
 	assert_int(teaching.for_seat(JAMES)).is_equal(CASUAL)
 	assert_int(teaching.for_seat(LEARNER)).is_equal(CASUAL)
 	assert_bool(teaching.is_valid()).is_true()
-	var changed: ProfileAssignment = teaching.with_seat(JAMES, TRACKING)
-	assert_int(changed.for_seat(JAMES)).is_equal(TRACKING)
+	assert_str(StrategyProfile.key(StrategyProfile.Kind.STRATEGIST)).is_equal("strategist")
+	var changed: ProfileAssignment = teaching.with_seat(JAMES, StrategyProfile.Kind.STRATEGIST)
+	assert_int(changed.for_seat(JAMES)).is_equal(4)
 	assert_int(teaching.for_seat(JAMES)).is_equal(CASUAL)
 
 
@@ -275,7 +276,7 @@ func test_teachers_spend_high_clubs_only_under_the_opening_restriction() -> void
 	var opening: SeatObservation = ProfileFixture.observation(EMILY, "3C KC", [], "W:2C")
 	var unrestricted: SeatObservation = ProfileFixture.observation(EMILY, "3C KC", [], "W:2C", free)
 	assert_array(ProfileFixture.choices(opening)).is_equal(
-		["3C lowest_legal", "KC opening_club", "KC opening_club"]
+		["3C lowest_legal", "KC opening_club", "KC opening_club", "KC opening_club"]
 	)
 	assert_str(ProfileFixture.choice(TRACKING, unrestricted)).is_equal("3C lowest_legal")
 	assert_str(opening.fingerprint()).is_not_equal(unrestricted.fingerprint())

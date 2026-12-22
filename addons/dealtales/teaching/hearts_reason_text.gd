@@ -31,6 +31,20 @@ static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 	var support: Array[PlayingCard] = decision.supporting_cards
 	var text: String = ""
 	match decision.reason:
+		Hearts.StrategyReason.BLOCK_MOON:
+			text = (
+				"%s %s to keep the last penalty card from the only seat that has taken any."
+				% [_does(seat, "plays"), card]
+			)
+		Hearts.StrategyReason.PAY_TO_STOP:
+			text = (
+				"%s %s to try to take points and break up a possible moon."
+				% [_does(seat, "plays"), card]
+			)
+		Hearts.StrategyReason.KEEP_STOPPER:
+			text = (
+				"%s %s to save a heart that could interrupt a moon." % [_does(seat, "plays"), card]
+			)
 		Hearts.StrategyReason.FORCED_PLAY:
 			text = "%s only one card that may be played: %s." % [_does(seat, "has"), card]
 		Hearts.StrategyReason.CREATE_VOID:

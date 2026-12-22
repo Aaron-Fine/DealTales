@@ -146,11 +146,25 @@ func test_s03_resuming_plays_the_rest_of_the_match_exactly() -> void:
 	for seed_value: int in [2, 17, 40]:
 		for length: MatchLength in lengths:
 			var runner: HeartsRunner = HeartsRunner.new()
-			var whole: MatchResult = runner.run(_setup(seed_value, length))
+			var setup: HandSetup = _setup(seed_value, length)
+			setup.profiles = setup.profiles.with_seat(
+				Hearts.Seat.EMILY, StrategyProfile.Kind.STRATEGIST
+			)
+			var whole: MatchResult = runner.run(setup)
 			var marks: Array[HandBoundary] = runner.boundaries.duplicate()
 			for point: int in range(marks.size() - 1):
 				var later: HeartsRunner = HeartsRunner.new()
-				var rest: MatchResult = later.run(HandSetup.resuming(_stored(marks[point])))
+				var resume: HandSetup = HandSetup.resuming(_stored(marks[point]))
+				var game: HeartsGame = HandTestSupport.begun_game(resume)
+				var seen: SeatObservation = game.current_round.observation(Hearts.Seat.EMILY)
+				assert_int(game.profiles.for_seat(seen.seat)).is_equal(4)
+				assert_array(seen.totals).is_equal(marks[point].totals)
+				assert_int(seen.knowledge.hand_number).is_equal(point + 2)
+				assert_int(seen.target).is_equal(
+					100 if length.kind == MatchLength.Kind.TO_TARGET else 0
+				)
+				assert_int(seen.hands_remaining).is_equal(maxi(0, length.hand_count - point - 1))
+				var rest: MatchResult = later.run(resume)
 				assert_str(later.failure).is_equal("")
 				# The next deal, every action, every score and every cue.
 				assert_array(_hands(rest)).is_equal(_hands(whole, point + 1))

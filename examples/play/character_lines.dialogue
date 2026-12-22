@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# What William, Emily and James say at a full hand: 25 reasons and
+# What William, Emily and James say at a full hand: 43 reasons and
 # reactions and 9 lines of praise plus 24 public remarks, the set counted in docs/content-bill.md.
 # One cue per line, named <key>_<speaker>. CharacterLines looks a cue up
 # by the line's key and speaker and fills the slots from the typed line.
@@ -249,4 +249,40 @@ James: Look who caught the spade queen! {{Seat}}!
 
 ~ remark_landed_2_james
 James: There she goes! Spade queen to {{seat}}.
+=> END
+
+~ reason_block_moon_william
+William: One player has taken every penalty so far. I’ll play {{card}} and keep the last one back.
+=> END
+
+~ reason_block_moon_emily
+Emily: One collector. One penalty left. I play {{card}}.
+=> END
+
+~ reason_block_moon_james
+James: I’m hanging on to the last penalty. No moon delivery service here!
+=> END
+
+~ reason_pay_to_stop_william
+William: I’ll risk taking points with {{card}}. One penalty for me can break up a moon.
+=> END
+
+~ reason_pay_to_stop_emily
+Emily: One seat has every penalty so far. {{Card}} puts me ahead in this trick.
+=> END
+
+~ reason_pay_to_stop_james
+James: Me, volunteering for points? Anything to spoil a moon.
+=> END
+
+~ reason_keep_stopper_william
+William: I’ll play {{card}} and save a heart that might win a trick against a moon.
+=> END
+
+~ reason_keep_stopper_emily
+Emily: I keep a heart in reserve. {{Card}} goes.
+=> END
+
+~ reason_keep_stopper_james
+James: One heart’s on moon patrol. Off you go, {{card}}.
 => END

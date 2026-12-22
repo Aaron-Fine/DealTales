@@ -1,6 +1,6 @@
 # Verification plan and risk register
 
-Created 2026-12-17 · Revised 2026-12-21 · Draft 0.6
+Created 2026-12-17 · Revised 2026-12-22 · Draft 0.6
 
 The v0.1 headless checks run under `just verify`, including keyboard-driven tests of the two example scenes. `just screenshot` and `just export-play` run the pointer, rendering and export checks by script on a virtual display. The headless half of v0.2 runs there too: the convention checks, full hands and matches against fake ports, the concealed comparison, 300 generated hands and the V02 probe. `just test-random` runs 10,000 generated hands. The full-hand table, the v0.3 teaching on it and the CI lanes for rendering and export run as [described below](#v04-and-v05-status). The learner checks, a person's review of the baselines and a launch of the export by a person are still open.
 
@@ -103,8 +103,8 @@ Added 2026-12-20 for the [complete convention](rules.md#the-complete-convention-
 |---|---|---|
 | 1 | Snapshot drift | Resume from a hand-boundary snapshot. Compare scores, hand number, next deal, taught concepts and cue ledger. Leave mid-hand and confirm the same deal restarts. Built headless in v0.3: `tests/play/hand_boundary_test.gd` resumes three seeds under two lengths from every hand boundary, after a round trip through text, and compares every later deal, action, score and cue, the totals, the later snapshots, the taught concepts and the ledger. It leaves a hand half-way and gets the same deal. It refuses another schema, an unknown ruleset, revision or policy value and a damaged field of each kind, each with a typed reason, and restores a snapshot's own rule values when they differ from the defaults. `just test-random` resumes every twentieth run. Not yet done through the example project's host. |
 | 2 | Rules permit impossible states | Full Hearts fixtures and 10,000 generated legal histories preserve 52 unique cards, suit obligations and 26 raw penalty points before adjustments. Built in v0.2 as `just test-random`: run N picks one of 108 policy combinations, a deal and random or bot play. The check keeps its own account of the hand from the dealt cards and the ruleset's values, and the game must match it exactly: the seat to play, the whole legal set, each trick's winner and cost, each seat's cards, the raw points and the charged points. It calls none of the rule helpers under test. Three deliberate rule changes were each caught: a legal card left out, tricks won by rank alone, and a shooter charged with the rest. 10,000 runs passed on 2026-12-20 in 183 s. No history failed, so no regression fixture was needed. |
-| 3 | Ordinary strategy sees hidden cards | Change only undisclosed cards in reachable deals. With matching views, memory and RNG, require identical ordinary actions, reasons and public cues. Include delayed reactions. Groundwork in v0.2: `tests/strategy/hidden_information_test.gd` does this for the three bots' plays and passes. The pairs are reachable: a played hand's actions are replayed on a deal with two cards the acting seat cannot know swapped, and the pair counts only if the rules accept every earlier action. Observations are compared field by field. Cues and delayed reactions join at v0.3. Done for v0.3: the same test now runs the casual, positional and card-tracking profiles, whose memory is rebuilt from public history alone. `tests/play/narrative_cue_test.gd` rebuilds every cue of concealed matches from the plays animated and the scores displayed, and the concealed payload and twin-run checks of `hand_session_concealed_test.gd` also run with every kind of commentary on. A cue has no delayed private form: every one is public when raised. |
-| 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. Automated part built in v0.3: `tests/teaching/claim_trace_test.gd` checks each claim of each reason against all four hands for every decision of 60 played hands under four profile assignments, using checks that call no strategy rule, and requires every reason to have fired. Every catalogue entry names what its claims rest on. Human review of disagreements and of misleading certainty is not done. |
+| 3 | Ordinary strategy sees hidden cards | T02 in `tests/strategy/hidden_information_test.gd` compares the plays, passes and reasons of casual, positional, card-tracking and strategist seats. Swap two cards the acting seat cannot know and replay all earlier actions. Count only reachable pairs with identical observations, including match context. Memory comes from public history and the seat’s own hand. `tests/play/narrative_cue_test.gd` rebuilds concealed-match cues from public plays and scores. `hand_session_concealed_test.gd` checks payloads and twin runs at every commentary level. Cues are public when raised. |
+| 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. Automated part built in v0.3: `tests/teaching/claim_trace_test.gd` checks each claim of each reason against all four hands for every decision of 60 played hands under four profile assignments, using checks that call no strategy rule, and adds explicit positions for all three strategist reasons before checking reason coverage. Every catalogue entry names what its claims rest on. Human review of disagreements and of misleading certainty is not done. |
 | 5 | Narrative cues misattribute luck | Run the matrix below. Check both emitted events and forbidden reactions. Hearts rows run in v0.3 as `tests/play/narrative_cue_test.gd`: emitted cues and forbidden reactions are both asserted. |
 | 6 | Generalization costs exceed savings | Add Cassino captures, Cribbage cut enumeration and Gin meld fixtures. Record changes to the core API and effort per game before extracting shared abstractions. |
 | 7 | Explanations interrupt play | Observe a learner trying a new deal unaided. Record misunderstood rules and repeated interruptions. Trim automatic dialogue first. Not run: it needs a person. Groundwork in v0.3: commentary has three levels and a skip, and at the full level a bot voiced a reason about 6.8 times a hand in 1,600 sampled hands. |
@@ -128,3 +128,35 @@ Use these cases as the corresponding features arrive. Advanced assessments and o
 | Enter a tie then take a narrow lead | Tie, then lead if applicable | Major reversal from a zero-margin endpoint |
 
 Record ruleset, seed, ordered actions, agent versions, observations and expected outputs in private test fixtures. Minimize failing histories into regression cases. Never put hidden test diagnostics into live dialogue payloads.
+
+## Strategist trials
+
+All figures below use Godot 4.7.2 stable and the arena’s mixed seed indices, inclusive. Lower points are better. Each ordinary deal puts the challenger in each seat against three opponents of one kind. Compare with the same seat at a uniform table of that kind. Average within each deal before computing a paired 95% interval (mean ± 1.96 standard errors across deals). The arena replays only seats whose actions diverge.
+
+### Choosing the base and tuning
+
+On 30000–30999, a card tracker against three positional seats averaged 5.9795 points, against 6.7600 for all positional (difference −0.7805, interval −0.9382 to −0.6228). A positional seat against three trackers averaged 7.41075, against 6.7860 for all trackers (+0.62475, +0.4482 to +0.8013). Keep the tracker’s play and pass rules. Neither teacher changed. On 3000–3031, uniform casual, positional and card-tracking tables reproduced all 4,992 seat and card choices and all 96 score rows from the pre-Task 7 code.
+
+On 31000–31249, paying from four hearts with the queen or seven without conceded 173/250 scripted moons, the same as five or eight. Keep five or eight. The ordinary payment ceiling is one sixth of the hand value, rounded down. That preserves four points at standard values and scales when all costs double.
+
+### Selection
+
+On 32000–32999 the all-tracker reference averaged 6.942 points. Each omission below removes just the named rule unless specified. Both tactics helped on both measures, though the stopper prevented only one extra scripted moon. Keep BlockMoon on a tie because it prevents knowingly giving away a certain moon.
+
+| Configuration | Points per seat | Moons conceded per 1,000 attempts |
+|---|---:|---:|
+| Three defences | 6.871 | 701 |
+| Without BlockMoon | 6.871 | 701 |
+| Without KeepStopper | 6.89425 | 702 |
+| Without PayToStop | 6.92525 | 709 |
+| Without all three | 6.942 | 723 |
+
+The earlier 24 starts on 6000–6023 left ReadScore unproven. On 32000–32399, 400 paired matches to 100 per configuration, ReadScore earned 90 wins (22.5%) against 101.5 (25.375%) without it. The paired difference was −2.875 percentage points (approximate 95% interval −4.83 to −0.92). Drop ReadScore. ExtendMatch stayed out after its earlier tie. EarlyWin stayed out because its earlier small estimate was compatible with a loss. No trial reasons or dialogue ship.
+
+### Final report
+
+With the profile fixed, 34000–34999 gave **6.813 points per seat** against three trackers versus 6.877 at the all-tracker table. The paired difference was −0.064 (95% interval −0.1223 to −0.0057). The strategist conceded 716/1,000 scripted moons versus 737/1,000 without the three defences, preventing 21 and introducing none. On 34000–34399 it earned 99.5/400 match wins (24.875%, approximate 95% interval 20.65% to 29.10%). There is no clear match advantage over 25%.
+
+Each scripted attempt gives the next seat clockwise A♥ K♥ Q♥ A♠ K♠ A♣ A♦ plus six shuffled cards on a hold deal. The attacker leads high hearts when legal, otherwise plays high and discards low when void. Every attempt counts. These deliberately strong hands measure defence against this script only.
+
+Run `godot-4.7.2 --headless -s tools/strategy_arena.gd -- card_tracking positional none 30000 31000` and reverse the names for the teacher comparison. For the [strategist arena](../tools/strategist_arena.gd) use `godot-4.7.2 --headless -s tools/strategist_arena.gd -- hands 34000 35000`. Substitute `shooter` or `matches 34000 34400` as appropriate. Append comma-separated omissions such as `block_moon,keep_stopper,pay_to_stop`. End indices are exclusive. Rows give index, challenger and reference totals. Divide hand totals by four seats per index. Other modes use one result per index and leave the reference column zero. Challenger seats rotate by index modulo four, with the same seat in both arms. Tied match winners share one win.

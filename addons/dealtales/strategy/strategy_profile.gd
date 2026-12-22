@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name StrategyProfile
 extends RefCounted
-## The three named ways a seat can play. Each is an ordered list of rules
+## The four named ways a seat can play. Each is an ordered list of rules
 ## over a [SeatObservation] and nothing else, so every profile is
 ## deterministic and none can see another hand.
 ##
@@ -13,27 +13,29 @@ extends RefCounted
 ## [br]- CARD_TRACKING adds what was played: who failed to follow which
 ## suit, whether the queen is still out and which cards of a suit remain.
 ## Its memory is a [CardMemory], built from public history alone.
+## [br]- STRATEGIST adds moon defence to card tracking.
 ##
 ## A profile always answers with a legal card: every rule chooses among
 ## [method SeatObservation.allowed_cards]. The first rule of each list is
 ## [ForcedPlayRule], so a forced play is reported as forced and no tactic is
 ## invented for it.
 
-enum Kind { CASUAL = 1, POSITIONAL = 2, CARD_TRACKING = 3 }
+enum Kind { CASUAL = 1, POSITIONAL = 2, CARD_TRACKING = 3, STRATEGIST = 4 }
 
 const KEYS: Dictionary[Kind, StringName] = {
 	Kind.CASUAL: &"casual",
 	Kind.POSITIONAL: &"positional",
 	Kind.CARD_TRACKING: &"card_tracking",
+	Kind.STRATEGIST: &"strategist",
 }
 
 
 static func kinds() -> Array[Kind]:
-	return [Kind.CASUAL, Kind.POSITIONAL, Kind.CARD_TRACKING]
+	return [Kind.CASUAL, Kind.POSITIONAL, Kind.CARD_TRACKING, Kind.STRATEGIST]
 
 
 static func is_kind(value: int) -> bool:
-	return value >= Kind.CASUAL and value <= Kind.CARD_TRACKING
+	return value >= Kind.CASUAL and value <= Kind.STRATEGIST
 
 
 static func key(kind: Kind) -> StringName:
@@ -44,6 +46,8 @@ static func key(kind: Kind) -> StringName:
 static func strategy(kind: Kind) -> HeartsStrategy:
 	if kind == Kind.CASUAL:
 		return HeartsStrategy.for_full_hand()
+	if kind == Kind.STRATEGIST:
+		return HeartsStrategy.new(strategist_rules())
 	return HeartsStrategy.new(_teacher_rules(kind == Kind.CARD_TRACKING))
 
 
@@ -54,6 +58,17 @@ static func choose_pass(kind: Kind, observation: SeatObservation, count: int) ->
 	if kind == Kind.POSITIONAL:
 		return PositionalPass.choose_by_length(observation, count)
 	return PositionalPass.choose(observation, count)
+
+
+# Forced plays, then prevent completion before any discard or unload.
+# Take a payable trick before saving a stopper, then fall back to tracking.
+static func strategist_rules() -> Array[StrategyRule]:
+	var rules: Array[StrategyRule] = _teacher_rules(true)
+	var ordered: Array[StrategyRule] = [
+		rules.pop_front(), BlockMoonRule.new(), PayToStopRule.new(), KeepStopperRule.new()
+	]
+	ordered.append_array(rules)
+	return ordered
 
 
 static func _teacher_rules(tracking: bool) -> Array[StrategyRule]:
@@ -172,6 +187,7 @@ class AvoidHighSpade:
 			SeatObservation
 			. new(seen.seat, seen.hand, seen.trick, options, seen.rule_snapshot)
 			. with_knowledge(seen.knowledge)
+			. with_match(seen.totals, seen.target, seen.hands_remaining)
 		)
 		var alternative: PlayDecision = _fallback.choose(remaining)
 		if alternative.reason != Hearts.StrategyReason.LOWEST_LEGAL:

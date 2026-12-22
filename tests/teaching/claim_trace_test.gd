@@ -94,6 +94,10 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 	var holds_queen: bool = hand.hand(seat).has(PlayingCard.from_id(QUEEN))
 	var holds: bool = false
 	match decision.reason:
+		Hearts.StrategyReason.PAY_TO_STOP:
+			holds = _strategist_claim(hand.observation(seat), decision)
+		Hearts.StrategyReason.KEEP_STOPPER, Hearts.StrategyReason.BLOCK_MOON:
+			holds = _strategist_claim(hand.observation(seat), decision)
 		Hearts.StrategyReason.FORCED_PLAY:
 			holds = legal.size() == 1
 		Hearts.StrategyReason.CREATE_VOID:
@@ -258,7 +262,7 @@ func test_every_claim_of_every_decision_holds_on_the_whole_table() -> void:
 	_problems.clear()
 	var tables: Array[ProfileAssignment] = [
 		ProfileAssignment.teaching(),
-		ProfileAssignment.uniform(StrategyProfile.Kind.CARD_TRACKING),
+		ProfileAssignment.uniform(StrategyProfile.Kind.STRATEGIST),
 		ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL),
 		ProfileAssignment.all_casual(),
 	]
@@ -268,6 +272,7 @@ func test_every_claim_of_every_decision_holds_on_the_whole_table() -> void:
 	# Five diamonds leave no short suit to explain the alternative lead.
 	_trace(11, ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL))
 	assert_array(_problems.slice(0, 5)).is_empty()
+	_strategist_claims()
 	# Every reason fired, so every claim was put to the test.
 	var missing: Array[String] = []
 	for reason: Hearts.StrategyReason in Hearts.StrategyReason.values():
@@ -318,7 +323,7 @@ func test_l7_the_claims_hold_under_the_other_policies_too() -> void:
 	var rulesets: Array[HeartsRuleset] = [any_card, either, free_queen, subtract]
 	var tables: Array[ProfileAssignment] = [
 		ProfileAssignment.teaching(),
-		ProfileAssignment.uniform(StrategyProfile.Kind.CARD_TRACKING),
+		ProfileAssignment.uniform(StrategyProfile.Kind.STRATEGIST),
 		ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL),
 		ProfileAssignment.all_casual(),
 	]
@@ -348,3 +353,171 @@ func test_l6_short_suit_evidence_must_be_the_suit_itself() -> void:
 	# A card of the suit kept back.
 	var kept: PassDecision = _short_suit(HandTestSupport.cards("4D KC AS"), held)
 	assert_bool(_passes_whole_suit(held, kept)).is_false()
+
+
+# Rare reasons get explicit positions. Each expected choice
+# checks the claim against the cards and totals written here.
+func _check_reason(
+	rule: StrategyRule, seen: SeatObservation, reason: Hearts.StrategyReason, id: StringName
+) -> void:
+	var decision: PlayDecision = rule.decide(seen)
+	assert_int(decision.reason).is_equal(reason)
+	assert_bool(_strategist_claim(seen, decision)).is_true()
+	assert_str(decision.card.id).is_equal(id)
+	assert_bool(seen.allowed_cards().has(decision.card)).is_true()
+	assert_str(HeartsReasonText.play_text(decision, seen)).contains(
+		HeartsRuleText.card_phrase(decision.card)
+	)
+	_counts[decision.reason] = _counts.get(decision.reason, 0) + 1
+
+
+func _strategist_claims() -> void:
+	var history: Array[String] = [
+		"E:2C L:3C J:4C W:AC", "W:AS E:QS L:2S J:3S", "W:AH E:2H L:3H J:4H"
+	]
+	var seat: Hearts.Seat = Hearts.Seat.JAMES
+	var led: String = "W:AD E:2D L:3D"
+	var seen: SeatObservation = ProfileFixture.observation(seat, "KH KC", history, led)
+	_check_reason(KeepStopperRule.new(), seen, Hearts.StrategyReason.KEEP_STOPPER, &"KC")
+	seen = ProfileFixture.observation(seat, "KH KC", history, "W:2D E:AD L:3D")
+	assert_object(KeepStopperRule.new().decide(seen)).is_null()
+	var weak: SeatObservation = ProfileFixture.observation(seat, "5H KC", history, led)
+	var bluff: PlayDecision = PlayDecision.new(
+		seat, PlayingCard.from_id(&"KC"), Hearts.StrategyReason.KEEP_STOPPER, []
+	)
+	assert_bool(_strategist_claim(weak, bluff)).is_false()
+	var ledger: PenaltyLedger = PenaltyLedger.from_observation(seen)
+	assert_int(ledger.held[Hearts.Seat.WILLIAM].size()).is_equal(5)
+	assert_int(ledger.outstanding).is_equal(9)
+	history.append("W:KH E:5H L:6H J:7H")
+	seen = ProfileFixture.observation(seat, "8H QH", history, "W:9H E:TH L:JH")
+	assert_object(PayToStopRule.new().decide(seen)).is_null()
+	var needless: PlayDecision = PlayDecision.new(
+		seat, PlayingCard.from_id(&"QH"), Hearts.StrategyReason.PAY_TO_STOP, []
+	)
+	assert_bool(_strategist_claim(seen, needless)).is_false()
+	var open: String = "W:JH E:TH L:9H"
+	seen = ProfileFixture.observation(seat, "8H QH", history, open)
+	_check_reason(PayToStopRule.new(), seen, Hearts.StrategyReason.PAY_TO_STOP, &"QH")
+	var costly: HeartsRuleset = HandTestSupport.ruleset_with(&"heart_points", 2)
+	(
+		assert_object(
+			PayToStopRule.new().decide(
+				ProfileFixture.observation(seat, "8H QH", history, open, costly)
+			)
+		)
+		. is_null()
+	)
+	costly.queen_of_spades_points = 26
+	seen = ProfileFixture.observation(seat, "8H QH", history, open, costly)
+	_check_reason(PayToStopRule.new(), seen, Hearts.StrategyReason.PAY_TO_STOP, &"QH")
+	history.append("W:QH E:8H L:9H J:TH")
+	seen = ProfileFixture.observation(seat, "JH KC", history, led)
+	_check_reason(BlockMoonRule.new(), seen, Hearts.StrategyReason.BLOCK_MOON, &"KC")
+	var subtract: HeartsRuleset = HandTestSupport.ruleset_with(
+		&"moon", HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
+	)
+	seen = ProfileFixture.observation(seat, "JH KC", history, led, subtract)
+	assert_object(BlockMoonRule.new().decide(seen)).is_null()
+	var original: String = seen.fingerprint()
+	seen.with_match([99, 40, 50, 60], 100, 0)
+	assert_str(seen.fingerprint()).is_not_equal(original)
+	_check_reason(BlockMoonRule.new(), seen, Hearts.StrategyReason.BLOCK_MOON, &"KC")
+
+
+func _strategist_claim(seen: SeatObservation, decision: PlayDecision) -> bool:
+	var card: PlayingCard = decision.card
+	var winner: TrickPlay = HeartsRules.current_winner(seen.trick)
+	var ahead: bool = card.suit == winner.card.suit and card.rank > winner.card.rank
+	var collector: int = -1
+	var penalties: int = 0
+	var hearts: int = 0
+	var queen: bool = false
+	for past: TrickResult in seen.knowledge.tricks:
+		for penalty: PlayingCard in past.penalty_cards:
+			if penalties == 0:
+				collector = past.winner
+			elif collector != past.winner:
+				collector = -1
+			penalties += 1
+			hearts += int(penalty.is_heart())
+			queen = queen or penalty.is_queen_of_spades()
+	var threat: bool = collector >= 0 and collector != seen.seat
+	var price: int = seen.rule_snapshot.penalty_for(card)
+	var takes_queen: bool = card.is_queen_of_spades()
+	for play: TrickPlay in seen.trick:
+		if play.seat == collector and winner.seat != collector:
+			return false
+		penalties += int(play.card.is_penalty_card())
+		price += seen.rule_snapshot.penalty_for(play.card)
+		takes_queen = takes_queen or play.card.is_queen_of_spades()
+	var memory: CardMemory = CardMemory.from_observation(seen)
+	var locked: bool = seen.trick.size() == Hearts.SEAT_COUNT - 1
+	if not locked:
+		locked = true
+		for other: PlayingCard in memory.outstanding(winner.card.suit):
+			if other.rank > winner.card.rank:
+				locked = false
+	if not threat or (locked and winner.seat != collector):
+		return false
+	match decision.reason:
+		Hearts.StrategyReason.KEEP_STOPPER:
+			return (
+				card.suit != winner.card.suit
+				and not card.is_heart()
+				and hearts >= (3 if queen else 6)
+				and _one_stopper(seen, memory)
+			)
+		Hearts.StrategyReason.PAY_TO_STOP:
+			var total: int = seen.rule_snapshot.hand_total()
+			return (
+				ahead
+				and hearts >= (5 if queen else 8)
+				and price > 0
+				and price < total
+				and (hearts >= 10 if takes_queen else price * 6 <= total)
+			)
+		Hearts.StrategyReason.BLOCK_MOON:
+			for option: PlayingCard in seen.allowed_cards():
+				if option.is_penalty_card():
+					return (
+						locked
+						and penalties == PlayingCard.PENALTY_CARD_COUNT - 1
+						and (option.suit != winner.card.suit or option.rank < winner.card.rank)
+						and not card.is_penalty_card()
+					)
+	return false
+
+
+func _one_stopper(seen: SeatObservation, memory: CardMemory) -> bool:
+	var count: int = 0
+	for heart: PlayingCard in seen.hand:
+		if not heart.is_heart():
+			continue
+		var lower: int = 0
+		var higher: int = 0
+		for held: PlayingCard in seen.hand:
+			lower += int(held.is_heart() and held.rank < heart.rank)
+		for other: PlayingCard in memory.outstanding(PlayingCard.Suit.HEARTS):
+			higher += int(other.rank > heart.rank)
+		count += int(lower >= higher)
+	return count == 1
+
+
+func test_last_queen_stays_back_when_void_or_following() -> void:
+	var history: Array[String] = [
+		"E:2C L:3C J:4C W:AC",
+		"W:AD E:2H L:2D J:3D",
+		"W:AH E:3H L:4H J:5H",
+		"W:KH E:6H L:7H J:8H",
+		"W:QH E:9H L:TH J:JH"
+	]
+	var bot: HeartsStrategy = StrategyProfile.strategy(StrategyProfile.Kind.STRATEGIST)
+	for trick: String in ["W:KC E:5C L:6C", "W:KS E:2S L:3S", "W:AS E:2S L:3S"]:
+		var seen: SeatObservation = ProfileFixture.observation(
+			Hearts.Seat.JAMES, "QS 5S", history, trick
+		)
+		var play: PlayDecision = bot.choose(seen)
+		assert_str(play.card.id).is_equal("5S")
+		assert_int(play.reason).is_equal(Hearts.StrategyReason.BLOCK_MOON)
+		assert_bool(_strategist_claim(seen, play)).is_true()

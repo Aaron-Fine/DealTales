@@ -1,6 +1,6 @@
 # Sources, names and reuse decisions
 
-Created 2026-12-17 · Revised 2026-12-19 · Draft 0.3
+Created 2026-12-17 · Revised 2026-12-22 · Draft 0.3
 
 ## Project identity
 
@@ -70,6 +70,12 @@ Reviewed 2026-12-18 via [Pagat’s Hearts index](https://www.pagat.com/reverse/h
 | Later | Hearts Wizard, listed by Pagat | Investigate review and statistics if accessible. Direct review unavailable. |
 
 Keep seat switching, replay sharing, statistics and variant menus outside the MVP. Online multiplayer stays out of scope.
+
+## Strategist references
+
+The [design notes](superpowers/specs/2026-12-22-beyond-mvp-design.md#conditions-for-the-strategist) record these strategy references as read on 2026-12-22. They informed the proposed moon defence, score choices and side-suit timing. Sources disagree on when to try a moon or discard the queen. DealTales uses its own rules, test positions and dialogue. The [arena](verification.md#strategist-trials) determined which preferences survived.
+
+[Wikibooks](https://en.wikibooks.org/wiki/Card_Games/Hearts/Strategy), [World of Card Games](https://worldofcardgames.com/hearts-card-game-strategy-tips), its [low-man passing page](https://worldofcardgames.com/hearts-card-game-passing-strategy-low-man), [cardsjd strategy](https://cardsjd.com/hearts/strategy/) and [moon](https://cardsjd.com/blog/hearts-shoot-the-moon.html) pages, [larrylean99’s general strategy](https://www.oocities.org/larrylean99/hearts/generalstrategy.html), a [Board Game Arena thread](https://forum.boardgamearena.com/viewtopic.php?p=30500), and N. Sturtevant's [Hearts page](https://webdocs.cs.ualberta.ca/~nathanst/hearts.html).
 
 ## Release questions
 

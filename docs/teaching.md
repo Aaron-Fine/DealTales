@@ -1,6 +1,6 @@
 # Teaching profiles and game boundaries
 
-Created 2026-12-17 · Revised 2026-12-21 · Draft 0.6
+Created 2026-12-17 · Revised 2026-12-22 · Draft 0.6
 
 A player’s strategic knowledge, memory, calculation budget, risk preference and teaching style vary independently. Start with named presets and explicit capabilities. Add numeric sliders only when their behavioral effects are measurable.
 
@@ -53,13 +53,28 @@ Use authored reason templates and card references. Explain new concepts once, re
 
 ## Profiles as built • v0.3
 
-Three named profiles are built from ordered rules over the seat's own observation. The first rule that applies supplies the card and the reason. Every profile checks for a forced play first and ends on the lowest legal card. `StrategyProfile.strategy(kind)` returns one and `ProfileAssignment` seats them.
+Four named profiles are built from ordered rules over the seat's own observation. The first rule that applies supplies the card and the reason. Every profile checks for a forced play first and ends on the lowest legal card. `StrategyProfile.strategy(kind)` returns one and `ProfileAssignment` seats them.
 
 | Profile | Rules in order, after the forced play | Pass |
 |---|---|---|
 | Casual | Discard the queen when void. Discard the highest heart when void. Discard the highest card when void. Duck under the winning card. Last to play with no points on the table, take the trick. Keep the queen back. | The three most dangerous cards: `pass_danger`. |
 | Positional | When void, discard the queen, a singleton ten or higher, hearts, then high cards. Unload the queen under a higher spade. On the restricted first trick follow clubs high. Last to play, spend the highest non-queen winner if points are unavoidable. Take a free trick high through trick eight, then only with an exit. Preserve low cards and duck. Lead a singleton or shorten a side suit. Keep the queen back. Avoid leading a lone A♠ or K♠ while the queen is out and worth points if another lead is legal. Retry the normal lead rules without that spade. | Pass Q♠, K♠ and A♠ first with three spades or fewer, highest first. With four or more spades, keep those high cards. When keeping the queen, keep the lower spades too. Empty the shorter side suit when it fits. Rank hearts below ten like ordinary cards. |
 | Card-tracking | As positional without the short-suit lead. Discard A♠ or K♠ ahead of other singletons while the queen is out. Lead low spades to flush her, lead a certain loser or avoid a shown void. | Count spades below the queen. Keep those low spades and protect the high ones with at least three lower cards. Otherwise pass the exposed high spades first. Handle other suits as positional does. |
+| Strategist | Withhold the last penalty, pay to interrupt a moon or keep a heart stopper. Fall through to card-tracking. | Same as card-tracking. |
+
+### Strategist decisions
+
+The profile key is `strategist`, stored as 4. The example lineup stays the same. The seat sees the totals before this hand and either the target or the number of hands left including this one. Opening restrictions, penalty values and moon policy come from the snapshot. These inputs travel in the observation fingerprint. [PenaltyLedger](../addons/dealtales/strategy/penalty_ledger.gd) assigns settled penalty cards to trick winners. Open penalties are off the outstanding count but have no owner yet. Only complete histories support a moon alert. Defend against both forms of moon scoring in matches. Skip defence for a zero-value hand or a subtractive moon with a single hand and no prior scores.
+
+After forced plays, apply these rules in order before any tracker choice.
+
+* **Block a moon.** Keep the last penalty if playing it must give every penalty to one opponent. This includes following under K♠ or A♠ with Q♠ as well as discarding off suit. The winner is certain when playing last or when no higher card of the led suit remains in other hands.
+* **Pay to stop.** One opponent has all penalties so far, including Q♠ and five hearts or at least eight hearts. That opponent must still be winning or able to overtake. Play over the current winner for at most one sixth of the hand value (four points by default), counting the chosen card. Take the queen only from ten captured hearts, even if that exceeds the usual cap. Never risk the entire hand value. Later seats can still overtake or add points.
+* **Keep a stopper.** From Q♠ and three hearts or six hearts with one opponent, preserve the last heart with at least as many lower hearts held as higher hearts outstanding. Discard a legal non-heart when possible. If the collector has already lost the trick or someone else is certain to win, let the tracker shed penalties.
+
+The [arena results](verification.md#strategist-trials) explain which preferences survived.
+
+### Shared teacher rules
 
 The [arena](tooling.md#comparing-hearts-strategies) favoured different tests for deciding whether to keep the queen. Both teachers now preserve her lower spades when she stays. For example, with 9♠ J♠ Q♠ A♠, positional counts four spades and keeps the queen. The tracker counts only two guards and passes the ace and queen. A required pass takes precedence over keeping spades. With all ten lower spades and the queen, only two other cards exist, so the tracker gives up the jack to keep the queen.
 
@@ -138,7 +153,7 @@ The example project shows all of the above at the full-hand table, `examples/pla
 
 - **Where a line goes.** `HandLinePresenter` sends a line that waits for the learner to a low balloon between the trick and the learner's cards. A prompt, a refusal and a trick's short result stay in the status strip, and the score keeps its panel. The balloon holds two lines of text at 1280×720. Longer words are set smaller, and the scripted runs check at every line that the balloon covers no card of the trick and none of the learner's.
 - **Who says it.** `CharacterLines` looks up the cue `<key>_<speaker>` in `examples/play/character_lines.dialogue` and fills its slots from the typed line. A cue is used only when the line supplies every slot it asks for. A bot's reason with no cue of its own is said by the table in the factual words of `rule_text`, which are in the third person. Every balloon names its speaker and carries the speaker's mark from `SpeakerStyle`: a circle for William, a diamond for Emily, a triangle for James and a square for the table, each in its own colour.
-- **What is authored.** The 58 lines of the [content bill](content-bill.md#the-authored-set): 25 reasons and reactions, nine of praise and 24 public remarks, in three tones. `tests/examples/character_lines_test.gd` checks the authored keys against the content bill, plays 48 seeded matches and requires each line to resolve wherever it comes up with no brace left, no article or plural wrong, and no word of judgment outside praise.
+- **What is authored.** The 67 lines of the [content bill](content-bill.md#the-authored-set): 34 reasons and reactions, nine of praise and 24 public remarks, in three tones. `tests/examples/character_lines_test.gd` checks the authored keys against the content bill, resolves the nine optional strategist lines with a supplied card, plays 48 seeded matches and requires each line to resolve wherever it comes up with no brace left, no article or plural wrong, and no word of judgment outside praise.
 - **The level.** The chooser sets it before the deal. At the table C, or the button that shows the level, steps it: full, off, rules only. It takes effect from the next line and moves no card (H02). A match made from the settings keeps the level for the next one.
 - **Skip.** S, or its button, calls `skip_to_learner()` and plays the other seats' cards at once.
 - **The last trick.** T, or its button, opens `TrickPanel`: the four cards where their seats played them, the order, who took the trick, what it cost and the rule's sentence about it. It is drawn from `previous_trick()` alone, so it is the same with hands open and concealed.

@@ -18,6 +18,7 @@ const PROFILES: Dictionary[String, StrategyProfile.Kind] = {
 	"casual": StrategyProfile.Kind.CASUAL,
 	"positional": StrategyProfile.Kind.POSITIONAL,
 	"card_tracking": StrategyProfile.Kind.CARD_TRACKING,
+	"strategist": StrategyProfile.Kind.STRATEGIST,
 	"old_positional": StrategyProfile.Kind.POSITIONAL,
 	"old_card_tracking": StrategyProfile.Kind.CARD_TRACKING,
 }
@@ -28,6 +29,7 @@ var _players: Array[HeartsStrategy] = []
 # A deterministic challenger that agrees with every baseline action
 # produces exactly the baseline score. Replay only seats that diverge.
 var _changed: Array[Hearts.Seat] = []
+var _trace_plays: bool = false
 var _names: PackedStringArray = []
 
 
@@ -45,6 +47,7 @@ func _initialize() -> void:
 	if args == PackedStringArray(["check-deals"]):
 		quit(0 if _check_deals() else 1)
 		return
+	_trace_plays = args.has("trace")
 	_names = args.slice(0, 2)
 	var key: String = args[2].to_upper()
 	if not Tactic.has(key) or (key != "NONE" and _names[0] not in ["positional", "card_tracking"]):
@@ -129,6 +132,8 @@ func _play(deal: HeartsDeal, challenger: int) -> HandScore:
 		var seen: SeatObservation = hand.observation(seat)
 
 		var chosen: PlayingCard = _choose(side, seen)
+		if _trace_plays:
+			print(seat, chosen.id)
 		if challenger == -1 and seat not in _changed and chosen != _choose(0, seen):
 			_changed.append(seat)
 		if not hand.play(seat, chosen).allowed:

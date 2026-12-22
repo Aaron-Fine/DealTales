@@ -1,8 +1,8 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · 58 lines authored
+Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · 67 lines authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The original 34 lines and 24 public remarks are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The original 34 lines, 24 public remarks and nine strategist lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
 
 ## Decided by the owner • 2026-12-20
 
@@ -176,7 +176,7 @@ With three variations each and praise in about one hand in eight, a bot repeats 
 
 ## Public remarks
 
-Each of William, Emily and James has two wordings for each of four observations. That adds 4 × 3 × 2 = 24 lines to the 25 reasons and reactions and nine praise lines, for 58. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording in each voice. Keys take the form `remark_void_1_james`.
+Each of William, Emily and James has two wordings for each of four observations. That adds 4 × 3 × 2 = 24 lines to the 25 reasons and reactions and nine praise lines, for 58 before the strategist. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording in each voice. Keys take the form `remark_void_1_james`.
 
 | Occasion | Evidence | Slots |
 |---|---|---|
@@ -187,7 +187,7 @@ Each of William, Emily and James has two wordings for each of four observations.
 
 ## The authored set
 
-**Authored 2026-12-21, extended 2026-12-22.** These 25 lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
+**Authored 2026-12-21, extended 2026-12-22.** These first 25 reason and reaction lines are the cues of `examples/play/character_lines.dialogue`, named `<key>_<speaker>`. They replace the drafts this section used to hold: the drafts read too much alike, so each was reworded into its character's [tone](#three-tones). Each is true in every position where its key can fire, and claims only what the key's evidence carries.
 
 A slot in double braces is filled from the typed line by `CharacterLines.slots`: `card` and `Card` the card played, `suit` and `a_suit` the suit the reason is about in the plural and singular, `led` the suit led, `winning` and `Winning` the card now winning the trick, `count` the size of the suit as a word, `seat`, `Seat` and `seat_has` the seat that showed a void, `shown` the card that showed it, `margin` the lead in points. A capital letter marks the form that starts a sentence. A card is always worded with its article, “the eight of clubs”, so no line needs “a” or “an” before a rank. `seat_has` reads “you have” when the learner is the seat that showed the void. `margin` reads “1 point” or “11 points”. A cue is used only when the line supplies every slot it asks for. Otherwise the table says the fallback.
 
@@ -236,9 +236,19 @@ Notes on safety, for whoever edits these:
 - **Lines 21 to 23** fire only when the speaker leads alone and no weightier cue shares the beat.
 - A reason line is planned only with every hand face up. With hands concealed no bot reason is requested at all, so no line can leak a hidden card.
 
+## Strategist lines
+
+Three reasons × three voices × one context adds nine lines. The moderate set now has 34 reasons and reactions, nine praise lines and 24 remarks, or 67 cues. William explains, Emily counts and James jokes. All use at most the played card. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording. The default teaching lineup never asks for these cues.
+
+| Reason key | Factual basis | Voices | Availability |
+|---|---|---:|---|
+| `reason_keep_stopper` | A heart stays in reserve against a possible moon | 3 | Strategist |
+| `reason_pay_to_stop` | The play takes the lead for now with points at stake | 3 | Strategist |
+| `reason_block_moon` | The last penalty stays out of the sole collector’s trick | 3 | Strategist |
+
 ## Three tones
 
-The owner asked that each character have one tone, unlike the other two. All 58 lines are written to these.
+The owner asked that each character have one tone, unlike the other two. All 67 lines are written to these.
 
 | Character | Role | Tone |
 |---|---|---|
