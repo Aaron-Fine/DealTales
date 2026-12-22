@@ -111,6 +111,10 @@ func test_fallback_text_states_the_evidence_of_each_tactic() -> void:
 	assert_str(_text(StrategyProfile.Kind.CASUAL, forced)).is_equal(
 		"Emily has only one card that may be played: the nine of clubs."
 	)
+	var discard: String = HeartsReasonText.void_discard_text(
+		Hearts.Seat.LEARNER, PlayingCard.Suit.CLUBS
+	)
+	assert_str(discard).starts_with("You have no clubs, so you may play another suit.")
 
 
 func test_fallback_text_for_a_pass_names_the_cards_and_the_plan() -> void:

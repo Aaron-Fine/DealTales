@@ -90,21 +90,3 @@ func test_highlights_follow_each_line_and_clear_before_the_card_moves() -> void:
 	assert_array(LessonTestSupport.ids(harness.table.highlights)).contains_exactly(["KC", "QS"])
 	harness.run()
 	assert_array(harness.table.highlights).is_empty()
-
-
-func test_table_trick_clears_after_the_result_line() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run()
-	harness.play("5C")
-	harness.run_until_line(&"result_queen_taken")
-	assert_int(harness.table.clear_trick_count).is_equal(0)
-	assert_int(harness.results.size()).is_equal(0)
-	assert_array(LessonTestSupport.play_ids(harness.session.observe().trick)).contains_exactly(
-		["JC", "9C", "5C", "QS"]
-	)
-	harness.lines.advance()
-	assert_int(harness.table.clear_trick_count).is_equal(1)
-	assert_int(harness.results.size()).is_equal(1)
-	assert_object(harness.lines.current).is_null()
-	assert_bool(harness.table.input_enabled).is_false()
-	assert_object(harness.session.result()).is_same(harness.results[0])

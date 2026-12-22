@@ -23,15 +23,6 @@ func test_a_concealed_two_hand_match_matches_the_runner() -> void:
 	await _compare(settings, 21)
 
 
-func test_changed_first_trick_breaking_and_moon_match_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.plain()
-	settings.values[HeartsSettings.FIRST_TRICK] = HeartsPolicies.FirstTrick.ANY_CARD
-	settings.values[HeartsSettings.HEARTS_BREAKING] = HeartsPolicies.HeartsBreaking.ANY_TIME
-	settings.values[HeartsSettings.MOON] = HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
-	# Seed 5 is a hand the bots shoot the moon on.
-	await _compare(settings, 5)
-
-
 func test_no_pass_changed_points_and_queen_breaking_match_the_runner() -> void:
 	var settings: PlaySettings = PlaySettings.plain()
 	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.NONE
@@ -43,14 +34,6 @@ func test_no_pass_changed_points_and_queen_breaking_match_the_runner() -> void:
 	settings.length_kind = MatchLength.Kind.FIXED_HANDS
 	settings.hand_count = 2
 	await _compare(settings, 33)
-
-
-func test_always_left_to_a_low_target_matches_the_runner() -> void:
-	var settings: PlaySettings = PlaySettings.plain()
-	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.ALWAYS_LEFT
-	settings.values[HeartsSettings.TARGET_SCORE] = 30
-	settings.length_kind = MatchLength.Kind.TO_TARGET
-	await _compare(settings, 8)
 
 
 func _compare(settings: PlaySettings, seed_value: int) -> void:

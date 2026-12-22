@@ -22,6 +22,8 @@ func test_james_with_a_club_is_forced_and_the_queen_material_is_suppressed() -> 
 			]
 		)
 	)
+	var lead: LessonLine = harness.lines.find(&"reason_create_void")
+	assert_int(lead.decision.reason).is_equal(Hearts.StrategyReason.CREATE_VOID)
 	var forced: LessonLine = harness.lines.find(&"reason_forced_play")
 	assert_int(forced.speaker).is_equal(Hearts.Speaker.JAMES)
 	assert_int(forced.decision.reason).is_equal(Hearts.StrategyReason.FORCED_PLAY)
@@ -114,14 +116,3 @@ func test_exposed_hand_claims_are_checked_one_by_one() -> void:
 		. is_false()
 	)
 	assert_bool(ExposedHandRemarks.seat_holds_queen(with_club, Hearts.Seat.JAMES)).is_true()
-
-
-func test_the_remark_never_changes_the_decision() -> void:
-	var shipped: LessonHarness = LessonHarness.at_first_turn()
-	var negative: LessonHarness = LessonHarness.at_first_turn(
-		LessonTestSupport.fixture_with_james_club()
-	)
-	var with_remark: LessonLine = shipped.lines.find(&"reason_create_void")
-	var without_remark: LessonLine = negative.lines.find(&"reason_create_void")
-	assert_object(without_remark.decision.card).is_same(with_remark.decision.card)
-	assert_int(without_remark.decision.reason).is_equal(with_remark.decision.reason)

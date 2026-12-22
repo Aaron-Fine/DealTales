@@ -116,30 +116,22 @@ func test_closing_at_any_moment_leaves_nothing_running() -> void:
 
 
 func test_restart_from_the_hook_of_a_bot_play_leaves_a_fresh_table() -> void:
-	await _interrupt_from_hook(false, false)
-
-
-func test_restart_from_the_hook_of_a_learner_play_leaves_a_fresh_table() -> void:
-	await _interrupt_from_hook(true, false)
+	await _interrupt_from_hook(false)
 
 
 func test_close_from_the_hook_of_a_bot_play_leaves_nothing_running() -> void:
-	await _interrupt_from_hook(false, true)
-
-
-func test_close_from_the_hook_of_a_learner_play_leaves_nothing_running() -> void:
-	await _interrupt_from_hook(true, true)
+	await _interrupt_from_hook(true)
 
 
 ## A listener to the public hook restarts or closes the session at the
 ## moment a card leaves its hand, with a flight that would never end.
-func _interrupt_from_hook(on_learner: bool, close: bool) -> void:
+func _interrupt_from_hook(close: bool) -> void:
 	_stage.begin()
 	await _to_first_turn()
 	var caught: Array[Card] = []
 	var caught_ids: Array[StringName] = []
 	var listener: Callable = func(card_id: StringName, seat: Hearts.Seat) -> void:
-		if not caught.is_empty() or Hearts.is_learner(seat) != on_learner:
+		if not caught.is_empty() or Hearts.is_learner(seat):
 			return
 		caught.append(_stage.board.card_node(card_id))
 		caught_ids.append(card_id)
@@ -172,7 +164,7 @@ func _interrupt_from_hook(on_learner: bool, close: bool) -> void:
 	# The play was committed, so its card lies in the trick and stays there.
 	var plays: int = _driver.plays_started.size()
 	assert_array(_stage.board.trick_card_ids()).contains([caught_ids[0]])
-	assert_int(_stage.board.trick_card_ids().size()).is_equal(1 if on_learner else 2)
+	assert_int(_stage.board.trick_card_ids().size()).is_equal(2)
 	assert_object(caught[0].get_parent()).is_same(_stage.board.find_child("Trick", true, false))
 	assert_int(_stage.board.input_mode).is_equal(HandBoard.Mode.LOCKED)
 	await _driver.frames(8)

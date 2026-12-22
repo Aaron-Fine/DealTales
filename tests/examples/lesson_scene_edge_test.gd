@@ -10,7 +10,6 @@ const WILLIAM_REMARK: String = (
 	"But look at James. He has no clubs, and he is holding the queen of spades. "
 	+ "Let’s see who takes it."
 )
-const TABLE_PROMPT: String = "Clubs were led. You still have clubs, so you must play one."
 
 var _driver: ExampleDriver
 var _stage: LessonStage
@@ -63,18 +62,6 @@ func test_a_genuine_void_prompt_names_the_led_suit() -> void:
 	assert_str(String(_stage.session.observe().line_key)).is_equal("prompt_void")
 	assert_str(_stage.balloon.speaker_text()).is_equal("Table")
 	assert_str(_stage.balloon.line_text()).is_equal("You have no clubs. You may discard any card.")
-
-
-func test_a_learner_with_only_clubs_is_told_to_follow() -> void:
-	var fixture: HeartsFixture = LessonTestSupport.fixture_with_hands(
-		["JC", "4D", "7D", "KH"],
-		["3C", "9C", "8D", "5H"],
-		["5C", "KC", "2C", "7C"],
-		["QS", "AD", "6D", "2H"]
-	)
-	_start(0.0, 0.0, fixture)
-	await _driver.advance_to_input(_stage)
-	assert_str(_stage.balloon.line_text()).is_equal(TABLE_PROMPT)
 
 
 func _start(

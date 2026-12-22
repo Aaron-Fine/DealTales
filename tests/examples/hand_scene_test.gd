@@ -20,31 +20,14 @@ func after_test() -> void:
 	await _driver.frames()
 
 
-func test_a_full_hand_completes_in_both_visibility_modes() -> void:
-	for visibility: Hearts.Visibility in [Hearts.Visibility.OPEN, Hearts.Visibility.CONCEALED]:
-		_driver = HandSceneDriver.new(get_tree())
-		_start(_settings(7, visibility))
-		var result: MatchResult = await _driver.play_out()
-		assert_object(result).is_not_null()
-		assert_int(result.hands_played).is_equal(1)
-		assert_int(result.hands[0].tricks.size()).is_equal(13)
-		assert_int(_driver.plays_started.size()).is_equal(52)
-		assert_bool(_stage.hud.is_score_shown()).is_true()
-		assert_array(_stage.board.trick_card_ids()).is_empty()
-		assert_array(_stage.board.highlighted_ids()).is_empty()
-		for seat: Hearts.Seat in Hearts.seats():
-			assert_array(_stage.board.hand_nodes(seat)).is_empty()
-		_stage.free()
-		await _driver.frames()
-
-
 func test_the_table_shows_the_facts_of_the_hand() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()
 	var prompt: LessonLine = _driver.lines.back()
 	assert_str(String(prompt.key)).is_equal(String(LessonLine.PROMPT_PASS))
 	assert_str(_stage.hud.line_text()).is_equal(HandText.pass_prompt(prompt.pass_request))
-	assert_str(_stage.hud.facts_text()).contains("Seed 7")
+	assert_str(_stage.hud.facts_text()).contains("Seed 7  ·  hands face up")
+	assert_str(_stage.hud.score_seed_text).is_empty()
 	assert_str(_stage.hud.facts_text()).contains("One hand")
 	assert_str(_stage.hud.facts_text()).contains("Pass 3 to the left, to James")
 	assert_str(_stage.hud.facts_text()).contains("Hearts not broken yet")
@@ -66,6 +49,12 @@ func test_the_pass_is_chosen_put_back_and_confirmed_by_keyboard() -> void:
 	var plan: Array[StringName] = HandSceneDriver.highest(_driver.learner_cards(), 3)
 	var held: Array[StringName] = board.hand_card_ids(LEARNER)
 	await _driver.pick(plan[0])
+	var earlier: String = _stage.session.state_digest()
+	await _driver.press(KEY_P)
+	var refusal: LessonLine = _driver.lines.back()
+	assert_int(refusal.pass_result.reason).is_equal(Hearts.RuleReason.PASS_WRONG_COUNT)
+	assert_str(_stage.hud.line_text()).is_equal(HandText.pass_refusal(refusal.pass_result))
+	assert_str(_stage.session.state_digest()).is_equal(earlier)
 	assert_array(board.selected_ids()).is_equal([plan[0]])
 	assert_str(_stage.hud.caption_text()).contains("Chosen to pass")
 	await _driver.pick(plan[0])

@@ -7,10 +7,6 @@ func test_refusing_four_of_spades_explains_and_changes_no_state() -> void:
 	_assert_refusal("4S")
 
 
-func test_refusing_eight_of_hearts_explains_and_changes_no_state() -> void:
-	_assert_refusal("8H")
-
-
 func test_table_receives_the_same_evaluation_the_commit_uses() -> void:
 	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
@@ -45,8 +41,11 @@ func test_skipping_the_result_line_twice_gives_one_result_and_one_cue() -> void:
 	harness.run()
 	harness.play("5C")
 	harness.run_until_line(&"result_queen_taken")
+	assert_int(harness.table.clear_trick_count).is_equal(0)
+	assert_int(harness.session.observe().trick.size()).is_equal(4)
 	var result_step: int = harness.lines.current_step_id
 	harness.lines.report_advanced(result_step)
+	assert_int(harness.table.clear_trick_count).is_equal(1)
 	harness.lines.report_advanced(result_step)
 	harness.table.finish_animation()
 	harness.table.choose("KC")

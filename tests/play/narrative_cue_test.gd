@@ -509,3 +509,23 @@ func test_the_score_beat_follows_the_commentary_level() -> void:
 	assert_int(counts[0]).is_equal(0)
 	assert_int(counts[1]).is_equal(0)
 	assert_int(counts[2]).is_between(1, 2)
+
+
+func test_cue_text_states_the_numbers_and_nothing_else() -> void:
+	var harness: HandHarness = HandHarness.started(_moon_setup())
+	harness.play_out()
+	var board: ScoreBoard = harness.table.boards[0]
+	var lead: NarrativeCue = _resolve([[10, 5, 20, 20]], [0, 13, 0, 13])[0]
+	assert_str(HeartsCueText.cue_text(lead, board)).is_equal("William now leads by 8 points.")
+	var you: NarrativeCue = _resolve([[10, 5, 6, 20]], [3, 2, 0, 13])[0]
+	assert_str(HeartsCueText.cue_text(you, board)).is_equal("You now lead by 1 point.")
+	var tie: NarrativeCue = _resolve([[10, 15, 12, 30]], [5, 0, 3, 11])[0]
+	assert_str(HeartsCueText.cue_text(tie, board)).is_equal(
+		"William, Emily and you now share the lead."
+	)
+	var won: NarrativeCue = _resolve(
+		[[40, 10, 20, 20], [50, 60, 70, 80]], [0, 13, 13, 0], CueThresholds.of(0, 30), true
+	)[0]
+	assert_str(HeartsCueText.cue_text(won, board)).is_equal(
+		"William once trailed by 30 points and wins the match."
+	)

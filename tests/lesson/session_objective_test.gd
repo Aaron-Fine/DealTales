@@ -84,7 +84,12 @@ func test_a_card_worth_nothing_is_not_raised() -> void:
 
 
 func test_restart_before_the_objective_was_read_shows_it_again() -> void:
-	var harness: LessonHarness = LessonHarness.started()
+	var harness: LessonHarness = LessonHarness.new()
+	harness.table.hooks["raise_highlights"] = harness.session.restart
+	harness.start(LessonTestSupport.load_fixture())
+	assert_int(harness.lines.count(&"intro_objective")).is_equal(1)
+	assert_int(harness.phase()).is_equal(LessonObservation.Phase.INTRO_LINE)
+	assert_int(harness.lines.current_step_id).is_equal(harness.session.observe().step_id)
 	var first_step: int = harness.lines.current_step_id
 	harness.session.restart()
 	assert_int(harness.lines.count(&"intro_objective")).is_equal(2)
@@ -109,15 +114,6 @@ func test_duplicate_and_stale_advances_move_on_once() -> void:
 	harness.lines.advanced.emit(step_id)
 	assert_array(harness.lines.keys()).contains_exactly([OBJECTIVE, "reason_create_void"])
 	assert_array(harness.table.animations).is_empty()
-
-
-func test_restart_inside_the_objective_highlights_presents_one_fresh_objective() -> void:
-	var harness: LessonHarness = LessonHarness.new()
-	harness.table.hooks["raise_highlights"] = harness.session.restart
-	harness.start(LessonTestSupport.load_fixture())
-	assert_int(harness.lines.count(&"intro_objective")).is_equal(1)
-	assert_int(harness.phase()).is_equal(LessonObservation.Phase.INTRO_LINE)
-	assert_int(harness.lines.current_step_id).is_equal(harness.session.observe().step_id)
 
 
 func test_close_inside_the_advance_stops_before_william() -> void:

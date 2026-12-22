@@ -23,38 +23,26 @@ func test_james_discards_the_queen_when_void_after_either_learner_club() -> void
 
 
 func test_decisions_ignore_cards_the_seat_cannot_see() -> void:
-	var original: PlayDecision = _decide(Hearts.Seat.WILLIAM)
-	_start(
-		LessonTestSupport.fixture_with_hands(
-			["JC", "4D", "7D", "KH"],
-			["QS", "AD", "6D", "2H"],
-			["3C", "9C", "8D", "5H"],
-			["5C", "KC", "4S", "8H"]
-		)
-	)
-	var swapped: PlayDecision = _decide(Hearts.Seat.WILLIAM)
+	var william: PlayDecision = _decide(Hearts.Seat.WILLIAM)
+	LessonTestSupport.commit_all(_rules, _state, ["JC"])
+	var emily: PlayDecision = _decide(Hearts.Seat.EMILY)
+	# Exchange the two later hands, leaving both actors' observations intact.
+	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
+	var learner: PackedStringArray = fixture.hands[Hearts.Seat.LEARNER]
+	fixture.hands[Hearts.Seat.LEARNER] = fixture.hands[Hearts.Seat.JAMES]
+	fixture.hands[Hearts.Seat.JAMES] = learner
+	_start(fixture)
+	_assert_same_decision(william, _decide(Hearts.Seat.WILLIAM))
+	LessonTestSupport.commit_all(_rules, _state, ["JC"])
+	_assert_same_decision(emily, _decide(Hearts.Seat.EMILY))
+
+
+func _assert_same_decision(original: PlayDecision, swapped: PlayDecision) -> void:
 	assert_object(swapped.card).is_same(original.card)
 	assert_int(swapped.reason).is_equal(original.reason)
 	assert_array(LessonTestSupport.ids(swapped.supporting_cards)).contains_exactly(
 		LessonTestSupport.ids(original.supporting_cards)
 	)
-
-
-func test_emily_decides_the_same_whatever_the_later_seats_hold() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC"])
-	var original: PlayDecision = _decide(Hearts.Seat.EMILY)
-	_start(
-		LessonTestSupport.fixture_with_hands(
-			["JC", "4D", "7D", "KH"],
-			["3C", "9C", "8D", "5H"],
-			["QS", "AD", "6D", "2H"],
-			["5C", "KC", "4S", "8H"]
-		)
-	)
-	LessonTestSupport.commit_all(_rules, _state, ["JC"])
-	var swapped: PlayDecision = _decide(Hearts.Seat.EMILY)
-	assert_object(swapped.card).is_same(original.card)
-	assert_int(swapped.reason).is_equal(original.reason)
 
 
 func test_observation_holds_only_the_seat_hand_and_the_public_trick() -> void:

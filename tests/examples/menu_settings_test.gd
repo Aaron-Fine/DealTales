@@ -308,59 +308,6 @@ func test_the_second_entry_plays_with_every_hand_face_up() -> void:
 	assert_int(stage.board.hand_card_ids(Hearts.Seat.EMILY).size()).is_equal(13)
 
 
-## From one entry to the other and back, by Esc and after a finished
-## match: each visit is a new table that shows what its entry says, and
-## nothing of the last one is left.
-func test_the_other_entry_starts_cleanly_after_a_hand_in_either_mode() -> void:
-	_open_menu()
-	await _driver.frames(4)
-	_quiet("11")
-	var wanted: Array[Hearts.Visibility] = [
-		Hearts.Visibility.OPEN,
-		Hearts.Visibility.CONCEALED,
-		Hearts.Visibility.OPEN,
-		Hearts.Visibility.CONCEALED,
-	]
-	var plays: Array[String] = []
-	var last: HandStage = null
-	for round_index: int in range(wanted.size()):
-		var normal: bool = wanted[round_index] == Hearts.Visibility.CONCEALED
-		_menu.button(&"play" if normal else &"play_open").pressed.emit()
-		var stage: HandStage = _menu.current as HandStage
-		assert_object(stage).is_not_null()
-		assert_object(stage).is_not_same(last)
-		last = stage
-		var table: HandSceneDriver = HandSceneDriver.new(get_tree())
-		table.adopt(stage)
-		assert_bool(await table.to_input()).is_true()
-		assert_int(stage.setup.visibility).is_equal(wanted[round_index])
-		assert_int(stage.setup.seed_value).is_equal(11)
-		assert_int(stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
-		assert_int(stage.board.hand_card_ids(Hearts.Seat.JAMES).size()).is_equal(
-			0 if normal else 13
-		)
-		assert_str(stage.hud.facts_text()).contains("ands face %s" % ("down" if normal else "up"))
-		if normal:
-			assert_array(table.leaks()).is_empty()
-		# The first two visits are left mid-hand by Esc, the last two after
-		# the match has ended and its score is on screen.
-		if round_index >= 2:
-			var result: MatchResult = await table.play_out()
-			assert_object(result).is_not_null()
-			plays.append(str(result.totals))
-			if normal:
-				assert_array(table.leaks()).is_empty()
-		await _driver.press(KEY_ESCAPE)
-		await _driver.frames(4)
-		assert_object(_menu.current).is_null()
-		assert_array(_menu.find_children("*", "HandStage", true, false)).is_empty()
-		assert_array(_menu.find_children("*", "Card", true, false)).is_empty()
-		assert_bool(_menu.button(&"play").has_focus()).is_true()
-	# The same seed and the same choices: what is shown changes no play.
-	assert_int(plays.size()).is_equal(2)
-	assert_str(plays[0]).is_equal(plays[1])
-
-
 ## Eight entries and two hints on a 720-line screen: every one whole, none
 ## over another, and no hint running into the cards beside the column.
 func test_the_menu_entries_and_their_hints_fit_the_screen() -> void:

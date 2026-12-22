@@ -252,3 +252,13 @@ func test_a_second_session_on_the_same_ports_starts_above_every_old_step() -> vo
 	assert_str(String(second.observe().hand_id)).is_equal("hearts.match/hand1")
 	second.close()
 	assert_array(finished).is_empty()
+
+
+func test_two_sessions_share_nothing() -> void:
+	var first: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
+	var second: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
+	var untouched: String = second.digest()
+	first.play_out()
+	assert_str(second.digest()).is_equal(untouched)
+	assert_int(second.table.animations.size()).is_equal(0)
+	assert_str(second.play_out().fingerprint()).is_equal(first.results[0].fingerprint())

@@ -289,6 +289,12 @@ func test_restart_restores_the_fixture_and_allows_the_other_choice() -> void:
 	_assert_result(Hearts.Seat.LEARNER, "You take the trick and the queen of spades")
 	assert_object(_stage.session.result()).is_not_same(first)
 	assert_array(first.score_deltas).contains_exactly([13, 0, 0, 0])
+	await _driver.press(KEY_ENTER)
+	assert_bool(_stage.is_result_shown()).is_false()
+	assert_int(_stage.session.observe().cards_in_hands).is_equal(16)
+	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
+	# The press that restarted did not also advance the first line.
+	assert_array(_highlights()).contains_exactly(["JC"])
 
 
 func test_a_line_nobody_authored_falls_back_to_the_rule_text() -> void:

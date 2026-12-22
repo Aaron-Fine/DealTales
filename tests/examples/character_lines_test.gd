@@ -203,6 +203,15 @@ func test_grammar_holds_for_every_suit_card_and_seat() -> void:
 				% [who, has]
 			)
 		)
+	var empty_cards: Array[PlayingCard] = []
+	var lead: LessonLine = LessonLine.new(
+		LessonLine.CUE_LEAD_CHANGE, Hearts.Speaker.EMILY, true, empty_cards
+	)
+	var cue: NarrativeCue = NarrativeCue.scored(
+		NarrativeCue.LEAD_CHANGE, &"hearts.match/hand1", Hearts.Seat.EMILY
+	)
+	lead.cues = [cue.with_margins(-3, 1)]
+	assert_str(await _lines.resolve(lead)).is_equal("I lead by 1 point.")
 
 
 func test_a_line_nobody_wrote_is_left_to_the_table() -> void:

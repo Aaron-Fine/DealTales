@@ -8,7 +8,7 @@ extends RefCounted
 ## every combination of policies, the deal seed, the hand number, whether
 ## the four seats play at random or as bots, and which strategy profile
 ## each bot plays. `just test-random` and
-## the GdUnit4 suite both call [method check_run]. A failure text carries
+## the GdUnit4 suite both run [method play]. A failure text carries
 ## everything needed to replay it.
 ##
 ## The oracle is this file's own bookkeeping. It starts from the dealt

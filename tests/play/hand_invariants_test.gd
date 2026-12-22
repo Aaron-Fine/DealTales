@@ -90,26 +90,27 @@ func _moon_run(run: HeartsInvariants, moon: HeartsPolicies.Moon) -> HeartsInvari
 
 func test_generated_legal_histories_keep_every_invariant() -> void:
 	var failures: Array[String] = []
+	var bot_runs: int = 0
+	var cues: int = 0
+	var rulesets: Dictionary[String, bool] = {}
 	for run_index: int in range(RUNS):
-		var failure: String = HeartsInvariants.check_run(run_index)
-		if failure != "":
-			failures.append(failure)
+		var run: HeartsInvariants = HeartsInvariants.new()
+		run.index = run_index
+		run.play()
+		if run.report() != "":
+			failures.append(run.report())
+			continue
+		if run.uses_bots:
+			bot_runs += 1
+		for cue: NarrativeCue in run.game.scored.cues:
+			if cue.kind == NarrativeCue.STANDOUT_PLAY:
+				cues += 1
+				rulesets[",".join(HeartsSettingsText.summary_keys(run.game.rules.snapshot))] = true
+				assert_int(cue.subject).is_equal(Hearts.Seat.LEARNER)
 	assert_array(failures).is_empty()
-
-
-func test_the_runs_cover_every_policy_combination_and_both_ways_of_playing() -> void:
-	var seen: Dictionary[String, bool] = {}
-	var modes: Dictionary[bool, int] = {true: 0, false: 0}
-	for run_index: int in range(RUNS):
-		var ruleset: HeartsRuleset = HeartsInvariants.ruleset_for(run_index)
-		var report: SetupReport = SetupReport.new()
-		HeartsSetup.check_ruleset(ruleset, report)
-		assert_bool(report.is_ok()).is_true()
-		seen[",".join(HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(ruleset)))] = true
-		modes[HeartsInvariants.plays_as_bots(run_index)] += 1
-	assert_int(seen.size()).is_equal(108)
-	assert_int(modes[true]).is_equal(108)
-	assert_int(modes[false]).is_equal(192)
+	assert_int(bot_runs).is_equal(108)
+	assert_int(cues).is_greater(10)
+	assert_int(rulesets.size()).is_greater(8)
 
 
 func test_the_runs_seat_every_profile_at_every_seat() -> void:

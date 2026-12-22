@@ -25,6 +25,11 @@ func test_learner_turn_observation_matches_the_tooling_guide() -> void:
 	assert_str(String(observation.line_key)).is_equal("prompt_follow_suit")
 	assert_array(LessonTestSupport.ids(observation.highlights)).contains_exactly(["5C", "KC"])
 	assert_bool(observation.input_enabled).is_true()
+	assert_int(harness.table.received_options.size()).is_equal(4)
+	harness.table.received_options.clear()
+	var fresh: LessonObservation = harness.session.observe()
+	assert_int(fresh.options.size()).is_equal(4)
+	assert_array(LessonTestSupport.ids(fresh.legal_cards)).contains_exactly(["5C", "KC"])
 
 
 func test_reading_the_observation_changes_nothing() -> void:

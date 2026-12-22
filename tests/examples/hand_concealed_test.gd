@@ -207,6 +207,12 @@ func test_a_hand_plays_the_same_open_and_concealed() -> void:
 		_begin(11, visibility)
 		var result: MatchResult = await _driver.play_out()
 		assert_object(result).is_not_null()
+		assert_int(_driver.plays_started.size()).is_equal(52)
+		assert_bool(_stage.hud.is_score_shown()).is_true()
+		assert_array(_stage.board.trick_card_ids()).is_empty()
+		assert_array(_stage.board.highlighted_ids()).is_empty()
+		for seat: Hearts.Seat in Hearts.seats():
+			assert_array(_stage.board.hand_nodes(seat)).is_empty()
 		records.append(str(result.hands[0].actions))
 		totals.append(result.totals)
 		cues.append(result.cue_ids)

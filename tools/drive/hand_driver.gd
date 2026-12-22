@@ -94,11 +94,10 @@ func _drive_hand(route: String) -> void:
 	_check(_concealed == (route == "concealed"), "the table is %s" % route)
 	_check(_stage.board.dealing, "the deal is still arriving")
 	_check_table("the deal in flight")
-	await _pause(0.3)
-	await _shot("00-deal")
 	_check(_stage.board.focused_card_id() == &"", "no card takes focus during the deal")
 	await _key(KEY_ENTER)
 	_check(_stage.board.selected_ids().is_empty(), "a press during the deal chooses nothing")
+	await _shot("00-deal")
 	await _to_input()
 	_check_table("the deal")
 	await _pass(true)
@@ -232,7 +231,6 @@ func _take_turn(turn: int) -> void:
 	if not _done.has("collect"):
 		await _until(func() -> bool: return _collecting_or_input())
 		if _phase(_stage) == HandObservation.Phase.COLLECTING and _once("collect"):
-			await _pause(0.3)
 			await _shot("10-trick-collection")
 			# The sweep to the taker, slowed down and reached by condition.
 			await _until(func() -> bool: return board.fx.get_child_count() > 0 or _at_input())
@@ -343,7 +341,7 @@ func _restart_in_flight() -> void:
 		board.move_seconds = pace
 		return
 	var from: Vector2 = node.global_position
-	await _pause(0.3)
+	await _until(func() -> bool: return node.global_position != from)
 	var observation: HandObservation = _stage.session.observe()
 	_check(board.flying_card_id == _mover, "the bot's %s is in the air" % _mover)
 	_check(observation.phase == HandObservation.Phase.ANIMATING, "the session waits for it")
@@ -403,6 +401,13 @@ func _drive_moon() -> void:
 	print("drive: moon seed=%s" % settings.seed_text)
 	settings.fast = true
 	_start(settings)
+	# The result line follows the moon synchronously, even during a skip.
+	var fx: TableFx = _stage.board.fx
+	_stage.lines.line_shown.connect(
+		func(_step_id: int, line: LessonLine) -> void:
+			if line.key == LessonLine.RESULT_MATCH_OVER:
+				fx.hold_at(TableFx.Kind.MOON, 0.45)
+	)
 	while await _to_input() and _phase(_stage) != HandObservation.Phase.HAND_RESULT_LINE:
 		var action: HandAction = script.pop_front()
 		var before: String = _digest()
@@ -413,10 +418,11 @@ func _drive_moon() -> void:
 		await _until(func() -> bool: return _digest() != before)
 		await _key(KEY_S)
 	await _until(_stage.hud.is_score_shown)
-	await _pause(0.45)
-	_check(_stage.board.fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
+	await _until(func() -> bool: return fx.count_of(TableFx.Kind.MOON) > 0)
+	_check(fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
 	_check(_stage.hud.score_text().contains("shot the moon"), "the panel names the moon")
 	await _shot("00-moon")
+	fx.release()
 	await _score_and_compare("moon")
 
 

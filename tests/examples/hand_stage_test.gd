@@ -128,15 +128,6 @@ func test_play_again_keeps_a_typed_seed_and_draws_a_new_one_for_a_random_deal() 
 	assert_str(_stage.hud.score_seed_text).is_equal("Seed %d" % drawn.seed_value)
 
 
-func test_an_open_table_names_the_seed_it_was_dealt_from() -> void:
-	_start(_settings("", Hearts.Visibility.OPEN))
-	await _driver.to_input()
-	var seed_value: int = _stage.setup.seed_value
-	assert_int(seed_value).is_equal(_stage.settings.last_seed)
-	assert_str(_stage.hud.facts_text()).contains("Seed %d  ·  hands face up" % seed_value)
-	assert_str(_stage.hud.score_seed_text).is_empty()
-
-
 func test_closing_during_the_count_takes_the_score_down() -> void:
 	_start(_settings("11", Hearts.Visibility.OPEN))
 	_stage.hud.count_seconds = ExampleDriver.LONG_FLIGHT

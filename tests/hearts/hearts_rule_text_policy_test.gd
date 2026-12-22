@@ -140,6 +140,11 @@ func test_every_reason_the_evaluation_can_give_has_its_own_text() -> void:
 	]:
 		assert_bool(HeartsRuleText.REASON_TEXTS.has(reason)).is_true()
 		texts[HeartsRuleText.REASON_TEXTS[reason]] = 1
-		assert_str(String(Hearts.rule_reason_key(reason))).is_not_empty()
 		assert_str(String(Hearts.rule_key(Hearts.rule_for_reason(reason)))).starts_with("hearts.")
 	assert_int(texts.size()).is_equal(8)
+	for reason: Hearts.RuleReason in Hearts.RuleReason.values():
+		assert_str(String(Hearts.rule_reason_key(reason))).is_not_empty()
+
+
+func test_ten_uses_two_digits_in_a_card_label() -> void:
+	assert_str(HeartsRuleText.card_label(LessonTestSupport.card("TD"))).is_equal("10♦")
