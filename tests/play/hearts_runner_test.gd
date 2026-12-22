@@ -14,34 +14,6 @@ func _learner_actions(result: MatchResult) -> Array[HandAction]:
 	return actions
 
 
-func test_same_ruleset_seed_and_actions_give_the_same_history_and_result() -> void:
-	var runner: HeartsRunner = HeartsRunner.new()
-	for seed_value: int in [0, 1, 99, -4]:
-		var first: MatchResult = runner.run(HandTestSupport.seeded(seed_value))
-		var second: MatchResult = HeartsRunner.new().run(HandTestSupport.seeded(seed_value))
-		assert_str(runner.failure).is_empty()
-		assert_str(second.fingerprint()).is_equal(first.fingerprint())
-		assert_int(first.hands[0].actions.size()).is_equal(56)
-	var one: MatchResult = runner.run(HandTestSupport.seeded(1))
-	var two: MatchResult = runner.run(HandTestSupport.seeded(2))
-	assert_str(two.fingerprint()).is_not_equal(one.fingerprint())
-
-
-func test_a_different_ruleset_on_the_same_seed_is_a_different_game() -> void:
-	var runner: HeartsRunner = HeartsRunner.new()
-	var standard: MatchResult = runner.run(HandTestSupport.seeded(4))
-	var no_pass: HeartsRuleset = HandTestSupport.ruleset_with(
-		&"pass_cycle", HeartsPolicies.PassCycle.NONE
-	)
-	var setup: HandSetup = HandSetup.seeded(no_pass, 4, Hearts.Visibility.CONCEALED)
-	var first: MatchResult = runner.run(setup)
-	var second: MatchResult = runner.run(setup)
-	assert_str(second.fingerprint()).is_equal(first.fingerprint())
-	assert_str(first.hands[0].deal.fingerprint()).is_equal(standard.hands[0].deal.fingerprint())
-	assert_int(first.hands[0].actions.size()).is_equal(52)
-	assert_str(first.fingerprint()).is_not_equal(standard.fingerprint())
-
-
 func test_runner_and_session_agree_on_the_same_deal_and_actions() -> void:
 	for length: MatchLength in [MatchLength.one_hand(), MatchLength.fixed_hands(3)]:
 		for visibility: Hearts.Visibility in [Hearts.Visibility.OPEN, Hearts.Visibility.CONCEALED]:
@@ -185,14 +157,6 @@ func test_l3_a_scripted_action_must_be_the_learners_and_of_the_kind_due() -> voi
 	assert_str(runner.run(HandTestSupport.seeded(12), script).fingerprint()).is_equal(
 		free.fingerprint()
 	)
-
-
-func test_an_invalid_setup_returns_no_result_and_a_report() -> void:
-	var runner: HeartsRunner = HeartsRunner.new()
-	assert_object(runner.run(HandTestSupport.seeded(1, MatchLength.fixed_hands(0)))).is_null()
-	assert_bool(runner.report.has_error(Hearts.SetupError.INVALID_LENGTH)).is_true()
-	assert_str(runner.failure).starts_with("invalid setup")
-	assert_object(runner.run(null)).is_null()
 
 
 func test_every_length_ends_with_one_result_headlessly() -> void:

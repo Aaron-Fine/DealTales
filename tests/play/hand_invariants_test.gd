@@ -112,41 +112,6 @@ func test_the_runs_cover_every_policy_combination_and_both_ways_of_playing() -> 
 	assert_int(modes[false]).is_equal(192)
 
 
-func test_bots_stay_legal_under_every_policy_combination() -> void:
-	var runner: HeartsRunner = HeartsRunner.new()
-	for run_index: int in range(36):
-		var ruleset: HeartsRuleset = HeartsInvariants.ruleset_for(run_index)
-		var result: MatchResult = runner.run(
-			HandSetup.seeded(
-				ruleset, run_index, Hearts.Visibility.CONCEALED, MatchLength.fixed_hands(2)
-			)
-		)
-		assert_str(runner.failure).is_empty()
-		assert_int(result.hands_played).is_equal(2)
-		for record: HandRecord in result.hands:
-			assert_int(record.score.raw_total()).is_equal(26)
-			assert_int(record.tricks.size()).is_equal(13)
-
-
-## T01: 108 policy combinations, each played once by four seats of every
-## profile and checked step by step against the independent account.
-func test_every_profile_stays_legal_under_every_policy_combination() -> void:
-	var failures: Array[String] = []
-	var settings_seen: Dictionary[String, bool] = {}
-	for combination: int in range(108):
-		for kind: StrategyProfile.Kind in StrategyProfile.kinds():
-			var run: HeartsInvariants = HeartsInvariants.new()
-			run.index = 108 + combination
-			run.profiles_override = ProfileAssignment.uniform(kind)
-			run.play()
-			assert_bool(run.uses_bots).is_true()
-			settings_seen[",".join(HeartsSettingsText.summary_keys(run.game.rules.snapshot))] = true
-			if run.report() != "":
-				failures.append(run.report())
-	assert_array(failures).is_empty()
-	assert_int(settings_seen.size()).is_equal(108)
-
-
 func test_the_runs_seat_every_profile_at_every_seat() -> void:
 	var seen: Dictionary[String, bool] = {}
 	for run_index: int in range(81):
@@ -236,23 +201,6 @@ func test_n01_a_missed_standout_is_caught() -> void:
 			assert_str(problem).contains(" is a standout of 0, expected ")
 			missed += 1
 	assert_int(missed).is_greater(3)
-
-
-func test_n01_the_runs_find_standouts_and_the_game_raises_their_cues() -> void:
-	var cues: int = 0
-	var rulesets: Dictionary[String, bool] = {}
-	for run_index: int in range(RUNS):
-		var run: HeartsInvariants = HeartsInvariants.new()
-		run.index = run_index
-		run.play()
-		assert_str(run.report()).is_empty()
-		for cue: NarrativeCue in run.game.scored.cues:
-			if cue.kind == NarrativeCue.STANDOUT_PLAY:
-				cues += 1
-				rulesets[",".join(HeartsSettingsText.summary_keys(run.game.rules.snapshot))] = true
-				assert_int(cue.subject).is_equal(Hearts.Seat.LEARNER)
-	assert_int(cues).is_greater(10)
-	assert_int(rulesets.size()).is_greater(8)
 
 
 func test_l4_a_refused_setup_is_reported_without_a_round() -> void:

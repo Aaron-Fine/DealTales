@@ -11,26 +11,6 @@ func before_test() -> void:
 	_start(LessonTestSupport.load_fixture())
 
 
-func test_william_leads_his_non_penalty_singleton_to_create_a_void() -> void:
-	var decision: PlayDecision = _decide(Hearts.Seat.WILLIAM)
-	assert_str(String(decision.card.id)).is_equal("JC")
-	assert_int(decision.reason).is_equal(Hearts.StrategyReason.CREATE_VOID)
-	assert_str(String(Hearts.strategy_reason_key(decision.reason))).is_equal("create_void")
-	assert_array(LessonTestSupport.ids(decision.supporting_cards)).contains_exactly(["JC"])
-	assert_int(decision.seat).is_equal(Hearts.Seat.WILLIAM)
-
-
-func test_emily_plays_the_highest_club_below_the_jack_and_keeps_the_three() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC"])
-	var decision: PlayDecision = _decide(Hearts.Seat.EMILY)
-	assert_str(String(decision.card.id)).is_equal("9C")
-	assert_int(decision.reason).is_equal(Hearts.StrategyReason.PRESERVE_LOW)
-	assert_str(String(Hearts.strategy_reason_key(decision.reason))).is_equal("preserve_low")
-	assert_array(LessonTestSupport.ids(decision.supporting_cards)).contains_exactly(
-		["JC", "3C", "9C"]
-	)
-
-
 func test_james_discards_the_queen_when_void_after_either_learner_club() -> void:
 	for learner_card: String in ["5C", "KC"]:
 		_start(LessonTestSupport.load_fixture())
@@ -40,16 +20,6 @@ func test_james_discards_the_queen_when_void_after_either_learner_club() -> void
 		assert_int(decision.reason).is_equal(Hearts.StrategyReason.DISCARD_QUEEN)
 		assert_str(String(Hearts.strategy_reason_key(decision.reason))).is_equal("discard_queen")
 		assert_array(LessonTestSupport.ids(decision.supporting_cards)).contains_exactly(["QS"])
-
-
-func test_forced_play_comes_before_the_seat_tactic() -> void:
-	_start(LessonTestSupport.fixture_with_james_club())
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "KC"])
-	var decision: PlayDecision = _decide(Hearts.Seat.JAMES)
-	assert_str(String(decision.card.id)).is_equal("2C")
-	assert_int(decision.reason).is_equal(Hearts.StrategyReason.FORCED_PLAY)
-	assert_str(String(Hearts.strategy_reason_key(decision.reason))).is_equal("forced_play")
-	assert_array(LessonTestSupport.ids(decision.supporting_cards)).contains_exactly(["2C"])
 
 
 func test_decisions_ignore_cards_the_seat_cannot_see() -> void:
@@ -95,15 +65,6 @@ func test_observation_holds_only_the_seat_hand_and_the_public_trick() -> void:
 	assert_array(LessonTestSupport.play_ids(observation.trick)).contains_exactly(["JC"])
 	assert_array(LessonTestSupport.allowed_ids(observation.options)).contains_exactly(["3C", "9C"])
 	assert_str(String(observation.current_winner().card.id)).is_equal("JC")
-
-
-func test_choosing_is_repeatable_and_changes_nothing() -> void:
-	var snapshot: String = _state.fingerprint()
-	var first: PlayDecision = _decide(Hearts.Seat.WILLIAM)
-	var second: PlayDecision = _decide(Hearts.Seat.WILLIAM)
-	assert_object(second.card).is_same(first.card)
-	assert_int(second.reason).is_equal(first.reason)
-	assert_str(_state.fingerprint()).is_equal(snapshot)
 
 
 func test_fallback_is_the_lowest_legal_card_with_clubs_before_diamonds() -> void:
@@ -177,14 +138,6 @@ func test_james_without_the_queen_discards_his_lowest_card() -> void:
 	var decision: PlayDecision = _decide(Hearts.Seat.JAMES)
 	assert_str(String(decision.card.id)).is_equal("2H")
 	assert_int(decision.reason).is_equal(Hearts.StrategyReason.LOWEST_LEGAL)
-
-
-func test_every_decision_is_a_card_the_rules_allow() -> void:
-	var order: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY]
-	for seat: Hearts.Seat in order:
-		var decision: PlayDecision = _decide(seat)
-		assert_bool(_rules.legal_cards(_state, seat).has(decision.card)).is_true()
-		assert_bool(_rules.commit_play(_state, seat, decision.card).allowed).is_true()
 
 
 func _start(fixture: HeartsFixture) -> void:

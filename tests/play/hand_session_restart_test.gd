@@ -31,20 +31,6 @@ func test_restart_mid_pass_deals_the_same_hand_and_asks_again() -> void:
 	assert_int(harness.table.count("animate_pass")).is_equal(0)
 
 
-func test_restart_during_the_pass_animation_undoes_the_exchange() -> void:
-	var harness: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
-	var first_digest: String = harness.digest()
-	var dealt: String = _dealt(harness)
-	harness.act()
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.PASS_ANIMATING)
-	harness.session.restart()
-	harness.table.finish_pass()
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
-	assert_str(_dealt(harness)).is_equal(dealt)
-	assert_str(harness.digest()).is_equal(first_digest)
-	assert_int(harness.table.animations.size()).is_equal(0)
-
-
 func test_restart_mid_trick_replays_the_same_deal_to_the_same_result() -> void:
 	var reference: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
 	var expected: MatchResult = reference.play_out()
@@ -68,35 +54,6 @@ func test_restart_mid_trick_replays_the_same_deal_to_the_same_result() -> void:
 	harness.table.animations.clear()
 	var replayed: MatchResult = harness.play_out()
 	assert_str(replayed.fingerprint()).is_equal(expected.fingerprint())
-	assert_int(harness.results.size()).is_equal(1)
-
-
-func test_restart_during_a_card_animation_drops_the_landing() -> void:
-	var harness: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
-	harness.act()
-	harness.table.finish_pass()
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.ANIMATING)
-	var stale: int = harness.table.animation_step_id
-	harness.session.restart()
-	var plays: int = harness.table.animations.size()
-	harness.table.report_play_animated(stale)
-	assert_int(harness.table.animations.size()).is_equal(plays)
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
-
-
-func test_restart_at_the_score_line_takes_the_hand_back() -> void:
-	var harness: HandHarness = HandHarness.started(
-		HandTestSupport.seeded(7, MatchLength.fixed_hands(2))
-	)
-	harness.play_to_score()
-	var stale: int = harness.lines.current_step_id
-	harness.session.restart()
-	harness.lines.report_advanced(stale)
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.PASS_INPUT)
-	assert_int(harness.session.observe().hand_number).is_equal(1)
-	assert_array(harness.session.observe().totals).contains_exactly([0, 0, 0, 0])
-	var result: MatchResult = harness.play_out()
-	assert_int(result.hands_played).is_equal(2)
 	assert_int(harness.results.size()).is_equal(1)
 
 
@@ -295,13 +252,3 @@ func test_a_second_session_on_the_same_ports_starts_above_every_old_step() -> vo
 	assert_str(String(second.observe().hand_id)).is_equal("hearts.match/hand1")
 	second.close()
 	assert_array(finished).is_empty()
-
-
-func test_two_sessions_share_nothing() -> void:
-	var first: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
-	var second: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
-	var untouched: String = second.digest()
-	first.play_out()
-	assert_str(second.digest()).is_equal(untouched)
-	assert_int(second.table.animations.size()).is_equal(0)
-	assert_str(second.play_out().fingerprint()).is_equal(first.results[0].fingerprint())

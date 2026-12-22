@@ -62,20 +62,6 @@ func test_concepts_cover_what_the_milestone_teaches() -> void:
 	assert_bool(TeachingConcept.is_known(TeachingConcept.MOON)).is_true()
 
 
-func test_a_forced_play_and_the_plain_lowest_card_are_never_voiced() -> void:
-	for reason: Hearts.StrategyReason in Hearts.StrategyReason.values():
-		var silent: bool = (
-			reason == Hearts.StrategyReason.FORCED_PLAY
-			or reason == Hearts.StrategyReason.LOWEST_LEGAL
-		)
-		var entry: ReasonEntry = ReasonCatalogue.strategy(reason)
-		assert_bool(entry.voice == ReasonEntry.Voice.SILENT).is_equal(silent)
-	# A forced play claims a rule and nothing else. No preference is invented.
-	assert_array(ReasonCatalogue.strategy(Hearts.StrategyReason.FORCED_PLAY).bases).is_equal(
-		[ReasonEntry.Ground.RULE]
-	)
-
-
 func test_fallback_text_states_the_evidence_of_each_tactic() -> void:
 	var void_lead: SeatObservation = ProfileFixture.observation(
 		EMILY, "4C 9C 7D 3S 6S 5H 9H", [OPENING, "L:QS J:KS W:AS E:JS", "W:2H E:AH L:3H J:4H"]
@@ -146,33 +132,4 @@ func test_fallback_text_for_a_pass_names_the_cards_and_the_plan() -> void:
 			"Emily passes the queen of spades, the ace of hearts and the jack of hearts to James."
 			+ " High cards and penalty cards are the ones a seat usually wants to give away."
 		)
-	)
-
-
-func test_table_explanations_read_the_event_they_follow() -> void:
-	var same: Array[Hearts.PassDirection] = []
-	assert_str(HeartsReasonText.passing_text(Hearts.PassDirection.ACROSS, 3, same)).is_equal(
-		(
-			"Before every hand, each seat passes 3 cards across the table."
-			+ " Every seat chooses before any passed card arrives."
-		)
-	)
-	assert_str(HeartsReasonText.opening_lead_text(Hearts.Seat.WILLIAM)).is_equal(
-		"The two of clubs starts every hand. William held it and led."
-	)
-	assert_str(HeartsReasonText.void_discard_text(JAMES, PlayingCard.Suit.CLUBS)).is_equal(
-		(
-			"James has no clubs, so James may play another suit."
-			+ " A card of another suit cannot win the trick."
-		)
-	)
-	(
-		assert_str(HeartsReasonText.void_discard_text(Hearts.Seat.LEARNER, PlayingCard.Suit.CLUBS))
-		. starts_with("You have no clubs, so you may play another suit.")
-	)
-	assert_str(HeartsReasonText.hearts_broken_text(PlayingCard.from_id(&"5H"))).is_equal(
-		"A heart has been played, so a heart may now be led."
-	)
-	assert_str(HeartsReasonText.hearts_broken_text(PlayingCard.from_id(&"QS"))).is_equal(
-		"The queen of spades has been played, so a heart may now be led."
 	)

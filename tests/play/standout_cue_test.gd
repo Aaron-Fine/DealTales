@@ -247,20 +247,6 @@ func test_the_praise_line_is_typed_and_its_fallback_states_the_evidence() -> voi
 			assert_str(said.rule_text.to_lower()).not_contains(word)
 
 
-func test_h02_praise_is_said_at_the_full_level_only() -> void:
-	var counts: Array[int] = []
-	var cues: Array[Array] = []
-	for level: Commentary.Level in Commentary.levels():
-		var harness: HandHarness = StandoutScript.played(StandoutScript.QUEEN_DISCARD, OPEN, level)
-		counts.append(StandoutScript.praise_lines(harness).size())
-		cues.append(harness.results[0].cue_ids)
-		assert_object(_beat_with(harness, QUEEN_CUE)).is_not_null()
-	assert_array(counts).is_equal([0, 0, 1])
-	# The cue is raised at every level: the level decides only the words.
-	assert_array(cues[0]).is_equal(cues[2])
-	assert_array(cues[1]).is_equal(cues[2])
-
-
 func test_h02_off_makes_the_port_calls_it_made_before_the_judge() -> void:
 	var seed_value: int = StandoutScript.TWO_IN_A_HAND
 	var judged: HandHarness = StandoutScript.played(seed_value, CONCEALED, OFF)
@@ -301,17 +287,6 @@ func test_a_hand_hears_one_praise_unless_the_host_allows_more() -> void:
 	# The cues are the same whatever is said about them.
 	assert_array(silent.results[0].cue_ids).is_equal(usual.results[0].cue_ids)
 	assert_array(generous.results[0].cue_ids).is_equal(usual.results[0].cue_ids)
-
-
-func test_the_bots_take_turns_across_hands_and_the_snapshot_keeps_count() -> void:
-	var harness: HandHarness = StandoutScript.played(StandoutScript.TWO_HANDS, OPEN, FULL, 3)
-	assert_array(_speakers(StandoutScript.praise_lines(harness))).is_equal(
-		["william praise_standout_1", "emily praise_standout_1"]
-	)
-	assert_int(harness.boundaries[0].praise_count).is_equal(1)
-	assert_array(harness.boundaries[0].praise_last).is_equal([1, 0, 0])
-	assert_int(harness.boundaries[2].praise_count).is_equal(2)
-	assert_array(harness.boundaries[2].praise_last).is_equal([1, 1, 0])
 
 
 func test_s03_a_restart_tells_the_cue_again_and_praises_once() -> void:

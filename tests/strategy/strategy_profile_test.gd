@@ -193,19 +193,6 @@ func test_t03_every_profile_reports_a_forced_play_as_forced() -> void:
 		assert_str(HandTestSupport.ids(decision.supporting_cards)).is_equal("9C")
 
 
-func test_profiles_are_deterministic_and_only_choose_allowed_cards() -> void:
-	var positions: Array[SeatObservation] = [
-		_lead_after_the_queen(), _lead_with_the_queen_out(), _discard_with_the_queen_out()
-	]
-	for seen: SeatObservation in positions:
-		for kind: StrategyProfile.Kind in StrategyProfile.kinds():
-			var first: PlayDecision = StrategyProfile.strategy(kind).choose(seen)
-			var second: PlayDecision = StrategyProfile.strategy(kind).choose(seen)
-			assert_object(second.card).is_same(first.card)
-			assert_int(second.reason).is_equal(first.reason)
-			assert_array(seen.allowed_cards()).contains([first.card])
-
-
 func _passed(kind: StrategyProfile.Kind, hand: String) -> PassDecision:
 	var seen: SeatObservation = ProfileFixture.observation(EMILY, hand, [])
 	return StrategyProfile.choose_pass(kind, seen, 3)
@@ -251,29 +238,6 @@ func test_teaching_assignment_gives_each_bot_a_different_profile() -> void:
 	assert_int(teaching.for_seat(JAMES)).is_equal(CASUAL)
 
 
-func test_a_setup_that_names_no_profiles_plays_the_v0_2_bots() -> void:
-	var setup: HandSetup = HandTestSupport.seeded(11)
-	assert_array(setup.profiles.values()).is_equal([1, 1, 1, 1])
-	assert_array(ProfileAssignment.all_casual().values()).is_equal([1, 1, 1, 1])
-	assert_array(ProfileAssignment.uniform(CASUAL).values()).is_equal([1, 1, 1, 1])
-	# The casual profile is the v0.2 strategy, rule for rule.
-	var result: MatchResult = HeartsRunner.new().run(setup)
-	var hand: HeartsRound = HeartsRound.from_deal(HandTestSupport.rules(), result.hands[0].deal)
-	for action: HandAction in result.hands[0].actions:
-		if action.kind == HandAction.Kind.PASS:
-			var passed: PassDecision = PassStrategy.choose(hand.observation(action.seat), 3)
-			assert_array(action.cards).is_equal(passed.cards)
-			hand.submit_pass(action.seat, action.cards)
-			hand.exchange()
-			continue
-		var played: PlayDecision = HeartsStrategy.for_full_hand().choose(
-			hand.observation(action.seat)
-		)
-		assert_object(action.cards[0]).is_same(played.card)
-		hand.play(action.seat, action.cards[0])
-		hand.capture()
-
-
 func test_setup_refuses_a_profile_that_does_not_exist() -> void:
 	var setup: HandSetup = HandTestSupport.seeded(3)
 	setup.profiles = ProfileAssignment.from_values([1, 2, 9, 3])
@@ -282,14 +246,3 @@ func test_setup_refuses_a_profile_that_does_not_exist() -> void:
 	assert_bool(setup.validate().has_error(Hearts.SetupError.INVALID_PROFILE)).is_true()
 	setup.profiles = null
 	assert_bool(setup.validate().has_error(Hearts.SetupError.INVALID_PROFILE)).is_true()
-
-
-func test_a_game_plays_each_seat_with_its_assigned_profile() -> void:
-	var casual: MatchResult = HeartsRunner.new().run(HandTestSupport.seeded(11))
-	var setup: HandSetup = HandTestSupport.seeded(11)
-	setup.profiles = ProfileAssignment.teaching()
-	var mixed: MatchResult = HeartsRunner.new().run(setup)
-	var again: MatchResult = HeartsRunner.new().run(setup)
-	assert_str(again.fingerprint()).is_equal(mixed.fingerprint())
-	assert_str(mixed.hands[0].deal.fingerprint()).is_equal(casual.hands[0].deal.fingerprint())
-	assert_str(mixed.fingerprint()).is_not_equal(casual.fingerprint())

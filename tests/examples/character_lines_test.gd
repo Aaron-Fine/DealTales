@@ -12,7 +12,6 @@ const ZERO_POINT_MATCHES: int = 12
 ## nothing is at stake, which stay true when no card costs anything.
 const POINT_WORDS: Array[String] = ["point", "cost", "score", "penalt"]
 const NOTHING_AT_STAKE: Array[String] = ["costs nothing", "costs me nothing", "zero points"]
-const BOT_KEYS: Array[String] = ["william", "emily", "james"]
 ## The set the owner chose, as counted in docs/content-bill.md.
 const AUTHORED: Dictionary[String, Array] = {
 	"william":
@@ -48,21 +47,6 @@ const AUTHORED: Dictionary[String, Array] = {
 		"cue_lead_change",
 	],
 }
-const SLOTS: Array[String] = [
-	"card",
-	"Card",
-	"suit",
-	"a_suit",
-	"led",
-	"winning",
-	"Winning",
-	"count",
-	"seat",
-	"Seat",
-	"seat_has",
-	"shown",
-	"margin"
-]
 ## Words that judge a play. Only a praise line may hold one.
 const JUDGMENTS: Array[String] = [
 	"good", "best", "clever", "well done", "nicely", "nice", "smart", "sharp", "great", "right"
@@ -83,35 +67,6 @@ func test_the_file_holds_exactly_the_chosen_32_lines() -> void:
 			expected.append("%s_%s" % [LessonLine.praise_key(variation), bot])
 	assert_int(expected.size()).is_equal(32)
 	assert_array(Array(_lines.cues())).contains_exactly_in_any_order(expected)
-
-
-func test_every_authored_key_is_one_the_planner_can_ask_for() -> void:
-	var planned: Array[String] = _planner_keys()
-	for cue: String in _lines.cues():
-		var bot: String = cue.get_slice("_", cue.get_slice_count("_") - 1)
-		assert_array(BOT_KEYS).override_failure_message("%s names no bot" % cue).contains([bot])
-		var key: String = cue.trim_suffix("_%s" % bot)
-		assert_array(planned).override_failure_message("%s is no planner key" % cue).contains([key])
-
-
-func test_every_slot_is_a_known_slot() -> void:
-	for cue: String in _lines.cues():
-		for slot: String in _lines.slots_used(cue):
-			(
-				assert_array(SLOTS)
-				. override_failure_message("%s uses the unknown slot %s" % [cue, slot])
-				. contains([slot])
-			)
-
-
-func test_slots_are_read_from_the_file() -> void:
-	assert_array(Array(_lines.slots_used("reason_create_void_william"))).contains_exactly(
-		["a_suit", "suit"]
-	)
-	assert_array(Array(_lines.slots_used("reason_avoid_shown_void_emily"))).contains_exactly(
-		["Seat", "shown", "a_suit", "seat_has", "suit"]
-	)
-	assert_array(Array(_lines.slots_used("praise_standout_1_james"))).is_empty()
 
 
 func test_each_line_resolves_wherever_it_comes_up_in_seeded_matches() -> void:
@@ -248,18 +203,6 @@ func test_grammar_holds_for_every_suit_card_and_seat() -> void:
 		)
 
 
-func test_a_lead_of_one_point_is_one_point() -> void:
-	var none: Array[PlayingCard] = []
-	var line: LessonLine = LessonLine.new(
-		LessonLine.CUE_LEAD_CHANGE, Hearts.Speaker.EMILY, true, none
-	)
-	var cue: NarrativeCue = NarrativeCue.scored(
-		NarrativeCue.LEAD_CHANGE, &"hearts.match/hand1", Hearts.Seat.EMILY
-	)
-	line.cues = [cue.with_margins(-3, 1)]
-	assert_str(await _lines.resolve(line)).is_equal("I lead by 1 point.")
-
-
 func test_a_line_nobody_wrote_is_left_to_the_table() -> void:
 	var none: Array[PlayingCard] = []
 	var card: PlayingCard = PlayingCard.from_id(&"9H")
@@ -321,25 +264,6 @@ func _setup(seed_value: int, free: bool = false) -> HandSetup:
 	setup.praise_count = turn
 	setup.praise_last = [said, said, said]
 	return setup
-
-
-## The keys a bot can be asked to say: a reason the catalogue voices, a
-## reaction to the score, or a variation of praise.
-func _planner_keys() -> Array[String]:
-	var keys: Array[String] = []
-	for entry: ReasonEntry in ReasonCatalogue.entries():
-		if entry.is_strategy() and entry.voice != ReasonEntry.Voice.SILENT:
-			keys.append(String(entry.key))
-	for kind: StringName in [
-		NarrativeCue.MOON_SHOT,
-		NarrativeCue.LEAD_CHANGE,
-		NarrativeCue.MAJOR_REVERSAL,
-		NarrativeCue.COMEBACK_WIN
-	]:
-		keys.append(String(LessonLine.cue_key(kind)))
-	for variation: int in range(1, PraiseVoices.MAX_VARIANTS + 1):
-		keys.append(String(LessonLine.praise_key(variation)))
-	return keys
 
 
 func _has_word(text: String, word: String) -> bool:

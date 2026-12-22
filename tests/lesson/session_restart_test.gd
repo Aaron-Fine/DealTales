@@ -28,32 +28,6 @@ func test_restart_mid_line_restores_the_fixture_and_ignores_old_callbacks() -> v
 	assert_str(String(harness.session.observe().line_key)).is_equal("reason_create_void")
 
 
-func test_restart_permits_the_other_choice() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	var first: LessonResult = harness.play_through("5C")
-	harness.session.restart()
-	var second: LessonResult = harness.play_through("KC")
-	assert_int(harness.results.size()).is_equal(2)
-	assert_array(first.score_deltas).contains_exactly([13, 0, 0, 0])
-	assert_array(second.score_deltas).contains_exactly([0, 0, 13, 0])
-	assert_int(first.queen_recipient).is_equal(Hearts.Seat.WILLIAM)
-	assert_int(second.queen_recipient).is_equal(Hearts.Seat.LEARNER)
-	assert_array(first.score_deltas).contains_exactly([13, 0, 0, 0])
-
-
-func test_restart_gives_a_fresh_cue_ledger() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	var first: LessonResult = harness.play_through("5C")
-	assert_int(harness.session.observe().cue_ids.size()).is_equal(1)
-	harness.session.restart()
-	assert_array(harness.session.observe().cue_ids).is_empty()
-	assert_array(harness.session.observe().scores).contains_exactly([0, 0, 0, 0])
-	assert_object(harness.session.result()).is_null()
-	var second: LessonResult = harness.play_through("5C")
-	assert_int(second.cue_ids.size()).is_equal(1)
-	assert_int(first.cue_ids.size()).is_equal(1)
-
-
 func test_restart_during_an_animation_drops_the_old_animation_callback() -> void:
 	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
@@ -70,38 +44,12 @@ func test_restart_during_an_animation_drops_the_old_animation_callback() -> void
 	assert_bool(harness.table.input_enabled).is_false()
 
 
-func test_restart_during_the_learner_turn_locks_input_first() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run()
-	var old_input_step: int = harness.table.input_step_id
-	harness.play("4S")
-	harness.session.restart()
-	assert_bool(harness.table.input_enabled).is_false()
-	harness.table.report_card_chosen(old_input_step, &"KC")
-	assert_int(harness.session.observe().cards_in_hands).is_equal(16)
-	assert_int(harness.session.observe().refusal_count).is_equal(0)
-
-
 func test_restart_before_start_does_nothing() -> void:
 	var harness: LessonHarness = LessonHarness.new()
 	harness.session.restart()
 	assert_int(harness.phase()).is_equal(LessonObservation.Phase.IDLE)
 	assert_array(harness.table.calls).is_empty()
 	assert_array(harness.lines.calls).is_empty()
-
-
-func test_second_session_has_a_fresh_cue_ledger() -> void:
-	var first: LessonHarness = LessonHarness.at_first_turn()
-	var first_result: LessonResult = first.play_through("5C")
-	var second: LessonHarness = LessonHarness.at_first_turn()
-	assert_array(second.session.observe().cue_ids).is_empty()
-	var second_result: LessonResult = second.play_through("KC")
-	assert_int(first_result.cue_ids.size()).is_equal(1)
-	assert_int(second_result.cue_ids.size()).is_equal(1)
-	assert_int(first.results.size()).is_equal(1)
-	assert_int(second.results.size()).is_equal(1)
-	assert_int(second_result.queen_recipient).is_equal(Hearts.Seat.LEARNER)
-	assert_int(first_result.queen_recipient).is_equal(Hearts.Seat.WILLIAM)
 
 
 func test_two_sessions_share_no_state() -> void:

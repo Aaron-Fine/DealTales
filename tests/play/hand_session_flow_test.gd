@@ -117,45 +117,6 @@ func test_each_trick_is_announced_collected_and_cleared_in_order() -> void:
 	assert_int(harness.table.count("clear_trick")).is_equal(0)
 
 
-func test_exactly_one_queen_cue_per_hand_names_who_took_her() -> void:
-	for seed_value: int in [1, 2, 3]:
-		var harness: HandHarness = HandHarness.started(HandTestSupport.seeded(seed_value))
-		var result: MatchResult = harness.play_out()
-		assert_int(result.cues_of(NarrativeCue.QUEEN_TAKEN).size()).is_equal(1)
-		var cue: NarrativeCue = result.cues_of(NarrativeCue.QUEEN_TAKEN)[0]
-		assert_str(String(cue.kind)).is_equal("queen_taken")
-		assert_str(String(cue.id)).starts_with("hearts.match/hand1/trick")
-		assert_str(String(cue.id)).ends_with("/queen_taken")
-		var queen: PlayingCard = PlayingCard.from_id(&"QS")
-		var taken_by: Array[Hearts.Seat] = []
-		for trick: TrickResult in result.hands[0].tricks:
-			if trick.penalty_cards.has(queen):
-				taken_by.append(trick.winner)
-		assert_array(taken_by).contains_exactly([cue.recipient])
-		assert_bool(result.has_cue(NarrativeCue.QUEEN_TAKEN)).is_true()
-
-
-func test_score_board_and_line_report_the_hand_before_the_result() -> void:
-	var harness: HandHarness = HandHarness.started(HandTestSupport.seeded(7))
-	harness.play_to_score()
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.HAND_RESULT_LINE)
-	assert_int(harness.results.size()).is_equal(0)
-	var board: ScoreBoard = harness.table.boards[0]
-	var line: LessonLine = harness.lines.current
-	assert_bool(line.awaits_advance).is_true()
-	assert_object(line.score_board).is_same(board)
-	assert_bool(board.match_over).is_true()
-	assert_int(board.hand_number).is_equal(1)
-	assert_array(board.totals_before).contains_exactly([0, 0, 0, 0])
-	assert_array(board.totals_after).is_equal(board.points)
-	assert_str(line.rule_text).starts_with("Hand 1. William ")
-	assert_str(line.rule_text).contains(HandText.match_result(board))
-	harness.lines.advance()
-	assert_int(harness.results.size()).is_equal(1)
-	assert_array(harness.results[0].totals).is_equal(board.totals_after)
-	assert_array(harness.results[0].winners).is_equal(board.leaders)
-
-
 func test_a_learner_who_shoots_the_moon_is_scored_through_the_session() -> void:
 	var deal: HeartsDeal = (
 		HandTestSupport

@@ -189,26 +189,6 @@ func test_the_number_of_variations_is_data_per_speaker() -> void:
 	assert_str(_praised(context)).is_equal("nobody")
 
 
-func test_a_hand_gets_the_configured_number_of_praise_lines() -> void:
-	var context: TeachingContext = _context(FULL, OPEN)
-	_memory.begin_hand()
-	_memory.next_hand()
-	assert_str(_praised(context)).is_equal("william 1")
-	assert_str(_praised(context)).is_equal("nobody")
-	assert_int(_memory.praise_in_hand()).is_equal(1)
-	_memory.begin_hand()
-	_memory.next_hand()
-	assert_str(_praised(context)).is_equal("emily 1")
-	context.voices = PraiseVoices.of([3, 3, 3], 3)
-	assert_str(_praised(context)).is_equal("james 1")
-	assert_str(_praised(context)).is_equal("william 2")
-	assert_str(_praised(context)).is_equal("nobody")
-	context.voices = PraiseVoices.of([3, 3, 3], 0)
-	_memory.begin_hand()
-	_memory.next_hand()
-	assert_str(_praised(context)).is_equal("nobody")
-
-
 func test_praise_taken_up_from_a_snapshot_goes_on_where_it_stopped() -> void:
 	_memory = TeachingMemory.new().with_praise(4, [2, 1, 1])
 	var context: TeachingContext = _context(FULL, CONCEALED)

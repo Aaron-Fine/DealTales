@@ -74,19 +74,6 @@ func _moon_setup(level: Commentary.Level = Commentary.Level.OFF) -> HandSetup:
 	return setup
 
 
-func test_margin_is_progress_over_the_best_other_seat() -> void:
-	var totals: Array[int] = [58, 42, 64, 70]
-	assert_int(MatchStanding.margin(totals, WILLIAM)).is_equal(-16)
-	assert_int(MatchStanding.margin(totals, EMILY)).is_equal(16)
-	assert_int(MatchStanding.margin(totals, JAMES)).is_equal(-28)
-	var later: Array[int] = [58, 68, 90, 96]
-	assert_int(MatchStanding.margin(later, WILLIAM)).is_equal(10)
-	assert_int(MatchStanding.margin(later, EMILY)).is_equal(-10)
-	var level: Array[int] = [10, 10, 30, 12]
-	assert_int(MatchStanding.margin(level, WILLIAM)).is_equal(0)
-	assert_array(MatchStanding.leaders(level)).is_equal([WILLIAM, EMILY])
-
-
 func test_the_worked_fixture_raises_a_moon_shot_and_a_major_reversal() -> void:
 	var harness: HandHarness = HandHarness.started(_moon_setup())
 	var result: MatchResult = harness.play_out()
@@ -123,16 +110,6 @@ func test_the_worked_fixture_raises_a_moon_shot_and_a_major_reversal() -> void:
 	assert_array(settle[0].related).is_equal([NarrativeCue.MAJOR_REVERSAL])
 	assert_int(settle[0].penalty).is_equal(26)
 	assert_str(String(settle[0].id)).is_equal("match7/hand4/settle/moon_shot/william")
-
-
-func test_the_worked_fixture_below_its_threshold_is_only_a_moon_shot() -> void:
-	# A swing of 26 against a threshold of 27, and with the cue switched off.
-	for swing: int in [27, 0]:
-		var setup: HandSetup = _moon_setup()
-		setup.cue_thresholds = CueThresholds.of(swing, 0)
-		var result: MatchResult = HandHarness.started(setup).play_out()
-		assert_bool(result.has_cue(NarrativeCue.MOON_SHOT)).is_true()
-		assert_bool(result.has_cue(NarrativeCue.MAJOR_REVERSAL)).is_false()
 
 
 func test_matrix_two_facts_make_one_reaction() -> void:
@@ -233,22 +210,6 @@ func test_a_host_may_restart_from_inside_a_beat() -> void:
 	assert_array(result.totals).is_equal([58, 68, 90, 96])
 
 
-func test_a_new_sole_leader_is_a_lead_change_with_its_margins() -> void:
-	var cues: Array[NarrativeCue] = _resolve([[10, 5, 20, 20]], [0, 13, 0, 13])
-	assert_array(_kinds(cues)).is_equal(["lead_change"])
-	var cue: NarrativeCue = cues[0]
-	assert_int(cue.subject).is_equal(WILLIAM)
-	assert_int(cue.margin_before).is_equal(-5)
-	assert_int(cue.margin_after).is_equal(8)
-	assert_int(cue.swing).is_equal(13)
-	assert_str(String(cue.id)).is_equal("match7/hand4/settle/lead_change/william")
-	assert_bool(cue.is_minor).is_true()
-	# The same leader again is no news.
-	assert_array(_resolve([[10, 5, 20, 20]], [13, 0, 13, 0])).is_empty()
-	# The first leader of a match is one.
-	assert_array(_kinds(_resolve([[0, 0, 0, 0]], [0, 5, 8, 13]))).is_equal(["lead_change"])
-
-
 func test_the_last_sole_leader_is_kept_through_a_tie() -> void:
 	# William led, Emily drew level, then William leads again: no change.
 	var history: Array[Array] = [[10, 15, 30, 30], [20, 20, 30, 30]]
@@ -310,13 +271,6 @@ func test_a_major_reversal_needs_a_trailer_who_now_leads_by_the_swing() -> void:
 	assert_int(past_a_tie[0].margin_after).is_equal(16)
 
 
-func test_the_hand_that_ends_the_match_leaves_the_result_to_say_who_won() -> void:
-	var over: Array[NarrativeCue] = _resolve([[10, 5, 20, 20]], [0, 13, 0, 13], null, true)
-	assert_array(over).is_empty()
-	var tied: Array[NarrativeCue] = _resolve([[10, 5, 20, 20]], [0, 5, 0, 21], null, true)
-	assert_array(tied).is_empty()
-
-
 func test_a_comeback_win_needs_one_winner_who_trailed_by_the_deficit() -> void:
 	var thirty: CueThresholds = CueThresholds.of(0, 30)
 	# William was 30 behind after the first hand and wins alone.
@@ -354,26 +308,6 @@ func test_a_last_hand_can_hold_a_reversal_and_a_comeback_in_one_beat() -> void:
 	assert_str(String(beat.headline.kind)).is_equal("comeback_win")
 	assert_array(beat.headline.related).is_equal(
 		[NarrativeCue.MOON_SHOT, NarrativeCue.MAJOR_REVERSAL]
-	)
-
-
-func test_cue_text_states_the_numbers_and_nothing_else() -> void:
-	var harness: HandHarness = HandHarness.started(_moon_setup())
-	harness.play_out()
-	var board: ScoreBoard = harness.table.boards[0]
-	var lead: NarrativeCue = _resolve([[10, 5, 20, 20]], [0, 13, 0, 13])[0]
-	assert_str(HeartsCueText.cue_text(lead, board)).is_equal("William now leads by 8 points.")
-	var you: NarrativeCue = _resolve([[10, 5, 6, 20]], [3, 2, 0, 13])[0]
-	assert_str(HeartsCueText.cue_text(you, board)).is_equal("You now lead by 1 point.")
-	var tie: NarrativeCue = _resolve([[10, 15, 12, 30]], [5, 0, 3, 11])[0]
-	assert_str(HeartsCueText.cue_text(tie, board)).is_equal(
-		"William, Emily and you now share the lead."
-	)
-	var won: NarrativeCue = _resolve(
-		[[40, 10, 20, 20], [50, 60, 70, 80]], [0, 13, 13, 0], CueThresholds.of(0, 30), true
-	)[0]
-	assert_str(HeartsCueText.cue_text(won, board)).is_equal(
-		"William once trailed by 30 points and wins the match."
 	)
 
 

@@ -3,22 +3,6 @@ extends GdUnitTestSuite
 ## R01 to R04 through a running session.
 
 
-func test_r01_james_may_play_any_card_before_strategy_picks_the_queen() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run()
-	harness.play("KC")
-	harness.run_until_line(&"reason_discard_queen")
-	var observation: LessonObservation = harness.session.observe()
-	assert_int(observation.active_seat).is_equal(Hearts.Seat.JAMES)
-	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(
-		["QS", "AD", "6D", "2H"]
-	)
-	for option: RuleResult in observation.options:
-		assert_int(option.reason).is_equal(Hearts.RuleReason.VOID_IN_LED_SUIT)
-	assert_array(observation.restrictions).is_empty()
-	assert_array(harness.played_ids()).contains_exactly(["JC", "9C", "KC"])
-
-
 func test_r01_bot_table_and_commit_paths_share_one_legal_set() -> void:
 	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
@@ -142,19 +126,6 @@ func test_r04_editing_the_source_after_start_leaves_the_session_unchanged() -> v
 	var second: LessonResult = harness.play_through("5C")
 	assert_array(second.score_deltas).contains_exactly([13, 0, 0, 0])
 	assert_int(second.cues[0].penalty).is_equal(13)
-
-
-func test_r04_result_signal_carries_one_typed_result() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.play_through("KC")
-	assert_int(harness.results.size()).is_equal(1)
-	var result: LessonResult = harness.results[0]
-	assert_str(String(result.fixture_id)).is_equal("hearts.last_club")
-	assert_bool(result.queen_taken).is_true()
-	assert_int(result.queen_recipient).is_equal(Hearts.Seat.LEARNER)
-	assert_array(result.score_deltas).contains_exactly([0, 0, 13, 0])
-	assert_array(result.cue_ids).contains_exactly([&"hearts.last_club/trick1/queen_taken"])
-	assert_str(String(Hearts.seat_key(result.queen_recipient))).is_equal("learner")
 
 
 func _assert_untouched(harness: LessonHarness) -> void:

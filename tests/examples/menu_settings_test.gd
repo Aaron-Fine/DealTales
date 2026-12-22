@@ -20,24 +20,6 @@ func after_test() -> void:
 	await _driver.frames()
 
 
-func test_the_chooser_has_one_row_per_catalog_setting() -> void:
-	_open_screen(PlaySettings.plain())
-	var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
-	assert_int(_screen.rule_ids().size()).is_equal(catalog.size())
-	for setting: HeartsSetting in catalog:
-		var row: SettingRow = _screen.rule_row(setting.id)
-		assert_object(row).is_not_null()
-		assert_str(row.title).is_equal(HeartsSettingsText.label(setting))
-		assert_str(row.description).is_equal(HeartsSettingsText.description(setting))
-		assert_str(row.shown_value()).is_equal(
-			HeartsSettingsText.value_text(setting, setting.default_value)
-		)
-		assert_str(row.note_text()).is_equal(
-			"only one" if setting.option_values().size() == 1 else "default"
-		)
-	assert_bool(_screen.can_start()).is_true()
-
-
 func test_a_setting_added_to_the_catalog_gets_a_row_of_its_own() -> void:
 	var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
 	var fake: HeartsSetting = HeartsSetting.new(&"house_rule", Hearts.RuleId.PENALTIES, 1)

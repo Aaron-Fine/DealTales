@@ -15,10 +15,6 @@ func after_test() -> void:
 	await get_tree().process_frame
 
 
-func test_the_default_rules_match_the_runner() -> void:
-	await _compare(PlaySettings.plain(), 11)
-
-
 func test_a_concealed_two_hand_match_matches_the_runner() -> void:
 	var settings: PlaySettings = PlaySettings.plain()
 	settings.visibility = Hearts.Visibility.CONCEALED

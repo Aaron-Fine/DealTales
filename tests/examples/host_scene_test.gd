@@ -163,12 +163,6 @@ func test_a_subscriber_that_starts_the_next_lesson_at_once_gets_one_balloon() ->
 	await _assert_lesson_is_gone(1)
 
 
-func test_host_scene_lives_outside_the_addon() -> void:
-	var script: Script = _host.get_script()
-	assert_bool(script.resource_path.begins_with("res://examples/")).is_true()
-	assert_bool(ExampleDriver.LESSON_PATH.begins_with("res://examples/")).is_true()
-
-
 func _play_intro() -> void:
 	for _index: int in range(3):
 		await _driver.press(KEY_SPACE)

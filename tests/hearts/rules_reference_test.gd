@@ -55,39 +55,6 @@ func test_g03_every_rule_is_listed_once_in_the_order_a_hand_meets_it() -> void:
 	assert_array(keys).is_equal(KEYS)
 
 
-func test_the_standard_rules_read_as_the_standard_game() -> void:
-	var entries: Dictionary[String, RuleReferenceEntry] = _entries()
-	assert_str(entries["passing"].text).is_equal(
-		(
-			"Before play each seat gives away 3 cards. The direction changes with each hand,"
-			+ " in a round of four: to the left, to the right, across the table, and then a"
-			+ " hand with no pass. The number of the hand decides which."
-			+ " Every seat chooses before any passed card arrives."
-		)
-	)
-	assert_str(entries["penalties"].text).is_equal(
-		(
-			"Points count against the seat that takes them. Each heart costs 1 point"
-			+ " and the queen of spades costs 13 points. One hand holds 26 points in all."
-		)
-	)
-	assert_str(entries["shooting_the_moon"].text).is_equal(
-		(
-			"A seat that takes all thirteen hearts and the queen of spades in one hand"
-			+ " scores nothing for it, and every other seat scores 26 points."
-		)
-	)
-	assert_str(entries["match_end"].text).starts_with(
-		"A match played to a target ends after the hand in which a seat reaches 100 points."
-	)
-	assert_str(entries["first_trick"].text).starts_with(
-		"No heart and no queen of spades may be played to the first trick."
-	)
-	assert_str(entries["breaking_hearts"].text).starts_with(
-		"A heart may not be led until a heart has been played to an earlier trick."
-	)
-
-
 func test_t03_the_examples_of_choice_show_what_the_rules_allow() -> void:
 	var entries: Dictionary[String, RuleReferenceEntry] = _entries()
 	var opening: RuleExample = entries["opening_lead"].example

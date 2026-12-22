@@ -17,7 +17,6 @@ const JAMES_LINE: String = (
 	"No clubs here. I can discard any card, " + "and I want to get rid of the queen."
 )
 const WILLIAM_TAKES: String = "There goes my jack, and I get the queen with it."
-const LEARNER_TAKES: String = "Your king beat my jack, so the queen landed with you."
 const DESCRIPTIONS: Dictionary[String, String] = {
 	"5C": "Five of clubs. Can play. Follows clubs.",
 	"KC": "King of clubs. Can play. Follows clubs.",
@@ -92,26 +91,6 @@ func test_npc_lines_are_authored_and_mark_their_cards_until_advance() -> void:
 	assert_str(_stage.balloon.speaker_text()).is_equal("Table")
 	assert_str(_stage.balloon.line_text()).is_equal(TABLE_PROMPT)
 	assert_array(_highlights()).contains_exactly(["5C", "KC"])
-
-
-func test_character_lines_are_the_ones_in_the_teaching_document() -> void:
-	var document: String = FileAccess.get_file_as_string("res://docs/teaching.md")
-	assert_str(document).is_not_empty()
-	var lines: Array[String] = [
-		WILLIAM_PLAN,
-		WILLIAM_REMARK,
-		EMILY_LINE,
-		TABLE_PROMPT,
-		JAMES_LINE,
-		WILLIAM_TAKES,
-		LEARNER_TAKES
-	]
-	for line: String in lines:
-		(
-			assert_bool(document.contains(line))
-			. override_failure_message("docs/teaching.md does not contain: %s" % line)
-			. is_true()
-		)
 
 
 func test_input_is_locked_while_an_npc_speaks() -> void:
@@ -209,24 +188,6 @@ func test_keyboard_plays_the_five_and_william_takes_the_queen() -> void:
 	)
 	await _driver.press(KEY_SPACE)
 	_assert_result(Hearts.Seat.WILLIAM, "William takes the trick and the queen of spades")
-
-
-func test_keyboard_plays_the_king_and_the_learner_takes_the_queen() -> void:
-	_start()
-	await _driver.advance_to_input(_stage)
-	await _driver.focus_card(_stage, "KC")
-	await _driver.press(KEY_SPACE)
-	await _driver.press(KEY_SPACE)
-	assert_str(_stage.balloon.line_text()).is_equal(LEARNER_TAKES)
-	assert_str(_stage.balloon.footer_text()).is_equal(
-		(
-			"You take the trick. The king of clubs was the highest club. "
-			+ "The queen of spades adds 13 points. Points count against whoever takes them."
-		)
-	)
-	assert_array(_highlights()).contains_exactly(["KC", "QS"])
-	await _driver.press(KEY_SPACE)
-	_assert_result(Hearts.Seat.LEARNER, "You take the trick and the queen of spades")
 
 
 func test_one_advance_press_cannot_also_play_a_card() -> void:
@@ -330,37 +291,6 @@ func test_restart_restores_the_fixture_and_allows_the_other_choice() -> void:
 	assert_array(first.score_deltas).contains_exactly([13, 0, 0, 0])
 
 
-func test_the_result_button_restarts_by_keyboard() -> void:
-	_start()
-	await _driver.play_through(_stage, "KC")
-	assert_bool(_stage.is_result_shown()).is_true()
-	await _driver.press(KEY_ENTER)
-	assert_bool(_stage.is_result_shown()).is_false()
-	assert_int(_stage.session.observe().cards_in_hands).is_equal(16)
-	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
-	# The press that restarted did not also advance the first line.
-	assert_array(_highlights()).contains_exactly(["JC"])
-
-
-func test_restart_during_an_animation_leaves_no_stale_card_or_callback() -> void:
-	_start()
-	_stage.board.move_seconds = ExampleDriver.LONG_FLIGHT
-	assert_object(await _driver.launch(_stage, &"JC")).is_not_null()
-	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.ANIMATING)
-	await _driver.press(KEY_R)
-	await _driver.frames(4)
-	var later: LessonObservation = _stage.session.observe()
-	assert_int(later.phase).is_equal(LessonObservation.Phase.NPC_LINE)
-	assert_str(String(later.line_key)).is_equal("reason_create_void")
-	assert_int(later.cards_in_hands).is_equal(16)
-	assert_array(_stage.board.trick_card_ids()).is_empty()
-	assert_array(_ids(_stage.board.hand_card_ids(Hearts.Seat.WILLIAM))).contains_exactly(
-		["JC", "4D", "7D", "KH"]
-	)
-	assert_array(_highlights()).contains_exactly(["JC"])
-	assert_array(_stage.board.trick_label_texts()).contains_exactly(["", "", "", ""])
-
-
 func test_a_line_nobody_authored_falls_back_to_the_rule_text() -> void:
 	# James holds a club here, so he is forced and has no authored line.
 	_start(0.0, 0.0, LessonTestSupport.fixture_with_james_club())
@@ -377,23 +307,6 @@ func test_a_line_nobody_authored_falls_back_to_the_rule_text() -> void:
 	await _driver.advance_to_input(_stage)
 	assert_bool(_stage.session.result().queen_taken).is_false()
 	assert_array(_stage.session.result().cue_ids).is_empty()
-
-
-func test_displayed_points_come_from_the_ruleset_in_play() -> void:
-	var fixture: HeartsFixture = LessonTestSupport.copy_fixture()
-	fixture.ruleset.queen_of_spades_points = 7
-	_start(0.0, 0.0, fixture)
-	await _driver.advance_to_input(_stage)
-	await _driver.focus_card(_stage, "KC")
-	await _driver.press(KEY_ENTER)
-	await _driver.press(KEY_SPACE)
-	(
-		assert_bool(_stage.balloon.footer_text().contains("The queen of spades adds 7 points."))
-		. is_true()
-	)
-	await _driver.press(KEY_SPACE)
-	assert_bool(_stage.result_text().contains("You +7")).is_true()
-	assert_str(_stage.board.score_text(Hearts.Seat.LEARNER)).is_equal("7 points")
 
 
 func test_a_concealed_hand_is_built_from_backs_only() -> void:

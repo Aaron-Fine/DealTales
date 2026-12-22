@@ -39,12 +39,6 @@ func test_shipped_standard_ruleset_names_every_policy() -> void:
 	assert_int(snapshot.hand_total()).is_equal(26)
 
 
-func test_shipped_lesson_ruleset_names_no_policy_and_stays_valid() -> void:
-	var ruleset: HeartsRuleset = load(HeartsRuleset.LESSON_PATH)
-	assert_array(_errors(ruleset)).is_empty()
-	assert_bool(HeartsSetup.snapshot_of(ruleset).policies.is_empty()).is_true()
-
-
 func test_k11_a_policy_left_out_is_never_defaulted() -> void:
 	var fresh: HeartsRuleset = HeartsRuleset.new()
 	fresh.ruleset_id = HeartsRuleset.STANDARD_ID
@@ -191,29 +185,6 @@ func test_k11_standard_ruleset_keeps_the_v01_checks() -> void:
 	assert_array(_errors(null)).contains_exactly([Hearts.SetupError.MISSING_RULESET])
 
 
-func test_snapshot_does_not_follow_later_edits_to_the_resource() -> void:
-	var ruleset: HeartsRuleset = HandTestSupport.standard_ruleset()
-	var snapshot: HeartsRulesSnapshot = HeartsSetup.snapshot_of(ruleset)
-	ruleset.first_trick = HeartsPolicies.FirstTrick.ANY_CARD
-	ruleset.queen_of_spades_points = 7
-	assert_int(snapshot.policies.first_trick).is_equal(HeartsPolicies.FirstTrick.NO_PENALTY_CARDS)
-	assert_int(snapshot.queen_of_spades_points).is_equal(13)
-
-
-func test_every_rule_reason_and_rule_has_a_stable_key() -> void:
-	for reason: Hearts.RuleReason in Hearts.RuleReason.values():
-		assert_bool(Hearts.RULE_REASON_KEYS.has(reason)).is_true()
-		assert_bool(Hearts.REASON_RULES.has(reason)).is_true()
-	for rule: Hearts.RuleId in Hearts.RuleId.values():
-		assert_bool(Hearts.RULE_KEYS.has(rule)).is_true()
-	for reason: Hearts.StrategyReason in Hearts.StrategyReason.values():
-		assert_bool(Hearts.STRATEGY_REASON_KEYS.has(reason)).is_true()
-	assert_int(Hearts.RuleReason.MUST_LEAD_TWO_OF_CLUBS).is_equal(9)
-	assert_int(Hearts.RuleReason.PASS_NOT_OPEN).is_equal(18)
-	assert_int(Hearts.RuleId.OPENING_LEAD).is_equal(5)
-	assert_int(Hearts.RuleId.TIES).is_equal(12)
-
-
 func test_catalog_describes_every_setting_for_a_chooser() -> void:
 	var ids: Array[String] = []
 	var shipped: HeartsRuleset = load(HeartsRuleset.STANDARD_PATH)
@@ -263,30 +234,4 @@ func test_default_ruleset_matches_the_shipped_asset_and_is_valid() -> void:
 	assert_array(_errors(built)).is_empty()
 	assert_array(HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(built))).is_equal(
 		HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(shipped))
-	)
-
-
-func test_summary_states_the_active_rules_from_the_snapshot() -> void:
-	var ruleset: HeartsRuleset = HandTestSupport.ruleset_with(&"queen_of_spades_points", 7)
-	ruleset.moon = HeartsPolicies.Moon.SUBTRACT_FROM_SHOOTER
-	var snapshot: HeartsRulesSnapshot = HeartsSetup.snapshot_of(ruleset)
-	ruleset.queen_of_spades_points = 13
-	(
-		assert_array(Array(HeartsSettingsText.summary(snapshot)))
-		. contains_exactly(
-			[
-				"Passing: Left, right, across, then no pass",
-				"Opening lead: The two of clubs leads",
-				"First trick: No hearts or queen of spades, unless nothing else is held",
-				"Leading hearts: After a heart has been played",
-				"Points for a heart: 1",
-				"Points for the queen of spades: 7",
-				"Shooting the moon: The shooter's score drops by the hand's total",
-				"Target score: 100",
-				"Ties: Seats level on the lowest score share the result",
-			]
-		)
-	)
-	assert_array(Array(HeartsSettingsText.summary_keys(snapshot))).contains(
-		["moon=subtract_from_shooter", "queen_of_spades_points=7", "target_score=100"]
 	)

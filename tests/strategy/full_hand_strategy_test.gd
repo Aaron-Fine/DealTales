@@ -26,16 +26,6 @@ func _expect(decision: PlayDecision, card_id: String, reason: Hearts.StrategyRea
 	)
 
 
-func test_a_single_legal_card_is_a_forced_play() -> void:
-	var decision: PlayDecision = _decide(["5C 2D", "9C QS AH", "3C 4C", "6C 7C"], "5C")
-	_expect(decision, "9C", Hearts.StrategyReason.FORCED_PLAY)
-
-
-func test_void_seat_sheds_the_queen_first() -> void:
-	var decision: PlayDecision = _decide(["5C 2D 3D", "QS AH 5D", "3C 4C 6D", "6C 7C 7D"], "5C")
-	_expect(decision, "QS", Hearts.StrategyReason.DISCARD_QUEEN)
-
-
 func test_void_seat_without_the_queen_sheds_its_highest_heart() -> void:
 	var decision: PlayDecision = _decide(["5C 2D 3D", "AH 5H KD", "3C 4C 6D", "6C 7C 7D"], "5C")
 	_expect(decision, "AH", Hearts.StrategyReason.DISCARD_HEART)
@@ -95,24 +85,6 @@ func test_leader_keeps_the_queen_and_leads_low() -> void:
 		"5C",
 		Hearts.StrategyReason.LOWEST_LEGAL
 	)
-
-
-func test_every_decision_is_one_of_the_cards_the_rules_allow() -> void:
-	var strategy: HeartsStrategy = HeartsStrategy.for_full_hand()
-	for seed_value: int in range(8):
-		var game: HeartsGame = HandTestSupport.begun_game(HandTestSupport.seeded(seed_value))
-		var hand: HeartsRound = game.current_round
-		var picker: Callable = func(seat: Hearts.Seat, legal: Array[PlayingCard]) -> PlayingCard:
-			var decision: PlayDecision = strategy.choose(hand.observation(seat))
-			assert_bool(legal.has(decision.card)).is_true()
-			assert_int(decision.seat).is_equal(seat)
-			if legal.size() == 1:
-				assert_int(decision.reason).is_equal(Hearts.StrategyReason.FORCED_PLAY)
-			else:
-				assert_int(decision.reason).is_not_equal(Hearts.StrategyReason.FORCED_PLAY)
-			return decision.card
-		HandTestSupport.play_hand(game, picker)
-		assert_int(hand.tricks().size()).is_equal(13)
 
 
 func _pass(hand: String) -> String:

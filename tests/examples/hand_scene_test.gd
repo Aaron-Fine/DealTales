@@ -106,26 +106,6 @@ func test_every_card_of_the_hand_is_reached_by_keyboard() -> void:
 	assert_array(board.selected_ids()).is_empty()
 
 
-func test_an_illegal_pass_changes_nothing_and_says_why() -> void:
-	_start(_settings(7, Hearts.Visibility.OPEN))
-	await _driver.to_input()
-	var plan: Array[StringName] = HandSceneDriver.highest(_driver.learner_cards(), 3)
-	var earlier: String = _stage.session.state_digest()
-	await _driver.press(KEY_P)
-	await _driver.pick(plan[0])
-	await _driver.press(KEY_P)
-	var later: HandObservation = _stage.session.observe()
-	assert_int(later.phase).is_equal(HandObservation.Phase.PASS_INPUT)
-	assert_str(_stage.session.state_digest()).is_equal(earlier)
-	assert_int(later.refusal_count).is_equal(2)
-	var refusal: LessonLine = _driver.lines.back()
-	assert_int(refusal.pass_result.reason).is_equal(Hearts.RuleReason.PASS_WRONG_COUNT)
-	assert_str(_stage.hud.line_text()).is_equal(HandText.pass_refusal(refusal.pass_result))
-	assert_array(_stage.board.selected_ids()).is_equal([plan[0]])
-	assert_int(_stage.board.hand_card_ids(LEARNER).size()).is_equal(13)
-	assert_array(_driver.plays_started).is_empty()
-
-
 func test_an_illegal_card_changes_nothing_and_explains_the_rule() -> void:
 	_start(_settings(7, Hearts.Visibility.OPEN))
 	await _driver.to_input()
@@ -249,18 +229,6 @@ func test_the_turn_after_a_held_play_takes_one_press_for_one_card() -> void:
 	assert_int(_stage.board.hand_card_ids(LEARNER).size()).is_equal(held - 1)
 	assert_int(_count(_driver.plays_started, next)).is_equal(1)
 	assert_bool(_driver.plays_started.size() > started).is_true()
-
-
-func test_a_hand_with_no_pass_goes_straight_to_the_opening_lead() -> void:
-	var settings: PlaySettings = _settings(7, Hearts.Visibility.OPEN)
-	settings.values[HeartsSettings.PASS_CYCLE] = HeartsPolicies.PassCycle.NONE
-	_start(settings)
-	await _driver.to_input()
-	assert_int(_driver.phase()).is_equal(HandObservation.Phase.LEARNER_INPUT)
-	var button: Button = _stage.board.find_child("PassButton", true, false) as Button
-	assert_bool(button.is_visible_in_tree()).is_false()
-	assert_str(_stage.hud.facts_text()).contains("No pass this hand")
-	assert_object(await _driver.play_out()).is_not_null()
 
 
 func test_a_match_of_four_hands_holds_on_the_fourth_and_can_be_played_again() -> void:

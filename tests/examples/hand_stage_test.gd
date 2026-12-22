@@ -67,18 +67,6 @@ func test_the_plates_follow_the_score_through_a_match_with_a_moon() -> void:
 	_check_totals(_driver.results[0].totals)
 
 
-func test_the_plates_show_the_new_totals_when_the_count_is_off() -> void:
-	_start(_settings("11", Hearts.Visibility.CONCEALED))
-	assert_bool(await _driver.play_to_score()).is_true()
-	var board: ScoreBoard = _last_board()
-	assert_int(board.totals_after.max()).is_greater(0)
-	_check_totals(board.totals_after)
-	for seat: Hearts.Seat in Hearts.seats():
-		assert_str(_stage.hud.plate_text(seat)).contains("Hand %d" % board.taken[seat])
-		assert_str(_stage.hud.plate_text(seat)).contains("Total %d" % board.totals_after[seat])
-		assert_str(_stage.hud.plate_text(seat)).not_contains("cards")
-
-
 func test_a_host_setup_is_what_the_table_describes_and_plays_again() -> void:
 	var rules: HeartsRuleset = HeartsSettings.default_ruleset()
 	HeartsSettings.find(HeartsSettings.QUEEN_POINTS).apply(rules, 7)

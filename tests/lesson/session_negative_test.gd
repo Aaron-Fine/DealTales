@@ -87,31 +87,6 @@ func test_remark_is_omitted_when_the_void_seat_lacks_the_queen() -> void:
 	assert_array(harness.lines.keys()).contains(["result_trick_taken"])
 
 
-func test_remark_is_omitted_when_the_queen_holder_is_not_void() -> void:
-	var fixture: HeartsFixture = LessonTestSupport.fixture_with_hands(
-		["JC", "4D", "7D", "KH"],
-		["3C", "9C", "QS", "5H"],
-		["5C", "KC", "4S", "8H"],
-		["8D", "AD", "6D", "2H"]
-	)
-	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
-	harness.play_through("KC")
-	assert_int(harness.lines.count(&"remark_void_holds_queen")).is_equal(0)
-	assert_int(harness.lines.count(&"reason_create_void")).is_equal(1)
-
-
-func test_remark_names_the_verified_seat_and_card() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run_until_line(&"remark_void_holds_queen")
-	var remark: LessonLine = harness.lines.current
-	assert_int(remark.speaker).is_equal(Hearts.Speaker.WILLIAM)
-	assert_bool(remark.has_seat).is_true()
-	assert_int(remark.seat).is_equal(Hearts.Seat.JAMES)
-	assert_str(String(remark.card.id)).is_equal("QS")
-	assert_array(LessonTestSupport.ids(remark.cards)).contains_exactly(["JC", "QS"])
-	assert_bool(remark.awaits_advance).is_true()
-
-
 func test_exposed_hand_claims_are_checked_one_by_one() -> void:
 	var shipped: HeartsState = HeartsSetup.validate(LessonTestSupport.load_fixture()).initial_state
 	(

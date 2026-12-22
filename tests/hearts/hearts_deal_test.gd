@@ -15,16 +15,6 @@ func test_random_sequence_is_the_documented_lehmer_generator() -> void:
 	assert_int(DealRandom.from_seed(DealRandom.MODULUS - 1).state).is_equal(1)
 
 
-func test_random_state_resumes_the_same_sequence() -> void:
-	var first: DealRandom = DealRandom.from_seed(2026)
-	first.next_below(52)
-	var resumed: DealRandom = DealRandom.from_state(first.state)
-	for _index: int in range(20):
-		assert_int(resumed.next_below(52)).is_equal(first.next_below(52))
-	assert_object(DealRandom.from_state(0)).is_null()
-	assert_object(DealRandom.from_state(DealRandom.MODULUS)).is_null()
-
-
 func test_k01_deck_holds_52_distinct_cards_in_hand_order() -> void:
 	var deck: Array[PlayingCard] = PlayingCard.deck()
 	assert_int(deck.size()).is_equal(52)

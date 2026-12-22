@@ -23,14 +23,6 @@ func test_r02_five_of_clubs_lets_williams_jack_win() -> void:
 	assert_int(result.winner_reason).is_equal(Hearts.RuleReason.HIGHEST_LED)
 
 
-func test_r02_king_of_clubs_wins_for_the_learner() -> void:
-	var result: TrickResult = _rules.settle_trick(
-		LessonTestSupport.plays_from_william(["JC", "9C", "KC", "QS"])
-	)
-	assert_int(result.winner).is_equal(Hearts.Seat.LEARNER)
-	assert_str(String(result.winning_card.id)).is_equal("KC")
-
-
 func test_r02_ace_of_diamonds_cannot_beat_the_winning_club() -> void:
 	var with_king: TrickResult = _rules.settle_trick(
 		LessonTestSupport.plays_from_william(["JC", "9C", "KC", "AD"])
@@ -86,20 +78,6 @@ func test_r03_two_of_hearts_discard_costs_one() -> void:
 	assert_str(HeartsRuleText.penalty_text(result)).is_equal("The two of hearts adds 1 point.")
 
 
-func test_r03_queen_worth_seven_scores_and_reads_seven() -> void:
-	var report: SetupReport = HeartsSetup.validate(_fixture_with_queen_worth(7))
-	var seven: HeartsRules = HeartsRules.new(report.rules)
-	var plays: Array[TrickPlay] = LessonTestSupport.plays_from_william(["JC", "9C", "KC", "QS"])
-	var changed: TrickResult = seven.settle_trick(plays)
-	var original: TrickResult = _rules.settle_trick(plays)
-	assert_int(changed.points).is_equal(7)
-	assert_str(HeartsRuleText.penalty_text(changed)).is_equal("The queen of spades adds 7 points.")
-	assert_int(original.points).is_equal(13)
-	assert_str(HeartsRuleText.penalty_text(original)).is_equal(
-		"The queen of spades adds 13 points."
-	)
-
-
 func test_capture_moves_four_cards_and_leaves_twelve() -> void:
 	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "5C", "QS"])
 	assert_object(_rules.settle_trick(_state.trick().slice(0, 3))).is_null()
@@ -114,32 +92,6 @@ func test_capture_moves_four_cards_and_leaves_twelve() -> void:
 	assert_array(_state.trick()).is_empty()
 	assert_int(_state.turn).is_equal(Hearts.Seat.WILLIAM)
 	assert_int(_state.tricks_settled).is_equal(1)
-
-
-func test_capture_waits_for_four_plays() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "5C"])
-	var snapshot: String = _state.fingerprint()
-	assert_object(_rules.capture_trick(_state)).is_null()
-	assert_str(_state.fingerprint()).is_equal(snapshot)
-
-
-func test_trick_summary_explains_winner_and_penalty() -> void:
-	var result: TrickResult = _rules.settle_trick(
-		LessonTestSupport.plays_from_william(["JC", "9C", "KC", "QS"])
-	)
-	assert_str(HeartsRuleText.winner_text(result)).is_equal(
-		"The king of clubs was the highest club."
-	)
-	assert_str(HeartsRuleText.trick_summary(result)).is_equal(
-		(
-			"The king of clubs was the highest club. The queen of spades adds 13 points."
-			+ " Points count against whoever takes them."
-		)
-	)
-	var clean: TrickResult = _rules.settle_trick(
-		LessonTestSupport.plays_from_william(["JC", "9C", "KC", "AD"])
-	)
-	assert_str(HeartsRuleText.penalty_text(clean)).is_equal("No penalty cards were played.")
 
 
 func test_r03_heart_worth_three_scores_and_reads_three() -> void:

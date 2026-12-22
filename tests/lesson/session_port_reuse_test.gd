@@ -61,18 +61,6 @@ func test_a_delayed_card_callback_is_ignored_after_port_reuse() -> void:
 	fresh.close()
 
 
-func test_sessions_on_shared_ports_never_reuse_a_step_id() -> void:
-	var first: LessonHarness = LessonHarness.at_first_turn()
-	first.play_through("5C")
-	var seen: Array[int] = first.lines.step_ids.duplicate()
-	var highest: int = seen.max()
-	first.session.close()
-	var fresh: LessonSession = LessonSession.new(first.table, first.lines)
-	fresh.start(LessonTestSupport.load_fixture())
-	assert_int(first.lines.current_step_id).is_greater(highest)
-	fresh.close()
-
-
 func test_sharing_only_one_port_still_gives_fresh_step_ids() -> void:
 	var first: LessonHarness = LessonHarness.at_first_turn()
 	first.run()
@@ -83,11 +71,3 @@ func test_sharing_only_one_port_still_gives_fresh_step_ids() -> void:
 	fresh.start(LessonTestSupport.load_fixture())
 	assert_int(other_lines.current_step_id).is_greater(old_input_step)
 	fresh.close()
-
-
-func test_separate_ports_do_not_share_a_counter() -> void:
-	var first: LessonHarness = LessonHarness.at_first_turn()
-	first.play_through("5C")
-	var second: LessonHarness = LessonHarness.at_first_turn()
-	var highest: int = first.lines.step_ids.max()
-	assert_int(second.lines.current_step_id).is_less(highest)

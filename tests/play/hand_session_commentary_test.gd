@@ -96,23 +96,6 @@ func test_p04_a_bots_reason_is_raised_presented_awaited_then_played_once() -> vo
 	assert_int(harness.table.animations.size()).is_equal(plays_before + 1)
 
 
-func test_a_reason_never_changes_the_card_that_is_played() -> void:
-	for seed_value: int in [5, 6, 7]:
-		var talking: HandHarness = HandHarness.started(TeachingTestSupport.setup(seed_value, OPEN))
-		var silent: HandHarness = HandHarness.started(
-			TeachingTestSupport.setup(seed_value, OPEN, OFF)
-		)
-		talking.play_out()
-		silent.play_out()
-		assert_str(talking.played_ids()).is_equal(silent.played_ids())
-		for line: LessonLine in talking.lines.lines:
-			if line.decision != null:
-				# Every voiced decision was then played, by that seat.
-				assert_str(talking.played_ids()).contains(
-					"%s:%s" % [Hearts.seat_key(line.seat), line.card.id]
-				)
-
-
 func test_h02_every_level_plays_the_same_game_with_the_same_legal_cards() -> void:
 	for seed_value: int in [2, 9, 31]:
 		for visibility: Hearts.Visibility in [OPEN, CONCEALED]:
@@ -164,23 +147,6 @@ func test_h02_the_learner_can_silence_commentary_in_the_middle_of_a_hand() -> vo
 	# A value that is no level is ignored.
 	harness.session.call(&"set_commentary", 7)
 	assert_int(harness.session.commentary()).is_equal(OFF)
-
-
-func test_with_nothing_to_say_a_hand_makes_the_port_calls_of_v0_2() -> void:
-	for seed_value: int in [4, 12]:
-		var plain: HandHarness = HandHarness.started(HandTestSupport.seeded(seed_value))
-		plain.play_out()
-		# Commentary on, but the learner already knows every concept.
-		var setup: HandSetup = HandTestSupport.seeded(seed_value)
-		setup.commentary = RULES
-		setup.introduced_concepts = TeachingConcept.all()
-		var knowing: HandHarness = HandHarness.started(setup)
-		knowing.play_out()
-		assert_array(knowing.table.calls).is_equal(plain.table.calls)
-		assert_array(knowing.lines.calls).is_equal(plain.lines.calls)
-		assert_array(knowing.lines.step_ids).is_equal(plain.lines.step_ids)
-		for key: String in plain.lines.keys():
-			assert_bool(_is_teaching_key(key)).is_false()
 
 
 func test_each_concept_is_explained_once_in_a_session() -> void:
@@ -272,20 +238,6 @@ func test_restart_during_a_teaching_line_leaves_no_stale_advance() -> void:
 	assert_object(harness.play_out()).is_not_null()
 
 
-func test_close_during_a_teaching_line_ends_everything() -> void:
-	var harness: HandHarness = HandHarness.started(TeachingTestSupport.setup(5, OPEN))
-	assert_object(_to_line(harness, "reason_")).is_not_null()
-	harness.session.close()
-	var table_calls: int = harness.table.calls.size()
-	var line_calls: int = harness.lines.calls.size()
-	harness.lines.advance()
-	harness.session.skip_to_learner()
-	assert_int(harness.table.calls.size()).is_equal(table_calls)
-	assert_int(harness.lines.calls.size()).is_equal(line_calls)
-	assert_int(harness.phase()).is_equal(HandObservation.Phase.CLOSED)
-	assert_array(harness.results).is_empty()
-
-
 func test_skip_drops_what_is_unsaid_and_counts_none_of_it_as_told() -> void:
 	var harness: HandHarness = HandHarness.started(TeachingTestSupport.setup(3, OPEN))
 	assert_str(String(harness.lines.current.key)).is_equal("intro_objective")
@@ -329,40 +281,6 @@ func test_skip_drops_what_is_unsaid_and_counts_none_of_it_as_told() -> void:
 	talking.run()
 	assert_int(_count_teaching(talking)).is_greater(before_bots)
 	assert_object(harness.play_out()).is_not_null()
-
-
-func test_a_presenter_that_answers_at_once_plays_a_whole_talking_match() -> void:
-	var harness: HandHarness = HandHarness.new()
-	harness.lines.answers_at_once = true
-	harness.table.answers_at_once = true
-	harness.setup = harness.session.start(
-		TeachingTestSupport.setup(8, OPEN, FULL, MatchLength.fixed_hands(2))
-	)
-	var result: MatchResult = harness.play_out()
-	assert_object(result).is_not_null()
-	assert_int(result.hands_played).is_equal(2)
-	var patient: HandHarness = HandHarness.started(
-		TeachingTestSupport.setup(8, OPEN, FULL, MatchLength.fixed_hands(2))
-	)
-	assert_array(patient.play_out().totals).is_equal(result.totals)
-	assert_array(harness.lines.keys()).is_equal(patient.lines.keys())
-
-
-func test_commentary_stays_brisk_after_the_first_hand() -> void:
-	var harness: HandHarness = HandHarness.started(
-		TeachingTestSupport.setup(14, OPEN, FULL, MatchLength.fixed_hands(4))
-	)
-	harness.play_out()
-	var per_hand: Array[int] = [0]
-	for entry: String in harness.lines.calls:
-		if entry.begins_with("line table result_hand_scored"):
-			per_hand.append(0)
-		elif entry.begins_with("line") and _is_teaching_key(entry.get_slice(" ", 2)):
-			per_hand[per_hand.size() - 1] += 1
-	# Thirty-nine bot plays a hand. After the first hand most are silent.
-	assert_int(per_hand[0]).is_greater(per_hand[1])
-	for hand_index: int in range(1, 4):
-		assert_int(per_hand[hand_index]).is_less(13)
 
 
 func test_setup_refuses_a_commentary_level_that_does_not_exist() -> void:

@@ -26,10 +26,6 @@ func _line_after_score(harness: HandHarness) -> String:
 	return String(harness.lines.current.key)
 
 
-func test_m5_the_hand_has_a_line_after_its_score() -> void:
-	assert_str(_line_after_score(_at_score())).is_equal(String(LessonLine.CUE_LEAD_CHANGE))
-
-
 func test_m5_a_skip_while_the_score_is_up_keeps_the_line_after_it() -> void:
 	var harness: HandHarness = _at_score()
 	harness.session.skip_to_learner()

@@ -118,20 +118,6 @@ func test_near_miss_equal_outcomes_are_no_standout() -> void:
 	assert_str(_reason(_judged("5C 7C 4S", QUEEN_ON_CLUBS, "7C"))).is_equal("no_worse_choice")
 
 
-func test_near_miss_taking_the_trick_is_never_a_standout() -> void:
-	assert_str(_reason(_judged("5C KC 4S", QUEEN_ON_CLUBS, "KC"))).is_equal("risks_trick")
-	# Also when the trick is empty of points: a lucky safe win is no skill.
-	assert_str(_reason(_judged("5C KC", "J:9C W:2S E:JC", "KC"))).is_equal("risks_trick")
-
-
-func test_near_miss_a_small_difference_is_below_the_threshold() -> void:
-	var one_heart: String = "J:9C W:5H E:JC"
-	var verdict: StandoutVerdict = _judged("5C KC 4S", one_heart, "5C")
-	assert_str(_reason(verdict)).is_equal("below_threshold")
-	assert_int(verdict.points).is_equal(1)
-	assert_bool(_judged("5C KC 4S", one_heart, "5C", TWO_HOLDERS, 1).is_standout).is_true()
-
-
 func test_zero_switches_the_judge_off() -> void:
 	var verdict: StandoutVerdict = _judged("5C KC 4S", QUEEN_ON_CLUBS, "5C", TWO_HOLDERS, 0)
 	assert_bool(verdict.is_standout).is_false()

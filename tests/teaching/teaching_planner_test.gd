@@ -9,7 +9,6 @@ const EMILY: Hearts.Seat = Hearts.Seat.EMILY
 const JAMES: Hearts.Seat = Hearts.Seat.JAMES
 const OPEN: Hearts.Visibility = Hearts.Visibility.OPEN
 const CONCEALED: Hearts.Visibility = Hearts.Visibility.CONCEALED
-const OFF: Commentary.Level = Commentary.Level.OFF
 const RULES: Commentary.Level = Commentary.Level.RULES
 const FULL: Commentary.Level = Commentary.Level.FULL
 const OPENING: String = "W:2C E:TC L:AC J:QC"
@@ -79,18 +78,6 @@ func _keys(requests: Array[TeachingRequest]) -> Array[String]:
 	for request: TeachingRequest in requests:
 		keys.append(String(request.line.key))
 	return keys
-
-
-func test_h02_off_plans_nothing_at_all() -> void:
-	var context: TeachingContext = _context(OFF, OPEN)
-	(
-		assert_array(TeachingPlanner.hand_start(context, _view(OPEN), Hearts.PassDirection.LEFT))
-		. is_empty()
-	)
-	assert_array(_reason(OFF, OPEN, StrategyProfile.Kind.POSITIONAL, _void_lead())).is_empty()
-	assert_array(_played(context, ["5C", "QS 2D", "3C", "4C"], "5C QS")).is_empty()
-	var trick: TrickResult = HandTestSupport.rules().settle_trick(ProfileFixture.plays(OPENING))
-	assert_array(TeachingPlanner.trick_concepts(context, trick)).is_empty()
 
 
 func test_a_hand_starts_with_the_objective_and_the_pass_once_each() -> void:

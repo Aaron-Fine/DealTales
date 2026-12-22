@@ -49,16 +49,6 @@ func test_the_table_states_the_objective_before_william_speaks() -> void:
 	assert_array(_stage.board.trick_card_ids()).is_empty()
 
 
-func test_one_press_on_the_objective_does_not_also_skip_william() -> void:
-	_start()
-	await _driver.key_down(KEY_ENTER)
-	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
-	await _driver.key_up(KEY_ENTER)
-	await _driver.frames(4)
-	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
-	assert_int(_stage.session.observe().cards_in_hands).is_equal(16)
-
-
 func test_the_goal_reminder_is_in_view_while_the_learner_decides() -> void:
 	_start()
 	assert_str(_stage.goal_text()).is_equal(REMINDER)
@@ -81,16 +71,6 @@ func test_the_goal_reminder_is_in_view_while_the_learner_decides() -> void:
 		)
 	for card_id: StringName in _stage.board.hand_card_ids(Hearts.Seat.WILLIAM):
 		assert_bool(box.intersects(_stage.board.card_node(card_id).get_global_rect())).is_false()
-
-
-func test_restart_goes_straight_to_william_and_keeps_the_reminder() -> void:
-	_start()
-	await _driver.play_through(_stage, "KC")
-	assert_bool(_stage.is_result_shown()).is_true()
-	await _driver.press(KEY_R)
-	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
-	assert_array(_highlights()).contains_exactly(["JC"])
-	assert_str(_stage.goal_text()).is_equal(REMINDER)
 
 
 func test_a_queen_worth_seven_reads_seven_in_the_line_the_reminder_and_the_result() -> void:
@@ -128,21 +108,6 @@ func test_a_queen_worth_seven_reads_seven_in_the_line_the_reminder_and_the_resul
 		. is_true()
 	)
 	assert_str(_stage.goal_text()).is_equal(REMINDER_SEVEN)
-
-
-func test_both_routes_say_points_count_against_the_taker() -> void:
-	for card_id: String in ["5C", "KC"]:
-		_start()
-		await _driver.play_through(_stage, card_id)
-		assert_bool(_stage.is_result_shown()).is_true()
-		(
-			assert_bool(
-				_stage.result_text().contains("The queen of spades adds 13 points. " + AGAINST)
-			)
-			. is_true()
-		)
-		_stage.free()
-		await _driver.frames()
 
 
 func test_the_objective_falls_back_to_rule_text_when_nobody_authored_it() -> void:

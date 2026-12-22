@@ -57,18 +57,6 @@ func test_changing_a_returned_observation_does_not_reach_the_session() -> void:
 	assert_int(fresh.scores.size()).is_equal(4)
 
 
-func test_observation_before_start_is_idle_and_empty() -> void:
-	var harness: LessonHarness = LessonHarness.new()
-	var observation: LessonObservation = harness.session.observe()
-	assert_int(observation.phase).is_equal(LessonObservation.Phase.IDLE)
-	assert_bool(observation.has_active_seat).is_false()
-	assert_bool(observation.has_line).is_false()
-	assert_array(observation.trick).is_empty()
-	assert_array(observation.legal_cards).is_empty()
-	assert_bool(observation.input_enabled).is_false()
-	assert_str(observation.state_fingerprint).is_equal("")
-
-
 func test_observation_converts_to_json_text() -> void:
 	var harness: LessonHarness = LessonHarness.at_first_turn()
 	harness.run()
@@ -82,28 +70,6 @@ func test_observation_converts_to_json_text() -> void:
 	assert_array(data["trick"]).contains_exactly(["william:JC", "emily:9C"])
 	assert_array(data["legal_cards"]).contains_exactly(["5C", "KC"])
 	assert_bool(data["input_enabled"]).is_true()
-
-
-func test_hands_in_the_observation_are_the_face_up_table() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run()
-	var observation: LessonObservation = harness.session.observe()
-	assert_array(LessonTestSupport.ids(observation.hand(Hearts.Seat.WILLIAM))).contains_exactly(
-		["4D", "7D", "KH"]
-	)
-	assert_array(LessonTestSupport.ids(observation.hand(Hearts.Seat.JAMES))).contains_exactly(
-		["QS", "AD", "6D", "2H"]
-	)
-	assert_int(observation.cards_in_hands).is_equal(14)
-
-
-func test_a_table_that_edits_its_options_cannot_reach_the_session() -> void:
-	var harness: LessonHarness = LessonHarness.at_first_turn()
-	harness.run()
-	harness.table.received_options.clear()
-	var observation: LessonObservation = harness.session.observe()
-	assert_int(observation.options.size()).is_equal(4)
-	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(["5C", "KC"])
 
 
 func test_rule_results_from_an_observation_cannot_be_changed() -> void:

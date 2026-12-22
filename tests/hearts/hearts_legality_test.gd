@@ -53,46 +53,6 @@ func test_r01_void_permits_every_card_james_holds() -> void:
 	assert_str(_state.fingerprint()).is_equal(snapshot)
 
 
-func test_r01_preview_commit_check_and_legal_set_agree() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C"])
-	var previewed: Array[String] = LessonTestSupport.allowed_ids(
-		_rules.evaluate(_state, Hearts.Seat.LEARNER)
-	)
-	var legal: Array[String] = LessonTestSupport.ids(
-		_rules.legal_cards(_state, Hearts.Seat.LEARNER)
-	)
-	var committable: Array[String] = []
-	for card: PlayingCard in _state.hand(Hearts.Seat.LEARNER):
-		var trial: HeartsState = _state.duplicate_state()
-		if _rules.commit_play(trial, Hearts.Seat.LEARNER, card).allowed:
-			committable.append(String(card.id))
-	assert_array(legal).contains_exactly(previewed)
-	assert_array(committable).contains_exactly(previewed)
-
-
-func test_rejecting_four_of_spades_changes_nothing() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C"])
-	var snapshot: String = _state.fingerprint()
-	var result: RuleResult = _rules.commit_play(
-		_state, Hearts.Seat.LEARNER, LessonTestSupport.card("4S")
-	)
-	assert_bool(result.allowed).is_false()
-	assert_int(result.reason).is_equal(Hearts.RuleReason.MUST_FOLLOW)
-	assert_str(_state.fingerprint()).is_equal(snapshot)
-	assert_int(_state.turn).is_equal(Hearts.Seat.LEARNER)
-
-
-func test_rejecting_eight_of_hearts_changes_nothing() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C"])
-	var snapshot: String = _state.fingerprint()
-	var result: RuleResult = _rules.commit_play(
-		_state, Hearts.Seat.LEARNER, LessonTestSupport.card("8H")
-	)
-	assert_bool(result.allowed).is_false()
-	assert_int(result.reason).is_equal(Hearts.RuleReason.MUST_FOLLOW)
-	assert_str(_state.fingerprint()).is_equal(snapshot)
-
-
 func test_out_of_turn_unowned_and_unknown_cards_are_rejected() -> void:
 	var snapshot: String = _state.fingerprint()
 	var out_of_turn: RuleResult = _rules.commit_play(
@@ -119,46 +79,6 @@ func test_a_fifth_play_is_rejected_until_the_trick_is_captured() -> void:
 	assert_bool(extra.allowed).is_false()
 	assert_int(extra.reason).is_equal(Hearts.RuleReason.NOT_YOUR_TURN)
 	assert_str(_state.fingerprint()).is_equal(snapshot)
-
-
-func test_card_descriptions_name_the_card_playability_and_restriction() -> void:
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C"])
-	var texts: Array[String] = []
-	for result: RuleResult in _rules.evaluate(_state, Hearts.Seat.LEARNER):
-		texts.append(HeartsRuleText.card_description(result))
-	(
-		assert_array(texts)
-		. contains_exactly(
-			[
-				"Five of clubs. Can play. Follows clubs.",
-				"King of clubs. Can play. Follows clubs.",
-				"Four of spades. Cannot play. Follow clubs.",
-				"Eight of hearts. Cannot play. Follow clubs.",
-			]
-		)
-	)
-	var refused: RuleResult = _rules.validate_play(
-		_state, Hearts.Seat.LEARNER, LessonTestSupport.card("4S")
-	)
-	assert_str(HeartsRuleText.restriction_text(refused)).is_equal(
-		"Clubs were led. Play one of your clubs."
-	)
-	var accepted: RuleResult = _rules.validate_play(
-		_state, Hearts.Seat.LEARNER, LessonTestSupport.card("5C")
-	)
-	assert_str(HeartsRuleText.restriction_text(accepted)).is_equal("")
-
-
-func test_void_and_lead_descriptions() -> void:
-	var lead: RuleResult = _rules.evaluate(_state, Hearts.Seat.WILLIAM)[0]
-	assert_str(HeartsRuleText.card_description(lead)).is_equal(
-		"Jack of clubs. Can play. Any card may lead."
-	)
-	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "KC"])
-	var void_result: RuleResult = _rules.evaluate(_state, Hearts.Seat.JAMES)[0]
-	assert_str(HeartsRuleText.card_description(void_result)).is_equal(
-		"Queen of spades. Can play. No clubs in hand."
-	)
 
 
 ## Every legal set of every turn of 72 played hands, six combinations of

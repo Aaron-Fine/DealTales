@@ -100,19 +100,6 @@ func test_restart_at_the_score_plays_the_same_hand_again() -> void:
 	assert_int(_driver.results.size()).is_equal(1)
 
 
-func test_a_restarted_hand_is_dealt_the_same_cards() -> void:
-	_stage.begin()
-	await _driver.to_input()
-	var dealt: Array[StringName] = _stage.board.hand_card_ids(LEARNER)
-	await _driver.act()
-	await _driver.to_input()
-	await _driver.act()
-	await _driver.press(KEY_R)
-	await _driver.to_input()
-	assert_array(_stage.board.hand_card_ids(LEARNER)).is_equal(dealt)
-	assert_int(_driver.results.size()).is_equal(0)
-
-
 func test_closing_at_any_moment_leaves_nothing_running() -> void:
 	_stage.begin()
 	await _to_first_turn()

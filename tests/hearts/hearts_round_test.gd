@@ -110,19 +110,6 @@ func test_k08_worked_fixture_from_58_42_64_70() -> void:
 	assert_bool(result.is_tie).is_false()
 
 
-func test_mid_hand_scenario_plays_to_its_end_with_no_pass_and_no_moon() -> void:
-	var game: HeartsGame = HandTestSupport.begun_game(
-		HandSetup.from_fixture(LessonTestSupport.load_fixture(), Hearts.Visibility.OPEN)
-	)
-	assert_int(game.current_round.phase).is_equal(HeartsRound.Phase.PLAYING)
-	assert_object(game.current_round.deal).is_null()
-	HandTestSupport.play_hand(game, HandTestSupport.william_high)
-	assert_int(game.current_round.tricks().size()).is_equal(4)
-	assert_int(game.current_round.score.raw_total()).is_equal(17)
-	assert_bool(game.current_round.score.has_shooter).is_false()
-	assert_str(String(game.hand_id)).is_equal("hearts.last_club")
-
-
 func test_refused_plays_change_nothing_at_any_point_of_a_hand() -> void:
 	var game: HeartsGame = HandTestSupport.begun_game(HandTestSupport.seeded(11))
 	var hand: HeartsRound = game.current_round

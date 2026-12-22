@@ -1,8 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## The learner hands v0.1 never tried: void in the led suit, every card in
-## the led suit, and one legal card. Each runs through the lesson session
-## and, as a whole short hand, through the hand session.
+## The lesson tries all clubs and a single legal card. The full hand
+## also tries a void learner, covered in the lesson by session_edge_test.
 
 const WILLIAM: Array[String] = ["JC", "4D", "7D", "KH"]
 const EMILY: Array[String] = ["3C", "9C", "8D", "5H"]
@@ -18,25 +17,6 @@ func _at_learner(learner: Array[String]) -> LessonHarness:
 	harness.run()
 	assert_int(harness.phase()).is_equal(LessonObservation.Phase.LEARNER_INPUT)
 	return harness
-
-
-func test_void_learner_is_told_so_and_may_play_any_card() -> void:
-	var harness: LessonHarness = _at_learner(["4S", "8H", "9S", "TS"])
-	assert_str(String(harness.lines.current.key)).is_equal("prompt_void")
-	assert_bool(harness.lines.current.has_led_suit).is_true()
-	var observation: LessonObservation = harness.session.observe()
-	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(
-		["4S", "8H", "9S", "TS"]
-	)
-	assert_array(observation.restrictions).is_empty()
-	for option: RuleResult in observation.options:
-		assert_int(option.reason).is_equal(Hearts.RuleReason.VOID_IN_LED_SUIT)
-	harness.play("8H")
-	harness.run()
-	var result: LessonResult = harness.results[0]
-	assert_int(result.queen_recipient).is_equal(Hearts.Seat.WILLIAM)
-	assert_array(result.score_deltas).contains_exactly([14, 0, 0, 0])
-	assert_int(observation.refusal_count).is_equal(0)
 
 
 func test_learner_holding_only_the_led_suit_may_play_every_card() -> void:
@@ -88,13 +68,3 @@ func test_the_same_three_hands_play_out_as_whole_short_hands() -> void:
 		assert_str(String(result.hands[0].hand_id)).is_equal("hearts.last_club")
 		assert_int(result.cues.size()).is_equal(1)
 		assert_int(result.boundary.random_state).is_equal(0)
-
-
-func test_the_shipped_teaching_trick_still_plays_as_a_scenario_hand() -> void:
-	var harness: HandHarness = HandHarness.started(
-		HandSetup.from_fixture(LessonTestSupport.load_fixture(), Hearts.Visibility.OPEN)
-	)
-	harness.run()
-	assert_str(harness.played_ids()).is_equal("william:4D emily:8D")
-	assert_array(harness.table.legal_ids()).contains_exactly(["5C", "KC", "4S", "8H"])
-	assert_str(String(harness.lines.current.key)).is_equal("prompt_void")

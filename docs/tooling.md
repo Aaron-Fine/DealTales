@@ -56,7 +56,7 @@ Run from the repository root once the recipes exist. Each check should print act
 | `just lint` | Check formatting without edits and run gdlint on the same files. |
 | `just check` | Import, load project scripts, resources and scenes, and surface native diagnostics. |
 | `just test` | Import once, run headless GdUnit4 shards, check complete suite coverage, and run the isolation smoke in the same pool. Use `TEST_JOBS=2 just test` to choose the slot count. |
-| `just probe-tests` | Try 24 deliberate behaviour changes in a disposable project under `build/`. Run occasionally, outside `verify`. |
+| `just probe-tests` | Try 40 deliberate behaviour changes in a disposable project under `build/`. Run occasionally, outside `verify`. |
 | `just test-tools` | Run the standard-library unit tests for the development tools under `tools/tests/`. |
 | `just check-typing` | V02. In a scratch project with the real warning settings, load an untyped script under a third-party add-on folder (must load), the same text under `addons/dealtales/` (must fail on the missing type), then a typed one (must load). Writes nothing in the checkout. |
 | `just verify` | Run doctor, lint, check, check-typing, test-tools and test without rendering or modifying tracked files. `test` includes 300 generated hands. |

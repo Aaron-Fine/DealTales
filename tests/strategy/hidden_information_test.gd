@@ -204,7 +204,7 @@ func test_n02_the_standout_verdict_is_the_same_in_every_world_the_seat_cannot_te
 	var standouts: int = 0
 	var held_back: int = 0
 	var learner_pairs: int = 0
-	for seed_value: int in range(40):
+	for seed_value: int in range(SEEDS):
 		var deal: HeartsDeal = DealTestSupport.seed_deal(seed_value, 1 + seed_value % 4)
 		var actions: Array[HandAction] = _history(deal)
 		var random: DealRandom = DealRandom.from_seed(seed_value + 4100)

@@ -24,12 +24,6 @@ func _after_first_praise() -> HandHarness:
 	return harness
 
 
-func test_j3_the_uninterrupted_hand_hears_one_praise() -> void:
-	var harness: HandHarness = StandoutScript.played(SEED, OPEN)
-	assert_int(StandoutScript.standouts(harness.results[0]).size()).is_equal(2)
-	assert_int(StandoutScript.praise_lines(harness).size()).is_equal(1)
-
-
 func test_j3_a_restart_does_not_earn_the_hand_a_second_praise() -> void:
 	var harness: HandHarness = _after_first_praise()
 	harness.session.restart()

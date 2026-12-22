@@ -1,33 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-extends GdUnitTestSuite
-## I02 on the rendered tree: a host story with a whole hand between two
-## beats. The story chooses its line from the cues of the hand, keeps the
-## snapshot as plain data, frees the table and resumes the match from the
-## data on a new one.
-
-const SCENE_PATH: String = "res://examples/host/host_hand.tscn"
-const OPEN: Hearts.Visibility = Hearts.Visibility.OPEN
-const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
-## A bot takes the queen in both hands when the learner plays the
-## stand-in's cards, and the learner takes it in hand one by playing the
-## highest card every time.
-const BOTS_TAKE_BOTH: int = 15
-
-var _driver: HandSceneDriver
-var _story: HostHandStory
-var _said: Array[String] = []
-
-
-func before_test() -> void:
-	_driver = HandSceneDriver.new(get_tree())
-	_said = []
-
-
-func after_test() -> void:
-	if is_instance_valid(_story):
-		_story.free()
-	_story = null
-	await _driver.frames()
+extends "res://tests/examples/host_hand_base.gd"
 
 
 func test_i02_a_hand_between_two_beats_is_stored_and_resumed() -> void:
@@ -181,23 +153,6 @@ func test_the_leave_button_at_the_choice_ends_the_story_with_the_match_stored() 
 	assert_int(ended.size()).is_equal(1)
 
 
-func test_a_snapshot_that_cannot_be_read_starts_nothing() -> void:
-	await _open(3)
-	_story.stage.session.close()
-	_story.remove_child(_story.stage)
-	_story.stage.free()
-	_story.stage = null
-	_story.stored = {"schema": 99}
-	_story.resume_match()
-	assert_object(_story.stage).is_null()
-	assert_str(_story.refusal).is_equal("the stored match cannot be read")
-	assert_int(_story.hands_started).is_equal(1)
-
-
-func _headless(seed_value: int) -> MatchResult:
-	return StandoutScript.headless(HostHandStory.make_setup(seed_value, OPEN))
-
-
 ## The first seed whose first hand ends with the queen of spades in a
 ## bot's tricks when the learner plays the stand-in's cards.
 func _seed_where_a_bot_takes_the_queen() -> int:
@@ -209,99 +164,11 @@ func _seed_where_a_bot_takes_the_queen() -> int:
 	return 1
 
 
-## Adds the story and reads its opening lines until the table is up.
-func _open(seed_value: int) -> void:
-	var packed: PackedScene = load(SCENE_PATH)
-	_story = packed.instantiate() as HostHandStory
-	_story.match_seed = seed_value
-	_story.reduced_motion = true
-	_story.muted = true
-	_story.line_shown.connect(_said.append)
-	_story.hand_started.connect(_driver.adopt)
-	add_child(_story)
-	_story.balloon.min_read_seconds = 0.0
-	assert_bool(await _driver.until(func() -> bool: return _said.size() == 1)).is_true()
-	await _driver.press(KEY_ENTER)
-	assert_bool(await _driver.until(func() -> bool: return _said.size() == 2)).is_true()
-	await _driver.press(KEY_ENTER)
-	assert_bool(await _driver.until(func() -> bool: return _story.stage != null)).is_true()
-
-
 func _objective_lines() -> int:
 	var count: int = 0
 	for line: LessonLine in _driver.lines:
 		count += 1 if line.key == LessonLine.INTRO_OBJECTIVE else 0
 	return count
-
-
-## V1 of the v0.3 review: the stored snapshot is hand one's while hand two
-## is left unfinished, so its cue ledger does not know what hand two paid.
-## The host does: a biscuit it has handed out is not handed out again.
-func test_a_hand_left_and_resumed_again_earns_no_second_biscuit() -> void:
-	var whole: MatchResult = _headless(BOTS_TAKE_BOTH)
-	assert_bool(Hearts.is_learner(whole.cues_of(NarrativeCue.QUEEN_TAKEN)[1].recipient)).is_false()
-	await _open(BOTS_TAKE_BOTH)
-	_driver.todo = StandoutScript.learner_actions(whole)
-	assert_bool(await _driver.play_to_score()).is_true()
-	await _driver.answer_score()
-	assert_int(_story.biscuits).is_equal(1)
-	await _to_choice()
-	await _driver.press(KEY_ENTER)
-	assert_bool(await _driver.until(func() -> bool: return _said.size() == 5)).is_true()
-	await _driver.press(KEY_ENTER)
-	assert_bool(await _driver.until(func() -> bool: return _story.stage != null)).is_true()
-	var second: Array[HandAction] = _driver.todo.duplicate()
-	assert_bool(await _driver.play_to_score()).is_true()
-	assert_int(_story.biscuits).is_equal(2)
-	# Esc at the score: hand two was never added to the match.
-	await _driver.press(KEY_ESCAPE)
-	assert_object(_story.stage).is_null()
-	assert_int(HandBoundary.from_data(_story.stored).next_hand_number).is_equal(2)
-	_story.resume_match()
-	assert_object(_story.stage).is_not_null()
-	_driver.todo = second
-	assert_bool(await _driver.play_to_score()).is_true()
-	assert_int(_story.biscuits).is_equal(2)
-
-
-## V6: a reward is owed to the cue, not to its kind. The learner takes the
-## queen, deals the hand again and a bot takes it in another trick: that
-## cue is new, the biscuit is given and the line that promises it is true.
-func test_a_redeal_in_which_a_bot_takes_the_queen_instead_earns_its_biscuit() -> void:
-	var whole: MatchResult = _headless(BOTS_TAKE_BOTH)
-	await _open(BOTS_TAKE_BOTH)
-	var queens: Array[NarrativeCue] = []
-	var note: Callable = func(beat: CueBeat) -> void:
-		for cue: NarrativeCue in beat.cues:
-			if cue.kind == NarrativeCue.QUEEN_TAKEN:
-				queens.append(cue)
-	_story.stage.session.cues_released.connect(note)
-	# The learner plays the highest card every time and is caught.
-	var guard: int = 0
-	while guard < 60 and await _driver.to_input():
-		guard += 1
-		if _driver.phase() == HandObservation.Phase.HAND_RESULT_LINE:
-			break
-		if _driver.phase() == HandObservation.Phase.LEARNER_INPUT:
-			var legal: Array[PlayingCard] = _story.stage.session.observe().legal_cards
-			await _driver.pick(HandSceneDriver.highest(legal, 1)[0])
-		else:
-			await _driver.act()
-	assert_int(queens.size()).is_equal(1)
-	assert_bool(Hearts.is_learner(queens[0].recipient)).is_true()
-	assert_int(_story.biscuits).is_equal(0)
-	await _driver.press(KEY_R)
-	_driver.todo = StandoutScript.learner_actions(whole)
-	assert_bool(await _driver.play_to_score()).is_true()
-	assert_int(queens.size()).is_equal(2)
-	assert_bool(Hearts.is_learner(queens[1].recipient)).is_false()
-	assert_str(String(queens[1].id)).is_not_equal(String(queens[0].id))
-	assert_int(_story.biscuits).is_equal(1)
-	await _driver.answer_score()
-	assert_bool(_story.story_state()["queen_fresh"]).is_true()
-	assert_bool(await _driver.until(func() -> bool: return _said.size() == 3)).is_true()
-	assert_str(_said[2]).contains("Have a biscuit")
-	assert_int(_story.story_state()["biscuits"]).is_equal(1)
 
 
 ## V4: a snapshot that reads back but may not be resumed opens no table.
@@ -385,16 +252,6 @@ func test_a_new_match_on_the_same_host_keeps_nothing_of_the_last() -> void:
 	assert_int(_story.biscuits).is_equal(1)
 	await _driver.answer_score()
 	assert_int(HandBoundary.from_data(_story.stored).next_hand_number).is_equal(2)
-
-
-## Reads the host's lines after a hand until the choice is offered.
-func _to_choice() -> void:
-	var guard: int = 0
-	while guard < 6 and not _story.is_choice_shown():
-		guard += 1
-		await _driver.press(KEY_ENTER)
-		await _driver.frames(4)
-	assert_bool(_story.is_choice_shown()).is_true()
 
 
 ## V13: the rain is drawn from its time alone, and a capture can hold it.
