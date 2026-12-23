@@ -24,7 +24,7 @@ const RIGHT_WIDTH: float = 430.0
 const TOP: float = 50.0
 ## From the top of one row to the top of the next.
 const ROW_HEIGHT: float = 62.0
-const ROW_GAP: float = 4.0
+const ROW_GAP: float = 2.0
 const LENGTH_TEXTS: Dictionary[MatchLength.Kind, String] = {
 	MatchLength.Kind.ONE_HAND: "One hand",
 	MatchLength.Kind.FIXED_HANDS: "A number of hands",
