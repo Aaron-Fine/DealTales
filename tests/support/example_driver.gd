@@ -37,6 +37,7 @@ static func make_stage(move_seconds: float = 0.0, read_seconds: float = 0.0) -> 
 static func tune_stage(stage: LessonStage, move_seconds: float, read_seconds: float) -> void:
 	stage.board.move_seconds = move_seconds
 	stage.board.settle_seconds = move_seconds
+	stage.board.min_read_seconds = read_seconds
 	stage.balloon.min_read_seconds = read_seconds
 
 

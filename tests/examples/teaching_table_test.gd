@@ -263,6 +263,26 @@ func test_skip_goes_to_the_learners_turn_past_the_talk() -> void:
 	assert_bool(_driver.talk.size() > said).is_true()
 
 
+## The press that answers the last line before a turn may open the hand at
+## once. The second half of a double press must not play the focused card.
+func test_a_double_press_on_the_last_line_does_not_play_a_card() -> void:
+	_begin(11, OPEN, Commentary.Level.FULL)
+	assert_bool(await _to(HandObservation.Phase.PASS_INPUT)).is_true()
+	await _driver.act()
+	_stage.board.min_read_seconds = ExampleDriver.LONG_FLIGHT
+	var said: int = _driver.talk.size()
+	assert_bool(await _to(LEARNER_INPUT)).is_true()
+	assert_int(_driver.talk.size()).is_greater(said)
+	assert_str(String(_stage.board.focused_card_id())).is_not_empty()
+	var held: int = _driver.learner_cards().size()
+	await _driver.press(KEY_ENTER)
+	assert_int(_driver.learner_cards().size()).is_equal(held)
+	assert_int(_driver.phase()).is_equal(LEARNER_INPUT)
+	_stage.board.min_read_seconds = 0.0
+	await _driver.press(KEY_ENTER)
+	assert_int(_driver.learner_cards().size()).is_equal(held - 1)
+
+
 ## U4 of the v0.3 review: the session keeps a skip asked for on the
 ## learner's turn until their next one, and the table must hurry for just
 ## as long.

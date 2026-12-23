@@ -266,6 +266,28 @@ func test_a_press_right_after_a_line_appears_is_swallowed() -> void:
 	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC"])
 
 
+func test_a_double_press_on_the_last_line_does_not_play_a_card() -> void:
+	# With reduced motion Emily's card lands at once, so the second press
+	# meets the learner's open hand with the first club focused.
+	_start()
+	_stage.board.min_read_seconds = ExampleDriver.LONG_FLIGHT
+	await _driver.press(KEY_SPACE)
+	await _driver.press(KEY_SPACE)
+	assert_str(_stage.balloon.line_text()).is_equal(EMILY_LINE)
+	await _driver.press(KEY_SPACE)
+	assert_str(String(_stage.board.focused_card_id())).is_equal("5C")
+	await _driver.press(KEY_SPACE)
+	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C"])
+	# A press that began too soon plays nothing when it is let go later.
+	await _driver.key_down(KEY_SPACE)
+	_stage.board.min_read_seconds = 0.0
+	await _driver.key_up(KEY_SPACE)
+	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C"])
+	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.LEARNER_INPUT)
+	await _driver.press(KEY_SPACE)
+	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C", "5C"])
+
+
 func test_restart_restores_the_fixture_and_allows_the_other_choice() -> void:
 	_start()
 	await _driver.play_through(_stage, "5C")

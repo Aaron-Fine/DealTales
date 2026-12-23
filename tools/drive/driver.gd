@@ -101,10 +101,14 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
 	await _pause(0.4)
+	# A flight the run cannot outlive, so R always arrives in mid-flight.
+	var pace: float = stage.board.move_seconds
+	stage.board.move_seconds = HELD_FLIGHT
 	await _advance(pointer)
 	await _until(func() -> bool: return stage.board.trick_card_ids().size() == 1)
 	_check(_phase(stage) == LessonObservation.Phase.ANIMATING, "the led card is in the air")
 	await _key(KEY_R)
+	stage.board.move_seconds = pace
 	var observation: LessonObservation = stage.session.observe()
 	_check(observation.cards_in_hands == 16, "restart in flight restores sixteen cards")
 	_check(observation.cue_ids.is_empty(), "restart in flight leaves no cue")
@@ -183,8 +187,7 @@ func _play_lesson(
 			_ids(board.highlighted_ids()) == ["JC", "3C", "9C"], "marks hold during Emily's line"
 		)
 		# A double press advances once. It must not also play a learner card.
-		await _advance(pointer)
-		await _advance(pointer)
+		await _advance_twice(pointer)
 	else:
 		await _advance(pointer)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.LEARNER_INPUT)
@@ -216,9 +219,8 @@ func _play_lesson(
 		await _click(_edge_point(board, learner_card, thorough))
 	else:
 		await _focus_by_keyboard(board, learner_card)
-		await _key(KEY_ENTER)
 		# A second Enter right away must not play another card.
-		await _key(KEY_ENTER)
+		await _key_twice(KEY_ENTER)
 	await _until(func() -> bool: return _line(stage) == &"reason_discard_queen")
 	await _pause(0.5)
 	_check(session.observe().state_fingerprint != before_play, "a legal club is committed")
@@ -576,5 +578,12 @@ func _advance(pointer: bool) -> void:
 		await _click(Vector2(640.0, 630.0))
 	else:
 		await _key(KEY_SPACE)
+
+
+func _advance_twice(pointer: bool) -> void:
+	if pointer:
+		await _click_twice(Vector2(640.0, 630.0))
+	else:
+		await _key_twice(KEY_SPACE)
 
 #endregion
