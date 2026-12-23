@@ -29,8 +29,6 @@ const MINIMUM_CHECKS: Dictionary[String, int] = {
 }
 const HAND_SEED: int = 11
 const MOON_SEEDS: int = 400
-## A flight the run does not outlive. It ends when the run restarts.
-const HELD_FLIGHT: float = 60.0
 ## A sweep long enough to stand in and look at.
 const SLOW_SWEEP: float = 1.5
 
@@ -237,10 +235,8 @@ func _take_turn(turn: int) -> void:
 	var pace: float = board.sweep_seconds
 	if not _done.has("collect"):
 		board.sweep_seconds = SLOW_SWEEP
-	await _pick(chosen)
-	if turn == 2:
-		# A second press right away must not play another card.
-		await _pick_again(chosen)
+	# On turn 2 a second press right away must not play another card.
+	await _pick(chosen, turn == 2)
 	await _until(func() -> bool: return _phase(_stage) != HandObservation.Phase.LEARNER_INPUT)
 	_check(_digest() != before, "turn %d: the legal card is committed" % turn)
 	if turn == 4:
@@ -316,6 +312,8 @@ func _refuse(option: RuleResult) -> void:
 func _drag_away(card_id: StringName) -> void:
 	var before: String = _digest()
 	var home: Vector2 = _stage.board.card_node(card_id).position
+	# Past the guard, or it would hide a click the drag should not make.
+	await _until(func() -> bool: return not _stage.board.guarding_presses)
 	await _drag(_strip(card_id), HandBoard.TRICK_CENTER)
 	await _pause(0.3)
 	_check(_digest() == before, "a drag commits nothing")
@@ -326,13 +324,6 @@ func _drag_away(card_id: StringName) -> void:
 	await _pause(0.3)
 	var back: Vector2 = _stage.board.card_node(card_id).position
 	_check(absf(back.x - home.x) < 1.0, "the dragged card is back in its place")
-
-
-func _pick_again(card_id: StringName) -> void:
-	if _pointer:
-		await _click(_strip_or_center(card_id))
-	else:
-		await _key(KEY_ENTER)
 
 
 ## R while a bot's card is in the air: the hand is dealt again and nothing
@@ -912,18 +903,17 @@ func _strip(card_id: StringName) -> Vector2:
 	return _stage.board.card_node(card_id).global_position + Vector2(22.0, 70.0)
 
 
-func _strip_or_center(card_id: StringName) -> Vector2:
-	var node: Card = _stage.board.card_node(card_id)
-	if node == null or not _learner_ids().has(card_id):
-		return Vector2(640.0, 660.0)
-	return _strip(card_id)
-
-
-func _pick(card_id: StringName) -> void:
-	if _pointer:
-		await _click(_strip(card_id))
-	else:
+func _pick(card_id: StringName, twice: bool = false) -> void:
+	await _until(func() -> bool: return not _stage.board.guarding_presses)
+	if not _pointer:
 		await _focus(card_id)
+	if _pointer and twice:
+		await _click_twice(_strip(card_id))
+	elif _pointer:
+		await _click(_strip(card_id))
+	elif twice:
+		await _key_twice(KEY_ENTER)
+	else:
 		await _key(KEY_ENTER)
 
 

@@ -90,6 +90,7 @@ func _drive_lesson(route: String, pointer: bool) -> void:
 	_prefix = "%s-then-%s" % [_prefix, other]
 	await _play_lesson(stage, other, pointer, false, false)
 	await _restart_in_flight(stage, pointer)
+	await _double_press_into_open_hand(stage, pointer)
 
 
 ## R while the led card is in the air: the lesson starts over and nothing
@@ -101,10 +102,14 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
 	await _pause(0.4)
+	# A flight the run cannot outlive, so R always arrives in mid-flight.
+	var pace: float = stage.board.move_seconds
+	stage.board.move_seconds = HELD_FLIGHT
 	await _advance(pointer)
 	await _until(func() -> bool: return stage.board.trick_card_ids().size() == 1)
 	_check(_phase(stage) == LessonObservation.Phase.ANIMATING, "the led card is in the air")
 	await _key(KEY_R)
+	stage.board.move_seconds = pace
 	var observation: LessonObservation = stage.session.observe()
 	_check(observation.cards_in_hands == 16, "restart in flight restores sixteen cards")
 	_check(observation.cue_ids.is_empty(), "restart in flight leaves no cue")
@@ -119,6 +124,31 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	)
 	_check(stage.session.observe().refusal_count == 0, "the restarted run starts clean")
 	await _shot("15-restarted-in-flight")
+
+
+## With reduced motion Emily's card lands inside the press that answers
+## her, so the second half of a double press meets an open hand: a focused
+## card, or a card under the pointer. It must play nothing.
+func _double_press_into_open_hand(stage: LessonStage, pointer: bool) -> void:
+	var board: TableBoard = stage.board
+	stage.reduced_motion = true
+	await _advance(pointer)
+	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
+	await _pause(0.4)
+	await _advance(pointer)
+	await _until(func() -> bool: return _line(stage) == &"reason_preserve_low")
+	await _pause(0.4)
+	if pointer:
+		await _click_twice(_card_point(board, "5C"))
+	else:
+		await _key_twice(KEY_SPACE)
+	_check(
+		_phase(stage) == LessonObservation.Phase.LEARNER_INPUT, "the double press opens the hand"
+	)
+	_check(
+		_ids(board.trick_card_ids()) == ["JC", "9C"], "its second half plays no card of the learner"
+	)
+	stage.reduced_motion = false
 
 
 ## Plays one run by one input method. With [param thorough] it stops at
@@ -183,12 +213,12 @@ func _play_lesson(
 			_ids(board.highlighted_ids()) == ["JC", "3C", "9C"], "marks hold during Emily's line"
 		)
 		# A double press advances once. It must not also play a learner card.
-		await _advance(pointer)
-		await _advance(pointer)
+		await _advance_twice(pointer)
 	else:
 		await _advance(pointer)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.LEARNER_INPUT)
 	await _pause(0.5)
+	await _until(func() -> bool: return not board.guarding_presses)
 	_check(_ids(board.trick_card_ids()) == ["JC", "9C"], "Emily plays 9 of clubs, once")
 	_check(
 		_ids(board.hand_card_ids(Hearts.Seat.LEARNER)).size() == 4,
@@ -216,9 +246,8 @@ func _play_lesson(
 		await _click(_edge_point(board, learner_card, thorough))
 	else:
 		await _focus_by_keyboard(board, learner_card)
-		await _key(KEY_ENTER)
 		# A second Enter right away must not play another card.
-		await _key(KEY_ENTER)
+		await _key_twice(KEY_ENTER)
 	await _until(func() -> bool: return _line(stage) == &"reason_discard_queen")
 	await _pause(0.5)
 	_check(session.observe().state_fingerprint != before_play, "a legal club is committed")
@@ -576,5 +605,12 @@ func _advance(pointer: bool) -> void:
 		await _click(Vector2(640.0, 630.0))
 	else:
 		await _key(KEY_SPACE)
+
+
+func _advance_twice(pointer: bool) -> void:
+	if pointer:
+		await _click_twice(Vector2(640.0, 630.0))
+	else:
+		await _key_twice(KEY_SPACE)
 
 #endregion

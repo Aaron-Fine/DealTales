@@ -70,6 +70,13 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 		settle_seconds = value
 		_update_durations()
 
+## Presses that begin this soon after the hand opens play nothing, so a
+## double press on the line before cannot also play a card.
+@export var min_read_seconds: float = 0.25:
+	set(value):
+		min_read_seconds = value
+		_guard.seconds = value
+
 var sound: TableSound = TableSound.new()
 var reduced_motion: bool = false:
 	set(value):
@@ -85,6 +92,13 @@ var reduced_motion: bool = false:
 				hand.arrange(0.0)
 			_trick.arrange(0.0)
 
+## Read by tests and the scripted run. True for the moment after the hand
+## opens in which a press plays nothing.
+var guarding_presses: bool:
+	get:
+		return _guard.is_guarding()
+
+var _guard: PressGuard = PressGuard.new()
 var _stopped: bool = false
 var _effect: TrickEffect
 var _hands: Dictionary[Hearts.Seat, CardHand] = {}
@@ -194,6 +208,7 @@ func enable_input(options: Array[RuleResult]) -> void:
 			"%s. %s" % [HeartsRuleText.playability(option), HeartsRuleText.reason_text(option)]
 		)
 	_input_enabled = true
+	_guard.restart()
 	_set_interactive(_hands[Hearts.Seat.LEARNER], true)
 	_show_caption(CAPTION_IDLE)
 	_focus_learner_card()
@@ -430,7 +445,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_card_clicked(card: Card) -> void:
-	if not _input_enabled:
+	if not _input_enabled or _guard.is_early():
 		return
 	var data: LessonCardData = card.card_data as LessonCardData
 	if data == null or data.playing_card == null:
@@ -498,6 +513,7 @@ func _make_card(card: PlayingCard, seat: Hearts.Seat) -> Card:
 	node.card_id = card.id
 	node.accessibility_name = HeartsRuleText.card_name(card)
 	node.card_clicked.connect(_on_card_clicked)
+	_guard.watch(node)
 	node.focus_entered.connect(_on_card_focus_entered.bind(card.id))
 	node.focus_exited.connect(_on_card_focus_exited.bind(card.id))
 	_cards[card.id] = node

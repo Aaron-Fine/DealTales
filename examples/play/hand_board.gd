@@ -111,6 +111,13 @@ const NAVIGATION_ACTIONS: Array[StringName] = [
 		settle_seconds = value
 		_update_durations()
 
+## Presses that begin this soon after the hand opens play nothing, so a
+## double press on the line before cannot also play a card.
+@export var min_read_seconds: float = 0.25:
+	set(value):
+		min_read_seconds = value
+		_guard.seconds = value
+
 var sound: TableSound = TableSound.new()
 var fx: TableFx = TableFx.new()
 var fast: bool = false:
@@ -153,7 +160,14 @@ var covered: bool = false:
 			focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 			mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 			if input_mode != Mode.LOCKED and not dealing:
+				_guard.restart()
 				_focus_learner_card()
+
+## Read by the scripted run. True for the moment after the hand opens in
+## which a press plays nothing.
+var guarding_presses: bool:
+	get:
+		return _guard.is_guarding()
 
 ## Read by tests and the scripted run. The card that is on its way to the
 ## trick, or an empty name.
@@ -161,6 +175,7 @@ var flying_card_id: StringName:
 	get:
 		return _flying_id
 
+var _guard: PressGuard = PressGuard.new()
 var _stopped: bool = false
 var _generation: int = 0
 var _waits: Array[Tween] = []
@@ -608,6 +623,7 @@ func _deal_in() -> void:
 func _on_dealt() -> void:
 	dealing = false
 	if input_mode != Mode.LOCKED:
+		_guard.restart()
 		_set_interactive(true)
 		_focus_learner_card()
 
@@ -618,6 +634,7 @@ func _open(mode: Mode) -> void:
 	skipping = false
 	if dealing:
 		return
+	_guard.restart()
 	_set_interactive(true)
 	# Focus changes the caption, and a listener to that may rebuild the table.
 	var generation: int = _generation
@@ -632,6 +649,8 @@ func _idle_caption() -> String:
 
 func _on_card_clicked(card: Card) -> void:
 	if dealing or covered or card.get_parent() != _hands[Hearts.Seat.LEARNER]:
+		return
+	if _guard.is_early():
 		return
 	if input_mode == Mode.PLAY:
 		card_picked.emit(card.card_id)
@@ -856,6 +875,7 @@ func _make_card(card: PlayingCard, layout: StringName) -> Card:
 	node.card_id = card.id
 	node.accessibility_name = HeartsRuleText.card_name(card)
 	node.card_clicked.connect(_on_card_clicked)
+	_guard.watch(node)
 	_cards[card.id] = node
 	return node
 

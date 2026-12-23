@@ -7,6 +7,8 @@ extends Node
 ## also work side by side in the folder `just export-play` stages.
 
 const TIMEOUT_SECONDS: float = 8.0
+## A flight no run outlives. It ends when the run restarts the table.
+const HELD_FLIGHT: float = 60.0
 ## The learner's cards end at y 550. A balloon may not rise above this.
 const BALLOON_TOP_LIMIT: float = 540.0
 
@@ -108,6 +110,36 @@ func _key(keycode: Key) -> void:
 		Input.parse_input_event(event)
 		await get_tree().process_frame
 		await get_tree().process_frame
+	await _pause(0.12)
+
+
+## A double press, both halves in one frame. Two calls of [method _key]
+## are a second or more apart when frames are slow, and then the second is
+## a press of its own that the scene is right to answer.
+func _key_twice(keycode: Key) -> void:
+	for pressed: bool in [true, false, true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await _pause(0.12)
+
+
+## A double click, both halves in one frame, as in [method _key_twice].
+func _click_twice(point: Vector2) -> void:
+	await _move(point)
+	for pressed: bool in [true, false, true, false]:
+		var event: InputEventMouseButton = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = point
+		event.global_position = point
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	await _pause(0.12)
 
 

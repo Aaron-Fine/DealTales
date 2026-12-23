@@ -277,6 +277,7 @@ static func still(tuned: HandStage) -> void:
 	tuned.board.received_seconds = 0.0
 	tuned.board.deal_stagger = 0.0
 	tuned.board.settle_seconds = 0.0
+	tuned.board.min_read_seconds = 0.0
 	tuned.hud.count_seconds = 0.0
 	tuned.hud.min_read_seconds = 0.0
 	tuned.talk.min_read_seconds = 0.0
