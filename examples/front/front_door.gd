@@ -93,7 +93,7 @@ func open_lobby(game: Duel.GameId) -> void:
 	lobby.play_requested.connect(_play_new.bind(game))
 	lobby.continue_requested.connect(_go_on.bind(game))
 	lobby.rules_requested.connect(open_rules.bind(game))
-	lobby.practice_requested.connect(open_practice)
+	lobby.practice_requested.connect(open_practice.bind(game))
 	lobby.story_requested.connect(open_story)
 	lobby.back_requested.connect(show_games)
 	_open(lobby)
@@ -109,13 +109,19 @@ func open_rules(game: Duel.GameId) -> void:
 	_open(screen)
 
 
-func open_practice() -> void:
+func open_practice(game: Duel.GameId) -> void:
 	store.save()
-	var practice: CountPractice = CountPractice.new()
-	practice.best_streak = store.best_streak
+	var practice: Practice = null
+	if game == Duel.GameId.GIN:
+		practice = DiscardPractice.new()
+		practice.best_streak = store.best_discards
+	else:
+		practice = CountPractice.new()
+		practice.best_streak = store.best_streak
+	practice.seed_value = next_seed
 	practice.reduced_motion = store.reduced_motion
 	practice.muted = store.muted
-	practice.exit_requested.connect(_leave_practice.bind(practice))
+	practice.exit_requested.connect(_leave_practice.bind(practice, game))
 	_open(practice)
 
 
@@ -207,11 +213,14 @@ func _leave_table(stage: DuelStage) -> void:
 	open_lobby(stage.setup.rules.game)
 
 
-func _leave_practice(practice: CountPractice) -> void:
-	store.best_streak = maxi(store.best_streak, practice.best_streak)
+func _leave_practice(practice: Practice, game: Duel.GameId) -> void:
+	if game == Duel.GameId.GIN:
+		store.best_discards = maxi(store.best_discards, practice.best_streak)
+	else:
+		store.best_streak = maxi(store.best_streak, practice.best_streak)
 	store.muted = practice.muted
 	store.save()
-	open_lobby(Duel.GameId.CRIBBAGE)
+	open_lobby(game)
 
 
 func _open(scene: Node) -> void:

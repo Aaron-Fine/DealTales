@@ -1,34 +1,21 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name CountPractice
-extends Control
+extends Practice
 ## Cribbage hands to count, one after the other, with no match around
 ## them. The learner says a number, then the hand is counted out loud group
 ## by group, so a wrong answer shows exactly what was missed.
-
-signal exit_requested
 
 const CARDS_LEFT: float = 236.0
 const CARDS_TOP: float = 200.0
 const STEP: float = 108.0
 const ITEM_SECONDS: float = 0.95
 
-var best_streak: int = 0
-var streak: int = 0
-var muted: bool = false
-var reduced_motion: bool = false
-## Set to deal the same hands every time.
-var seed_value: int = 0
-
 var hand: Array[PlayingCard] = []
 var starter: PlayingCard
-var _random: DealRandom
 var _field: DuelField = DuelField.new()
 var _badge: CountBadge = CountBadge.new()
-var _sound: TableSound = TableSound.new()
-var _fx: TableFx = TableFx.new()
 var _story: Label
 var _prompt: Label
-var _streak: Label
 var _number: NumberStepper = NumberStepper.new()
 var _say: Button
 var _said: int = 0
@@ -37,16 +24,6 @@ var _total: int = 0
 var _wait: float = 0.0
 var _answered: bool = false
 var _lit: Array[PlayingCard] = []
-
-
-func _ready() -> void:
-	name = "Practice"
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_random = DealRandom.from_seed(seed_value if seed_value > 0 else randi_range(1, 999999999))
-	_random.next_below(2)
-	_build()
-	deal()
 
 
 ## The next hand. A dull one is dealt again now and then, so that most
@@ -132,13 +109,12 @@ func _process(delta: float) -> void:
 func _finish() -> void:
 	var count: CribbageCount = CribbageCount.of(hand, starter, false)
 	if _said == count.total:
-		streak += 1
-		best_streak = maxi(best_streak, streak)
+		_score(true)
 		_story.text = "Right, %d. %s" % [count.total, count.spoken()]
 		if not reduced_motion:
 			_fx.praise(_badge.position + _badge.size * 0.5)
 	else:
-		streak = 0
+		_score(false)
 		_story.text = "It is worth %d. %s" % [count.total, count.spoken()]
 	_prompt.text = "Press Enter for the next hand."
 	_refresh()
@@ -157,37 +133,21 @@ func _refresh() -> void:
 	_say.disabled = is_counting()
 	if not _say.disabled and is_inside_tree():
 		_say.grab_focus()
-	_streak.text = "%d in a row   ·   best %d" % [streak, best_streak]
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	var key: InputEventKey = event as InputEventKey
-	if key == null or not key.pressed:
-		return
-	match key.keycode:
-		KEY_ESCAPE:
-			# Before the page goes away, or the key would reach what follows.
-			get_viewport().set_input_as_handled()
-			exit_requested.emit()
-			return
+func _on_key(keycode: Key) -> bool:
+	match keycode:
 		KEY_LEFT, KEY_DOWN, KEY_MINUS:
 			say_more(-1)
 		KEY_RIGHT, KEY_UP, KEY_PLUS, KEY_EQUAL:
 			say_more(1)
-		KEY_M:
-			muted = not muted
-			_sound.muted = muted
 		_:
-			return
-	get_viewport().set_input_as_handled()
+			return false
+	return true
 
 
 func _build() -> void:
-	var title: Label = ExampleStyle.title("Count the hand", 44)
-	title.position = Vector2(60.0, 34.0)
-	add_child(title)
-	_streak = _text("", Vector2(62.0, 100.0), 18, 500.0)
-	_streak.add_theme_color_override("font_color", TableSkin.worn().text_muted)
+	_add_title("Count the hand")
 	add_child(_field)
 	_field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_badge.position = Vector2(960.0, 228.0)
@@ -219,22 +179,4 @@ func _build() -> void:
 	_say.custom_minimum_size = Vector2(170.0, 0.0)
 	_say.pressed.connect(press)
 	row.add_child(_say)
-	var keys: Label = _text(
-		"Left and Right change the number. Enter says it. Esc goes back.",
-		Vector2(62.0, 684.0),
-		15,
-		900.0
-	)
-	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
-	_sound.muted = muted
-	add_child(_sound)
-	add_child(_fx)
-
-
-func _text(words: String, at: Vector2, font_size: int, width: float) -> Label:
-	var made: Label = ExampleStyle.label(words, font_size, font_size >= 20)
-	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	made.position = at
-	made.size = Vector2(width, 30.0)
-	add_child(made)
-	return made
+	_add_keys("Left and Right change the number. Enter says it. Esc goes back.")

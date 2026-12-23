@@ -78,6 +78,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | T06 | Every rule of the three games has a page, and every page with an example works it out by the game's own code. |
 | T07 | Each character of the three games plays by layered techniques. Taking one away changes its play, a reason names a technique that decided, and a host can add its own. |
 | T08 | The one-trick lesson deals another trick every time. In each the learner must follow suit and the choice decides who pays. Every line fits the cards. |
+| T09 | The discard practice asks about real turns that differ on every visit, shows nothing the learner's side did not see, and gives a true reason for every card that can be chosen. A missed idea comes back. |
 | I04 | One resource changes the cards, the characters with their names, and the room. No usual name is left on a table in another skin. |
 | I05 | A host story plays a two-player match a deal at a time. It keeps the match as plain data, frees the table between deals and picks its words from the scores and cues. The interrupted match ends as the uninterrupted one does. Damaged data starts a new match and says so. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |

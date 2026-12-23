@@ -112,6 +112,8 @@ func _build_buttons() -> void:
 	if game == Duel.GameId.CRIBBAGE:
 		_add(column, &"practice", "Practice counting hands", practice_requested)
 		_add(column, &"story", "Story: The last train", story_requested)
+	if game == Duel.GameId.GIN:
+		_add(column, &"practice", "Practice discarding", practice_requested)
 	_add(column, &"back", "All games", back_requested)
 
 

@@ -95,6 +95,7 @@ The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Bu
 - [x] **A random teaching trick** every time. See [ADR 011](architecture.md#adr-011--a-new-teaching-trick-every-time).
 - [x] **One skin resource** for cards, characters, room and names, with a second look as an example. See [ADR 012](architecture.md#adr-012--one-resource-for-the-look).
 - [x] **A story around a two-player game.** The third host story, `examples/host/host_duel.tscn`, plays a match of Cribbage over an evening, keeps it as plain data between deals and goes on another day. See [how a host does it](using-it.md#a-two-player-match-in-a-story).
+- [x] **Practice in discarding.** Gin has a page of discards out of real deals, with a hint, Emily's choice and the reason between the two cards. See [how it chooses them](duel-games.md#practicing-discards).
 - [ ] Watch a person learn a game they do not know. Nothing here has been tried by a learner.
 
 **Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the open point is closed.

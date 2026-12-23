@@ -105,7 +105,16 @@ Tables are under `examples/duel/`, one stage per game on the shared `DuelStage`.
 - **Where the cards are.** Cassino and gin have a small map of the 52 cards: yours, on the table, gone, and in gin those known to be across the table. It shows only what a player could remember.
 - **Cassino.** Choosing a card names what it can take or build and lights the cards.
 - **Cribbage.** A board with two pegs a side, a counter for the play, and a count that lights each fifteen, pair and run as it is said. “Practice counting hands” deals counting problems one after another.
-- **Gin.** Melds are underlined as they form, with the deadwood beside them.
+- **Gin.** Melds are underlined as they form, with the deadwood beside them. “Practice discarding” asks for one discard after another. See [below](#practicing-discards).
+
+## Practicing discards
+
+`GinDrillSource` plays whole deals between two bots and stops where the learner's side has to discard. `GinDrill` keeps the turn only when it makes a fair question: nobody may knock, at most three cards count as right, and whoever overlooks the deciding idea picks a wrong card. Every hand, pile and pick-up could so have come up at the table, and the page shows only what the learner's side saw.
+
+- **What is right.** Emily's choice, and any card within half a point of it by her own weighing. That is how a strong player here thinks, not a proof of the best play, so the page says what Emily would do.
+- **What is said.** The reason speaks of the two cards at hand: the technique that tells them furthest apart explains (`DuelPlanner.compare`), or a card that would have broken a meld says so. A small table sets the deadwood, the cards that still help and the melds the other player could make side by side.
+- **What comes next.** The seven ideas come round in a shuffled order, and a missed one returns after one other. The first drill is always about the costliest loose card. An idea that does not turn up within 160 turns gives way to another, which happens most to `dead_cards`.
+- **The row.** A right answer adds to it, a wrong one ends it. An answer after a hint does neither unless it is wrong.
 
 ## Checks
 

@@ -80,6 +80,9 @@ func _enter(game: Duel.GameId) -> void:
 	if game == Duel.GameId.CRIBBAGE:
 		await _practice(lobby)
 		lobby = _door.current as Lobby
+	if game == Duel.GameId.GIN:
+		await _practice_discards(lobby)
+		lobby = _door.current as Lobby
 	await _press(lobby.button(&"rules"))
 	_check(_door.current is RulesScreen, "the lobby opens the rules")
 	await _pause(0.3)
@@ -122,6 +125,46 @@ func _practice(lobby: Lobby) -> void:
 	await _pause(0.4)
 	await _shot("04-practice-counted")
 	await _key(KEY_ESCAPE)
+
+
+## One right answer after a hint, one plain wrong one and one right.
+func _practice_discards(lobby: Lobby) -> void:
+	await _press(lobby.button(&"practice"))
+	var practice: DiscardPractice = _door.current as DiscardPractice
+	_check(practice != null, "the lobby opens the discard practice")
+	if practice == null:
+		return
+	await _pause(0.5)
+	await _shot("03-practice")
+	await _press(practice.hint_button())
+	_check(practice.prompt_text() == practice.drill.idea.idea, "the hint names the idea")
+	await _pause(0.3)
+	await _shot("04-practice-hint")
+	await _let_go(practice, practice.drill.best_card())
+	_check(practice.streak == 0, "a hinted answer adds nothing")
+	await _press(practice.go_button())
+	var wrong: PlayingCard = null
+	for card: PlayingCard in practice.drill.seen.hand:
+		if practice.drill.discard(card) != null and not practice.drill.right_cards().has(card):
+			wrong = card
+	await _let_go(practice, wrong)
+	_check(practice.streak == 0, "a worse card is no right answer")
+	await _pause(0.5)
+	await _shot("05-practice-worse")
+	await _press(practice.go_button())
+	await _let_go(practice, practice.drill.best_card())
+	_check(practice.streak == 1, "the best card is")
+	await _pause(1.6)
+	await _shot("06-practice-right")
+	await _key(KEY_ESCAPE)
+	_check(_door.store.best_discards == 1, "the best row is kept")
+
+
+func _let_go(practice: DiscardPractice, card: PlayingCard) -> void:
+	await _pause(0.4)
+	await _click(practice.card_node(card).get_global_transform() * Vector2(10.0, 60.0))
+	await _press(practice.go_button())
+	_check(practice.answered == card, "%s goes" % card.id)
 
 
 func _play_match() -> void:

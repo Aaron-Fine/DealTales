@@ -44,7 +44,7 @@ The four v0.3 runs are in both lanes: the talking table open and concealed, and 
 Eight separate reviews by agents looked at the four games on 2026-12-23: software, extensibility, looks, newcomers, experts, fun, teaching with accessibility, and the card layer. They are models and not people, so they stand in for nobody who has yet to learn a game. What they found that was wrong was fixed. Not taken up:
 
 - A match of four hands as the usual Hearts sitting. It still starts at one hand, which is kinder to a first visit. The settings offer four.
-- A deal of the day, harder opponents for the three new games, and practice at gin discards.
+- A deal of the day and harder opponents for the three new games. Practice at gin discards was on this list and has since been built.
 - Texts under 15 pixels. Settings rows, hints and plates now have at least 15. The map of the 52 cards, its legend, the column heads of the Cassino sheet and the marks under melds stay at 12 to 14, where there is no room for more.
 
 ### The baselines • v0.3

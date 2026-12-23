@@ -25,14 +25,8 @@ func choose(view: DuelView) -> DuelChoice:
 	if settled != null:
 		return settled
 	var layers: Array[DuelTechnique] = profile.techniques()
-	var parts: Array[PackedFloat64Array] = []
-	var totals: PackedFloat64Array = PackedFloat64Array()
-	totals.resize(outlook.moves.size())
-	for layer: DuelTechnique in layers:
-		var part: PackedFloat64Array = _weighed(layer, outlook)
-		parts.append(part)
-		for index: int in range(totals.size()):
-			totals[index] += part[index]
+	var parts: Array[PackedFloat64Array] = _parts(outlook)
+	var totals: PackedFloat64Array = _total(parts, outlook.moves.size())
 	var best: int = _first_best(totals)
 	var move: DuelMove = outlook.moves[best]
 	for layer: int in range(layers.size() - 1, -1, -1):
@@ -49,6 +43,67 @@ func choose(view: DuelView) -> DuelChoice:
 		if said != null:
 			return _finished(outlook, said)
 	return _finished(outlook, DuelChoice.of(move, &"judgment", "It looks worth the most here."))
+
+
+## What every move is worth, all techniques added up. Empty when there is
+## nothing to decide.
+func worth(view: DuelView) -> Dictionary[DuelMove, float]:
+	var found: Dictionary[DuelMove, float] = {}
+	var outlook: DuelOutlook = DuelKit.outlook(profile.game, view)
+	if outlook.settled() != null:
+		return found
+	var totals: PackedFloat64Array = _total(_parts(outlook), outlook.moves.size())
+	for index: int in range(totals.size()):
+		found[outlook.moves[index]] = totals[index]
+	return found
+
+
+## Why [param better] and not [param worse]: the reason of the technique
+## that tells them furthest apart and has something to say.
+func compare(view: DuelView, better: DuelMove, worse: DuelMove) -> DuelChoice:
+	var outlook: DuelOutlook = DuelKit.outlook(profile.game, view)
+	var first: DuelMove = _same_move(outlook, better)
+	var second: DuelMove = _same_move(outlook, worse)
+	var layers: Array[DuelTechnique] = profile.techniques()
+	var gains: Dictionary[DuelTechnique, float] = {}
+	for layer: DuelTechnique in layers:
+		var factor: float = profile.weight_of(layer.key) * layer.matters(outlook)
+		var gain: float = layer.value(outlook, first) - layer.value(outlook, second)
+		gains[layer] = gain * factor
+	layers.sort_custom(
+		func(left: DuelTechnique, right: DuelTechnique) -> bool: return gains[left] > gains[right]
+	)
+	for layer: DuelTechnique in layers:
+		if gains[layer] <= EQUAL:
+			break
+		var said: DuelChoice = layer.explain(outlook, first, second)
+		if said != null:
+			return _finished(outlook, said)
+	return _finished(outlook, DuelChoice.of(first, &"judgment", "It looks worth more here."))
+
+
+## The outlook's own copy of a move, since it knows its moves by identity.
+static func _same_move(outlook: DuelOutlook, wanted: DuelMove) -> DuelMove:
+	for move: DuelMove in outlook.moves:
+		if move.fingerprint() == wanted.fingerprint():
+			return move
+	return wanted
+
+
+func _parts(outlook: DuelOutlook) -> Array[PackedFloat64Array]:
+	var parts: Array[PackedFloat64Array] = []
+	for layer: DuelTechnique in profile.techniques():
+		parts.append(_weighed(layer, outlook))
+	return parts
+
+
+static func _total(parts: Array[PackedFloat64Array], count: int) -> PackedFloat64Array:
+	var totals: PackedFloat64Array = PackedFloat64Array()
+	totals.resize(count)
+	for part: PackedFloat64Array in parts:
+		for index: int in range(count):
+			totals[index] += part[index]
+	return totals
 
 
 func _weighed(layer: DuelTechnique, outlook: DuelOutlook) -> PackedFloat64Array:

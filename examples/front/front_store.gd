@@ -20,6 +20,8 @@ var reduced_motion: bool = false
 var fast: bool = false
 ## The longest run of hands counted right in the practice.
 var best_streak: int = 0
+## The longest run of good discards in the other one.
+var best_discards: int = 0
 ## The choices of the Hearts settings, and a Hearts match to go on with.
 var hearts: PlaySettings = PlaySettings.new()
 var hearts_match: HandBoundary
@@ -187,6 +189,7 @@ func to_data() -> Dictionary:
 		"reduced_motion": reduced_motion,
 		"fast": fast,
 		"best_streak": best_streak,
+		"best_discards": best_discards,
 		"games": games,
 		"story": story,
 		"hearts":
@@ -205,6 +208,7 @@ func _read(data: Dictionary) -> void:
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
 	best_streak = _count(data.get("best_streak"))
+	best_discards = _count(data.get("best_discards"))
 	var told: Variant = data.get("story")
 	if told is Dictionary:
 		story = told
