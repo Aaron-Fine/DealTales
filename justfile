@@ -75,6 +75,15 @@ test-random count="10000" start="0":
         -- --count={{ count }} --start={{ start }}
 
 # Underlying call: `$GODOT --headless --path . --script
+# res://tools/duel_runs.gd -- --count=N --start=N`. A run is named by its
+# number: it picks the game, its rules, the deal and who plays. A range from
+# 0 also prints how often each character beats the others.
+# Play COUNT matches of Cassino, Cribbage and Gin and check every step.
+test-duels count="600" start="0":
+    timeout 1800 {{ godot }} --headless --path . --script res://tools/duel_runs.gd \
+        -- --count={{ count }} --start={{ start }}
+
+# Underlying call: `$GODOT --headless --path . --script
 # res://tools/standout_sample.gd -- --count=N --start=N`. Four hands a
 # match under the standard rules, as counted in docs/content-bill.md.
 # Print how often the standout judge fires for the learner's seat.
