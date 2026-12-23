@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://kx631pmy8d8c"
+path="res://.godot/imported/host_duel_story.dialogue-a43e60c380318afacc65273b8b581c13.tres"
+
+[deps]
+
+source_file="res://examples/host/host_duel_story.dialogue"
+dest_files=["res://.godot/imported/host_duel_story.dialogue-a43e60c380318afacc65273b8b581c13.tres"]
+
+[params]
+
+defaults=true

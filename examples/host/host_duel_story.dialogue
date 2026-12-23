@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: MPL-2.0
+# A host story around a match of Cribbage: one snowed-in evening and an old
+# board. The host script fills the state from what the table told it, the
+# scores, whose deal it is and the best moment of the deal. Nothing here is
+# read from a card.
+
+~ intro
+William: That is the last train gone, then. Nobody is leaving before the snow does. Look what was behind the jigsaws.
+William: My grandfather’s cribbage board. He carved it the winter he was stuck here himself. The square pegs were his. You take those.
+William: House rule: whoever wins on it keeps it until the next snow. First to {{target}}. I will explain as we go.
+=> END
+
+~ between
+if moment == "big_hand_learner"
+	William: I counted that hand of yours twice, hoping I was wrong. I was not. You are on {{learner_total}}, and I am on {{other_total}}.
+elif moment == "big_hand_self"
+	William: I would say sorry for that hand, but you would not believe me. {{other_total}} for me, {{learner_total}} for you.
+elif moment == "empty_hand_self"
+	William: Not one point in it. We call that a nineteen, because no hand can ever score nineteen. {{learner_total}} for you, {{other_total}} for me.
+elif lead > 9
+	William: You have {{learner_total}} and I have {{other_total}}. He used to go very quiet when that happened to him.
+elif lead < -9
+	William: {{other_total}} for me and {{learner_total}} for you. It is a long board. One good hand and you are back beside me.
+elif lead == 0
+	William: Both on {{learner_total}}, hole for hole. He loved it like that.
+elif lead > 0
+	William: You are just in front, {{learner_total}} to my {{other_total}}.
+else
+	William: I am just in front, {{other_total}} to your {{learner_total}}.
+if told == 1
+	William: The round pegs are newer. One of the old ones went down a gap in the kitchen floor in 1961, and he blamed the cat for the rest of its life.
+elif told == 2
+	William: He played my grandmother on it every Sunday for forty years. I asked her once who was ahead. She said the board was.
+elif told == 3
+	William: Feel the edge there, by the last few holes. That is where he tapped his thumb when he only needed a few more.
+if learner_deals
+	William: Your deal next, so the crib is yours. I will put another log on.
+else
+	William: My deal next, so mind what you put in my crib. I will put another log on.
+=> END
+
+~ put_away
+if learner_total == "0" and other_total == "0"
+	William: Another time, then. The board has waited this long.
+else
+	William: Leave the pegs where they are, {{learner_total}} for you and {{other_total}} for me. Nobody touches it until you are back.
+=> END
+
+~ resumed
+William: There it is, just as we left it. {{learner_total}} for you and {{other_total}} for me.
+=> END
+
+~ unreadable
+William: Oh no. Somebody has knocked it, and the pegs are all over the floor. We will have to start again from the first hole.
+=> END
+
+~ ending
+if result == "won" and skunk
+	William: {{learner_total}} to {{other_total}}. That is a skunk, and I would thank you not to tell anyone at breakfast.
+elif result == "won" and close
+	William: {{learner_total}} to {{other_total}}. One more hand and I had you. He would have made us play that again.
+elif result == "won"
+	William: {{learner_total}} to {{other_total}}. Fairly won, and from his side of the board too.
+elif skunk
+	William: {{other_total}} to {{learner_total}}. He called that a skunk, and he was unbearable about it. I will try not to be.
+elif close
+	William: {{other_total}} to {{learner_total}}. That was far too close. I had stopped breathing by the last hand.
+else
+	William: {{other_total}} to {{learner_total}}. You are getting the hang of it, you know. It took me years.
+if result == "won"
+	William: Turn it over. Everybody who has won it is on the back, and there is room under my grandmother. Here is a pencil.
+else
+	William: So it stays on my shelf until the next snow. The forecast says Thursday.
+=> END

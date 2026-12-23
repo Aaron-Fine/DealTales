@@ -14,6 +14,7 @@ signal opened(scene: Node)
 
 const TILE_GAP: float = 24.0
 const MENU_SCENE: PackedScene = preload("res://examples/menu/menu.tscn")
+const STORY_SCENE: PackedScene = preload("res://examples/host/host_duel.tscn")
 
 ## Set before the door enters the tree. A test keeps it in memory.
 var store: FrontStore
@@ -93,6 +94,7 @@ func open_lobby(game: Duel.GameId) -> void:
 	lobby.continue_requested.connect(_go_on.bind(game))
 	lobby.rules_requested.connect(open_rules.bind(game))
 	lobby.practice_requested.connect(open_practice)
+	lobby.story_requested.connect(open_story)
 	lobby.back_requested.connect(show_games)
 	_open(lobby)
 
@@ -115,6 +117,38 @@ func open_practice() -> void:
 	practice.muted = store.muted
 	practice.exit_requested.connect(_leave_practice.bind(practice))
 	_open(practice)
+
+
+## The cribbage story. Its match waits beside the others, and it counts
+## for nobody's record.
+func open_story() -> void:
+	store.save()
+	var story: HostDuelStory = STORY_SCENE.instantiate() as HostDuelStory
+	story.embedded = true
+	story.match_seed = next_seed
+	story.stored = store.story.duplicate(true)
+	story.lessons = store.lessons(Duel.GameId.CRIBBAGE)
+	story.muted = store.muted
+	story.reduced_motion = store.reduced_motion
+	story.fast = store.fast
+	story.stored_changed.connect(_keep_story.bind(story))
+	story.exit_requested.connect(_leave_story.bind(story))
+	_open(story)
+
+
+func _keep_story(story: HostDuelStory) -> void:
+	store.story = story.stored.duplicate(true)
+	store.save()
+
+
+func _leave_story(story: HostDuelStory) -> void:
+	store.muted = story.muted
+	store.reduced_motion = story.reduced_motion
+	store.fast = story.fast
+	_sound.muted = store.muted
+	store.keep_lessons(Duel.GameId.CRIBBAGE, story.lessons)
+	store.save()
+	open_lobby(Duel.GameId.CRIBBAGE)
 
 
 ## Opens a table for a match, new or stored.

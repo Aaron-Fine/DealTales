@@ -563,6 +563,7 @@ DRIVES = [
     ("duel", "cassino", "pointer"),
     ("duel", "cribbage", "keyboard"),
     ("duel", "gin", "pointer"),
+    ("duel", "story", "keyboard"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
@@ -593,6 +594,7 @@ EXPORT_FORBIDDEN_WORDS = (
 EXPORT_REQUIRED = (
     "examples/front/front_door.tscn",
     "examples/duel/duel_lines.dialogue.import",
+    "examples/host/host_duel_story.dialogue.import",
     "examples/menu/menu.tscn",
     "examples/play/play.tscn",
     "examples/play/hand_lines.dialogue.import",

@@ -22,6 +22,9 @@ signal match_finished(result: DuelResult)
 signal deal_started
 ## A deal is counted and the match goes on: the next good moment.
 signal deal_counted
+## At a [member hosted] table the learner is done with the deal or the match
+## and the host goes on from here. It may free the table at once.
+signal continue_requested
 
 const HAND_TOP: float = 562.0
 const HAND_LEFT: float = 236.0
@@ -55,6 +58,9 @@ var setup: DuelSetup
 var muted: bool = false
 var reduced_motion: bool = false
 var fast: bool = false
+## True when a story opened this table. After a deal and after the match the
+## one way on is the story's: see [signal continue_requested].
+var hosted: bool = false
 
 var session: DuelSession
 var field: DuelField = DuelField.new()
@@ -264,7 +270,7 @@ func is_reported() -> bool:
 func _offer_next_deal() -> void:
 	deal_counted.emit()
 	_ask("")
-	_offer(&"next", "Next deal")
+	_offer(&"next", "Continue" if hosted else "Next deal")
 
 
 ## What a game has to say about how its match ended, beyond the score.
@@ -283,8 +289,10 @@ func _finish() -> void:
 	result_panel.result = result
 	result_panel.remark = remark
 	result_panel.closing = _closing(result)
+	result_panel.hosted = hosted
 	result_panel.again_pressed.connect(play_again)
 	result_panel.leave_pressed.connect(exit_requested.emit)
+	result_panel.continue_pressed.connect(continue_requested.emit)
 	add_child(result_panel)
 	var won: bool = result.learner_won()
 	room.set_mood(
@@ -428,6 +436,9 @@ func _offer(key: StringName, text: String, enabled: bool = true) -> Button:
 ## Presses an action, as its button does.
 func press_action(key: StringName) -> void:
 	if not _acting or balloon.is_waiting() or is_paused():
+		return
+	if key == &"next" and hosted:
+		continue_requested.emit()
 		return
 	if key == &"next":
 		_acting = false

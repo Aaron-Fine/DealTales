@@ -125,6 +125,10 @@ play-lesson:
 play-host:
     {{ godot }} --path . res://examples/host/host.tscn
 
+# Launch the cribbage story: a match for two with talk between the deals.
+play-story:
+    {{ godot }} --path . res://examples/host/host_duel.tscn
+
 # Underlying call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path .
 # --script res://tools/drive/drive.gd -- --scene=lesson --route=king
 # --shots=DIR`. A failed check in the scripted run fails the recipe.

@@ -23,6 +23,9 @@ var best_streak: int = 0
 ## The choices of the Hearts settings, and a Hearts match to go on with.
 var hearts: PlaySettings = PlaySettings.new()
 var hearts_match: HandBoundary
+## The match of the cribbage story, as the story hands it over. The story
+## checks it itself when it reads it back.
+var story: Dictionary = {}
 var hearts_played: int = 0
 var hearts_won: int = 0
 var _tables: Dictionary[Duel.GameId, DuelSetup] = {}
@@ -185,6 +188,7 @@ func to_data() -> Dictionary:
 		"fast": fast,
 		"best_streak": best_streak,
 		"games": games,
+		"story": story,
 		"hearts":
 		{
 			"played": hearts_played,
@@ -201,6 +205,9 @@ func _read(data: Dictionary) -> void:
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
 	best_streak = _count(data.get("best_streak"))
+	var told: Variant = data.get("story")
+	if told is Dictionary:
+		story = told
 	var part_of_hearts: Variant = data.get("hearts")
 	if part_of_hearts is Dictionary:
 		var part: Dictionary = part_of_hearts

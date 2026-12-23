@@ -6,6 +6,8 @@ extends PanelContainer
 
 signal again_pressed
 signal leave_pressed
+## The one way on at a table a story opened.
+signal continue_pressed
 
 const BEST_TEXTS: Dictionary[Duel.GameId, String] = {
 	Duel.GameId.CASSINO: "Your best deal: %s",
@@ -18,7 +20,9 @@ var result: DuelResult
 var remark: String = ""
 ## What the game says about the end, such as a skunk.
 var closing: String = ""
-var _again: Button
+## True to leave what comes next to the story.
+var hosted: bool = false
+var _first: Button
 var _leave: Button
 
 
@@ -57,20 +61,31 @@ func _ready() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	column.add_child(row)
-	_again = ExampleStyle.button("Play again", 20)
-	_again.name = "Again"
-	_again.pressed.connect(again_pressed.emit)
-	row.add_child(_again)
-	_leave = ExampleStyle.button("Leave the table", 20)
-	_leave.name = "Leave"
-	_leave.pressed.connect(leave_pressed.emit)
-	row.add_child(_leave)
+	if hosted:
+		_first = _add_button(row, "Continue", continue_pressed)
+	else:
+		_first = _add_button(row, "Play again", again_pressed)
+		_leave = _add_button(row, "Leave the table", leave_pressed)
 	reset_size()
 	# Under the table, so that the last hands stay in sight.
 	position = Vector2(maxf(232.0, 491.0 - size.x * 0.5), 702.0 - size.y)
-	_again.grab_focus()
+	_first.grab_focus()
 
 
+func _add_button(row: HBoxContainer, words: String, pressed: Signal) -> Button:
+	var made: Button = ExampleStyle.button(words, 20)
+	made.name = words.get_slice(" ", 0)
+	made.pressed.connect(pressed.emit)
+	row.add_child(made)
+	return made
+
+
+## The button that has the focus first: play again, or continue.
+func first_button() -> Button:
+	return _first
+
+
+## Null at a hosted table.
 func leave_button() -> Button:
 	return _leave
 

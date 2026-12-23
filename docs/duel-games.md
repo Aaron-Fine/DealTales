@@ -98,7 +98,7 @@ An average that depends on cards nobody has seen is worded as one: “averages 7
 - `DuelRunner` plays a setup with no scene, for tests and for `just test-duels`.
 - `DuelSetup` is how a host starts a match: rules, seed, opponent, level of commentary, lessons already given.
 
-Tables are under `examples/duel/`, one stage per game on the shared `DuelStage`.
+Tables are under `examples/duel/`, one stage per game on the shared `DuelStage`. A stage with `hosted` set leaves what comes after each deal to [the story that opened it](using-it.md#a-two-player-match-in-a-story).
 
 ## At the table
 

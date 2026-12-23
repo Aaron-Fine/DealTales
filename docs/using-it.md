@@ -50,6 +50,20 @@ func _on_move_chosen(move: DuelMove) -> void:
 
 `examples/host/host_hand.gd` is the whole of it: start a hand, wait for the result, choose the next line from the cues, store the `HandBoundary` and go on another day. The table is a `TableView` and the voice a `LinePresenter`, [two small classes](architecture.md#adr-007--two-ports-no-plug-in-in-the-add-on) you extend.
 
+## A two-player match in a story
+
+`examples/host/host_duel.gd` puts a match of Cribbage into a snowed-in evening. William talks between the deals, and what he says follows the score, the best moment of the deal and whose deal is next. `just play-story` opens it, and so does the Cribbage lobby.
+
+1. Make the table with `DuelTables.make(setup)` and set `hosted` before you add it. “Next deal”, “Play again” and “Leave the table” then become one “Continue”.
+2. Connect `continue_requested`. It comes after every deal and once more after the match. You may free the table at once.
+3. Read what happened: `session.scores()`, `session.cues` and, at the end, `session.result()`.
+4. Store `session.to_resume().to_data()`. For the next deal, or on another evening, make a new table from `DuelSetup.from_data()`. It returns null for damaged data, so have a line ready.
+5. Connect `exit_requested` too. That is Esc in the middle of a deal, and `to_resume()` then goes back to the start of that deal, with the same cards.
+
+The stored data holds the seed. Keep it in your save and off the screen.
+
+For another game or character change `make_setup()`, `_is_ours()`, `MOMENTS` and the dialogue file. The cues each game gives are in `DuelReactions.KEYS`. The skunk and the pegging board are Cribbage's own.
+
 ## Give it your own look
 
 One `TableSkin` resource holds the cards, the characters, the room, the fonts and the colours of every table in `examples/`. A new one is the look you see now, so you change only what should differ.
@@ -71,7 +85,7 @@ One `TableSkin` resource holds the cards, the characters, the room, the fonts an
 
 A character keeps its key, `william`, `emily` or `james`, whatever the name. The key decides how it plays and which lines it says, and saved matches name it. `CastNames` holds the names, so the rules page and the add-on's sentences use them too. If you copied only the add-on, call `CastNames.rename(&"william", "Theo")`.
 
-The lines in `lesson_lines.dialogue` and the two host stories are the example's own. Copy them for your story and change them. The names in them are replaced as well.
+The lines in `lesson_lines.dialogue` and the three host stories are the example's own. Copy them for your story and change them. The names in them are replaced as well.
 
 For one two-player match alone, `DuelSetup.opponent_name` changes the name. A name no skin knows has no face.
 

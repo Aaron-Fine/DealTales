@@ -79,6 +79,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | T07 | Each character of the three games plays by layered techniques. Taking one away changes its play, a reason names a technique that decided, and a host can add its own. |
 | T08 | The one-trick lesson deals another trick every time. In each the learner must follow suit and the choice decides who pays. Every line fits the cards. |
 | I04 | One resource changes the cards, the characters with their names, and the room. No usual name is left on a table in another skin. |
+| I05 | A host story plays a two-player match a deal at a time. It keeps the match as plain data, frees the table between deals and picks its words from the scores and cues. The interrupted match ends as the uninterrupted one does. Damaged data starts a new match and says so. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
 | S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
 | I03 | One Esc goes back one step, from a table to its lobby to the four games. |

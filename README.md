@@ -19,11 +19,12 @@ just play         # the four games
 just play-hand    # straight to a full hand of Hearts under the standard rules, the other hands face down
 just play-lesson  # the lesson: one face-up Hearts trick
 just play-host    # a short host story that starts the lesson and reacts to its result
+just play-story   # a snowed-in evening around a match of Cribbage
 ```
 
 **The first screen** shows the four games with your results. Left and Right choose, Enter opens, and Esc goes back one step from anywhere. Results, settings, the lessons you have had and a match you left are kept in one file in Godot's user folder.
 
-**Cassino, Cribbage and Gin Rummy.** Pick an opponent, the length and the rules, then “New match”. The buttons at the side name the moves you can make and take the keys 1 to 9. A asks what Emily would do with your cards, H opens the rules, C sets how much is said, F the speed, R deals the hand again. Cribbage also has practice in counting hands.
+**Cassino, Cribbage and Gin Rummy.** Pick an opponent, the length and the rules, then “New match”. The buttons at the side name the moves you can make and take the keys 1 to 9. A asks what Emily would do with your cards, H opens the rules, C sets how much is said, F the speed, R deals the hand again. Cribbage also has practice in counting hands and a story, “The last train”: a match against William on his grandfather’s board, which you can put away and take out another day.
 
 **Hearts** has a menu of its own. It takes Up, Down and Enter or the pointer. When a longer match was left between two hands, its first entry goes on with it. The next two entries start a hand. “Play a normal hand” is the ordinary game: the other hands are face down and you see only your own cards. “Play with hands face up” shows every hand, so the table can explain each play. Both use the rules and the sitting chosen in the settings and differ in nothing else. The code and the other documents call the two modes concealed and open.
 

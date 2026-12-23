@@ -7,6 +7,10 @@ extends "drive_kit.gd"
 ## events and goes back out. The learner follows Emily's advice, and the
 ## same match is played without a table beside it: both must agree.
 ##
+## The fourth route is the story: the cribbage lobby opens it, William talks
+## between the deals, the board is put away in the middle of one and taken
+## out again, and the match is played to its last word.
+##
 ## The front door keeps nothing on disk in these runs.
 
 const CHECKS: int = 40
@@ -16,12 +20,18 @@ const GAMES: Dictionary[String, Duel.GameId] = {
 	"cribbage": Duel.GameId.CRIBBAGE,
 	"gin": Duel.GameId.GIN,
 }
+const STORY: String = "story"
+const STORY_SEED: int = 24
+## A moment for the snow to stand still at.
+const SNOW_MOMENT: float = 3.0
 ## Keyboard focus moves over at most this many cards and buttons.
 const MOST_STEPS: int = 40
 
 var _pointer: bool = true
 var _door: FrontDoor
 var _stage: DuelStage
+var _tale: HostDuelStory
+var _said: Array[String] = []
 var _done: Dictionary[String, bool] = {}
 var _turns: int = 0
 
@@ -35,14 +45,18 @@ func _run() -> void:
 	var route: String = _arguments.get("route", "cassino")
 	var method: String = _arguments.get("input", "pointer")
 	_pointer = method == "pointer"
-	_check(GAMES.has(route), "unknown route %s" % route)
+	_check(GAMES.has(route) or route == STORY, "unknown route %s" % route)
 	_announce("duel", route, method)
 	_door = FrontDoor.new()
 	_door.store = FrontStore.new("")
-	_door.next_seed = SEEDS[route]
+	_door.next_seed = SEEDS.get(route, STORY_SEED)
 	get_tree().root.add_child(_door)
 	await _pause(0.5)
 	await _shot("00-front-door")
+	if route == STORY:
+		await _drive_story()
+		await _finish(CHECKS)
+		return
 	await _enter(GAMES[route])
 	if _stage != null:
 		await _play_match()
@@ -295,6 +309,133 @@ func _finish_twin(twin: DuelSession) -> void:
 			twin.offer(twin.advise().move)
 		else:
 			twin.deal_next()
+
+
+#region The story
+
+
+func _drive_story() -> void:
+	await _press(_door.tile(&"cribbage"))
+	var lobby: Lobby = _door.current as Lobby
+	_check(_on_screen(lobby.button(&"back")), "every button of the lobby is on screen")
+	await _press(lobby.button(&"story"))
+	_tale = _door.current as HostDuelStory
+	_check(_tale != null, "the lobby opens the story")
+	if _tale == null:
+		return
+	_tale.snow.held_at = SNOW_MOMENT
+	_tale.line_shown.connect(_said.append)
+	await _until(_tale.balloon.is_waiting)
+	await _pause(0.5)
+	await _shot("01-intro")
+	await _hear_out()
+	var twin: DuelSession = DuelSession.new(HostDuelStory.make_setup(STORY_SEED))
+	_check(_stage != null and _stage.hosted, "the story opens a table of its own")
+	_check(_stage.session.view().shown.is_empty(), "with William's cards face down")
+	await _key(KEY_F)
+	await _play_deal()
+	await _pause(0.4)
+	await _shot("02-deal-over")
+	_check(_stage.action_texts()[0].ends_with("Continue"), "the way on is the story's")
+	await _press(_stage.action_button(&"next"))
+	_check(_tale.stage == null, "the table is gone")
+	await _until(_tale.balloon.is_waiting)
+	await _pause(0.4)
+	await _shot("03-between")
+	await _hear_out()
+	await _pause(0.3)
+	await _shot("04-choice")
+	await _press(_tale.go_button())
+	_stage = _tale.stage
+	await _put_away_and_back()
+	for _deal: int in range(20):
+		await _play_deal()
+		if _stage.result_panel != null or not _failures.is_empty():
+			break
+		await _press(_stage.action_button(&"next"))
+		await _hear_out()
+		await _press(_tale.go_button())
+		_stage = _tale.stage
+	if _stage.result_panel == null:
+		_check(false, "the match comes to its end")
+		return
+	await _pause(1.2)
+	await _shot("07-result")
+	var scores: Array[int] = _stage.session.scores()
+	_finish_twin(twin)
+	_check(twin.scores() == scores, "the interrupted match ends as the whole one does")
+	print(
+		(
+			"drive: duel outcome route=story scores=%s turns=%d runner=%s"
+			% [scores, _turns, "same" if twin.scores() == scores else "different"]
+		)
+	)
+	await _press(_stage.result_panel.first_button())
+	await _until(_tale.balloon.is_waiting)
+	_check(_said[-1].contains(str(scores[0])), "the ending knows the score: %s" % _said[-1])
+	await _pause(0.4)
+	await _shot("08-ending")
+	await _hear_out()
+	_check(_tale.stored.is_empty(), "a finished match does not wait")
+	await _pause(0.3)
+	await _shot("09-after")
+	await _press(_tale.stop_button())
+	_check(_door.current is Lobby, "leaving the story comes back to the lobby")
+
+
+## Esc in the middle of a deal, out to the lobby, and in again.
+func _put_away_and_back() -> void:
+	await _until(func() -> bool: return _stage.is_waiting())
+	await _key(KEY_ESCAPE)
+	_check(_tale.stage == null, "Esc puts the board away")
+	await _until(_tale.balloon.is_waiting)
+	await _pause(0.4)
+	await _shot("05-put-away")
+	await _hear_out()
+	await _press(_tale.stop_button())
+	var lobby: Lobby = _door.current as Lobby
+	_check(lobby != null and not _door.store.story.is_empty(), "the match waits at the door")
+	await _press(lobby.button(&"story"))
+	_tale = _door.current as HostDuelStory
+	_tale.snow.held_at = SNOW_MOMENT
+	_tale.line_shown.connect(_said.append)
+	await _until(_tale.balloon.is_waiting)
+	await _pause(0.4)
+	await _shot("06-resumed")
+	await _hear_out()
+
+
+## Reads on until the story offers a choice or opens a table.
+func _hear_out() -> void:
+	for _line: int in range(8):
+		await _until(
+			func() -> bool:
+				return (
+					_tale.stage != null or _tale.balloon.is_waiting() or _tale.go_button() != null
+				)
+		)
+		if not _tale.balloon.is_waiting() or _tale.stage != null:
+			break
+		_check(_on_screen(_tale.balloon), "the line is on screen")
+		await _pause(0.3)
+		await _key(KEY_ENTER)
+	_stage = _tale.stage
+
+
+func _play_deal() -> void:
+	while _stage.result_panel == null and _turns < 200 and _failures.is_empty():
+		await _until(func() -> bool: return _stage.is_waiting())
+		if _stage.balloon.is_waiting():
+			await _key(KEY_ENTER)
+			await _pause(0.1)
+		elif _stage.is_choosing():
+			_turns += 1
+			await _make(_stage.session.advise().move)
+		elif _stage.action_button(&"next") != null:
+			return
+
+
+#endregion
 
 
 func _on_screen(control: Control) -> bool:

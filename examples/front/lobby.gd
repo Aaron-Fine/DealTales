@@ -10,6 +10,7 @@ signal play_requested
 signal continue_requested
 signal rules_requested
 signal practice_requested
+signal story_requested
 signal back_requested
 
 const SURE: String = "Give up the waiting match?"
@@ -110,6 +111,7 @@ func _build_buttons() -> void:
 	_add(column, &"rules", "How to play", rules_requested)
 	if game == Duel.GameId.CRIBBAGE:
 		_add(column, &"practice", "Practice counting hands", practice_requested)
+		_add(column, &"story", "Story: The last train", story_requested)
 	_add(column, &"back", "All games", back_requested)
 
 
