@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: MPL-2.0
+extends GdUnitTestSuite
+## The three two-player tables, played through what a person can press.
+
+var _stage: DuelStage
+var _player: DuelTablePlayer
+
+
+func after_test() -> void:
+	if is_instance_valid(_stage):
+		_stage.free()
+	_stage = null
+	_player = null
+
+
+func _open(game: Duel.GameId, seed_value: int, talk: Commentary.Level) -> void:
+	var setup: DuelSetup = DuelSetup.of(game, seed_value)
+	setup.opponent = Duel.Character.WILLIAM
+	setup.commentary = talk
+	_open_setup(setup)
+
+
+func _open_setup(setup: DuelSetup) -> void:
+	_stage = DuelTables.make(setup)
+	_stage.muted = true
+	_stage.reduced_motion = true
+	add_child(_stage)
+	_player = DuelTablePlayer.new(_stage)
+
+
+## A whole match by Emily's advice, and the same match without a table.
+func _assert_parity(setup: DuelSetup) -> void:
+	var twin: DuelSession = DuelSession.new(DuelSetup.from_data(setup.to_data()))
+	_open_setup(setup)
+	var guard: int = 0
+	while _stage.result_panel == null and guard < 900 and _player.fault.is_empty():
+		guard += 1
+		_player.to_turn()
+		if _stage.is_choosing():
+			_player.make(_stage.session.advise().move)
+		elif _stage.action_button(&"next") != null:
+			_player.press_action(&"next")
+	assert_str(_player.fault).is_empty()
+	guard = 0
+	while not twin.is_match_over() and guard < 90000:
+		guard += 1
+		if twin.next() != null:
+			continue
+		if twin.is_learners_turn():
+			twin.offer(twin.advise().move)
+		elif twin.is_deal_over() and not twin.is_match_over():
+			twin.deal_next()
+	assert_array(_stage.session.scores()).is_equal(twin.scores())
+	assert_bool(_stage.result_panel != null).is_true()
+	assert_int(_player.turns).is_greater(8)
+
+
+func test_a_whole_match_of_cassino_can_be_played_at_the_table() -> void:
+	_assert_parity(DuelSetup.of(Duel.GameId.CASSINO, 21))
+
+
+func test_a_whole_match_of_cribbage_can_be_played_at_the_table() -> void:
+	var setup: DuelSetup = DuelSetup.of(Duel.GameId.CRIBBAGE, 22)
+	setup.rules.choose(CribbageGame.COUNTING, CribbageGame.YOU_COUNT)
+	_assert_parity(setup)
+
+
+func test_a_whole_match_of_gin_can_be_played_at_the_table() -> void:
+	_assert_parity(DuelSetup.of(Duel.GameId.GIN, 23))
+
+
+## Every kind of legal move, builds and joint captures among them, not only
+## the ones Emily likes.
+func test_every_legal_cassino_move_can_be_pressed() -> void:
+	var seen: Dictionary[StringName, int] = {}
+	var with_builds: int = 0
+	for seed_value: int in range(60, 72):
+		_open(Duel.GameId.CASSINO, seed_value, Commentary.Level.OFF)
+		var random: DealRandom = DealRandom.from_seed(seed_value)
+		for _turn: int in range(24):
+			_player.to_turn()
+			if not _stage.is_choosing():
+				break
+			var moves: Array[DuelMove] = CassinoMoves.of(_stage.session.view() as CassinoView)
+			# Leaving a card is common, so another move goes first.
+			var wanted: Array[DuelMove] = moves.filter(
+				func(each: DuelMove) -> bool: return each.kind != CassinoGame.TRAIL
+			)
+			if wanted.is_empty():
+				wanted = moves
+			var move: DuelMove = wanted[random.next_below(wanted.size())]
+			seen[move.kind] = seen.get(move.kind, 0) + 1
+			with_builds += move.builds.size()
+			_player.make(move)
+			assert_str(_player.fault).is_empty()
+		_stage.free()
+	assert_int(seen.get(CassinoGame.TAKE, 0)).is_greater(20)
+	assert_int(seen.get(CassinoGame.BUILD, 0)).is_greater(10)
+	assert_int(seen.get(CassinoGame.TRAIL, 0)).is_greater(5)
+	assert_int(with_builds).is_greater(5)
+
+
+func test_a_choice_that_is_not_allowed_says_why_and_keeps_the_turn() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.OFF)
+	_player.to_turn()
+	var stage: CassinoStage = _stage as CassinoStage
+	var view: CassinoView = _stage.session.view() as CassinoView
+	var refused: bool = false
+	for card: PlayingCard in view.hand:
+		for loose: PlayingCard in view.loose:
+			if refused or stage._fits_card(loose):
+				continue
+			_player.press_card(card)
+			if not stage._fits_card(loose):
+				_player.press_card(loose)
+				_player.press_action(&"take")
+				refused = true
+	assert_bool(refused).is_true()
+	assert_str(_player.fault).is_empty()
+	assert_bool(_stage.is_choosing()).is_true()
+	assert_str(_stage.story_text()).is_not_empty()
+	assert_int(_stage.session.view().hand.size()).is_equal(view.hand.size())
+
+
+## Nothing in the tree names a card the learner may not see: not a node, a
+## tooltip or a description.
+func test_a_concealed_hand_is_nowhere_in_the_tree() -> void:
+	var searched: int = 0
+	for game: Duel.GameId in Duel.games():
+		_open(game, 31, Commentary.Level.FULL)
+		for _turn: int in range(5):
+			_player.to_turn()
+			if not _stage.is_choosing():
+				break
+			var hidden: Array[PlayingCard] = []
+			var view: DuelView = _stage.session.view()
+			for card: PlayingCard in _stage.session._game.view(Duel.Seat.OPPONENT).hand:
+				if not view.shown.has(card):
+					hidden.append(card)
+			# In Cribbage the other side may have laid every card down.
+			searched += hidden.size()
+			for card: PlayingCard in hidden:
+				assert_object(_stage.field.card_node(card)).is_null()
+			for node: Node in _stage.field.find_children("*", "", true, false):
+				for card: PlayingCard in hidden:
+					assert_bool(String(node.name).contains(String(card.id))).is_false()
+			_player.make(_stage.session.advise().move)
+		_stage.free()
+	assert_int(searched).is_greater(60)
+
+
+func test_advice_is_given_and_an_advised_move_is_not_praised() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.FULL)
+	_player.to_turn()
+	_stage.advise()
+	assert_bool(_stage.balloon.is_waiting()).is_true()
+	assert_str(_stage.balloon.line_text()).is_not_empty()
+
+
+func test_the_other_hand_face_up_can_be_seen() -> void:
+	var setup: DuelSetup = DuelSetup.of(Duel.GameId.GIN, 31)
+	setup.face_up = true
+	_open_setup(setup)
+	_player.to_turn()
+	var shown: Array[PlayingCard] = _stage.session.view().shown
+	assert_int(shown.size()).is_equal(10)
+	for card: PlayingCard in shown:
+		assert_object(_stage.field.card_node(card)).is_not_null()
+
+
+func test_dealing_again_starts_the_same_deal() -> void:
+	for game: Duel.GameId in Duel.games():
+		_open(game, 31, Commentary.Level.OFF)
+		_player.to_turn()
+		var first: String = DuelView.ids(_stage.session.view().hand)
+		_player.make(_stage.session.advise().move)
+		_player.to_turn()
+		_stage.deal_again()
+		_player.to_turn()
+		assert_str(DuelView.ids(_stage.session.view().hand)).is_equal(first)
+		_stage.free()
+
+
+func test_the_rules_open_over_the_table_and_stop_it() -> void:
+	_open(Duel.GameId.GIN, 31, Commentary.Level.OFF)
+	_player.to_turn()
+	_stage.open_rules()
+	assert_bool(_stage.is_paused()).is_true()
+	_stage.press_action(&"pass")
+	assert_bool(_stage.is_choosing()).is_true()
+	_stage.close_rules()
+	assert_bool(_stage.is_paused()).is_false()

@@ -19,6 +19,9 @@ extends Control
 signal opened(scene: Node)
 ## The open scene was freed and the menu is back.
 signal returned
+## The learner wants to go back to where the menu was opened from. Only
+## when it is [member embedded].
+signal leave_requested
 
 const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
 const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
@@ -33,6 +36,9 @@ const HINT_HEIGHT: float = 20.0
 const PLAY_KEYS: Array[StringName] = [&"play", &"play_open"]
 
 var settings: PlaySettings = PlaySettings.new()
+## True when the front door opened this menu: the last entry and Esc go
+## back there. On its own the last entry quits.
+var embedded: bool = false
 ## The scene that is open, or null while the menu itself is up.
 var current: Node
 
@@ -205,6 +211,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if current != null and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close_current()
+	elif embedded and key.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		leave_requested.emit()
 
 
 func _open(scene: Node) -> void:
@@ -265,10 +274,11 @@ func _build() -> void:
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ExampleStyle.dress(felt)
 	_panel.add_child(felt)
-	var title: Label = ExampleStyle.label("DealTales", 56, true)
+	var title: Label = ExampleStyle.label("Hearts" if embedded else "DealTales", 56, true)
 	title.position = Vector2(120.0, 44.0)
 	_panel.add_child(title)
 	var about: Label = ExampleStyle.label("Hearts, taught at the table. An example project.", 20)
+	about.visible = not embedded
 	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	about.position = Vector2(124.0, 116.0)
 	_panel.add_child(about)
@@ -286,7 +296,7 @@ func _build() -> void:
 	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
 	_add_button(column, &"rules", "Rules reference", open_rules)
 	_add_button(column, &"settings", "Settings", open_settings)
-	_add_button(column, &"quit", "Quit", _quit)
+	_add_button(column, &"quit", "All games" if embedded else "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
 	_summary.name = "Summary"
 	_summary.position = Vector2(120.0, 596.0)
@@ -355,4 +365,7 @@ func _build_fan() -> void:
 
 
 func _quit() -> void:
-	get_tree().quit()
+	if embedded:
+		leave_requested.emit()
+	else:
+		get_tree().quit()

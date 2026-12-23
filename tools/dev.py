@@ -533,6 +533,7 @@ DRIVE_SCRIPTS = (
     "menu_driver.gd",
     "shown_faces.gd",
     "concealed_scan.gd",
+    "duel_driver.gd",
     "teach_driver.gd",
 )
 # One rendered run per entry: scene, the learner's first club, input method.
@@ -552,6 +553,9 @@ DRIVES = [
     ("teach", "concealed", "keyboard"),
     ("story", "resume", "keyboard"),
     ("story", "concealed", "keyboard"),
+    ("duel", "cassino", "pointer"),
+    ("duel", "cribbage", "keyboard"),
+    ("duel", "gin", "pointer"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
@@ -580,6 +584,8 @@ EXPORT_FORBIDDEN_WORDS = (
     "check.gd",
 )
 EXPORT_REQUIRED = (
+    "examples/front/front_door.tscn",
+    "examples/duel/duel_lines.dialogue.import",
     "examples/menu/menu.tscn",
     "examples/play/play.tscn",
     "examples/play/hand_lines.dialogue.import",

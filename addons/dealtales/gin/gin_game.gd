@@ -364,12 +364,12 @@ func _ending_text(end: GinEnding, mine: int, theirs: int) -> String:
 			)
 		)
 	if end.is_gin:
-		parts.append("Nothing loose against %d, and %d for gin." % [theirs, end.bonus])
+		parts.append("No deadwood against %d, and %d for gin." % [theirs, end.bonus])
 	elif end.is_undercut:
 		parts.append(
 			"%d against the knocker’s %d: an undercut, worth %d more." % [theirs, mine, end.bonus]
 		)
 	else:
-		parts.append("%d loose against %d." % [mine, theirs])
+		parts.append("Deadwood %d against %d." % [mine, theirs])
 	parts.append("%s %s." % [DuelText.does(end.side, "score"), DuelText.points(end.points)])
 	return " ".join(parts)

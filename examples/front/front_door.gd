@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name FrontDoor
+extends Control
+## Where the example project starts: four games side by side. Hearts opens
+## the menu it always had. The other three open a [Lobby] and from there a
+## table.
+##
+## One scene is open at a time, as a child. Leaving it goes back one step:
+## from the table to the lobby, from the lobby to the games. A match is
+## stored at the start of each deal, so it can be left at any moment and
+## goes on from that deal on another day.
+
+signal opened(scene: Node)
+
+const TILE_GAP: float = 24.0
+const MENU_SCENE: PackedScene = preload("res://examples/menu/menu.tscn")
+
+## Set before the door enters the tree. A test keeps it in memory.
+var store: FrontStore
+## The scene that is open, or null while the four games are on screen.
+var current: Node
+## The seed of the next match. 0 picks one at random.
+var next_seed: int = 0
+
+var _games: Control
+var _tiles: Dictionary[StringName, GameTile] = {}
+var _sound: TableSound = TableSound.new()
+var _last: StringName = &"hearts"
+var _felt: ColorRect
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if store == null:
+		store = FrontStore.new()
+	_build()
+	_sound.muted = store.muted
+	add_child(_sound)
+	show_games()
+
+
+## Back to the four games.
+func show_games() -> void:
+	_close()
+	_games.show()
+	for game: Duel.GameId in Duel.games():
+		var text: String = store.record_text(game)
+		if store.stored_match(game) != null:
+			text += "   ·   a match is waiting"
+		_tiles[Duel.GAME_KEYS[game]].set_record(text)
+	for each: GameTile in _tiles.values():
+		each.set_still(store.reduced_motion)
+	_tiles[_last].grab_focus()
+
+
+func open_hearts() -> void:
+	_last = &"hearts"
+	var menu: MainMenu = MENU_SCENE.instantiate() as MainMenu
+	menu.embedded = true
+	menu.leave_requested.connect(show_games)
+	_open(menu)
+
+
+func open_lobby(game: Duel.GameId) -> void:
+	_last = Duel.GAME_KEYS[game]
+	var lobby: Lobby = Lobby.new()
+	lobby.game = game
+	lobby.store = store
+	lobby.play_requested.connect(_play_new.bind(game))
+	lobby.continue_requested.connect(_go_on.bind(game))
+	lobby.rules_requested.connect(open_rules.bind(game))
+	lobby.practice_requested.connect(open_practice)
+	lobby.back_requested.connect(show_games)
+	_open(lobby)
+
+
+func open_rules(game: Duel.GameId) -> void:
+	store.save()
+	var screen: RulesScreen = RulesScreen.new()
+	screen.name = "Rules"
+	screen.entries = DuelRulesReference.entries(store.table(game).rules)
+	screen.subtitle = "%s with the rules chosen for it." % Duel.GAME_NAMES[game]
+	screen.back_requested.connect(open_lobby.bind(game))
+	_open(screen)
+
+
+func open_practice() -> void:
+	store.save()
+	var practice: CountPractice = CountPractice.new()
+	practice.best_streak = store.best_streak
+	practice.reduced_motion = store.reduced_motion
+	practice.muted = store.muted
+	practice.exit_requested.connect(_leave_practice.bind(practice))
+	_open(practice)
+
+
+## Opens a table for a match, new or stored.
+func open_table(setup: DuelSetup) -> void:
+	var stage: DuelStage = DuelTables.make(setup)
+	stage.muted = store.muted
+	stage.reduced_motion = store.reduced_motion
+	stage.fast = store.fast
+	stage.deal_started.connect(_keep.bind(stage))
+	stage.match_finished.connect(_on_finished.bind(stage))
+	stage.exit_requested.connect(_leave_table.bind(stage))
+	_open(stage)
+
+
+func tile(key: StringName) -> GameTile:
+	return _tiles.get(key)
+
+
+func _play_new(game: Duel.GameId) -> void:
+	var seed_value: int = next_seed if next_seed > 0 else randi_range(1, 999999999)
+	open_table(store.new_match(game, seed_value))
+
+
+func _go_on(game: Duel.GameId) -> void:
+	var stored: DuelSetup = store.stored_match(game)
+	if stored != null:
+		open_table(stored)
+
+
+func _keep(stage: DuelStage) -> void:
+	store.keep_match(stage.setup.rules.game, stage.session.to_resume())
+	store.keep_lessons(stage.setup.rules.game, stage.session.introduced)
+	store.save()
+
+
+func _on_finished(result: DuelResult, stage: DuelStage) -> void:
+	store.record(result)
+	store.keep_lessons(result.game, stage.session.introduced)
+	store.save()
+
+
+func _leave_table(stage: DuelStage) -> void:
+	store.muted = stage.muted
+	store.reduced_motion = stage.reduced_motion
+	store.fast = stage.fast
+	_sound.muted = store.muted
+	store.table(stage.setup.rules.game).commentary = stage.session.commentary
+	store.keep_lessons(stage.setup.rules.game, stage.session.introduced)
+	store.save()
+	open_lobby(stage.setup.rules.game)
+
+
+func _leave_practice(practice: CountPractice) -> void:
+	store.best_streak = maxi(store.best_streak, practice.best_streak)
+	store.muted = practice.muted
+	store.save()
+	open_lobby(Duel.GameId.CRIBBAGE)
+
+
+func _open(scene: Node) -> void:
+	_close()
+	_games.hide()
+	current = scene
+	add_child(scene)
+	_sound.click()
+	opened.emit(scene)
+
+
+func _close() -> void:
+	if current == null:
+		return
+	if current is Lobby:
+		store.save()
+	remove_child(current)
+	current.queue_free()
+	current = null
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	var screen: RulesScreen = current as RulesScreen
+	if key.keycode == KEY_ESCAPE and current != null:
+		get_viewport().set_input_as_handled()
+		if screen != null:
+			screen.back_requested.emit()
+		elif current is Lobby:
+			show_games()
+	elif key.keycode == KEY_M and (current == null or current is Lobby):
+		store.muted = not store.muted
+		_sound.muted = store.muted
+		get_viewport().set_input_as_handled()
+
+
+func _build() -> void:
+	_felt = ColorRect.new()
+	_felt.color = ExampleStyle.FELT
+	_felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ExampleStyle.dress(_felt)
+	add_child(_felt)
+	_games = Control.new()
+	_games.name = "Games"
+	_games.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_games.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_games)
+	var title: Label = ExampleStyle.label("DealTales", 60, true)
+	title.position = Vector2(60.0, 40.0)
+	_games.add_child(title)
+	var about: Label = ExampleStyle.label(
+		"Four card games, taught at the table by the people you play with.", 21
+	)
+	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	about.position = Vector2(64.0, 116.0)
+	_games.add_child(about)
+	_add_tile(
+		&"hearts",
+		"Hearts",
+		"Four at the table. Take no hearts, and mind the queen of spades.",
+		["5H", "QS", "KH"],
+		open_hearts
+	)
+	_tiles[&"hearts"].set_record("The game the lessons began with")
+	_add_tile(
+		&"cassino",
+		"Cassino",
+		"Fish cards off the table by matching them and adding them up.",
+		["3H", "TD", "2S"],
+		open_lobby.bind(Duel.GameId.CASSINO)
+	)
+	_add_tile(
+		&"cribbage",
+		"Cribbage",
+		"Fifteens, pairs and runs in a race around the board.",
+		["5C", "5D", "JS"],
+		open_lobby.bind(Duel.GameId.CRIBBAGE)
+	)
+	_add_tile(
+		&"gin",
+		"Gin Rummy",
+		"Gather sets and runs, and end the deal before they do.",
+		["7H", "8H", "9H"],
+		open_lobby.bind(Duel.GameId.GIN)
+	)
+	var quit: Button = ExampleStyle.button("Quit", 18)
+	quit.name = "Quit"
+	quit.position = Vector2(60.0, 612.0)
+	quit.pressed.connect(_quit)
+	_games.add_child(quit)
+	var keys: Label = ExampleStyle.label(
+		"Left and Right choose. Enter opens. Esc goes back. M mutes.", 15
+	)
+	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.position = Vector2(62.0, 684.0)
+	_games.add_child(keys)
+
+
+func _add_tile(
+	key: StringName, title: String, about: String, cards: Array[String], action: Callable
+) -> void:
+	var made: GameTile = GameTile.new(title, about, cards)
+	made.name = "Tile_%s" % key
+	made.position = Vector2(60.0 + (GameTile.SIZE.x + TILE_GAP) * _tiles.size(), 190.0)
+	made.pressed.connect(action)
+	_games.add_child(made)
+	_tiles[key] = made
+
+
+func _quit() -> void:
+	store.save()
+	get_tree().quit()

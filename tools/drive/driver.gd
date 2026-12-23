@@ -15,6 +15,7 @@ const LESSON_PATH: String = "res://examples/lesson/lesson.tscn"
 const HOST_PATH: String = "res://examples/host/host.tscn"
 const MINIMUM_CHECKS: int = 60
 const HAND_SCENES: Array[String] = ["menu", "play"]
+const DUEL_SCENE: String = "duel"
 const TEACH_SCENES: Array[String] = ["teach", "story"]
 const DESCRIPTIONS: Dictionary[String, String] = {
 	"5C": "Five of clubs. Can play. Follows clubs.",
@@ -27,13 +28,16 @@ const DESCRIPTIONS: Dictionary[String, String] = {
 func _ready() -> void:
 	super()
 	var scene_name: String = _arguments.get("scene", "lesson")
-	if scene_name in HAND_SCENES or scene_name in TEACH_SCENES:
+	if scene_name in HAND_SCENES or scene_name in TEACH_SCENES or scene_name == DUEL_SCENE:
 		# The menu and the full hand have a driver of their own beside this
-		# one, and the talking table and its host story one more.
+		# one, the talking table and its host story one more, and the
+		# two-player tables theirs.
 		var own: Script = get_script()
 		var file: String = "teach_driver.gd" if scene_name in TEACH_SCENES else "hand_driver.gd"
 		if scene_name == "menu":
 			file = "menu_driver.gd"
+		elif scene_name == DUEL_SCENE:
+			file = "duel_driver.gd"
 		var hand_script: GDScript = (
 			load(own.resource_path.get_base_dir().path_join(file)) as GDScript
 		)

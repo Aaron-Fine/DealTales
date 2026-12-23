@@ -208,9 +208,11 @@ func _go_on() -> void:
 	var choice: DuelChoice = _other.choose(_game.view(Duel.Seat.OPPONENT))
 	if setup.face_up and choice.notable:
 		_say_reason(choice, choice.why)
-	_enqueue_all(_game.commit(Duel.Seat.OPPONENT, choice.move))
-	if not setup.face_up and choice.notable:
-		_say_reason(choice, choice.public_why)
+	var events: Array[DuelEvent] = _game.commit(Duel.Seat.OPPONENT, choice.move)
+	for index: int in range(events.size()):
+		_enqueue(events[index])
+		if index == 0 and not setup.face_up and choice.notable:
+			_say_reason(choice, choice.public_why)
 
 
 func _enqueue_all(events: Array[DuelEvent]) -> void:

@@ -111,6 +111,12 @@ static func name_of(item: Item) -> String:
 	return "one for his nob makes"
 
 
+## One group on its own: "A run of three, 3 points".
+static func line_of(item: Item) -> String:
+	var words: String = name_of(item).trim_suffix(" makes")
+	return "%s, %s" % [DuelText.capital(words), DuelText.count_of(item.points, "point")]
+
+
 func _add(key: StringName, points: int, cards: Array[PlayingCard]) -> void:
 	var item: Item = Item.new()
 	item.key = key

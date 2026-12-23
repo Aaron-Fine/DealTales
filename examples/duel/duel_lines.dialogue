@@ -1,0 +1,343 @@
+# SPDX-License-Identifier: MPL-2.0
+# What William, Emily and James say when something happens at a table for
+# two: Cassino, Cribbage or Gin Rummy. One cue per line, named
+# <key>_<character>_<number>. The keys are DuelReactions.KEYS.
+#
+# The voices are those of character_lines.dialogue. A line reacts to what
+# everybody at the table saw and names no card that is still hidden.
+
+~ greet_william_1
+William: Good to see you. Take your time, the cards will wait.
+=> END
+
+~ greet_william_2
+William: Sit down, sit down. A quiet table is the best kind of school.
+=> END
+
+~ greet_emily_1
+Emily: Cut the cards. I count, you know.
+=> END
+
+~ greet_emily_2
+Emily: Fifty-two cards. Let’s see who remembers them.
+=> END
+
+~ greet_james_1
+James: Pull up a chair! I feel lucky. I always feel lucky.
+=> END
+
+~ greet_james_2
+James: Me again. Go easy, I left my good luck in my other coat.
+=> END
+
+~ win_william_1
+William: That one is mine. Shall we look at where it turned? The next one may be yours.
+=> END
+
+~ win_william_2
+William: Well played all the same. You are closer than the score says.
+=> END
+
+~ win_emily_1
+Emily: As counted. Again?
+=> END
+
+~ win_emily_2
+Emily: A sound match. The margin was smaller than it looks.
+=> END
+
+~ win_james_1
+James: I won? Quick, somebody write that down!
+=> END
+
+~ win_james_2
+James: Ha! Even a stopped clock. Another?
+=> END
+
+~ lose_william_1
+William: You have me. I could not be happier to lose one.
+=> END
+
+~ lose_william_2
+William: That was a pleasure to watch from this side.
+=> END
+
+~ lose_emily_1
+Emily: Correct result. I will want a rematch.
+=> END
+
+~ lose_emily_2
+Emily: I counted everything except you.
+=> END
+
+~ lose_james_1
+James: Beaten fair and square. I blame the chair.
+=> END
+
+~ lose_james_2
+James: And there goes my lucky streak of zero.
+=> END
+
+~ big_hand_learner_william_1
+William: Now that is a hand worth laying down slowly.
+=> END
+
+~ big_hand_learner_william_2
+William: Look at that. Every card of it works.
+=> END
+
+~ big_hand_learner_emily_1
+Emily: Noted. That is well above average.
+=> END
+
+~ big_hand_learner_emily_2
+Emily: A hand like that does not come often.
+=> END
+
+~ big_hand_learner_james_1
+James: Whoa. Did you bring those from home?
+=> END
+
+~ big_hand_learner_james_2
+James: I’d like to complain to whoever dealt that.
+=> END
+
+~ big_hand_self_william_1
+William: The cards were kind to me there.
+=> END
+
+~ big_hand_self_william_2
+William: I won’t pretend I planned all of that.
+=> END
+
+~ big_hand_self_emily_1
+Emily: That will do nicely.
+=> END
+
+~ big_hand_self_emily_2
+Emily: I will take every point of it.
+=> END
+
+~ big_hand_self_james_1
+James: Look at that! I’m as surprised as you are.
+=> END
+
+~ big_hand_self_james_2
+James: Count it twice, I want to hear it again.
+=> END
+
+~ empty_hand_self_william_1
+William: Nothing at all. It happens to everyone.
+=> END
+
+~ empty_hand_self_william_2
+William: An honest zero.
+=> END
+
+~ empty_hand_self_emily_1
+Emily: Zero. Moving on.
+=> END
+
+~ empty_hand_self_emily_2
+Emily: Nothing. The odds were against that.
+=> END
+
+~ empty_hand_self_james_1
+James: Nineteen, as we say. So, nothing.
+=> END
+
+~ empty_hand_self_james_2
+James: A lovely collection of nothing.
+=> END
+
+~ gin_learner_william_1
+William: Gin! Beautifully gathered.
+=> END
+
+~ gin_learner_william_2
+William: Not one card loose. Well done.
+=> END
+
+~ gin_learner_emily_1
+Emily: Gin. I had you two cards further off.
+=> END
+
+~ gin_learner_emily_2
+Emily: Clean. I should have knocked.
+=> END
+
+~ gin_learner_james_1
+James: Gin? Already? I was just getting comfortable!
+=> END
+
+~ gin_learner_james_2
+James: And me with all this still in my hands.
+=> END
+
+~ gin_self_william_1
+William: Gin. The last card came at the right moment.
+=> END
+
+~ gin_self_william_2
+William: Everything found its place this time.
+=> END
+
+~ gin_self_emily_1
+Emily: Gin.
+=> END
+
+~ gin_self_emily_2
+Emily: The card I was waiting for. Gin.
+=> END
+
+~ gin_self_james_1
+James: Gin! I actually did it!
+=> END
+
+~ gin_self_james_2
+James: Wait, that’s all of them. Gin!
+=> END
+
+~ undercut_learner_william_1
+William: You were lower. I knocked too soon.
+=> END
+
+~ undercut_learner_william_2
+William: That is the risk of a knock. Well held.
+=> END
+
+~ undercut_learner_emily_1
+Emily: Undercut. A price I thought I would not pay.
+=> END
+
+~ undercut_learner_emily_2
+Emily: Lower than mine. Fair.
+=> END
+
+~ undercut_learner_james_1
+James: Ouch. That knock looked so good a second ago.
+=> END
+
+~ undercut_learner_james_2
+James: I knocked, and you answered the door.
+=> END
+
+~ undercut_self_william_1
+William: A knock is a question, and this time I had the answer.
+=> END
+
+~ undercut_self_william_2
+William: Close. A little lower and it was yours.
+=> END
+
+~ undercut_self_emily_1
+Emily: I was lower. Mind the pile next time.
+=> END
+
+~ undercut_self_emily_2
+Emily: An undercut. A knock is an invitation.
+=> END
+
+~ undercut_self_james_1
+James: Hang on, mine’s lower? Mine’s lower!
+=> END
+
+~ undercut_self_james_2
+James: Sorry! Well, a bit sorry.
+=> END
+
+~ sweep_learner_william_1
+William: The whole table in one go. Lovely.
+=> END
+
+~ sweep_learner_william_2
+William: Nothing left for me. Well seen.
+=> END
+
+~ sweep_learner_emily_1
+Emily: A sweep. I left you that one.
+=> END
+
+~ sweep_learner_emily_2
+Emily: My mistake to leave it so.
+=> END
+
+~ sweep_learner_james_1
+James: Leave some for the rest of us!
+=> END
+
+~ sweep_learner_james_2
+James: And the table’s empty. Rude.
+=> END
+
+~ sweep_self_william_1
+William: That clears it. Watch what you leave alone.
+=> END
+
+~ sweep_self_william_2
+William: The table was asking to be taken.
+=> END
+
+~ sweep_self_emily_1
+Emily: Sweep. The sum was there.
+=> END
+
+~ sweep_self_emily_2
+Emily: All of it. One point.
+=> END
+
+~ sweep_self_james_1
+James: All mine! Did you see that?
+=> END
+
+~ sweep_self_james_2
+James: I meant to do that. Mostly.
+=> END
+
+~ big_cassino_learner_william_1
+William: The ten of diamonds. The best card on the table, and you took it.
+=> END
+
+~ big_cassino_learner_william_2
+William: Big Cassino is yours. Well done.
+=> END
+
+~ big_cassino_learner_emily_1
+Emily: Two points in one card. I was watching it.
+=> END
+
+~ big_cassino_learner_emily_2
+Emily: The ten of diamonds. That one hurts.
+=> END
+
+~ big_cassino_learner_james_1
+James: Not the good ten!
+=> END
+
+~ big_cassino_learner_james_2
+James: I was saving that. In my heart.
+=> END
+
+~ big_cassino_self_william_1
+William: The ten of diamonds comes home.
+=> END
+
+~ big_cassino_self_william_2
+William: Two points in one card. I will take it.
+=> END
+
+~ big_cassino_self_emily_1
+Emily: Big Cassino. That was the card to have.
+=> END
+
+~ big_cassino_self_emily_2
+Emily: The ten of diamonds. Thank you.
+=> END
+
+~ big_cassino_self_james_1
+James: Come to me, you gorgeous ten.
+=> END
+
+~ big_cassino_self_james_2
+James: The good ten! It’s mine!
+=> END
