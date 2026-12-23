@@ -64,7 +64,7 @@ Everybody decides from a `DuelOutlook`, made from their own `DuelView`. It has n
 |---|---|---|---|
 | Cassino | Takes the most cards | Takes what scores, builds, leaves a card whose twin he holds, leaves no sweep | Leaves little for the likely reply, follows the race for cards and spades, and counts the last hand down to the end |
 | Cribbage | Keeps the points as they lie, takes points in the play and keeps small cards | Averages over every starter and keeps the count safe | Averages, minds whose crib it is, weighs the likely reply, sets a trap with a pair, keeps cards for the play, and changes with the place on the board |
-| Gin Rummy | Takes only for a meld, throws the dearest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Prefers cards that can still be helped, minds what was picked up, throws cards that are safe because their neighbours are gone, more so late, and reads when a knock is too late |
+| Gin Rummy | Takes only for a meld, throws the dearest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Counts the cards that still help, for less with every draw, and gets lighter instead. Minds what was picked up, echoes a rank that was let go, throws cards whose neighbours are gone, and weighs a knock against the cards that would make gin |
 
 The rules page of each game lists the techniques in words, first habits before further ones.
 
@@ -75,10 +75,12 @@ The rules page of each game lists the techniques in words, first habits before f
 | Game | Emily wins against James | Emily wins against William | Clearly worth having | Within the noise |
 |---|---|---|---|---|
 | Cassino | 92% of 466 | 70% of 466 | Building, leaving little, counting down | Leaving a twin, following the race |
-| Cribbage | 63% of 30 | 60% of 30 | Averaging over the starters, weighing the reply | The board, the pair trap, cards for the play |
-| Gin Rummy | 62% of 76 | 51% of 76 | Taking for a meld, cards that can still be helped | What was picked up, dead cards |
+| Cribbage | 59% of 446 | 58% of 446 | Averaging over the starters, weighing the reply | The board, the pair trap, cards for the play |
+| Gin Rummy | 66% of 406 | 59% of 406 | Taking for a meld, cards that still help | What was picked up, dead cards, the echo |
 
-So a learner may be told that Emily is the stronger player at Cassino. At cribbage the sample is small, and at gin Emily and William are level. The techniques within the noise stay because they are taught by good players and explain real choices. They are not proven here to win more.
+Emily is the strongest player at all three, by far at Cassino and by less at the other two, where the cards decide more. The techniques within the noise stay because good players teach them and they explain real choices. They are not proven here to win more.
+
+Gin was improved from two papers that measured bots over thousands of games. A helpful card counts for less as the turns run out, and a knock is weighed against the number of cards that would make gin. Together with the echo they beat the Emily of the day before in 54% of 912 matches. Three ideas from the guides were not taken: holding two cards that make eleven as the dealer at cribbage, which won 50% of 280, the published target holes, since the pace of the race already says nearly the same, and baiting at gin.
 
 **Where they come from.** The advice is common to many guides. What was read is listed under [strategy sources](provenance.md#strategy-of-the-two-player-games).
 

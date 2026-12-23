@@ -13,6 +13,7 @@ var discards: Array[GinDiscard] = []
 
 var _of: Dictionary[DuelMove, GinDiscard] = {}
 var _helpers: Dictionary[GinDiscard, int] = {}
+var _finishers: Dictionary[GinDiscard, int] = {}
 var _gain: Array[PlayingCard] = []
 
 
@@ -67,6 +68,18 @@ func helpers(each: GinDiscard) -> int:
 	return _helpers[each]
 
 
+## How many unseen cards would leave nothing loose once the card is gone.
+func finishers(each: GinDiscard) -> int:
+	if not _finishers.has(each):
+		_finishers[each] = each.finishers(seen).size()
+	return _finishers[each]
+
+
+## Turns gone by, as the stock tells them: every draw from it is one.
+func turns() -> int:
+	return maxi(0, FULL_STOCK - seen.stock_count)
+
+
 ## The meld the card on the pile would complete, when that makes the hand
 ## cheaper.
 func gain() -> Array[PlayingCard]:
@@ -75,8 +88,7 @@ func gain() -> Array[PlayingCard]:
 
 ## How far the deal has gone, from 0 at the first turn to 1 at the last.
 func stage() -> float:
-	var gone: int = FULL_STOCK - seen.stock_count
-	return clampf(float(gone) / (FULL_STOCK - GinGame.STOCK_FLOOR), 0.0, 1.0)
+	return clampf(float(turns()) / (FULL_STOCK - GinGame.STOCK_FLOOR), 0.0, 1.0)
 
 
 ## The meld the card on the pile would complete, when taking it makes the

@@ -8,6 +8,8 @@ var discards: Array[PlayingCard] = []
 var stock_count: int = 0
 ## Cards the other side took from the pile and has not let go since.
 var other_took: Array[PlayingCard] = []
+## Cards the other side let go, the first one first.
+var other_let_go: Array[PlayingCard] = []
 ## Cards this side took the same way: what the other side knows.
 var known_mine: Array[PlayingCard] = []
 ## The card just taken from the pile, which may not go straight back.
@@ -26,12 +28,16 @@ func top() -> PlayingCard:
 
 func fingerprint() -> String:
 	return (
-		"%s discards=[%s] stock=%d took=[%s] mine=[%s] taken=%s only=%s limit=%d target=%d end=%s"
+		(
+			"%s discards=[%s] stock=%d took=[%s] let=[%s] mine=[%s] "
+			+ "taken=%s only=%s limit=%d target=%d end=%s"
+		)
 		% [
 			_base_print(),
 			ids(discards),
 			stock_count,
 			ids(other_took),
+			ids(other_let_go),
 			ids(known_mine),
 			just_taken.id if just_taken != null else &"-",
 			stock_only,

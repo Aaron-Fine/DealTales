@@ -235,6 +235,22 @@ func test_dealing_again_starts_the_same_deal() -> void:
 		_stage.free()
 
 
+func test_no_rules_page_runs_off_the_screen() -> void:
+	for game: Duel.GameId in Duel.games():
+		var screen: RulesScreen = auto_free(RulesScreen.new())
+		screen.entries = DuelRulesReference.entries(DuelSetup.of(game, 1).rules)
+		add_child(screen)
+		# Down the list and up again: a page follows a shorter and a longer one.
+		var order: Array = range(screen.entries.size())
+		order.append_array(range(screen.entries.size() - 2, -1, -1))
+		for index: int in order:
+			screen.select(index)
+			for _frame: int in range(3):
+				await get_tree().process_frame
+			var page: Control = screen.find_child("RulePage", true, false)
+			assert_float(page.get_global_rect().end.y).is_less_equal(720.0)
+
+
 func test_the_rules_open_over_the_table_and_stop_it() -> void:
 	_open(Duel.GameId.GIN, 31, Commentary.Level.OFF)
 	_player.to_turn()

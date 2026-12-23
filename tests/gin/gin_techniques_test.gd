@@ -51,15 +51,65 @@ func test_a_dear_knock_is_refused_late_and_the_reason_says_so() -> void:
 	assert_str(String(later.reason)).is_equal("wait")
 
 
-func test_emily_knocks_with_less_against_somebody_who_took_cards() -> void:
+func test_emily_waits_for_gin_when_enough_cards_would_finish_the_hand() -> void:
 	var emily: DuelStrategy = DuelKit.strategy(Duel.GameId.GIN, Duel.Character.EMILY)
 	var seen: GinView = _discarding("2C 3C 4C 7H 7S 7D TS JS QS 9D KH")
-	assert_str(String(emily.choose(seen).move.kind)).is_equal("knock")
-	seen.other_took = DuelTestSupport.cards("5D 6D")
-	assert_str(String(emily.choose(seen).move.kind)).is_equal("discard")
+	var here: GinOutlook = GinOutlook.new(seen)
+	var finishers: Array[PlayingCard] = here.discards[0].finishers(seen)
+	assert_array(Array(DuelTestSupport.ids(finishers).split(" "))).contains_exactly_in_any_order(
+		["AC", "5C", "7C", "9S", "KS"]
+	)
+	var choice: DuelChoice = emily.choose(seen)
+	assert_str(String(choice.move.kind)).is_equal("discard")
+	assert_str(String(choice.reason)).is_equal("wait")
+	assert_str(choice.why).starts_with("Five unseen cards would finish this hand.")
 	# One good deal from losing the match, any end of the deal is welcome.
 	seen.scores = [10, 90]
 	assert_str(String(emily.choose(seen).move.kind)).is_equal("knock")
+
+
+func test_emily_knocks_early_with_no_card_to_finish_the_hand_and_not_late() -> void:
+	var emily: DuelStrategy = DuelKit.strategy(Duel.GameId.GIN, Duel.Character.EMILY)
+	# Two melds and four small cards that go nowhere at once.
+	var hand: String = "2C 3C 4C 7H 7S 7D AH 2D 3S 3H KH"
+	var early: GinView = _discarding(hand)
+	assert_array(GinOutlook.new(early).discards[0].finishers(early)).is_empty()
+	assert_str(String(emily.choose(early).move.kind)).is_equal("knock")
+	assert_str(String(emily.choose(_discarding(hand, "KD", 12)).move.kind)).is_equal("discard")
+
+
+func test_helpful_cards_count_less_and_loose_cards_more_as_turns_go_by() -> void:
+	var hand: String = "2C 3C 4C 7H 7S 7D 9H KS QD TC AC"
+	var early: GinOutlook = GinOutlook.new(_discarding(hand, "KD", 31))
+	var late: GinOutlook = GinOutlook.new(_discarding(hand, "KD", 11))
+	var hope: DuelTechnique = GinTechniques.LiveCards.new()
+	assert_float(hope.matters(early)).is_equal(1.0)
+	assert_float(hope.matters(late)).is_equal(0.0)
+	var weight: DuelTechnique = GinTechniques.LighterHand.new()
+	assert_float(weight.matters(early)).is_equal(0.0)
+	assert_float(weight.matters(late)).is_greater(2.0)
+
+
+func test_a_rank_they_let_go_is_an_echo_until_they_collect_near_it() -> void:
+	var seen: GinView = _discarding("2C 3C 4C 7H 7S 7D 9H KS QD TC AC")
+	seen.other_let_go = DuelTestSupport.cards("9D")
+	var here: GinOutlook = GinOutlook.new(seen)
+	assert_bool(here.discard(_of(here, "9H")).is_echo(seen)).is_true()
+	assert_bool(here.discard(_of(here, "KS")).is_echo(seen)).is_false()
+	seen.other_took = DuelTestSupport.cards("8H")
+	assert_bool(here.discard(_of(here, "9H")).is_echo(seen)).is_false()
+
+
+func test_the_quick_cost_is_that_of_the_best_arrangement() -> void:
+	for start: int in range(150):
+		var deck: Array[PlayingCard] = DealRandom.from_seed(start + 1).shuffled_deck()
+		# Few ranks make many melds that compete for the same cards.
+		if start % 2 == 0:
+			deck = deck.filter(
+				func(card: PlayingCard) -> bool: return DuelGame.order(card) in [3, 4, 5, 6]
+			)
+		var hand: Array[PlayingCard] = deck.slice(0, 11)
+		assert_int(GinHand.cost_of(hand)).is_equal(GinHand.best(hand).deadwood)
 
 
 func test_the_quick_look_misses_no_card_that_helps() -> void:
@@ -74,8 +124,8 @@ func test_the_quick_look_misses_no_card_that_helps() -> void:
 			for card: PlayingCard in PlayingCard.deck():
 				if seen.hand.has(card):
 					continue
+				# It joins a meld when fewer pips stay loose than it brings along.
 				var next: int = GinHand.best(DuelGame.with_card(rest, card)).deadwood
-				if next < each.deadwood:
+				if next < each.deadwood + DuelGame.pips(card):
 					slow.append(card)
-			if each.deadwood > 0:
-				assert_array(each.helpers(seen)).is_equal(slow)
+			assert_array(each.helpers(seen)).is_equal(slow)

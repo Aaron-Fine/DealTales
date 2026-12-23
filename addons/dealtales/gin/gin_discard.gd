@@ -19,7 +19,7 @@ static func all_of(seen: GinView) -> Array[GinDiscard]:
 			continue
 		var made: GinDiscard = GinDiscard.new()
 		made.card = each
-		made.deadwood = after(seen.hand, each).deadwood
+		made.deadwood = GinHand.cost_of(_without(seen.hand, each))
 		made.in_meld = not eleven.meld_of(each).is_empty()
 		found.append(made)
 	found.sort_custom(_cheaper)
@@ -27,9 +27,13 @@ static func all_of(seen: GinView) -> Array[GinDiscard]:
 
 
 static func after(hand: Array[PlayingCard], gone: PlayingCard) -> GinHand:
+	return GinHand.best(_without(hand, gone))
+
+
+static func _without(hand: Array[PlayingCard], gone: PlayingCard) -> Array[PlayingCard]:
 	var rest: Array[PlayingCard] = hand.duplicate()
 	rest.erase(gone)
-	return GinHand.best(rest)
+	return rest
 
 
 func pips() -> int:
@@ -59,6 +63,15 @@ func danger(seen: GinView) -> int:
 		if are_partners(each, card):
 			found += 1
 	return found
+
+
+## Whether the other side has let a card of this rank go, and picked up
+## nothing that goes with this one since.
+func is_echo(seen: GinView) -> bool:
+	for each: PlayingCard in seen.other_let_go:
+		if each.rank == card.rank:
+			return danger(seen) == 0
+	return false
 
 
 ## How many melds of three the other side could still make with this card
@@ -91,38 +104,43 @@ func _is_free(order: int, gone: Array[PlayingCard]) -> bool:
 
 
 ## The cards this side has not seen that would join a meld once this one
-## is gone.
+## is gone, a meld already made included: that frees a loose card to go.
 func helpers(seen: GinView) -> Array[PlayingCard]:
-	var rest: Array[PlayingCard] = seen.hand.duplicate()
-	rest.erase(card)
+	var held: PackedInt32Array = GinHand.bits_of(_without(seen.hand, card))
+	var known: PackedInt32Array = GinHand.bits_of(seen.hand + seen.discards + seen.other_took)
+	var melded: int = GinHand.melded_in(held)
 	var found: Array[PlayingCard] = []
 	for each: PlayingCard in PlayingCard.deck():
-		if seen.hand.has(each) or seen.discards.has(each) or seen.other_took.has(each):
+		var order: int = DuelGame.order(each)
+		if known[each.suit] & (1 << order) or not _could_join(held, each.suit, order):
 			continue
-		if not _could_join(rest, each):
-			continue
-		if (
-			GinHand.best(DuelGame.with_card(rest, each)).deadwood
-			< deadwood + (1 if deadwood == 0 else 0)
-		):
+		var with_it: PackedInt32Array = held.duplicate()
+		with_it[each.suit] |= 1 << order
+		if GinHand.melded_in(with_it) > melded:
+			found.append(each)
+	return found
+
+
+## The cards this side has not seen that would leave nothing loose: gin with
+## the next draw.
+func finishers(seen: GinView) -> Array[PlayingCard]:
+	var rest: Array[PlayingCard] = _without(seen.hand, card)
+	var found: Array[PlayingCard] = []
+	for each: PlayingCard in helpers(seen):
+		# One card goes after the draw, so one may be loose.
+		if GinHand.best(DuelGame.with_card(rest, each)).loose.size() <= 1:
 			found.append(each)
 	return found
 
 
 ## Whether two cards here would make a meld with this one: a quick look
 ## that spares most cards the search for the best arrangement.
-static func _could_join(hand: Array[PlayingCard], new_card: PlayingCard) -> bool:
+static func _could_join(held: PackedInt32Array, suit: int, order: int) -> bool:
 	var same: int = 0
-	var near: int = 0
-	var order: int = DuelGame.order(new_card)
-	for each: PlayingCard in hand:
-		if each.rank == new_card.rank:
-			same += 1
-		elif each.suit == new_card.suit:
-			var step: int = DuelGame.order(each) - order
-			if absi(step) <= 2:
-				near |= 1 << (step + 2)
+	for word: int in held:
+		same += (word >> order) & 1
 	# Bits 0, 1, 3 and 4 are two below, one below, one above and two above.
+	var near: int = ((held[suit] << 2) >> order) & 31
 	return same >= 2 or near & 3 == 3 or near & 10 == 10 or near & 24 == 24
 
 

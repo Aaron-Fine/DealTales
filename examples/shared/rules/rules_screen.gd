@@ -108,12 +108,14 @@ func select(index: int) -> void:
 	var example: RuleExample = entry.example
 	_worked.visible = example != null
 	_rule.visible = example != null
+	_area.visible = example != null
 	_caption.text = example.caption if example != null else ""
 	_caption.visible = not _caption.text.is_empty()
 	_outcome.text = example.outcome if example != null else ""
+	_outcome.visible = example != null
 	if example != null:
 		_draw_example(example)
-	# A long text wraps a frame late and must not leave the page taller.
+	# The page keeps the height of the last rule until it is told otherwise.
 	_shrink.call_deferred()
 
 

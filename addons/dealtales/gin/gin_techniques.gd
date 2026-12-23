@@ -22,8 +22,10 @@ static func profile(character: Duel.Character) -> DuelProfile:
 		made
 		. with_technique(KeepPartners.new(), 0.5)
 		. with_technique(LiveCards.new())
+		. with_technique(LighterHand.new())
 		. with_technique(WhatTheyPickUp.new())
 		. with_technique(DeadCards.new())
+		. with_technique(Echo.new())
 		. with_technique(ReadTheKnock.new())
 	)
 
@@ -116,7 +118,7 @@ class KeepPartners:
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var left: GinDiscard = (outlook as GinOutlook).discard(move)
-		if left == null or move.kind == GinGame.KNOCK:
+		if left == null:
 			return 0.0
 		return -PER_PARTNER * left.partners((outlook as GinOutlook).seen.hand)
 
@@ -137,28 +139,30 @@ class KeepPartners:
 		)
 
 
-## Weighs only the cheapest few discards, since every one of them asks for
-## the best arrangement of some forty hands.
+## A card that helps needs turns to arrive, so it counts for most at the
+## start and for nothing after some fifteen draws. The bots of Maravich,
+## Neller and Neller, cited in docs/provenance.md, were the better for the same.
 class LiveCards:
 	extends DuelTechnique
-	const WEIGHED: int = 4
-	const PER_CARD: float = 0.9
+	const PER_CARD: float = 2.0
+	const LAST: float = 15.0
 
 	func _init() -> void:
 		key = &"most_helped"
 		title = "Count the cards that still help"
 		idea = (
-			"Of the cards you have not seen, count those that would join a meld, and keep the "
-			+ "hand with the most. A card already in the pile helps nobody."
+			"Of the cards you have not seen, count those that would join a meld, and early on "
+			+ "keep the hand with the most. A card already in the pile helps nobody."
 		)
+
+	func matters(outlook: DuelOutlook) -> float:
+		return maxf(0.0, 1.0 - (outlook as GinOutlook).turns() / LAST)
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var here: GinOutlook = outlook as GinOutlook
 		var left: GinDiscard = here.discard(move)
-		if left == null or move.kind == GinGame.KNOCK:
+		if left == null:
 			return 0.0
-		if here.discards.find(left) >= WEIGHED:
-			return -100.0
 		return PER_CARD * here.helpers(left)
 
 	func explain(outlook: DuelOutlook, move: DuelMove, instead: DuelMove) -> DuelChoice:
@@ -178,6 +182,52 @@ class LiveCards:
 		)
 
 
+## The end of the deal comes nearer with every draw, and with it the bill
+## for what is loose.
+class LighterHand:
+	extends DuelTechnique
+	const PER_TURN: float = 0.16
+
+	func _init() -> void:
+		key = &"lighter_hand"
+		title = "Get lighter as the deal goes on"
+		idea = (
+			"Early you can hold a high pair and hope. With every draw the end comes nearer, so "
+			+ "later the dear cards go, hope or not."
+		)
+
+	func matters(outlook: DuelOutlook) -> float:
+		return PER_TURN * (outlook as GinOutlook).turns()
+
+	func value(outlook: DuelOutlook, move: DuelMove) -> float:
+		var left: GinDiscard = (outlook as GinOutlook).discard(move)
+		if left == null:
+			return 0.0
+		return -left.deadwood
+
+	func explain(outlook: DuelOutlook, move: DuelMove, instead: DuelMove) -> DuelChoice:
+		var here: GinOutlook = outlook as GinOutlook
+		if instead == null or here.is_draw() or move.kind == GinGame.KNOCK:
+			return null
+		var saved: int = here.discard(instead).deadwood - here.discard(move).deadwood
+		if saved <= 0 or here.discard(move).in_meld:
+			return null
+		return because(
+			move,
+			(
+				(
+					"The deal may end any turn now. Without %s the loose cards cost %d less than "
+					+ "without %s."
+				)
+				% [
+					HeartsRuleText.card_phrase(move.card),
+					saved,
+					HeartsRuleText.card_phrase(instead.card)
+				]
+			)
+		)
+
+
 class WhatTheyPickUp:
 	extends DuelTechnique
 	const PER_CARD: float = 2.0
@@ -190,7 +240,7 @@ class WhatTheyPickUp:
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var here: GinOutlook = outlook as GinOutlook
 		var left: GinDiscard = here.discard(move)
-		if left == null or move.kind == GinGame.KNOCK:
+		if left == null:
 			return 0.0
 		return -PER_CARD * left.danger(here.seen)
 
@@ -230,7 +280,7 @@ class DeadCards:
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var here: GinOutlook = outlook as GinOutlook
 		var left: GinDiscard = here.discard(move)
-		if left == null or move.kind == GinGame.KNOCK:
+		if left == null:
 			return 0.0
 		return -PER_MELD * left.uses_for_other(here.seen)
 
@@ -254,11 +304,57 @@ class DeadCards:
 		)
 
 
+class Echo:
+	extends DuelTechnique
+	const WORTH: float = 1.5
+
+	func _init() -> void:
+		key = &"echo"
+		title = "Echo what they let go"
+		idea = (
+			"Somebody who throws a nine is not collecting nines. Another nine is one of the "
+			+ "safer cards to throw after it."
+		)
+
+	func value(outlook: DuelOutlook, move: DuelMove) -> float:
+		var here: GinOutlook = outlook as GinOutlook
+		var left: GinDiscard = here.discard(move)
+		if left == null:
+			return 0.0
+		return WORTH if left.is_echo(here.seen) else 0.0
+
+	func explain(outlook: DuelOutlook, move: DuelMove, instead: DuelMove) -> DuelChoice:
+		var here: GinOutlook = outlook as GinOutlook
+		if instead == null or here.is_draw() or move.kind == GinGame.KNOCK:
+			return null
+		if not here.discard(move).is_echo(here.seen):
+			return null
+		return because(
+			move,
+			(
+				"The other side let %s go, so %s is not likely to help it."
+				% [
+					HeartsRuleText.card_phrase(_thrown(here.seen, move.card)),
+					HeartsRuleText.card_phrase(move.card)
+				]
+			)
+		)
+
+	static func _thrown(seen: GinView, card: PlayingCard) -> PlayingCard:
+		for each: PlayingCard in seen.other_let_go:
+			if each.rank == card.rank:
+				return each
+		return card
+
+
 ## What the three ways to knock share: gin always goes down, and else the
-## cheapest hand does once it costs no more than [method enough].
+## cheapest hand does once it costs no more than [method enough]. The other
+## ideas value a knock like the same card let go, so this one alone decides
+## between the two, and says why.
 @abstract class Knock:
 	extends DuelTechnique
-	const SURE: float = 100.0
+	const SURE: float = 1000.0
+	const PER_LOOSE: float = 20.0
 
 	@abstract func enough(here: GinOutlook) -> int
 
@@ -269,7 +365,7 @@ class DeadCards:
 		var left: int = here.discard(move).deadwood
 		if left == 0:
 			return SURE * 2.0
-		return SURE if left <= enough(here) else -SURE
+		return SURE - PER_LOOSE * left if left <= enough(here) else -SURE
 
 	func explain(outlook: DuelOutlook, move: DuelMove, instead: DuelMove) -> DuelChoice:
 		var here: GinOutlook = outlook as GinOutlook
@@ -330,41 +426,52 @@ class KnockWhenCheap:
 		return here.seen.limit if gone < EARLY else mini(here.seen.limit, CHEAP)
 
 
-## Moves the line of [KnockWhenCheap] by what the other side has shown and
-## by the score of the match.
+## Weighs a knock now against gin later. What is loose, the turns gone by
+## and the cards that would finish the hand each speak for waiting, and the
+## last two are squared because a little of either means little. The form
+## and the first guess at the numbers are those of Maravich, Neller and
+## Neller, see docs/provenance.md. The start is higher here, since an undercut costs ten
+## by these rules and not twenty-five.
 class ReadTheKnock:
 	extends KnockWhenCheap
-	## A knock is worth more often than it looks: these are looser than the
-	## line above, and measured better.
-	const LATE: int = 20
-	const STILL_CHEAP: int = 8
-	const LESS: int = 3
+	const START: float = 29.9
+	const PER_TURN: float = 1.15
+	const PER_LOOSE_SQUARED: float = 0.15
+	const PER_FINISHER_SQUARED: float = 1.2
+	const ONE_GIN: int = 25
 
 	func _init() -> void:
 		super()
 		key = &"read_the_knock"
-		title = "Read the table before you knock"
+		title = "Knock now, or wait for gin"
 		idea = (
-			"Somebody who took several cards from the pile has melds and little loose, so knock "
-			+ "with less. When a gin would win them the match, end the deal as soon as you can."
+			"Before you knock, count the cards that would finish your hand. With none, knock "
+			+ "early. With a few of them and a long deal behind you, wait for gin. When one gin "
+			+ "would win them the match, end the deal as soon as you can."
 		)
 
 	func enough(here: GinOutlook) -> int:
 		if here.seen.stock_count <= LAST_TURNS or _must_stop(here):
 			return here.seen.limit
-		var gone: int = GinOutlook.FULL_STOCK - here.seen.stock_count
-		var usual: int = here.seen.limit if gone < LATE else mini(here.seen.limit, STILL_CHEAP)
-		return usual - LESS if here.seen.other_took.size() >= 2 else usual
+		var best: GinDiscard = here.discards[0]
+		var now: float = (
+			START
+			- PER_TURN * here.turns()
+			- PER_LOOSE_SQUARED * best.deadwood * best.deadwood
+			- PER_FINISHER_SQUARED * here.finishers(best) * here.finishers(best)
+		)
+		return here.seen.limit if now > 0.0 else 0
 
 	func _wait_words(here: GinOutlook, left: int) -> String:
-		if here.seen.other_took.size() >= 2:
-			return (
-				"The other side took %s from the pile, so a knock with %d could be undercut."
-				% [DuelText.count_of(here.seen.other_took.size(), "card"), left]
-			)
-		return super(here, left)
+		var finishers: int = here.finishers(here.discards[0])
+		if finishers < 2:
+			return super(here, left)
+		return (
+			"%s would finish this hand. That is worth waiting for before knocking with %d."
+			% [DuelText.capital(DuelText.count_of(finishers, "unseen card")), left]
+		)
 
 	## The other side is close enough to win with one good deal.
 	static func _must_stop(here: GinOutlook) -> bool:
 		var theirs: int = here.seen.scores[Duel.other(here.seen.side)]
-		return here.seen.target - theirs <= 25 and here.seen.target > 25
+		return here.seen.target - theirs <= ONE_GIN and here.seen.target > ONE_GIN

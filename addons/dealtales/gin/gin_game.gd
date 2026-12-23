@@ -31,6 +31,7 @@ const STOCK_FLOOR: int = 2
 
 var _hands: Array[Array] = [[], []]
 var _took: Array[Array] = [[], []]
+var _let_go: Array[Array] = [[], []]
 var _stock: Array[PlayingCard] = []
 var _discards: Array[PlayingCard] = []
 var _just_taken: PlayingCard
@@ -113,6 +114,7 @@ func view(side: Duel.Seat) -> DuelView:
 	seen.discards = _discards.duplicate()
 	seen.stock_count = _stock.size()
 	seen.other_took.assign(_took[Duel.other(side)])
+	seen.other_let_go.assign(_let_go[Duel.other(side)])
 	seen.known_mine.assign(_took[side])
 	seen.just_taken = _just_taken if _turn == side else null
 	seen.stock_only = _stock_only
@@ -143,6 +145,7 @@ func _deal() -> void:
 	for side: Duel.Seat in Duel.sides():
 		_hands[side] = by_rank(deck.slice(side * HAND, side * HAND + HAND))
 	_took = [[], []]
+	_let_go = [[], []]
 	_discards = [deck[HAND * 2]]
 	_stock = deck.slice(HAND * 2 + 1)
 	_just_taken = null
@@ -270,6 +273,7 @@ func _take(side: Duel.Seat) -> void:
 func _put_down(side: Duel.Seat, card: PlayingCard) -> void:
 	_hands[side].erase(card)
 	_took[side].erase(card)
+	_let_go[side].append(card)
 	_discards.append(card)
 	_just_taken = null
 

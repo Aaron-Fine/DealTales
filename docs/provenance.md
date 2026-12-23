@@ -75,13 +75,13 @@ Keep seat switching, replay sharing, statistics and variant menus outside the MV
 
 ## Strategy of the two-player games
 
-Read for the techniques of v0.4 on 2026-12-23. Only the Pagat page was read whole. This environment could not reach the others, so for those only the excerpts a search returned were read. No text was copied. The techniques, their numbers and their wording are ours.
+Read for the techniques of v0.4 on 2026-12-23. All pages below were read except two: HowStuffWorks answered with an empty page and the Cribbage Forum did not answer, so of those only the excerpts a search returned were read. The card-games.nz address now leads to its rules page. No text was copied. The techniques and their wording are ours. The form of Emily’s knock at gin and the first guess at its numbers come from “Knocking in the Game of Gin Rummy” by Maravich, Neller and Neller, the second paper, which also has the fading of helpful cards.
 
 - **Cassino** — [Pagat](https://www.pagat.com/fishing/casino.html), [Nordic Card Games](https://nordiccardgames.com/fishing), [HowStuffWorks](https://entertainment.howstuffworks.com/how-to-play-casino.htm), [Wikipedia](https://en.wikipedia.org/wiki/Cassino_(card_game))
 - **Cribbage** — American Cribbage Congress on [average hands and the board](https://cribbage.org/newsite/tips/chambers7.asp) and [positions](https://www.cribbage.org/NewSite/tips/chambers6.asp), [Cribbage Forum](http://www.cribbageforum.com/Mailbag5.htm), [Nobs](https://www.nobscribbage.com/strategy/board-position/), [Rare Pike on the play](https://rarepike.com/cribbage/pegging-strategy/), [Solitaired](https://solitaired.com/guides/cribbage-strategy)
 - **Gin Rummy** — [GameColony](https://www.gamecolony.com/andr/gin/gin_strategies.html), Rare Pike on [discards](https://rarepike.com/gin-rummy/discard-strategy/) and [knocking](https://rarepike.com/gin-rummy/knocking-strategy/), [card-games.nz](https://card-games.nz/gin-rummy-strategy/), and two papers of the EAAI 2021 gin rummy challenge, [one](https://cdn.aaai.org/ojs/17827/17827-13-21321-1-2-20210518.pdf) and [two](https://cdn.aaai.org/ojs/17837/17837-13-21331-1-2-20210518.pdf)
 
-Baiting the other side into a discard at gin was read about and is not built.
+Baiting the other side into a discard at gin was read about and is not built. What was tried and left out is in [the three games](duel-games.md#who-you-play-against).
 
 ## Release questions
 

@@ -37,6 +37,63 @@ static func best(cards: Array[PlayingCard]) -> GinHand:
 	return hand
 
 
+## What [method best] would leave loose, in pips, without saying which cards.
+## Several times quicker, for a player who asks it of every card to come.
+static func cost_of(cards: Array[PlayingCard]) -> int:
+	var total: int = 0
+	for card: PlayingCard in cards:
+		total += DuelGame.pips(card)
+	return total - melded_in(bits_of(cards))
+
+
+## A word for each suit with one bit for each card, the ace at bit 1.
+static func bits_of(cards: Array[PlayingCard]) -> PackedInt32Array:
+	var by_suit: PackedInt32Array = [0, 0, 0, 0]
+	for card: PlayingCard in cards:
+		by_suit[card.suit] |= 1 << DuelGame.order(card)
+	return by_suit
+
+
+## The most pips that melds can hold out of these cards.
+static func melded_in(by_suit: PackedInt32Array) -> int:
+	return _most_melded(by_suit, 1)
+
+
+## The most pips that melds can hold, from this number up. One bit stands
+## for one card, a word for each suit.
+static func _most_melded(by_suit: PackedInt32Array, from: int) -> int:
+	var most: int = 0
+	for order: int in range(from, 14):
+		var bit: int = 1 << order
+		var pips: int = mini(order, 10)
+		var same: int = 0
+		for suit: int in range(4):
+			if not by_suit[suit] & bit:
+				continue
+			same += 1
+			# Runs that begin here. The cards below stay loose or are melded.
+			var length: int = 0
+			var worth: int = 0
+			var left: PackedInt32Array = by_suit.duplicate()
+			while by_suit[suit] & (bit << length):
+				left[suit] &= ~(bit << length)
+				worth += mini(order + length, 10)
+				length += 1
+				if length >= 3:
+					most = maxi(most, worth + _most_melded(left, order))
+		if same < 3:
+			continue
+		for spared: int in range(-1, 4):
+			if spared >= 0 and (same == 3 or not by_suit[spared] & bit):
+				continue
+			var rest: PackedInt32Array = by_suit.duplicate()
+			for suit: int in range(4):
+				if suit != spared:
+					rest[suit] &= ~bit
+			most = maxi(most, pips * (3 if spared >= 0 else same) + _most_melded(rest, order))
+	return most
+
+
 ## The meld a card is in, or an empty list.
 func meld_of(card: PlayingCard) -> Array[PlayingCard]:
 	var found: Array[PlayingCard] = []
