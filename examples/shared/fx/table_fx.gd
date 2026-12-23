@@ -249,8 +249,8 @@ func _draw() -> void:
 
 func _draw_praise(at: Vector2, t: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.52, 1.0, t)
-	var gold: Color = Color(ExampleStyle.ACCENT, fade)
-	var white: Color = Color(ExampleStyle.TEXT, fade)
+	var gold: Color = Color(TableSkin.worn().accent, fade)
+	var white: Color = Color(TableSkin.worn().text, fade)
 	for i: int in range(15):
 		var u: float = clampf(t * 1.32 - (i % 4) * 0.09, 0.0, 1.0)
 		var p: Vector2 = at + Vector2((i * 53) % 165 - 82, -36 - ease(u, 0.4) * (16 + i % 5 * 7))
@@ -264,16 +264,16 @@ func _sparks(at: Vector2, t: float, rays: int, reach: float) -> void:
 		var ray: Vector2 = Vector2.RIGHT.rotated(index * 2.4)
 		var radius: float = reach + (55.0 + float(index % 7) * 10.0) * (1.0 - pow(1.0 - t, 3.0))
 		var point: Vector2 = at + ray * radius + Vector2.DOWN * t * t * 60.0
-		var color: Color = Color(ExampleStyle.ACCENT if index % 3 else Color.WHITE, 1.0 - t * t)
+		var color: Color = Color(TableSkin.worn().accent if index % 3 else Color.WHITE, 1.0 - t * t)
 		draw_line(point, point + ray * 11.0 * (1.0 - t), color, 3.0, true)
 		if index % 4 == 0:
 			SuitArt.draw(self, PlayingCard.Suit.DIAMONDS, point, 7.0 - 4.0 * t, color)
 
 
 func _draw_count(mark: Mark) -> void:
-	var ink: Color = Color(ExampleStyle.ACCENT, 1.0 - smoothstep(0.87, 1.2, mark.age))
+	var ink: Color = Color(TableSkin.worn().accent, 1.0 - smoothstep(0.87, 1.2, mark.age))
 	var point: Vector2 = mark.at + Vector2(-60.0, 0.0 if still else -25.0 * mark.age)
-	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
+	var font: Font = TableSkin.worn().interface_bold_font
 	draw_string_outline(
 		font, point, mark.count_text(), HORIZONTAL_ALIGNMENT_CENTER, 120, 34, 6, Color.BLACK
 	)
@@ -284,14 +284,14 @@ func _draw_heart(at: Vector2, t: float, reach: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.55, 1.0, t)
 	var radius: float = reach * (0.4 + 0.6 * (1.0 - pow(1.0 - t, 3.0)))
 	var split: float = reach * HEART_SPLIT * smoothstep(0.3, 1.0, t)
-	var red: Color = Color(CardArt.RED_INK, 0.95 * fade)
+	var red: Color = Color(TableSkin.worn().hearts, 0.95 * fade)
 	for half: int in range(2):
 		var side: float = -1.0 if half == 0 else 1.0
 		draw_set_transform(
 			at + Vector2(side * split, 0), side * split * 0.009, Vector2.ONE * radius
 		)
 		draw_colored_polygon(_halves[half], red)
-		draw_polyline(_crack, Color(ExampleStyle.TEXT, fade), 1.6 / radius, true)
+		draw_polyline(_crack, Color(TableSkin.worn().text, fade), 1.6 / radius, true)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -323,7 +323,7 @@ func _draw_moon(at: Vector2, t: float) -> void:
 	for ring: int in range(3):
 		var grown: float = clampf(t * 1.6 - ring * 0.18, 0.0, 1.0)
 		if grown > 0.0:
-			var ink: Color = Color(ExampleStyle.ACCENT, (1.0 - grown) * 0.9)
+			var ink: Color = Color(TableSkin.worn().accent, (1.0 - grown) * 0.9)
 			draw_arc(at, 30.0 + 250.0 * grown, 0.0, TAU, 64, ink, 6.0 * (1.0 - grown) + 1.0, true)
 	_sparks(at, minf(t * 1.5, 1.0), 48, 50.0)
 	if t > 0.25:
@@ -337,7 +337,7 @@ func _draw_moon(at: Vector2, t: float) -> void:
 		var inner: Vector2 = Vector2.UP.rotated(PI * index / 24.0) * size
 		crescent.append(at + Vector2(-inner.x * 0.45, inner.y))
 	draw_colored_polygon(crescent, Color(Color.WHITE, fade))
-	draw_polyline(crescent, Color(ExampleStyle.ACCENT, fade), 2.0, true)
+	draw_polyline(crescent, Color(TableSkin.worn().accent, fade), 2.0, true)
 
 
 class Mark:

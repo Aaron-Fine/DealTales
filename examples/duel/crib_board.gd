@@ -95,7 +95,7 @@ func _draw() -> void:
 			draw_circle(at + Vector2(0.0, 0.8), 2.9, Color(1.0, 0.86, 0.66, 0.4), true, -1.0, true)
 			draw_circle(at, 2.5, Color("1f120a"), true, -1.0, true)
 	var streets: int = maxi(1, floori((target - 1) / float(STREET)))
-	var font: Font = ExampleStyle.INTERFACE_FONT
+	var font: Font = TableSkin.worn().interface_font
 	for street: int in range(streets):
 		var last: Vector2 = hole((street + 1) * STREET, 0)
 		var lift: float = -14.0 if street % 2 == 0 else 24.0
@@ -106,7 +106,7 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_CENTER,
 			40.0,
 			14,
-			ExampleStyle.TEXT
+			TableSkin.worn().text
 		)
 	for side: int in range(2):
 		_draw_peg(hole(_back[side], side), side, 0.55)

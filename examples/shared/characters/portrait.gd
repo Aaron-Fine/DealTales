@@ -35,4 +35,4 @@ func _draw() -> void:
 	draw_set_transform(size * 0.5, 0.0, Vector2.ONE * _radius / 32.0)
 	draw_circle(Vector2.ZERO, 32.0, RIM, true, -1.0, true)
 	draw_circle(Vector2.ZERO, 29.5, BEHIND, true, -1.0, true)
-	CharacterArt.draw(self, SpeakerStyle.usual_name(who), mood, Vector2.ZERO, true)
+	CharacterArt.draw(self, who, mood, Vector2.ZERO, true)

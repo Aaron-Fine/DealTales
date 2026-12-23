@@ -7,6 +7,37 @@ extends RefCounted
 
 
 static func entries(rules: DuelRules) -> Array[RuleReferenceEntry]:
+	var found: Array[RuleReferenceEntry] = _rules_of(rules)
+	if not found.is_empty():
+		found.append_array(_ways_to_play(rules.game))
+	return found
+
+
+## What the characters go by, in two pages: what William does, and what
+## Emily does beyond that. Advice comes from the same list.
+static func _ways_to_play(game: Duel.GameId) -> Array[RuleReferenceEntry]:
+	var basics: DuelProfile = DuelKit.profile(game, Duel.Character.WILLIAM)
+	var further: DuelProfile = DuelKit.profile(game, Duel.Character.EMILY)
+	for technique: DuelTechnique in basics.techniques():
+		further = further.without(technique.key)
+	return [
+		RuleReferenceEntry.with_rows(
+			&"ways_basic", "Ways to play: first habits", _ideas(basics), []
+		),
+		RuleReferenceEntry.with_rows(
+			&"ways_further", "Ways to play: going further", _ideas(further), []
+		),
+	]
+
+
+static func _ideas(profile: DuelProfile) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for technique: DuelTechnique in profile.techniques():
+		parts.append("%s: %s" % [technique.title.to_upper(), technique.idea])
+	return "\n\n".join(parts)
+
+
+static func _rules_of(rules: DuelRules) -> Array[RuleReferenceEntry]:
 	match rules.game:
 		Duel.GameId.CRIBBAGE:
 			return _cribbage(rules)

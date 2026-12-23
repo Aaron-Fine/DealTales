@@ -56,9 +56,9 @@ func texts() -> Array[String]:
 
 func _draw() -> void:
 	for mark: Mark in _marks:
-		var ink: Color = ExampleStyle.ACCENT if mark.is_meld else ExampleStyle.TEXT_MUTED
+		var ink: Color = TableSkin.worn().accent if mark.is_meld else TableSkin.worn().text_muted
 		var width: float = 3.0 if mark.is_meld else 1.5
-		var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
+		var font: Font = TableSkin.worn().interface_bold_font
 		var words: float = font.get_string_size(mark.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var middle: float = (mark.from + mark.to) * 0.5
 		var y: float = mark.top + 8.0

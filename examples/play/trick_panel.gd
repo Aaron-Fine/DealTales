@@ -62,7 +62,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
 	_title = ExampleStyle.label("", 24, true)
-	_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_title.add_theme_color_override("font_color", TableSkin.worn().accent)
 	column.add_child(_title)
 	_area = Control.new()
 	_area.name = "TrickCards"

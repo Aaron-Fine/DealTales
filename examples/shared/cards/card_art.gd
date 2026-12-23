@@ -8,14 +8,6 @@ extends RefCounted
 ## A king has a beard, a queen long hair and a jack a cap, so a rank can be
 ## told without its letter. The queen of spades wears a robe of her own.
 
-const PAPER: Color = Color("fdf9ee")
-const RIM: Color = Color("b9ae93")
-const GOLD: Color = Color("d9b566")
-const BLACK_INK: Color = Color("20232b")
-const RED_INK: Color = Color("b3261e")
-const BACK: Color = Color("7a2230")
-const BACK_MARK: Color = Color(0.851, 0.71, 0.4, 0.62)
-
 const PIP: float = 9.0
 const LEFT: float = 48.0
 const RIGHT: float = 78.0
@@ -30,6 +22,8 @@ const HAIR: Color = Color("6b4423")
 const GRAY: Color = Color("a59c8c")
 const BLUE: Color = Color("2c4a78")
 const VIOLET: Color = Color("54306f")
+const ROBE_RED: Color = Color("b3261e")
+const LINE: Color = Color("20232b")
 
 const ROBE: Array[Vector2] = [
 	Vector2(-24, 0),
@@ -71,23 +65,25 @@ static var _marks: Dictionary[Vector2, PackedVector2Array] = {}
 
 
 static func ink(suit: PlayingCard.Suit) -> Color:
-	if suit == PlayingCard.Suit.CLUBS or suit == PlayingCard.Suit.SPADES:
-		return BLACK_INK
-	return RED_INK
+	return TableSkin.worn().ink(suit)
 
 
 ## The printed part of a back, inside a margin of paper.
 static func draw_back(canvas: CanvasItem, size: Vector2) -> void:
+	var skin: TableSkin = TableSkin.worn()
+	if skin.back != null:
+		canvas.draw_texture_rect(skin.back, Rect2(Vector2.ZERO, size), false)
+		return
 	_ensure()
 	var k: float = size.x / 96.0
 	var inside: Rect2 = Rect2(Vector2.ZERO, size).grow(-6.0 * k)
-	_panel.bg_color = BACK
-	_panel.border_color = GOLD
+	_panel.bg_color = skin.back_color
+	_panel.border_color = skin.card_gold
 	_panel.set_corner_radius_all(maxi(2, roundi(5.0 * k)))
 	canvas.draw_style_box(_panel, inside)
 	var points: PackedVector2Array = _lattice(inside)
 	RenderingServer.canvas_item_add_triangle_array(
-		canvas.get_canvas_item(), _order(points.size()), points, PackedColorArray([BACK_MARK])
+		canvas.get_canvas_item(), _order(points.size()), points, PackedColorArray([skin.back_mark])
 	)
 
 
@@ -95,6 +91,10 @@ static func draw_back(canvas: CanvasItem, size: Vector2) -> void:
 ## figure for a court.
 static func draw_middle(canvas: CanvasItem, card: PlayingCard, from: Transform2D) -> void:
 	var color: Color = ink(card.suit)
+	var skin: TableSkin = TableSkin.worn()
+	if skin.middles.has(card.id):
+		canvas.draw_texture_rect(skin.middles[card.id], PANEL, false)
+		return
 	match card.rank:
 		PlayingCard.Rank.ACE:
 			SuitArt.draw(canvas, card.suit, Vector2(MIDDLE - 3.0, 70.0), 27.0, color)
@@ -136,15 +136,15 @@ static func _draw_court(
 ) -> void:
 	_ensure()
 	_panel.bg_color = PANEL_PAPER
-	_panel.border_color = GOLD
+	_panel.border_color = TableSkin.worn().card_gold
 	_panel.set_corner_radius_all(4)
 	canvas.draw_style_box(_panel, PANEL)
-	var black: bool = color == BLACK_INK
-	var robe: Color = BLUE if black else RED_INK
-	var trim: Color = RED_INK if black else BLUE
+	var is_red: bool = [PlayingCard.Suit.DIAMONDS, PlayingCard.Suit.HEARTS].has(card.suit)
+	var robe: Color = ROBE_RED if is_red else BLUE
+	var trim: Color = BLUE if is_red else ROBE_RED
 	if card.suit == PlayingCard.Suit.SPADES and card.rank == PlayingCard.Rank.QUEEN:
 		robe = VIOLET
-		trim = BLACK_INK
+		trim = LINE
 	for turned: bool in [false, true]:
 		canvas.draw_set_transform_matrix(
 			from * Transform2D(PI if turned else 0.0, PANEL.get_center())
@@ -153,7 +153,9 @@ static func _draw_court(
 		SuitArt.draw(canvas, card.suit, Vector2(-17.0, -43.0), 5.5, color)
 	canvas.draw_set_transform_matrix(from)
 	var middle: Vector2 = PANEL.get_center()
-	canvas.draw_line(middle - Vector2(24.0, 0.0), middle + Vector2(24.0, 0.0), GOLD, 2.5)
+	canvas.draw_line(
+		middle - Vector2(24.0, 0.0), middle + Vector2(24.0, 0.0), TableSkin.worn().card_gold, 2.5
+	)
 
 
 static func _draw_figure(
@@ -164,26 +166,34 @@ static func _draw_figure(
 		_fill(canvas, LONG_HAIR, HAIR)
 	_fill(canvas, ROBE, robe)
 	_fill(canvas, COLLAR, trim)
-	canvas.draw_line(Vector2(-8, -19), Vector2(0, -6), GOLD, 1.5, true)
-	canvas.draw_line(Vector2(8, -19), Vector2(0, -6), GOLD, 1.5, true)
+	canvas.draw_line(Vector2(-8, -19), Vector2(0, -6), TableSkin.worn().card_gold, 1.5, true)
+	canvas.draw_line(Vector2(8, -19), Vector2(0, -6), TableSkin.worn().card_gold, 1.5, true)
 	for side: float in [-1.0, 1.0]:
-		canvas.draw_line(Vector2(14.0 * side, -16.0), Vector2(17.0 * side, 0.0), GOLD, 1.5, true)
+		canvas.draw_line(
+			Vector2(14.0 * side, -16.0),
+			Vector2(17.0 * side, 0.0),
+			TableSkin.worn().card_gold,
+			1.5,
+			true
+		)
 	if rank == PlayingCard.Rank.JACK:
 		canvas.draw_circle(Vector2(0, -30), 10.0, HAIR, true, -1.0, true)
 	canvas.draw_circle(Vector2(0, -30), 8.0, SKIN, true, -1.0, true)
 	if rank == PlayingCard.Rank.KING:
 		_fill(canvas, BEARD, GRAY)
-		canvas.draw_line(Vector2(-3, -26), Vector2(3, -26), BLACK_INK, 1.2, true)
+		canvas.draw_line(Vector2(-3, -26), Vector2(3, -26), LINE, 1.2, true)
 	else:
-		canvas.draw_line(Vector2(-2, -26), Vector2(2, -26), RED_INK, 1.4, true)
+		canvas.draw_line(Vector2(-2, -26), Vector2(2, -26), ROBE_RED, 1.4, true)
 	for side: float in [-1.0, 1.0]:
-		canvas.draw_circle(Vector2(3.2 * side, -31.0), 1.2, BLACK_INK, true, -1.0, true)
+		canvas.draw_circle(Vector2(3.2 * side, -31.0), 1.2, LINE, true, -1.0, true)
 	if rank == PlayingCard.Rank.JACK:
 		_fill(canvas, CAP, robe)
-		canvas.draw_line(Vector2(-11, -35.5), Vector2(11, -35.5), GOLD, 2.0, true)
-		canvas.draw_line(Vector2(9, -43), Vector2(17, -49), GOLD, 2.0, true)
+		canvas.draw_line(
+			Vector2(-11, -35.5), Vector2(11, -35.5), TableSkin.worn().card_gold, 2.0, true
+		)
+		canvas.draw_line(Vector2(9, -43), Vector2(17, -49), TableSkin.worn().card_gold, 2.0, true)
 		return
-	_fill(canvas, CROWN, GOLD)
+	_fill(canvas, CROWN, TableSkin.worn().card_gold)
 	canvas.draw_line(Vector2(-9, -37), Vector2(9, -37), trim, 1.5, true)
 
 

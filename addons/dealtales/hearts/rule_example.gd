@@ -29,9 +29,13 @@ class Row:
 
 
 ## What the example shows, in a sentence.
-var caption: String = ""
+var caption: String = "":
+	set(value):
+		caption = CastNames.put_in(value)
 ## What happens, in a sentence that reads the active values.
-var outcome: String = ""
+var outcome: String = "":
+	set(value):
+		outcome = CastNames.put_in(value)
 ## The seat that has to choose. Meaningful when [member has_seat].
 var seat: Hearts.Seat = Hearts.Seat.EMILY
 var has_seat: bool = false

@@ -11,44 +11,37 @@ extends RefCounted
 enum Mood { CALM = 0, PLEASED = 1, RUEFUL = 2 }
 
 const LINE: Color = Color("20232b")
-const PALE: Color = Color("f0c9a0")
-const BROWN: Color = Color("a86f4a")
-const WHITE_HAIR: Color = Color("d9d4c8")
-const RED_HAIR: Color = Color("6b3626")
-const DARK_HAIR: Color = Color("2b2320")
-const KNOWN: Array[String] = ["William", "Emily", "James"]
+## The round frame of a portrait, seen from its middle.
+const FRAME: float = 29.5
 
 
 ## Whether there is a face for this speaker. A host's own speakers and the
 ## table have none.
 static func has_face(who: String) -> bool:
-	return KNOWN.has(SpeakerStyle.usual_name(who))
-
-
-static func skin_of(who: String) -> Color:
-	return BROWN if who == "James" else PALE
-
-
-static func hair_of(who: String) -> Color:
-	match who:
-		"Emily":
-			return RED_HAIR
-		"James":
-			return DARK_HAIR
-	return WHITE_HAIR
+	return TableSkin.character(who) != null
 
 
 ## Head and shoulders. [param framed] cuts the shoulders to the round frame
 ## of a portrait. [param gaze] moves the eyes, from -1 to 1 each way.
-static func draw(canvas: CanvasItem, who: String, mood: Mood, gaze: Vector2, framed: bool) -> void:
-	var skin: Color = skin_of(who)
-	var hair: Color = hair_of(who)
+static func draw(
+	canvas: CanvasItem, named: String, mood: Mood, gaze: Vector2, framed: bool
+) -> void:
+	var look: CharacterSkin = TableSkin.character(named)
+	if look == null:
+		return
+	var picture: Texture2D = look.face_for(mood) if framed else look.figure_for(mood)
+	if picture != null:
+		_draw_picture(canvas, picture, look, framed)
+		return
+	var who: String = CastNames.USUAL[StringName(look.key)]
+	var skin: Color = look.skin
+	var hair: Color = look.hair
 	if who == "Emily":
 		canvas.draw_circle(Vector2(0.0, -3.0), 17.5, hair, true, -1.0, true)
 		canvas.draw_colored_polygon(_rounded(Rect2(-17.5, -4.0, 35.0, 21.0), 6.0), hair)
 	elif who == "James":
 		canvas.draw_circle(Vector2(0.0, -9.0), 15.5, hair, true, -1.0, true)
-	var shirt: Color = SpeakerStyle.color(who).darkened(0.08)
+	var shirt: Color = look.color.darkened(0.08)
 	canvas.draw_colored_polygon(_framed_shoulders() if framed else _shoulders(), shirt)
 	canvas.draw_colored_polygon(
 		PackedVector2Array([Vector2(-6.5, 10.0), Vector2(6.5, 10.0), Vector2(0.0, 18.0)]),
@@ -57,7 +50,31 @@ static func draw(canvas: CanvasItem, who: String, mood: Mood, gaze: Vector2, fra
 	canvas.draw_rect(Rect2(-4.5, 5.0, 9.0, 7.0), skin.darkened(0.12))
 	canvas.draw_circle(Vector2(0.0, -4.0), 13.0, skin, true, -1.0, true)
 	_draw_hair(canvas, who, hair)
-	_draw_features(canvas, who, mood, gaze)
+	_draw_features(canvas, who, hair.darkened(0.35), mood, gaze)
+
+
+## A host's own picture: the upper square of it in the round frame, or all
+## of it behind the table.
+static func _draw_picture(
+	canvas: CanvasItem, picture: Texture2D, look: CharacterSkin, framed: bool
+) -> void:
+	var full: Vector2 = picture.get_size()
+	if not framed:
+		var tall: Vector2 = full * look.figure_height / full.y
+		var corner: Vector2 = Vector2(-tall.x * 0.5, look.figure_bottom - tall.y)
+		canvas.draw_texture_rect(picture, Rect2(corner, tall), false)
+		return
+	var side: float = minf(full.x, full.y)
+	var points: PackedVector2Array = PackedVector2Array()
+	var places: PackedVector2Array = PackedVector2Array()
+	for index: int in range(48):
+		var toward: Vector2 = Vector2.from_angle(TAU * index / 48.0)
+		points.append(toward * FRAME)
+		var pixel: Vector2 = (
+			Vector2((full.x - side) * 0.5, 0.0) + (toward + Vector2.ONE) * side * 0.5
+		)
+		places.append(pixel / full)
+	canvas.draw_colored_polygon(points, Color.WHITE, places, picture)
 
 
 static func _draw_hair(canvas: CanvasItem, who: String, hair: Color) -> void:
@@ -72,8 +89,9 @@ static func _draw_hair(canvas: CanvasItem, who: String, hair: Color) -> void:
 			canvas.draw_colored_polygon(_cap(Vector2(0.0, -8.0), 13.5, 0.0), hair)
 
 
-static func _draw_features(canvas: CanvasItem, who: String, mood: Mood, gaze: Vector2) -> void:
-	var brow: Color = hair_of(who).darkened(0.35)
+static func _draw_features(
+	canvas: CanvasItem, who: String, brow: Color, mood: Mood, gaze: Vector2
+) -> void:
 	for side: float in [-1.0, 1.0]:
 		var eye: Vector2 = Vector2(4.8 * side, -3.5)
 		var inner: Vector2 = Vector2(2.8 * side, -9.0)

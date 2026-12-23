@@ -374,8 +374,9 @@ func _say(cue: String) -> void:
 		_balloon.clear()
 		_on_cue_ended()
 		return
-	_balloon.show_text(next.character, next.text, "", "", true)
-	line_shown.emit(next.text)
+	var words: String = CastNames.put_in(next.text)
+	_balloon.show_text(next.character, words, "", "", true)
+	line_shown.emit(words)
 
 
 func _on_advance_requested() -> void:
@@ -454,7 +455,7 @@ func _build() -> void:
 	add_child(_window)
 	_help = ExampleStyle.label(ExampleStyle.controls(muted, reduced_motion), 16)
 	_help.position = Vector2(140, 232)
-	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	add_child(_help)
 	var title: Label = ExampleStyle.label("A long wet afternoon", 30, true)
 	title.position = Vector2(140.0, 150.0)
@@ -462,7 +463,7 @@ func _build() -> void:
 	var note: Label = ExampleStyle.label(
 		"A host story around a match of two hands. It keeps the score sheet between them.", 19
 	)
-	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	note.position = Vector2(140.0, 196.0)
 	add_child(note)
 	_ending = ExampleStyle.label("You leave the table. The story goes on from here.", 24)

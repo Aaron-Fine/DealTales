@@ -42,7 +42,7 @@ func _build_table() -> void:
 	_deadwood_note = _at(ExampleStyle.label("", 15), Vector2(100.0, 46.0)) as Label
 	_deadwood_note.size = Vector2(164.0, 44.0)
 	_deadwood_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_deadwood_note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_deadwood_note.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	panel.add_child(_deadwood_note)
 	panel.add_child(_at(ExampleStyle.label("Where the cards are", 17, true), Vector2(16.0, 104.0)))
 	map.position = Vector2(12.0, 132.0)
@@ -50,7 +50,7 @@ func _build_table() -> void:
 	var legend: Label = ExampleStyle.label(
 		"Gold is yours. Struck out is gone. Underlined is known to be across the table.", 13
 	)
-	legend.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	legend.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legend.position = Vector2(16.0, 234.0)
 	legend.size = Vector2(248.0, 40.0)
@@ -61,7 +61,7 @@ func _build_table() -> void:
 	_took.size = Vector2(248.0, 70.0)
 	panel.add_child(_took)
 	_stock_label = ExampleStyle.label("", 14)
-	_stock_label.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_stock_label.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_stock_label.position = STOCK_AT + Vector2(-20.0, DuelCard.SIZE.y + 6.0)
 	_stock_label.size = Vector2(DuelCard.SIZE.x + 40.0, 20.0)
 	_stock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

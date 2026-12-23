@@ -48,7 +48,7 @@ var _back: Button
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT_DARK
+	felt.color = TableSkin.worn().felt_dark
 	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ExampleStyle.dress(felt)
 	add_child(felt)
@@ -134,10 +134,10 @@ func refresh() -> void:
 	_start_open.disabled = _start.disabled
 	if problems.is_empty():
 		_issues.text = "These rules can be played.\n%s" % settings.rules_line()
-		_issues.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+		_issues.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	else:
 		_issues.text = "Cannot start:\n%s" % "\n".join(problems)
-		_issues.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+		_issues.add_theme_color_override("font_color", TableSkin.worn().accent)
 
 
 func _rule_row(setting: HeartsSetting) -> SettingRow:
@@ -309,7 +309,7 @@ func _build_seed(y: float) -> void:
 	box.content_margin_bottom = SettingRow.PAD_BOTTOM
 	box.content_margin_left = SettingRow.PAD_LEFT
 	box.content_margin_right = SettingRow.PAD_RIGHT
-	box.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
+	box.border_color = Color(TableSkin.worn().panel_border, 0.35)
 	panel.add_theme_stylebox_override("panel", box)
 	panel.position = Vector2(RIGHT, y)
 	panel.custom_minimum_size = Vector2(RIGHT_WIDTH, ROW_HEIGHT - ROW_GAP)
@@ -322,7 +322,7 @@ func _build_seed(y: float) -> void:
 	row.add_child(words)
 	words.add_child(ExampleStyle.label("Seed of the deal", 17, true))
 	var about: Label = ExampleStyle.label("Empty deals at random. Shown with the score.", 13)
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	words.add_child(about)
 	_seed = LineEdit.new()
 	_seed.name = "Seed"
@@ -331,7 +331,7 @@ func _build_seed(y: float) -> void:
 	_seed.text = settings.seed_text
 	_seed.custom_minimum_size = Vector2(120.0, 0.0)
 	_seed.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_seed.add_theme_font_override("font", ExampleStyle.INTERFACE_BOLD_FONT)
+	_seed.add_theme_font_override("font", TableSkin.worn().interface_bold_font)
 	_seed.add_theme_font_size_override("font_size", 18)
 	var field: StyleBoxFlat = ExampleStyle.panel_box(1)
 	field.bg_color = Color(0.17, 0.22, 0.28)
@@ -339,7 +339,7 @@ func _build_seed(y: float) -> void:
 	field.content_margin_left = 8
 	_seed.add_theme_stylebox_override("normal", field)
 	var lit: StyleBoxFlat = field.duplicate()
-	lit.border_color = ExampleStyle.FOCUS
+	lit.border_color = TableSkin.worn().focus
 	lit.set_border_width_all(3)
 	_seed.add_theme_stylebox_override("focus", lit)
 	_seed.accessibility_name = "Seed of the deal"
@@ -376,6 +376,6 @@ func _heading(text: String, x: float, note: String) -> void:
 	title.position = Vector2(x, 6.0)
 	add_child(title)
 	var hint: Label = ExampleStyle.label(note, 15)
-	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(x + 100.0, 20.0)
 	add_child(hint)

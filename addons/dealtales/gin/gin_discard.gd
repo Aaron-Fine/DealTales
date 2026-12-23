@@ -61,6 +61,35 @@ func danger(seen: GinView) -> int:
 	return found
 
 
+## How many melds of three the other side could still make with this card
+## out of cards this side has not seen or saw it pick up.
+func uses_for_other(seen: GinView) -> int:
+	var gone: Array[PlayingCard] = seen.hand + seen.discards
+	var mates: int = 0
+	for suit: PlayingCard.Suit in PlayingCard.Suit.values():
+		var mate: PlayingCard = PlayingCard.of(suit, card.rank)
+		if mate != card and not gone.has(mate):
+			mates += 1
+	# Two of three mates make three different sets, two make one.
+	var uses: int = 3 if mates == 3 else (1 if mates == 2 else 0)
+	var order: int = DuelGame.order(card)
+	var free: Array[bool] = []
+	for step: int in range(-2, 3):
+		free.append(step == 0 or _is_free(order + step, gone))
+	for from: int in range(3):
+		if free[from] and free[from + 1] and free[from + 2]:
+			uses += 1
+	return uses
+
+
+func _is_free(order: int, gone: Array[PlayingCard]) -> bool:
+	if order < 1 or order > 13:
+		return false
+	# The ace counts one here and stands last in the deck's own order.
+	var rank: int = PlayingCard.Rank.ACE if order == 1 else order
+	return not gone.has(PlayingCard.of(card.suit, rank as PlayingCard.Rank))
+
+
 ## The cards this side has not seen that would join a meld once this one
 ## is gone.
 func helpers(seen: GinView) -> Array[PlayingCard]:
@@ -70,12 +99,31 @@ func helpers(seen: GinView) -> Array[PlayingCard]:
 	for each: PlayingCard in PlayingCard.deck():
 		if seen.hand.has(each) or seen.discards.has(each) or seen.other_took.has(each):
 			continue
+		if not _could_join(rest, each):
+			continue
 		if (
 			GinHand.best(DuelGame.with_card(rest, each)).deadwood
 			< deadwood + (1 if deadwood == 0 else 0)
 		):
 			found.append(each)
 	return found
+
+
+## Whether two cards here would make a meld with this one: a quick look
+## that spares most cards the search for the best arrangement.
+static func _could_join(hand: Array[PlayingCard], new_card: PlayingCard) -> bool:
+	var same: int = 0
+	var near: int = 0
+	var order: int = DuelGame.order(new_card)
+	for each: PlayingCard in hand:
+		if each.rank == new_card.rank:
+			same += 1
+		elif each.suit == new_card.suit:
+			var step: int = DuelGame.order(each) - order
+			if absi(step) <= 2:
+				near |= 1 << (step + 2)
+	# Bits 0, 1, 3 and 4 are two below, one below, one above and two above.
+	return same >= 2 or near & 3 == 3 or near & 10 == 10 or near & 24 == 24
 
 
 static func _cheaper(left: GinDiscard, right: GinDiscard) -> bool:

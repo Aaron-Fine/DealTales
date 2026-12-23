@@ -41,7 +41,10 @@ func _init(match_setup: DuelSetup, with_audience: bool = true) -> void:
 	_game = DuelKit.game_for(setup.rules, setup.seed_value)
 	_game.with_audience = with_audience
 	_game.face_up = setup.face_up
-	_other = DuelKit.strategy(setup.rules.game, setup.opponent)
+	var own_way: DuelProfile = setup.opponent_profile
+	if own_way == null or own_way.game != setup.rules.game:
+		own_way = DuelKit.profile(setup.rules.game, setup.opponent)
+	_other = DuelPlanner.new(own_way)
 	_coach = DuelKit.strategy(setup.rules.game, Duel.Character.EMILY)
 	_judge = DuelKit.judge(setup.rules.game)
 
@@ -123,6 +126,7 @@ func to_resume() -> DuelSetup:
 	later.seed_value = setup.seed_value
 	later.opponent = setup.opponent
 	later.opponent_name = setup.opponent_name
+	later.opponent_profile = setup.opponent_profile
 	later.face_up = setup.face_up
 	later.commentary = commentary
 	later.introduced = introduced.duplicate()

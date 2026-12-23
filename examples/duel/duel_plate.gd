@@ -28,7 +28,7 @@ func _init(who: String) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = SIZE
 	custom_minimum_size = SIZE
-	_box.bg_color = Color(ExampleStyle.INK_PANEL, 0.94)
+	_box.bg_color = Color(TableSkin.worn().ink_panel, 0.94)
 	_box.set_corner_radius_all(16)
 	var badge: SpeakerBadge = SpeakerBadge.new()
 	badge.shape = SpeakerStyle.shape(who)
@@ -44,7 +44,7 @@ func _init(who: String) -> void:
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_score)
 	_role = ExampleStyle.label("", 14)
-	_role.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_role.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_role.position = Vector2(12.0, 64.0)
 	add_child(_role)
 
@@ -86,8 +86,8 @@ func _show(value: float) -> void:
 
 
 func _draw() -> void:
-	_box.border_color = ExampleStyle.ACCENT if active else Color(ExampleStyle.GOLD, 0.6)
+	_box.border_color = TableSkin.worn().accent if active else Color(TableSkin.worn().gold, 0.6)
 	_box.set_border_width_all(3 if active else 1)
 	draw_style_box(_box, Rect2(Vector2.ZERO, size))
 	if active:
-		draw_rect(Rect2(14.0, size.y - 9.0, size.x - 28.0, 3.0), ExampleStyle.ACCENT)
+		draw_rect(Rect2(14.0, size.y - 9.0, size.x - 28.0, 3.0), TableSkin.worn().accent)

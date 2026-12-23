@@ -25,7 +25,7 @@ const VOICES: Dictionary[Hearts.Seat, String] = {
 }
 
 var reduced_motion: bool = false
-var _resource: DialogueResource = load(PATH) as DialogueResource
+var _resource: DialogueResource = _lines()
 var _box: PanelContainer = PanelContainer.new()
 var _words: Label = ExampleStyle.label("", 17)
 var _left: float = 0.0
@@ -41,19 +41,24 @@ func _init() -> void:
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.name = "Bubble"
 	var paper: StyleBoxFlat = StyleBoxFlat.new()
-	paper.bg_color = CardArt.PAPER
+	paper.bg_color = TableSkin.worn().paper
 	paper.set_corner_radius_all(16)
 	paper.set_content_margin_all(12)
 	paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
 	paper.shadow_size = 8
 	_box.add_theme_stylebox_override("panel", paper)
-	_words.add_theme_font_override("font", ExampleStyle.DIALOGUE_FONT)
+	_words.add_theme_font_override("font", TableSkin.worn().dialogue_font)
 	_words.add_theme_color_override("font_color", Color("2a2320"))
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_words.custom_minimum_size = Vector2(WIDTH - 24.0, 0.0)
 	_box.add_child(_words)
 	_box.hide()
 	add_child(_box)
+
+
+static func _lines() -> DialogueResource:
+	var own: DialogueResource = TableSkin.worn().table_talk
+	return own if own != null else load(PATH) as DialogueResource
 
 
 ## A new hand: everybody may speak again.
@@ -121,7 +126,7 @@ func _speak(stem: String, seat: Hearts.Seat) -> void:
 	var line: DialogueLine = await DialogueManager.get_next_dialogue_line(_resource, cue)
 	if line == null or ticket != _ticket or not is_inside_tree():
 		return
-	_words.text = line.text
+	_words.text = CastNames.put_in(line.text)
 	_box.show()
 	_box.reset_size()
 	_box.position = PLACES[seat]

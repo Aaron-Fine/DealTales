@@ -24,12 +24,12 @@ func _init(title: String, about: String, cards: Array[String]) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	accessibility_name = title
 	accessibility_description = about
-	_box.bg_color = Color(ExampleStyle.INK_PANEL, 0.97)
+	_box.bg_color = Color(TableSkin.worn().ink_panel, 0.97)
 	_box.set_corner_radius_all(16)
 	_ring.draw_center = false
 	_ring.set_corner_radius_all(20)
 	_ring.set_border_width_all(4)
-	_ring.border_color = ExampleStyle.FOCUS
+	_ring.border_color = TableSkin.worn().focus
 	for index: int in range(cards.size()):
 		var face: LessonCardFace = CardPicture.make(
 			PlayingCard.from_id(StringName(cards[index])), 1.0
@@ -38,12 +38,12 @@ func _init(title: String, about: String, cards: Array[String]) -> void:
 		add_child(face)
 		_faces.append(face)
 	var name_label: Label = _line(title, 30, true, 214.0)
-	name_label.add_theme_font_override("font", ExampleStyle.DIALOGUE_FONT)
-	name_label.add_theme_color_override("font_color", ExampleStyle.TITLE)
+	name_label.add_theme_font_override("font", TableSkin.worn().dialogue_font)
+	name_label.add_theme_color_override("font_color", TableSkin.worn().title)
 	_about = _line(about, 17, false, 258.0)
 	_about.size = Vector2(SIZE.x - 40.0, 60.0)
 	_record = _line("", 15, false, 340.0)
-	_record.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_record.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	for changed: Signal in [focus_entered, mouse_entered]:
 		changed.connect(_raise.bind(1.0))
 	focus_exited.connect(_settle)
@@ -104,7 +104,7 @@ func _place() -> void:
 
 func _draw() -> void:
 	_box.border_color = (
-		ExampleStyle.ACCENT if _goal > 0.0 else Color(ExampleStyle.PANEL_BORDER, 0.4)
+		TableSkin.worn().accent if _goal > 0.0 else Color(TableSkin.worn().panel_border, 0.4)
 	)
 	draw_style_box(_box, Rect2(Vector2.ZERO, size))
 	if has_focus():

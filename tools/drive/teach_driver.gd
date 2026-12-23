@@ -158,7 +158,7 @@ func _hear() -> void:
 	_check_room(key)
 	if line != null:
 		var own: bool = not _stage.lines.characters.cue_for(line).is_empty()
-		var named: String = BalloonLinePresenter.SPEAKER_NAMES[line.speaker] if own else "Table"
+		var named: String = BalloonLinePresenter.speaker_name(line.speaker) if own else "Table"
 		_check(speaker == named, "%s is said by %s: %s" % [key, named, speaker])
 		if not own and line.speaker != Hearts.Speaker.TABLE:
 			_check(words == line.rule_text, "%s: the table says the rule's own words" % key)

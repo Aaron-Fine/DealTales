@@ -5,19 +5,6 @@ extends Control
 ## table and the other players behind it. The table's cards and texts are
 ## drawn over it, and it takes no input.
 
-const WALL: Color = Color("3b2a35")
-const FRAME: Color = Color("6d4629")
-const NIGHT: Color = Color("24365c")
-const MOON: Color = Color("f6e7b0")
-const LAMP: Color = Color("d08a3e")
-## The cloth of each game, so a glance tells which one is on the table.
-const CLOTHS: Dictionary[StringName, Color] = {
-	&"hearts": Color("1f6a4b"),
-	&"cassino": Color("1f5566"),
-	&"cribbage": Color("6a3a2c"),
-	&"gin": Color("40386b"),
-}
-
 ## The middle and the reach of the table top, rail included.
 var middle: Vector2 = Vector2(640.0, 551.0)
 var reach: Vector2 = Vector2(760.0, 341.0)
@@ -25,7 +12,6 @@ var lamp: Vector2 = Vector2(640.0, 400.0)
 var window_at: Rect2 = Rect2(396.0, 62.0, 132.0, 118.0)
 
 var _sitters: Dictionary[String, Sitter] = {}
-var _wall: ColorRect
 var _top: ColorRect
 var _fittings: Node2D = Node2D.new()
 var _cloth: Color
@@ -33,15 +19,23 @@ var _cloth: Color
 
 func _init(game: StringName) -> void:
 	name = "Room"
-	_cloth = CLOTHS.get(game, ExampleStyle.FELT)
+	_cloth = TableSkin.worn().cloths.get(game, TableSkin.worn().felt)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_wall = _sheet(WALL, preload("res://examples/shared/room/room_wall.gdshader"))
-	add_child(_wall)
-	_fittings.draw.connect(_draw_fittings)
+	var skin: TableSkin = TableSkin.worn()
+	if skin.backdrop != null:
+		add_child(_picture(skin.backdrop))
+		var shade: ColorRect = ColorRect.new()
+		shade.color = skin.backdrop_shade
+		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(shade)
+	elif not skin.open_room:
+		add_child(_sheet(skin.wall, preload("res://examples/shared/room/room_wall.gdshader")))
+		_fittings.draw.connect(_draw_fittings)
 	add_child(_fittings)
 	for who: String in _sitters:
 		add_child(_sitters[who])
@@ -94,10 +88,22 @@ func _sheet(color: Color, shader: Shader) -> ColorRect:
 	return made
 
 
+func _picture(backdrop: Texture2D) -> TextureRect:
+	var made: TextureRect = TextureRect.new()
+	made.name = "Backdrop"
+	made.texture = backdrop
+	made.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	made.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	made.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
 func _draw_fittings() -> void:
+	var skin: TableSkin = TableSkin.worn()
 	var glass: Rect2 = window_at.grow(-9.0)
-	_fittings.draw_rect(window_at, FRAME)
-	_fittings.draw_rect(glass, NIGHT)
+	_fittings.draw_rect(window_at, skin.window_frame)
+	_fittings.draw_rect(glass, skin.night)
 	# The same few stars every evening.
 	for star: Vector2 in [
 		Vector2(0.12, 0.2),
@@ -110,9 +116,13 @@ func _draw_fittings() -> void:
 		Vector2(0.36, 0.86),
 		Vector2(0.92, 0.36)
 	]:
-		_fittings.draw_circle(glass.position + star * glass.size, 1.1, Color(MOON, 0.8))
+		_fittings.draw_circle(glass.position + star * glass.size, 1.1, Color(skin.moon, 0.8))
 	var moon: Vector2 = glass.position + glass.size * Vector2(0.74, 0.26)
-	_fittings.draw_circle(moon, 13.0, MOON, true, -1.0, true)
+	_fittings.draw_circle(moon, 13.0, skin.moon, true, -1.0, true)
 	var center: Vector2 = glass.get_center()
-	_fittings.draw_rect(Rect2(center.x - 2.5, glass.position.y, 5.0, glass.size.y), FRAME)
-	_fittings.draw_rect(Rect2(glass.position.x, center.y - 2.5, glass.size.x, 5.0), FRAME)
+	_fittings.draw_rect(
+		Rect2(center.x - 2.5, glass.position.y, 5.0, glass.size.y), skin.window_frame
+	)
+	_fittings.draw_rect(
+		Rect2(glass.position.x, center.y - 2.5, glass.size.x, 5.0), skin.window_frame
+	)

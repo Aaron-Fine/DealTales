@@ -117,6 +117,19 @@ Added 2026-12-20 for the [complete convention](rules.md#the-complete-convention-
 
 At MVP, inspect the previous trick during a new turn and close it. Compare state, score, focus and event count before and after. Built headless in v0.3 as `tests/play/previous_trick_test.gd`: reading `HandSession.previous_trick()` at the learner's turn leaves the state digest, the observation, the open input and the count of port calls unchanged in both visibility modes. Focus is the panel's concern and waits for the example project.
 
+## Techniques, random lessons and skins
+
+Added 2026-12-23 for T07, T08 and I04 of the [requirements](requirements.md#four-games--v040).
+
+| What | Where |
+|---|---|
+| A technique taken away changes a move, the reason names one that decided, an added one takes part, and a profile cannot be changed after the fact | `duel_techniques_test` and one `*_techniques_test` for each game, with a position by hand for each idea |
+| What a technique is worth | `just bench-techniques`. A measure, not a check. The numbers are in [the three games](duel-games.md#who-you-play-against) |
+| Eighty random tricks: the learner must follow, may choose, and the choice decides who pays | `lesson_deals_test` |
+| Twelve random tricks played at the table, each reason in its character’s own words | `random_trick_scene_test` |
+| Names, pictures and contrast in a second skin, a table with no usual name left on it, and the usual look afterwards | `table_skin_test` |
+| Any scripted run in another look | `tools/drive/drive.gd` with `--skin=res://examples/skins/daylight/daylight.tres`, by hand |
+
 ## Narrative regression matrix
 
 Use these cases as the corresponding features arrive. Advanced assessments and other games are future checks. Built in v0.3 for Hearts: the only-legal-card moon shot, the fixture in the event spec, restart during speech and the tie followed by a narrow lead. The private-discard row holds in the form Hearts has: with hands concealed no bot reason, private highlight or cue reaches a port.

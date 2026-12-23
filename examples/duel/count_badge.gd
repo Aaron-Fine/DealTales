@@ -43,13 +43,13 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var middle: Vector2 = Vector2(RADIUS, RADIUS)
-	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
-	draw_circle(middle, RADIUS, ExampleStyle.PANEL, true, -1.0, true)
-	draw_arc(middle, RADIUS, 0.0, TAU, 48, Color(ExampleStyle.PANEL_BORDER, 0.35), 3.0, true)
+	var font: Font = TableSkin.worn().interface_bold_font
+	draw_circle(middle, RADIUS, TableSkin.worn().panel, true, -1.0, true)
+	draw_arc(middle, RADIUS, 0.0, TAU, 48, Color(TableSkin.worn().panel_border, 0.35), 3.0, true)
 	if _limit > 0 and _number > 0:
 		var share: float = minf(1.0, _number / float(_limit))
 		var from: float = -PI * 0.5
-		draw_arc(middle, RADIUS, from, from + TAU * share, 48, ExampleStyle.ACCENT, 5.0, true)
+		draw_arc(middle, RADIUS, from, from + TAU * share, 48, TableSkin.worn().accent, 5.0, true)
 	var letters: int = 34 + roundi(8.0 * _swell)
 	draw_string(
 		font,
@@ -58,14 +58,14 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_CENTER,
 		RADIUS * 2.0,
 		letters,
-		ExampleStyle.TEXT
+		TableSkin.worn().text
 	)
 	draw_string(
-		ExampleStyle.INTERFACE_FONT,
+		TableSkin.worn().interface_font,
 		Vector2(-30.0, RADIUS * 2.0 + 20.0),
 		_word,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		RADIUS * 2.0 + 60.0,
 		15,
-		ExampleStyle.TEXT_MUTED
+		TableSkin.worn().text_muted
 	)

@@ -9,13 +9,6 @@ extends RefCounted
 ## [HeartsRules] under the same snapshot the match plays under, so an
 ## example can never disagree with the game. Side-effect free.
 
-const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
-	Hearts.Seat.WILLIAM: "William",
-	Hearts.Seat.EMILY: "Emily",
-	Hearts.Seat.LEARNER: "the learner",
-	Hearts.Seat.JAMES: "James",
-}
-
 const DIRECTIONS: Dictionary[Hearts.PassDirection, String] = {
 	Hearts.PassDirection.LEFT: "to the left",
 	Hearts.PassDirection.RIGHT: "to the right",
@@ -279,7 +272,7 @@ static func _scoring(
 
 
 static func seat_name(seat: Hearts.Seat) -> String:
-	return SEAT_NAMES[seat]
+	return "the learner" if Hearts.is_learner(seat) else CastNames.of(Hearts.seat_key(seat))
 
 
 ## "the two of clubs, the king of diamonds and the four of spades".

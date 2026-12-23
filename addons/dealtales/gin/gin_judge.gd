@@ -21,7 +21,7 @@ func judge(view: DuelView, move: DuelMove) -> DuelVerdict:
 func _judge_draw(seen: GinView) -> DuelVerdict:
 	if seen.stock_only:
 		return DuelVerdict.none()
-	var meld: Array[PlayingCard] = GinStrategy.gain_from(seen, seen.top())
+	var meld: Array[PlayingCard] = GinOutlook.gain_from(seen, seen.top())
 	if meld.is_empty():
 		return DuelVerdict.none()
 	return DuelVerdict.of(

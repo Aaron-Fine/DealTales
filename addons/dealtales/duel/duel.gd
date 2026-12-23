@@ -31,11 +31,6 @@ const CHARACTER_KEYS: Dictionary[Character, StringName] = {
 	Character.WILLIAM: &"william",
 	Character.EMILY: &"emily",
 }
-const CHARACTER_NAMES: Dictionary[Character, String] = {
-	Character.JAMES: "James",
-	Character.WILLIAM: "William",
-	Character.EMILY: "Emily",
-}
 
 
 static func sides() -> Array[Seat]:
@@ -55,4 +50,4 @@ static func other(side: Seat) -> Seat:
 
 
 static func character_name(character: Character) -> String:
-	return CHARACTER_NAMES[character]
+	return CastNames.of(CHARACTER_KEYS[character])

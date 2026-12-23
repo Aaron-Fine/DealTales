@@ -13,6 +13,10 @@ A player’s strategic knowledge, memory, calculation budget, risk preference an
 
 ## First lesson • One trick, four perspectives
 
+**Every visit deals another trick.** `LessonDeals` draws random cards and a random leader until the trick teaches. The learner must follow suit, holds another suit that is refused, and has a choice in which one card costs points and another does not. The queen of spades is in two tricks of three. “Another trick” deals again and R plays the same one again, to compare choices. A test reads 80 of them.
+
+The rest of this section describes the arranged trick `hearts.last_club`. The tests and the scripted runs use it, and a host may ask for it. The lines of a random trick are in `trick_lines.dialogue` and have slots for its cards.
+
 Start mid-hand with hearts already broken, William leading and four cards per seat. This is a partial fixture. Score only this trick. Seat order is clockwise as listed.
 
 | Seat | Hand | Decision and reason |
@@ -25,7 +29,7 @@ Start mid-hand with hearts already broken, William leading and four cards per se
 Only the acting seat's hand and public state inform selection. The characters teach through their own actions. Face-up observations can explain the cost of a tactic without changing it.
 
 0. **Table** — “In Hearts, points are bad. Every heart you take costs 1 and the queen of spades costs 13. Lowest score wins, so try not to win a trick that holds them.” Highlight every penalty card the audience may see, here K♥, 5♥, 8♥, 2♥ and Q♠, until the learner advances. The two costs come from the ruleset in play. Nobody has played yet. The table keeps a one-line reminder in view for the rest of the lesson: “Lowest score wins. Hearts cost 1, the queen of spades costs 13.”
-1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
+1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. That hand has no clubs, and it holds the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
 2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Keep the led J♣ marked alongside 3♣ and 9♣ until the learner advances, then play 9♣.
 3. **Table** — “Clubs were led. You still have clubs, so you must play one.” Highlight 5♣ and K♣. Repeat the explanation if the learner tries 4♠ or 8♥. An illegal attempt never forfeits the turn.
 4. **James** — “No clubs here. I can discard any card, and I want to get rid of the queen.” Highlight the queen, then commit it.
@@ -37,13 +41,18 @@ Restart the whole scene to compare choices. The objective is a concept explained
 
 Use one read-only Godot scenario resource, `hearts.last_club`, for the table and the headless tests. Store the stable ID, four ordered hands, leader, broken-hearts flag, concept IDs and a typed [HeartsRuleset](rules.md) reference. Start each run from a fresh copy. Expected plays and scores belong in test assertions. Keep the resource free of scripted moves.
 
-The rules evaluator explains every held card. The strategy considers only allowed cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the seat’s tactic, then fall back to the lowest legal card with a stable suit order for ties.
+The rules evaluator explains every held card. The strategy considers only allowed cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the tactics in order, then fall back to the lowest legal card with a stable suit order for ties.
 
-| Seat | Tactic | Reason ID |
+In this lesson all three share one list, since any of them may hold any problem. After the forced play:
+
+| Order | Tactic | Reason ID |
 |---|---|---|
-| William | On lead, shed a non-penalty singleton. | `create_void` |
-| Emily | When following with two or more cards that lose to the current winner, play the highest of them and keep the lower ones. With fewer than two there is no low card left to preserve, so the tactic does not apply and the fallback chooses. | `preserve_low` |
-| James | When void, discard the queen if legal and it cannot win. | `discard_queen` |
+| 1 | On lead, shed a non-penalty singleton. | `create_void` |
+| 2 | When void, discard the queen of spades. | `discard_queen` |
+| 3 | When void without her, discard the highest heart, then the highest card. | `discard_heart`, `discard_high` |
+| 4 | When following with two or more cards that lose to the current winner, play the highest of them and keep the lower ones. | `preserve_low` |
+| 5 | When following with one such card, play it. | `duck_under` |
+| 6 | Keep the queen back when another card will do. | `keep_queen` |
 
 Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s remark about James. It makes two claims, that James is void in clubs and that he holds Q♠. If either fails, omit it. The remark never changes William’s lead. James can choose another legal discard. The queen is his preference.
 

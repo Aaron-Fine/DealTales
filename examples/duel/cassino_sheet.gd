@@ -51,7 +51,7 @@ func _init(other: String) -> void:
 		false,
 		248.0
 	)
-	legend.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	legend.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 
 
 ## What both piles hold now, or what they earned once [param seen] has a
@@ -72,7 +72,7 @@ func show_view(seen: CassinoView) -> void:
 				cell.text = str(line.held[side] if tally == null else line.points[side])
 				var ahead: bool = line.points[side] > 0
 				cell.add_theme_color_override(
-					"font_color", ExampleStyle.ACCENT if ahead else ExampleStyle.TEXT
+					"font_color", TableSkin.worn().accent if ahead else TableSkin.worn().text
 				)
 	map.clear()
 	for pile: Array in seen.taken:

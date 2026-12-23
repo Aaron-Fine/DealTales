@@ -12,7 +12,6 @@ extends CardLayout
 ##
 ## A card with no data draws a back. Nothing about a concealed card is here.
 
-const PAPER: Color = CardArt.PAPER
 const EDGE: Color = Color("2b2b2b")
 const VEIL: Color = Color(0.05, 0.08, 0.1, 0.36)
 const VEIL_LINE: Color = Color(0.05, 0.08, 0.1, 0.22)
@@ -140,8 +139,8 @@ func _pose(face: Rect2) -> void:
 	if trail.length_squared() > 1.0:
 		for index: int in range(8, 0, -1):
 			var t: float = float(index) / 8.0
-			_ghost.bg_color = Color(PAPER, 0.13 * (1.0 - t))
-			_ghost.shadow_color = Color(ExampleStyle.ACCENT, 0.09 * (1.0 - t))
+			_ghost.bg_color = Color(TableSkin.worn().paper, 0.13 * (1.0 - t))
+			_ghost.shadow_color = Color(TableSkin.worn().accent, 0.09 * (1.0 - t))
 			draw_style_box(_ghost, Rect2(trail * t, size).grow(-6.0 * t))
 
 
@@ -168,20 +167,20 @@ func _draw() -> void:
 	# A small face, as in a compact seat, is the same drawing scaled down.
 	var k: float = size.x / FULL_WIDTH
 	_paper.set_corner_radius_all(roundi(CORNER * k))
-	_paper.bg_color = PAPER
+	_paper.bg_color = TableSkin.worn().paper
 	if highlighted:
 		_paper.shadow_size = roundi((22.0 if winner else 15.0) * k)
 		_paper.shadow_offset = Vector2.ZERO
 		var glow: float = 0.5 if calm else 0.68 + 0.21 * sin(_pulse * 3.8)
-		_paper.shadow_color = Color(ExampleStyle.ACCENT, glow)
+		_paper.shadow_color = Color(TableSkin.worn().accent, glow)
 		_paper.set_border_width_all(maxi(2, roundi(6.0 * k)))
-		_paper.border_color = ExampleStyle.ACCENT
+		_paper.border_color = TableSkin.worn().accent
 	else:
 		_paper.shadow_size = roundi((9.0 + 15.0 * height) * k)
 		_paper.shadow_offset = Vector2(1.0 + 9.0 * height, 4.0 + 22.0 * height) * k
 		_paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35 - 0.12 * height)
 		_paper.set_border_width_all(1)
-		_paper.border_color = CardArt.RIM
+		_paper.border_color = TableSkin.worn().rim
 	draw_style_box(_paper, face)
 	if highlighted:
 		_draw_pointer()
@@ -229,8 +228,13 @@ static func _ensure_styles() -> void:
 
 
 func _draw_face(card: PlayingCard, k: float) -> void:
+	var picture: Texture2D = TableSkin.worn().face_of(card)
+	if picture != null:
+		var edge: float = 6.0 * k if highlighted else 1.0
+		draw_texture_rect(picture, Rect2(Vector2.ZERO, size).grow(-edge), false)
+		return
 	var ink: Color = CardArt.ink(card.suit)
-	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
+	var font: Font = TableSkin.worn().interface_bold_font
 	var rank: String = HeartsRuleText.card_label(card)
 	rank = rank.left(rank.length() - 1)
 	if k < 1.0:
@@ -249,9 +253,9 @@ func _draw_face(card: PlayingCard, k: float) -> void:
 
 
 func _draw_tag(k: float) -> void:
-	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
+	var font: Font = TableSkin.worn().interface_bold_font
 	var box: Rect2 = Rect2(5.0 * k, 82.0 * k, 54.0, 21.0)
-	draw_rect(box, ExampleStyle.ACCENT)
+	draw_rect(box, TableSkin.worn().accent)
 	draw_rect(box, EDGE, false, 1.5)
 	draw_string(
 		font,
@@ -284,7 +288,7 @@ func _hatch(inner: Rect2, line: Color, step: float) -> void:
 func _draw_pointer() -> void:
 	var hop: float = 0.0 if still else -6.0 * sin(_bounce * PI)
 	draw_set_transform_matrix(_pose_transform.translated_local(Vector2(size.x * 0.5, hop)))
-	draw_colored_polygon(_pointer_fill, ExampleStyle.ACCENT)
+	draw_colored_polygon(_pointer_fill, TableSkin.worn().accent)
 	draw_polyline(_pointer_line, EDGE, 1.5, true)
 	draw_set_transform_matrix(_pose_transform)
 
@@ -293,7 +297,7 @@ func _draw_pointer() -> void:
 func _draw_focus_ring(face: Rect2) -> void:
 	var amount: float = focus_amount()
 	var spread: float = 6.0 * (1.0 - amount)
-	_ring.border_color = Color(ExampleStyle.FOCUS, amount)
+	_ring.border_color = Color(TableSkin.worn().focus, amount)
 	draw_style_box(_ring, face.grow(8.0 + spread))
 	_inner.border_color = Color(Color.WHITE, amount)
 	draw_style_box(_inner, face.grow(4.0 + spread * 0.5))

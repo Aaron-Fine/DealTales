@@ -6,11 +6,12 @@ extends SceneTree
 const ROOTS: Array[String] = [
 	"res://addons/dealtales", "res://examples", "res://tests", "res://tools"
 ]
-## Loaded before the rest. When cassino_build.gd is the first of these
-## scripts to be loaded and cassino_game.gd follows, Godot 4.7.2 leaves
-## script objects unfreed at exit. With their base class loaded first it
-## does not. Every file is still loaded and any other leak still fails.
-const FIRST: String = "res://addons/dealtales/duel/duel_game.gd"
+## Loaded before the rest. The two-player scripts refer to each other, and
+## when a file of one game is the first of them to be loaded, Godot 4.7.2
+## leaves script objects unfreed at exit. With the session, which refers to
+## all of them, loaded first it does not. Every file is still loaded and any
+## other leak still fails.
+const FIRST: String = "res://addons/dealtales/duel/duel_session.gd"
 const EXTENSIONS: Array[String] = ["gd", "tres", "tscn", "res", "scn", "dialogue"]
 
 

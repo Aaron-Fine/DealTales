@@ -76,6 +76,9 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | G06 | Every way into a game starts with the other hands face down: the menus, `just play-hand`, the whole-hand host story and a setup nobody touched. Face up is a choice. The one-trick lesson is the exception, since it teaches by showing every hand. |
 | T05 | Advice rests only on what the learner may know, changes nothing, and earns no praise when followed. This holds in all four games. |
 | T06 | Every rule of the three games has a page, and every page with an example works it out by the game's own code. |
+| T07 | Each character of the three games plays by layered techniques. Taking one away changes its play, a reason names a technique that decided, and a host can add its own. |
+| T08 | The one-trick lesson deals another trick every time. In each the learner must follow suit and the choice decides who pays. Every line fits the cards. |
+| I04 | One resource changes the cards, the characters with their names, and the room. No usual name is left on a table in another skin. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
 | S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
 | I03 | One Esc goes back one step, from a table to its lobby to the four games. |

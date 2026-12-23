@@ -30,6 +30,7 @@ static func make_stage(move_seconds: float = 0.0, read_seconds: float = 0.0) -> 
 	var packed: PackedScene = load(LESSON_PATH)
 	var stage: LessonStage = packed.instantiate()
 	stage.autostart = false
+	stage.trick = load(HeartsFixture.LAST_CLUB_PATH)
 	stage.ready.connect(tune_stage.bind(stage, move_seconds, read_seconds), CONNECT_ONE_SHOT)
 	return stage
 

@@ -18,7 +18,7 @@ const ROW_WIDTH: float = 690.0
 const ROW_STEP: float = 74.0
 const HABITS: Dictionary[Duel.Character, String] = {
 	Duel.Character.JAMES: "James plays by feel. A relaxed table to learn at.",
-	Duel.Character.WILLIAM: "William thinks a move ahead and says what he is after.",
+	Duel.Character.WILLIAM: "William thinks a move ahead and says why.",
 	Duel.Character.EMILY: "Emily remembers every card and weighs what is left.",
 }
 const ABOUT: Dictionary[Duel.GameId, String] = {
@@ -56,7 +56,7 @@ func _ready() -> void:
 	add_child(_portrait)
 	_text(ABOUT[game], Vector2(62.0, 122.0), 19, false, 450.0)
 	_record = _text("", Vector2(62.0, 204.0), 16, false, 450.0)
-	_record.add_theme_color_override("font_color", ExampleStyle.GOLD)
+	_record.add_theme_color_override("font_color", TableSkin.worn().gold)
 	_show_opponent()
 	_build_buttons()
 	_build_rows()
@@ -67,7 +67,7 @@ func _ready() -> void:
 		false,
 		1100.0
 	)
-	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	focus_first.call_deferred()
 
 
@@ -133,7 +133,7 @@ func _build_rows() -> void:
 	_row(
 		"Opponent",
 		"",
-		func() -> String: return HABITS[table.opponent],
+		func() -> String: return CastNames.put_in(HABITS[table.opponent]),
 		func(steps: int) -> void:
 			table.opponent = _stepped(Duel.characters(), table.opponent, steps) as Duel.Character
 			_show_opponent(),

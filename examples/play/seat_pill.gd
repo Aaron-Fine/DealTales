@@ -9,10 +9,10 @@ const HEIGHT: float = 32.0
 var active: bool = false:
 	set(value):
 		active = value
-		_box.border_color = ExampleStyle.ACCENT if value else Color(ExampleStyle.GOLD, 0.6)
+		_box.border_color = TableSkin.worn().accent if value else Color(TableSkin.worn().gold, 0.6)
 		_box.set_border_width_all(2 if value else 1)
 		title.add_theme_color_override(
-			"font_color", ExampleStyle.ACCENT if value else ExampleStyle.TEXT
+			"font_color", TableSkin.worn().accent if value else TableSkin.worn().text
 		)
 
 var title: Label
@@ -25,7 +25,7 @@ func _init(at: Rect2) -> void:
 	position = at.position
 	custom_minimum_size = at.size
 	size = at.size
-	_box.bg_color = Color(ExampleStyle.INK_PANEL, 0.92)
+	_box.bg_color = Color(TableSkin.worn().ink_panel, 0.92)
 	_box.set_corner_radius_all(roundi(HEIGHT * 0.5))
 	_box.content_margin_left = 14.0
 	_box.content_margin_right = 14.0
@@ -36,7 +36,7 @@ func _init(at: Rect2) -> void:
 	title = ExampleStyle.label("", 16, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	points = ExampleStyle.label("", 16, true)
-	points.add_theme_color_override("font_color", ExampleStyle.GOLD)
+	points.add_theme_color_override("font_color", TableSkin.worn().gold)
 	row.add_child(title)
 	row.add_child(points)
 	active = false

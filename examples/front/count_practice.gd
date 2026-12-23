@@ -187,7 +187,7 @@ func _build() -> void:
 	title.position = Vector2(60.0, 34.0)
 	add_child(title)
 	_streak = _text("", Vector2(62.0, 100.0), 18, 500.0)
-	_streak.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_streak.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	add_child(_field)
 	_field.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_badge.position = Vector2(960.0, 228.0)
@@ -195,12 +195,12 @@ func _build() -> void:
 	add_child(_badge)
 	var over: Label = _text("starter", Vector2(CARDS_LEFT + STEP * 4.0 + 34.0, 172.0), 15, 96.0)
 	over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	over.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	over.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_story = _text("", Vector2(140.0, 376.0), 23, 1000.0)
 	_story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt = _text("", Vector2(140.0, 446.0), 18, 1000.0)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_prompt.add_theme_color_override("font_color", TableSkin.worn().accent)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 18)
@@ -220,7 +220,7 @@ func _build() -> void:
 		15,
 		900.0
 	)
-	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_sound.muted = muted
 	add_child(_sound)
 	add_child(_fx)

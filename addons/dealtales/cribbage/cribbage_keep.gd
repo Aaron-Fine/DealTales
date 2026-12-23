@@ -191,6 +191,16 @@ var crib_mean: float = 0.0
 ## The hand's mean with the crib's added for the dealer and taken off for
 ## the other side.
 var worth: float = 0.0
+## The count with each starter this side has not seen.
+var counts: PackedInt32Array = PackedInt32Array()
+
+
+## How often the hand counts at least [param points], from 0 to 1.
+func chance_of(points: int) -> float:
+	var enough: int = 0
+	for count: int in counts:
+		enough += 1 if count >= points else 0
+	return float(enough) / maxi(1, counts.size())
 
 
 ## Every keep of six cards, the best first. [param by_worth] sorts by
@@ -212,7 +222,8 @@ static func all_of(
 					keep.kept.append(card)
 			var sum: int = 0
 			for starter: PlayingCard in unseen:
-				sum += CribbageCount.points_of(keep.kept, starter, false)
+				keep.counts.append(CribbageCount.points_of(keep.kept, starter, false))
+				sum += keep.counts[-1]
 			keep.hand_mean = float(sum) / unseen.size()
 			keep.crib_mean = crib_mean_of(keep.away)
 			keep.worth = keep.hand_mean + (keep.crib_mean if is_dealer else -keep.crib_mean)

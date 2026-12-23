@@ -51,7 +51,7 @@ func _draw() -> void:
 	sheet.shadow_size = 7
 	sheet.shadow_offset = Vector2(1.0, 4.0)
 	draw_style_box(sheet, Rect2(Vector2.ZERO, size))
-	var font: Font = ExampleStyle.DIALOGUE_FONT
+	var font: Font = TableSkin.worn().dialogue_font
 	draw_line(Vector2(26.0, 0.0), Vector2(26.0, size.y), MARGIN, 1.5)
 	draw_string(font, Vector2(34.0, 24.0), _title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 18, INK)
 	var least: int = 1 << 30

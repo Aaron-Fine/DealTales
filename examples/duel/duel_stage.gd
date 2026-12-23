@@ -408,9 +408,9 @@ func _offer(key: StringName, text: String, enabled: bool = true) -> Button:
 	made.disabled = not enabled
 	var off: StyleBoxFlat = made.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
 	off.bg_color = Color(0.12, 0.16, 0.19, 0.6)
-	off.border_color = Color(ExampleStyle.PANEL_BORDER, 0.3)
+	off.border_color = Color(TableSkin.worn().panel_border, 0.3)
 	made.add_theme_stylebox_override("disabled", off)
-	made.add_theme_color_override("font_disabled_color", Color(ExampleStyle.TEXT_MUTED, 0.7))
+	made.add_theme_color_override("font_disabled_color", Color(TableSkin.worn().text_muted, 0.7))
 	made.pressed.connect(press_action.bind(key))
 	_action_box.add_child(made)
 	_actions.append(made)
@@ -808,7 +808,7 @@ func _build() -> void:
 	_story.name = "Story"
 	_prompt = _band_label(17, 36.0)
 	_prompt.name = "Prompt"
-	_prompt.add_theme_color_override("font_color", ExampleStyle.TITLE)
+	_prompt.add_theme_color_override("font_color", TableSkin.worn().title)
 	_action_box = VBoxContainer.new()
 	_action_box.name = "Actions"
 	_action_box.position = ACTIONS.position
@@ -850,14 +850,14 @@ func _build_tools() -> void:
 	_tools.position = Vector2(480.0, 10.0)
 	_tools.custom_minimum_size = Vector2(780.0, 0.0)
 	add_child(_tools)
-	_add_tool(&"advice", "A  What would Emily do?", advise)
+	_add_tool(&"advice", CastNames.put_in("A  What would Emily do?"), advise)
 	_add_tool(&"rules", "H  Rules", open_rules)
 	_add_tool(&"talk", "", cycle_talk)
 	_add_tool(&"fast", "", _toggle_fast)
 	_add_tool(&"again", "R  Deal again", deal_again)
 	_add_tool(&"leave", "Esc  Leave", exit_requested.emit)
 	_switches = ExampleStyle.label("", 15)
-	_switches.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_switches.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_switches.position = Vector2(20.0, 688.0)
 	_switches.size = Vector2(400.0, 22.0)
 	add_child(_switches)

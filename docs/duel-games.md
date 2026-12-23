@@ -56,7 +56,31 @@ Three rows were wrong before this check: the loser dealt at gin, the gin bonuses
 
 ## Who you play against
 
-The three characters keep their ways from Hearts. William keeps things safe and simple, Emily remembers every card played face up, and James plays by feel and says so. Each decides from a `DuelView`, which has no field for the other hand unless the table is face up, and a face-up table does not change what they decide. Do not tell a learner that Emily is the stronger player at gin: the sampled matches do not show it clearly.
+Each character is a set of techniques that layer. A technique gives every legal move a value in points of the game. The planner adds the values up, with a weight for each, and plays the best. It then takes the topmost technique away and looks again: the first whose absence would change the move is the reason the character gives. So what is said is what decided. See [ADR 010](architecture.md#adr-010--techniques-that-add-up).
+
+Everybody decides from a `DuelOutlook`, made from their own `DuelView`. It has no field for the other hand unless the table is face up, and a face-up table does not change what they decide.
+
+| Game | James | William adds or has instead | Emily adds or has instead |
+|---|---|---|---|
+| Cassino | Takes the most cards | Takes what scores, builds, leaves a card whose twin he holds, leaves no sweep | Leaves little for the likely reply, follows the race for cards and spades, and counts the last hand down to the end |
+| Cribbage | Keeps the points as they lie, takes points in the play and keeps small cards | Averages over every starter and keeps the count safe | Averages, minds whose crib it is, weighs the likely reply, sets a trap with a pair, keeps cards for the play, and changes with the place on the board |
+| Gin Rummy | Takes only for a meld, throws the dearest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Prefers cards that can still be helped, minds what was picked up, throws cards that are safe because their neighbours are gone, more so late, and reads when a knock is too late |
+
+The rules page of each game lists the techniques in words, first habits before further ones.
+
+**Adaptive** techniques change with the match: the place on the cribbage board, the stage of a gin deal and how near the other side is to winning, the piles at Cassino. Others can be added without touching these, see [adding one](using-it.md#add-to-it).
+
+**What they are worth.** `just bench-techniques` plays the full set against the same set with one technique less, the same cards twice with the seats changed. On 2026-12-23:
+
+| Game | Emily wins against James | Emily wins against William | Clearly worth having | Within the noise |
+|---|---|---|---|---|
+| Cassino | 92% of 466 | 70% of 466 | Building, leaving little, counting down | Leaving a twin, following the race |
+| Cribbage | 63% of 30 | 60% of 30 | Averaging over the starters, weighing the reply | The board, the pair trap, cards for the play |
+| Gin Rummy | 62% of 76 | 51% of 76 | Taking for a meld, cards that can still be helped | What was picked up, dead cards |
+
+So a learner may be told that Emily is the stronger player at Cassino. At cribbage the sample is small, and at gin Emily and William are level. The techniques within the noise stay because they are taught by good players and explain real choices. They are not proven here to win more.
+
+**Where they come from.** The advice is common to many guides. What was read is listed under [strategy sources](provenance.md#strategy-of-the-two-player-games).
 
 `A` asks what Emily would do with the learner's cards and why. It rests on the learner's own view. A move made after asking is not praised. Praise comes only from a `DuelJudge`, on what was known before the move, when there was a real choice.
 
@@ -64,9 +88,10 @@ An average that depends on cards nobody has seen is worded as one: “averages 7
 
 ## How the code is laid out
 
-`addons/dealtales/duel/` holds what the three share. `cassino/`, `cribbage/` and `gin/` hold their rules, strategies and judges.
+`addons/dealtales/duel/` holds what the three share. `cassino/`, `cribbage/` and `gin/` hold their rules, techniques and judges.
 
 - `DuelGame` is one match with no scene: `check` never changes anything, `commit` makes one legal `DuelMove` and returns the `DuelEvent`s.
+- `DuelPlanner` plays a `DuelProfile`, a weighted list of `DuelTechnique`s, over a `DuelOutlook`.
 - `DuelSession` is pulled by the scene, one `DuelBeat` at a time. See [ADR 008](architecture.md#adr-008--a-pulled-session-for-two-player-games).
 - `DuelRunner` plays a setup with no scene, for tests and for `just test-duels`.
 - `DuelSetup` is how a host starts a match: rules, seed, opponent, level of commentary, lessons already given.

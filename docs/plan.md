@@ -91,6 +91,9 @@ The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Bu
 - [x] **Hearts** gains advice on request, a look back at all thirteen tricks of a scored hand, three named rule sets, settings that last, and matches that go on another day.
 - [x] Hold the rules of the three games against a source. Done 2026-12-23 against Pagat, [row by row](duel-games.md#conventions).
 - [x] **One look for every table**: a room, the other players behind the table, a pack that deals, cards that rise and turn, and voices with the hands face down. Drawn from five mock-ups after a panel of eight agent reviews. See [ADR 009](architecture.md#adr-009--stay-flat-and-extend-our-own-card-layer) and [the panel](verification.md#the-review-panel--v04).
+- [x] **Techniques that layer** for the three new games, with weights, reasons and a way to add more. See [ADR 010](architecture.md#adr-010--techniques-that-add-up).
+- [x] **A random teaching trick** every time. See [ADR 011](architecture.md#adr-011--a-new-teaching-trick-every-time).
+- [x] **One skin resource** for cards, characters, room and names, with a second look as an example. See [ADR 012](architecture.md#adr-012--one-resource-for-the-look).
 - [ ] Watch a person learn a game they do not know. Nothing here has been tried by a learner.
 
 **Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the open point is closed.

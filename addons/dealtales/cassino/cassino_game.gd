@@ -166,6 +166,7 @@ func view(side: Duel.Seat) -> DuelView:
 		seen.builds.append(each.copy())
 	seen.taken = [_taken[0].duplicate(), _taken[1].duplicate()]
 	seen.sweeps = _sweeps.duplicate()
+	seen.last_taker = _last_taker
 	seen.stock_count = _deck.size()
 	seen.target = rules.value(TARGET)
 	seen.counts_sweeps = rules.value(SWEEPS) == 1
@@ -402,6 +403,9 @@ func set_table(seen: CassinoView) -> void:
 	_turn = seen.side
 	_hands[seen.side] = seen.hand.duplicate()
 	_loose = seen.loose.duplicate()
+	_taken = [seen.taken[0].duplicate(), seen.taken[1].duplicate()]
+	_sweeps = seen.sweeps.duplicate()
+	_last_taker = seen.last_taker
 	for each: CassinoBuild in seen.builds:
 		_builds.append(each.copy())
 		_built = maxi(_built, each.number)

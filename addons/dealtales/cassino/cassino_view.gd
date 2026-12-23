@@ -9,6 +9,8 @@ var builds: Array[CassinoBuild] = []
 ## The cards each side has taken, by [enum Duel.Seat].
 var taken: Array[Array] = [[], []]
 var sweeps: Array[int] = [0, 0]
+## Who took cards last, and so gets what is left at the end.
+var last_taker: Duel.Seat = Duel.Seat.LEARNER
 var stock_count: int = 0
 var target: int = 21
 var counts_sweeps: bool = true
@@ -33,7 +35,7 @@ func owns_build(who: Duel.Seat) -> bool:
 
 func fingerprint() -> String:
 	return (
-		"%s loose=[%s] builds=%s taken=[%s][%s] sweeps=%s stock=%d target=%d %s %s"
+		"%s loose=[%s] builds=%s taken=[%s][%s] sweeps=%s last=%d stock=%d target=%d %s %s"
 		% [
 			_base_print(),
 			ids(loose),
@@ -41,6 +43,7 @@ func fingerprint() -> String:
 			str(taken[0]),
 			str(taken[1]),
 			str(sweeps),
+			last_taker,
 			stock_count,
 			target,
 			counts_sweeps,

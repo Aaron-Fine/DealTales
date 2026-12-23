@@ -79,7 +79,7 @@ func test_remark_is_omitted_when_the_void_seat_lacks_the_queen() -> void:
 	var harness: LessonHarness = LessonHarness.at_first_turn(fixture)
 	var result: LessonResult = harness.play_through("KC")
 	assert_int(harness.lines.count(&"remark_void_holds_queen")).is_equal(0)
-	assert_int(harness.lines.count(&"reason_lowest_legal")).is_equal(1)
+	assert_int(harness.lines.count(&"reason_discard_heart")).is_equal(1)
 	assert_array(harness.played_ids()).contains_exactly(["JC", "9C", "KC", "2H"])
 	assert_bool(result.queen_taken).is_false()
 	assert_array(result.cue_ids).is_empty()

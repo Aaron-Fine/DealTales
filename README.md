@@ -33,9 +33,11 @@ just play-host    # a short host story that starts the lesson and reacts to its 
 
 **Settings.** One row per setting of `HeartsSettings.catalog()`: Up and Down choose a row, Left and Right change it, Shift or Page Up and Page Down step a number by ten. The other column sets the length of the match, the speed, how much the table says, whether the bots play in three ways or all alike, how many points a play must save to be praised, and the seed. “Rules reference” in the menu shows the rules as these settings make them. Leave the seed empty for a random deal, or type the seed a table showed to play that deal again. Whether the other hands are face down or face up is not a setting: the menu entry decides it, and so do the two play buttons at the foot of this screen. A combination the rules cannot play says why and cannot be started. Three buttons under the rules fill in a named set: a short match, no passing, or hearts at any time. The first screen keeps your choices, all but the seed.
 
+**Your own look.** One `TableSkin` resource changes the cards, the characters, the room and the names. See [using it](docs/using-it.md#give-it-your-own-look).
+
 **Two host stories.** “One trick” starts the lesson and reacts to its result. “A whole hand” plays a match of two hands: after the first it frees the table, keeps the score sheet as plain data, chooses its next line from what happened in the hand, and resumes the match from the data when you choose to play on.
 
-In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. R starts the trick again. M mutes the sound. V reduces motion: cards move at once and the flight, deal, sparks and shake are left out. Both settings carry between the host story and the lesson.
+In the lesson, Space, Enter or a click advances a line. Arrow keys or the pointer choose a card and Enter or a click plays it. Every visit deals another trick. R starts the same one again. M mutes the sound. V reduces motion: cards move at once and the flight, deal, sparks and shake are left out. Both settings carry between the host story and the lesson.
 
 Cards fly to the trick, the taker’s count runs up and the table plays card and chip sounds. All of it is presentation under `examples/shared/fx/`. The rules, the session and what a test reads do not depend on it. The sounds are six CC0 clips from Kenney’s Casino Audio in `examples/shared/casino/`. See [provenance](docs/provenance.md#example-sounds).
 

@@ -75,6 +75,14 @@ test-random count="10000" start="0":
         -- --count={{ count }} --start={{ start }}
 
 # Underlying call: `$GODOT --headless --path . --script
+# res://tools/technique_bench.gd -- --game=KEY --who=KEY --seconds=N`. The
+# script takes --only=KEY,KEY and --shard=N too, for more matches at once.
+# Play somebody against the same player with one technique less, in turn.
+bench-techniques game="cassino" who="emily" seconds="50":
+    timeout 600 {{ godot }} --headless --path . --script res://tools/technique_bench.gd \
+        -- --game={{ game }} --who={{ who }} --seconds={{ seconds }}
+
+# Underlying call: `$GODOT --headless --path . --script
 # res://tools/duel_runs.gd -- --count=N --start=N`. A run is named by its
 # number: it picks the game, its rules, the deal and who plays. A range from
 # 0 also prints how often each character beats the others.

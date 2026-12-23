@@ -51,11 +51,11 @@ func _ready() -> void:
 	_normal.content_margin_bottom = PAD_BOTTOM
 	_normal.content_margin_left = PAD_LEFT
 	_normal.content_margin_right = PAD_RIGHT
-	_normal.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
+	_normal.border_color = Color(TableSkin.worn().panel_border, 0.35)
 	# The margins are measured from the outer edge, so the thicker border
 	# of the focused row grows inward and the words stay where they are.
 	_focused = _normal.duplicate()
-	_focused.border_color = ExampleStyle.FOCUS
+	_focused.border_color = TableSkin.worn().focus
 	_focused.set_border_width_all(3)
 	add_theme_stylebox_override("panel", _normal)
 	focus_entered.connect(add_theme_stylebox_override.bind("panel", _focused))
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_note.visible = show_note
 	row.add_child(_note)
 	var about: Label = ExampleStyle.label(description, 13)
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	about.clip_text = true
 	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(about)
@@ -102,7 +102,7 @@ func refresh() -> void:
 	var standard: bool = is_default.call()
 	_note.text = "only one" if fixed else ("default" if standard else "changed")
 	_note.add_theme_color_override(
-		"font_color", ExampleStyle.TEXT_MUTED if standard or fixed else ExampleStyle.ACCENT
+		"font_color", TableSkin.worn().text_muted if standard or fixed else TableSkin.worn().accent
 	)
 	accessibility_description = "%s. %s. %s" % [_value.text, _note.text, description]
 

@@ -54,4 +54,4 @@ func watch(point: Vector2, own_turn: bool) -> void:
 
 
 func _draw() -> void:
-	CharacterArt.draw(self, SpeakerStyle.usual_name(_who), mood, _gaze, false)
+	CharacterArt.draw(self, _who, mood, _gaze, false)

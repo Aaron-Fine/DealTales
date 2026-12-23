@@ -25,10 +25,10 @@ func _ready() -> void:
 	z_index = 5
 	var won: bool = result.learner_won()
 	var box: StyleBoxFlat = ExampleStyle.panel_box(2)
-	box.bg_color = Color(ExampleStyle.INK_PANEL, 0.97)
+	box.bg_color = Color(TableSkin.worn().ink_panel, 0.97)
 	box.set_corner_radius_all(18)
 	box.set_content_margin_all(22)
-	box.border_color = ExampleStyle.GOLD
+	box.border_color = TableSkin.worn().gold
 	add_theme_stylebox_override("panel", box)
 	var columns: HBoxContainer = HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 24)
@@ -48,7 +48,7 @@ func _ready() -> void:
 		facts.append(BEST_TEXTS[result.game] % DuelText.points(result.best[Duel.Seat.LEARNER]))
 	if not facts.is_empty():
 		var more: Label = ExampleStyle.label("   ·   ".join(facts), 17)
-		more.add_theme_color_override("font_color", ExampleStyle.GOLD)
+		more.add_theme_color_override("font_color", TableSkin.worn().gold)
 		column.add_child(more)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)

@@ -60,8 +60,8 @@ func _league(game: Duel.GameId) -> void:
 				"%s: %s beat %s %d of %d, %.2f s a match"
 				% [
 					Duel.GAME_NAMES[game],
-					Duel.CHARACTER_NAMES[pair[0]],
-					Duel.CHARACTER_NAMES[pair[1]],
+					Duel.character_name(pair[0]),
+					Duel.character_name(pair[1]),
 					wins,
 					LEAGUE_MATCHES,
 					(Time.get_ticks_msec() - began) / 1000.0 / LEAGUE_MATCHES

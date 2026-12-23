@@ -9,8 +9,13 @@ extends RefCounted
 
 const PATH: String = "res://examples/duel/duel_lines.dialogue"
 
-var _resource: DialogueResource = load(PATH) as DialogueResource
+var _resource: DialogueResource = _lines()
 var _said: Dictionary[String, int] = {}
+
+
+static func _lines() -> DialogueResource:
+	var own: DialogueResource = TableSkin.worn().duel_lines
+	return own if own != null else load(PATH) as DialogueResource
 
 
 ## The words for a key of [constant DuelReactions.KEYS], or nothing when
@@ -25,7 +30,7 @@ func resolve(key: StringName, who: Duel.Character, start: int) -> String:
 	var line: DialogueLine = await DialogueManager.get_next_dialogue_line(
 		_resource, choices[turn % choices.size()]
 	)
-	return line.text if line != null else ""
+	return CastNames.put_in(line.text) if line != null else ""
 
 
 ## Every cue with this key and character.

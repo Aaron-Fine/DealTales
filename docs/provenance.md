@@ -73,6 +73,16 @@ Reviewed 2026-12-18 via [Pagat’s Hearts index](https://www.pagat.com/reverse/h
 
 Keep seat switching, replay sharing, statistics and variant menus outside the MVP. Online multiplayer stays out of scope.
 
+## Strategy of the two-player games
+
+Read for the techniques of v0.4 on 2026-12-23. Only the Pagat page was read whole. This environment could not reach the others, so for those only the excerpts a search returned were read. No text was copied. The techniques, their numbers and their wording are ours.
+
+- **Cassino** — [Pagat](https://www.pagat.com/fishing/casino.html), [Nordic Card Games](https://nordiccardgames.com/fishing), [HowStuffWorks](https://entertainment.howstuffworks.com/how-to-play-casino.htm), [Wikipedia](https://en.wikipedia.org/wiki/Cassino_(card_game))
+- **Cribbage** — American Cribbage Congress on [average hands and the board](https://cribbage.org/newsite/tips/chambers7.asp) and [positions](https://www.cribbage.org/NewSite/tips/chambers6.asp), [Cribbage Forum](http://www.cribbageforum.com/Mailbag5.htm), [Nobs](https://www.nobscribbage.com/strategy/board-position/), [Rare Pike on the play](https://rarepike.com/cribbage/pegging-strategy/), [Solitaired](https://solitaired.com/guides/cribbage-strategy)
+- **Gin Rummy** — [GameColony](https://www.gamecolony.com/andr/gin/gin_strategies.html), Rare Pike on [discards](https://rarepike.com/gin-rummy/discard-strategy/) and [knocking](https://rarepike.com/gin-rummy/knocking-strategy/), [card-games.nz](https://card-games.nz/gin-rummy-strategy/), and two papers of the EAAI 2021 gin rummy challenge, [one](https://cdn.aaai.org/ojs/17827/17827-13-21321-1-2-20210518.pdf) and [two](https://cdn.aaai.org/ojs/17837/17837-13-21331-1-2-20210518.pdf)
+
+Baiting the other side into a discard at gin was read about and is not built.
+
 ## Release questions
 
 Before importing or porting code, record upstream revision, file license, notices, modifications and distribution obligations. Track art, fonts, sound and dialogue separately. Write original instructions and dialogue.

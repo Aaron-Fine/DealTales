@@ -137,3 +137,33 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 **Cost.** The room makes a frame about half as dear again on the software renderer, 36 ms against 25 ms for the Hearts table. It is drawn anew each frame though it does not move. Bake it into a texture if that ever matters.
 
 **Look again** when a game needs the player to look around the table, or when Card3D gains keyboard focus.
+
+## ADR 010 • Techniques that add up
+
+**Decision (2026-12-23).** The two-player characters play by utility. A `DuelProfile` is a weighted list of `DuelTechnique`s, each of which values every legal move in points of the game, and `DuelPlanner` plays the move with the highest sum.
+
+**Why not ordered rules as in Hearts.** In Hearts the first rule that applies decides, and that works because the rules seldom pull against each other. In these games they do. A Cassino build that is worth taking may also leave a sweep, and the cards that count most at cribbage may fill the other side's crib. An order can only let one of them win. A sum can weigh them.
+
+**The reason stays honest.** The planner asks which technique changed the move: it leaves out the topmost, then the next. The first whose absence gives another move explains it. When none does, the lowest with something to say speaks. No reason is made up afterwards.
+
+**Adaptive.** `matters()` scales a technique by the state of the match, such as holes left to 121. A host may pass a profile of its own in `DuelSetup.opponent_profile`. Profiles are immutable, so a changed copy cannot alter a match under way.
+
+**Cost.** Weights need measuring, and several techniques make no difference that a few hundred matches can show. `just bench-techniques` is the measure. Hearts keeps its ordered rules.
+
+## ADR 011 • A new teaching trick every time
+
+**Decision (2026-12-23).** The one-trick lesson deals at random. `LessonDeals` draws four cards a seat and a leader until the trick teaches: the learner has to follow, has a choice, and pays with one card and not with another. All of that is found by playing the trick out with the lesson's own rules and strategy. Two in three have the queen of spades in them.
+
+**What stays fixed.** `hearts.last_club` is still the trick of the tests and the scripted runs, which must know their cards. A host sets `LessonStage.trick` or `HostStory.trick` to tell a story about certain cards.
+
+**Lines.** The authored lines of `hearts.last_club` name its cards. A random trick uses `trick_lines.dialogue`, whose lines have slots for the cards, and then the lines of the full hand.
+
+**One set of tactics.** Any seat may hold any problem now, so the three share one ordered list in this lesson. They still differ in a full hand.
+
+## ADR 012 • One resource for the look
+
+**Decision (2026-12-23).** Everything a host would change to fit its own story is in one `TableSkin` resource, which every scene of the examples reads. Its defaults are the look of the examples. `CastNames` in the add-on holds what the characters are called, because the add-on writes sentences about them.
+
+**Why not a Godot theme.** A theme covers labels and buttons. Cards, faces, the room and names are most of the look here.
+
+**Cost.** The skin in use is global, and a table takes it when it is built. Two tables in different looks at the same time are not possible.

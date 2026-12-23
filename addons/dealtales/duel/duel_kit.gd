@@ -29,20 +29,33 @@ static func game_for(match_rules: DuelRules, seed_value: int) -> DuelGame:
 	return null
 
 
-static func strategy(game: Duel.GameId, character: Duel.Character) -> DuelStrategy:
-	var made: DuelStrategy
+## How one of the three characters plays a game, for a host to change.
+static func profile(game: Duel.GameId, character: Duel.Character) -> DuelProfile:
 	match game:
 		Duel.GameId.CASSINO:
-			made = CassinoStrategy.new()
+			return CassinoTechniques.profile(character)
 		Duel.GameId.GIN:
-			made = GinStrategy.new()
+			return GinTechniques.profile(character)
 		Duel.GameId.CRIBBAGE:
-			made = CribbageStrategy.new()
-		_:
-			_unknown(game)
-			return null
-	made.character = character
-	return made
+			return CribbageTechniques.profile(character)
+	_unknown(game)
+	return null
+
+
+static func strategy(game: Duel.GameId, character: Duel.Character) -> DuelStrategy:
+	return DuelPlanner.new(profile(game, character))
+
+
+static func outlook(game: Duel.GameId, view: DuelView) -> DuelOutlook:
+	match game:
+		Duel.GameId.CASSINO:
+			return CassinoOutlook.new(view as CassinoView)
+		Duel.GameId.GIN:
+			return GinOutlook.new(view as GinView)
+		Duel.GameId.CRIBBAGE:
+			return CribbageOutlook.new(view as CribbageView)
+	_unknown(game)
+	return null
 
 
 static func judge(game: Duel.GameId) -> DuelJudge:

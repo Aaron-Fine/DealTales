@@ -66,8 +66,14 @@ func _run() -> void:
 #region Lesson
 
 
+## The runs below know the cards of the one arranged trick, so they ask for
+## it. A player gets another trick every time.
+static func _set_written_trick(scene: Node) -> void:
+	scene.set("trick", load(HeartsFixture.LAST_CLUB_PATH))
+
+
 func _drive_lesson(route: String, pointer: bool) -> void:
-	var stage: LessonStage = _open(LESSON_PATH) as LessonStage
+	var stage: LessonStage = _open(LESSON_PATH, _set_written_trick) as LessonStage
 	var other: String = "five" if route == "king" else "king"
 	await _play_lesson(stage, route, pointer, true, true)
 	if pointer:
@@ -154,7 +160,7 @@ func _play_lesson(
 		"a run that already stated the objective opens on William"
 	)
 	_check(_ids(board.highlighted_ids()) == ["JC"], "William's plan marks J of clubs")
-	_check(stage.balloon.speaker_text() == "William", "William speaks first")
+	_check(stage.balloon.speaker_text() == CastNames.of(&"william"), "William speaks first")
 	if thorough:
 		await _shot("01-william-plan")
 	await _advance(pointer)
@@ -252,7 +258,7 @@ func _play_lesson(
 		await _shot("11c-score-count")
 	await _pause(0.5)
 	_check(board.trick_card_ids().size() == 4, "four cards are in the trick")
-	_check(stage.balloon.speaker_text() == "William", "William voices the result")
+	_check(stage.balloon.speaker_text() == CastNames.of(&"william"), "William voices the result")
 	var footer: String = stage.balloon.footer_text()
 	_check(
 		footer.contains("was the highest club"), "the result says why the club wins: %s" % footer
@@ -431,7 +437,7 @@ func _hover_edges_by_pointer(stage: LessonStage) -> void:
 			_check(face.art_shift() == Vector2.ZERO, "%s is drawn where it is hit" % what)
 			await RenderingServer.frame_post_draw
 			var seen: Color = get_viewport().get_texture().get_image().get_pixelv(Vector2i(point))
-			var gold: Color = ExampleStyle.ACCENT
+			var gold: Color = TableSkin.worn().accent
 			var off: float = absf(seen.r - gold.r) + absf(seen.g - gold.g) + absf(seen.b - gold.b)
 			_check(off < 0.2, "%s shows the card's gold border, saw %s" % [what, seen.to_html()])
 			await _shot("10b-edge-%s-%s" % [strip, card_id.to_lower()])
@@ -480,7 +486,7 @@ func _focus_by_keyboard(board: TableBoard, card_id: String) -> void:
 
 
 func _drive_host(route: String, pointer: bool) -> void:
-	var host: HostStory = _open(HOST_PATH) as HostStory
+	var host: HostStory = _open(HOST_PATH, _set_written_trick) as HostStory
 	var other: String = "five" if route == "king" else "king"
 	for index: int in range(3):
 		await _until(func() -> bool: return host.balloon.is_waiting())
@@ -534,7 +540,7 @@ func _host_lesson(host: HostStory, route: String, pointer: bool, number: int) ->
 	)
 	var closing: String = host.balloon.line_text()
 	var wanted: String = (
-		"So the queen came home with you." if learner_took else "he took the queen himself"
+		"So the queen came home with you." if learner_took else "William has the queen"
 	)
 	_check(closing.contains(wanted), "the closing line fits the result: %s" % closing)
 	_check(closing.contains("13 points"), "the closing line reads the points from the result")

@@ -40,6 +40,8 @@ var subtitle: String = ""
 var _buttons: Array[Button] = []
 var _title: Label
 var _text: Label
+var _page: PanelContainer
+var _rule: ColorRect
 var _worked: Label
 var _caption: Label
 var _outcome: Label
@@ -54,7 +56,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT_DARK
+	felt.color = TableSkin.worn().felt_dark
 	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ExampleStyle.dress(felt)
@@ -64,7 +66,7 @@ func _ready() -> void:
 	add_child(heading)
 	var hint: Label = ExampleStyle.label(subtitle, 15)
 	hint.name = "RulesSubtitle"
-	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(PAGE_LEFT, 22.0)
 	add_child(hint)
 	_build_list()
@@ -105,11 +107,20 @@ func select(index: int) -> void:
 	_clear_example()
 	var example: RuleExample = entry.example
 	_worked.visible = example != null
+	_rule.visible = example != null
 	_caption.text = example.caption if example != null else ""
 	_caption.visible = not _caption.text.is_empty()
 	_outcome.text = example.outcome if example != null else ""
 	if example != null:
 		_draw_example(example)
+	# A long text wraps a frame late and must not leave the page taller.
+	_shrink.call_deferred()
+
+
+func _shrink() -> void:
+	if is_inside_tree():
+		await get_tree().process_frame
+	_page.reset_size()
 
 
 #region What tests and the scripted run read
@@ -266,6 +277,7 @@ func _build_list() -> void:
 
 func _build_page() -> void:
 	var panel: PanelContainer = PanelContainer.new()
+	_page = panel
 	panel.name = "RulePage"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
@@ -281,18 +293,18 @@ func _build_page() -> void:
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 	_title = ExampleStyle.label("", 26, true)
-	_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_title.add_theme_color_override("font_color", TableSkin.worn().accent)
 	column.add_child(_title)
 	_text = ExampleStyle.label("", 19)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_text)
-	var rule: ColorRect = ColorRect.new()
-	rule.color = Color(ExampleStyle.PANEL_BORDER, 0.35)
-	rule.custom_minimum_size = Vector2(0.0, 1.0)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(rule)
+	_rule = ColorRect.new()
+	_rule.color = Color(TableSkin.worn().panel_border, 0.35)
+	_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_rule)
 	_worked = ExampleStyle.label("An example", 17, true)
-	_worked.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_worked.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	column.add_child(_worked)
 	_caption = ExampleStyle.label("", 18)
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -457,4 +469,4 @@ func _note(text: String, at: Vector2, font_size: int, bold: bool, width: float) 
 func _row_heading(text: String, top: float) -> void:
 	var note: Label = _note(text, Vector2(0.0, top), 15, false, 300.0)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.add_theme_color_override("font_color", TableSkin.worn().text_muted)

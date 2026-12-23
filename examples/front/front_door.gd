@@ -228,9 +228,9 @@ func _build() -> void:
 	_room.reach = Vector2(1000.0, 486.0)
 	_room.lamp = Vector2(900.0, 300.0)
 	_room.window_at = Rect2(680.0, 28.0, 104.0, 92.0)
-	_room.seat("William", Vector2(880.0, 112.0), 1.25)
-	_room.seat("Emily", Vector2(1020.0, 116.0), 1.25)
-	_room.seat("James", Vector2(1160.0, 112.0), 1.25)
+	_room.seat(CastNames.of(&"william"), Vector2(880.0, 112.0), 1.25)
+	_room.seat(CastNames.of(&"emily"), Vector2(1020.0, 116.0), 1.25)
+	_room.seat(CastNames.of(&"james"), Vector2(1160.0, 112.0), 1.25)
 	_room.set_still(true)
 	add_child(_room)
 	_games = Control.new()
@@ -282,7 +282,7 @@ func _build() -> void:
 	var keys: Label = ExampleStyle.label(
 		"Left and Right choose. Enter opens. Esc goes back. M mutes. V reduces motion.", 15
 	)
-	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	keys.position = Vector2(62.0, 684.0)
 	_games.add_child(keys)
 

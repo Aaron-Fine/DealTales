@@ -5,13 +5,6 @@ extends RefCounted
 ## the match. Like [HeartsRuleText] it is shared by adapters and tests and
 ## holds no character dialogue.
 
-const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
-	Hearts.Seat.WILLIAM: "William",
-	Hearts.Seat.EMILY: "Emily",
-	Hearts.Seat.LEARNER: "You",
-	Hearts.Seat.JAMES: "James",
-}
-
 const DIRECTION_TEXTS: Dictionary[Hearts.PassDirection, String] = {
 	Hearts.PassDirection.LEFT: "to the left",
 	Hearts.PassDirection.RIGHT: "to the right",
@@ -31,7 +24,7 @@ const PLAYS_ON: String = "The lowest seats are level, so another hand is played.
 
 
 static func seat_name(seat: Hearts.Seat) -> String:
-	return SEAT_NAMES[seat]
+	return "You" if Hearts.is_learner(seat) else CastNames.of(Hearts.seat_key(seat))
 
 
 ## "Choose 3 cards to pass to the left, to James."

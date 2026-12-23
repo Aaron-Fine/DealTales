@@ -46,7 +46,7 @@ func place_of(card: PlayingCard) -> Place:
 func _draw() -> void:
 	for row: int in range(SUITS.size()):
 		var middle: float = CELL.y * (row + 0.5)
-		SuitArt.draw(self, SUITS[row], Vector2(8.0, middle), 6.5, ExampleStyle.TEXT)
+		SuitArt.draw(self, SUITS[row], Vector2(8.0, middle), 6.5, TableSkin.worn().text)
 	for id: StringName in _all_ids():
 		_draw_cell(PlayingCard.from_id(id))
 
@@ -66,21 +66,21 @@ func _draw_cell(card: PlayingCard) -> void:
 		Vector2(LEFT + CELL.x * (order - 1), CELL.y * SUITS.find(card.suit)), CELL
 	)
 	var inner: Rect2 = box.grow_individual(-1.0, -3.0, -1.0, -3.0)
-	var ink: Color = ExampleStyle.TEXT
+	var ink: Color = TableSkin.worn().text
 	var place: Place = place_of(card)
 	match place:
 		Place.MINE:
-			draw_rect(inner, ExampleStyle.ACCENT)
+			draw_rect(inner, TableSkin.worn().accent)
 			ink = LessonCardFace.EDGE
 		Place.OPEN:
-			draw_rect(inner, ExampleStyle.TEXT, false, 1.5)
+			draw_rect(inner, TableSkin.worn().text, false, 1.5)
 		Place.GONE:
-			ink = Color(ExampleStyle.TEXT_MUTED, 0.45)
+			ink = Color(TableSkin.worn().text_muted, 0.45)
 		Place.THEIRS:
 			draw_rect(inner, Color("24506e"))
 			draw_line(Vector2(inner.position.x, inner.end.y), inner.end, Color("7cc4ff"), 2.5)
 	draw_string(
-		ExampleStyle.INTERFACE_BOLD_FONT,
+		TableSkin.worn().interface_bold_font,
 		Vector2(box.position.x, box.position.y + 17.0),
 		RANKS[order - 1],
 		HORIZONTAL_ALIGNMENT_CENTER,

@@ -156,9 +156,9 @@ func _ready() -> void:
 	add_child(title)
 	_goal = _text("", 15, true, Rect2(20.0, 50.0, 190.0, 60.0))
 	_goal.name = "GoalReminder"
-	_goal.add_theme_color_override("font_color", ExampleStyle.TITLE)
+	_goal.add_theme_color_override("font_color", TableSkin.worn().title)
 	_rules = _text("", 14, false, Rect2(20.0, 116.0, 176.0, 130.0))
-	_rules.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_rules.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_facts = _text("", 15, false, Rect2(1008.0, 46.0, 252.0, 100.0))
 	_facts.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for seat: Hearts.Seat in Hearts.seats():
@@ -502,7 +502,7 @@ func _fill_cells(progress: float) -> void:
 		var leads: bool = progress >= 1.0 and _board.leaders.has(seat)
 		for column: int in range(width):
 			_cells[row + column].add_theme_color_override(
-				"font_color", ExampleStyle.ACCENT if leads else ExampleStyle.TEXT
+				"font_color", TableSkin.worn().accent if leads else TableSkin.worn().text
 			)
 		if leads:
 			_cells[row].text += "  ·  lowest"
@@ -544,8 +544,8 @@ func _build_strip() -> void:
 	column.add_theme_constant_override("separation", 0)
 	strip.add_child(column)
 	_line = ExampleStyle.label("", 20)
-	_line.add_theme_font_override("font", ExampleStyle.DIALOGUE_FONT)
-	_line.add_theme_color_override("font_color", ExampleStyle.TITLE)
+	_line.add_theme_font_override("font", TableSkin.worn().dialogue_font)
+	_line.add_theme_color_override("font_color", TableSkin.worn().title)
 	_caption = ExampleStyle.label("", 17)
 	for label: Label in [_line, _caption]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -582,7 +582,7 @@ func _build_panel() -> void:
 	column.add_child(grid)
 	for heading: String in COLUMNS:
 		var head: Label = ExampleStyle.label(heading, 17)
-		head.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+		head.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(head)
 	for index: int in range(Hearts.SEAT_COUNT * COLUMNS.size()):
@@ -599,7 +599,7 @@ func _build_panel() -> void:
 	column.add_child(_panel_result)
 	_panel_back = ExampleStyle.label("", 17)
 	_panel_back.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_panel_back.add_theme_color_override("font_color", ExampleStyle.TITLE)
+	_panel_back.add_theme_color_override("font_color", TableSkin.worn().title)
 	column.add_child(_panel_back)
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -608,7 +608,7 @@ func _build_panel() -> void:
 	_panel_seed = ExampleStyle.label("", 16)
 	# Named for what it is for. The table scans its node names for a seed.
 	_panel_seed.name = "ScoreReplay"
-	_panel_seed.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_panel_seed.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_panel_seed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_panel_seed)
 	_menu = ExampleStyle.button("Menu (Esc)", 18)

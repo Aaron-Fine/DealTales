@@ -1332,12 +1332,14 @@ def cmd_test_scenes(args: argparse.Namespace) -> None:
         )
         return returncode, lines, folder
 
-    shards = list(enumerate(deal_suites(suites, args.jobs), start=1))
+    # One engine a suite, so many at a time. The suites take from two seconds to
+    # two minutes, and dealt out beforehand one engine got most of the long ones.
+    shards = list(enumerate(deal_suites(suites, len(suites)), start=1))
     problems: list[str] = []
-    with ThreadPoolExecutor(max_workers=len(shards)) as pool:
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         for (number, chosen), (returncode, lines, folder) in zip(shards, pool.map(play, shards)):
             renderer = next((n.strip() for n in lines if DISPLAY_LINE.match(n.strip())), "")
-            print(f"shard {number}: {len(chosen)} suites, exit code {returncode}")
+            print(f"{chosen[0].stem}: exit code {returncode}")
             print(f"display  {DISPLAY_SIZE} under Xvfb, {renderer or 'no renderer reported'}")
             try:
                 check_scene_tests(returncode, lines, folder)

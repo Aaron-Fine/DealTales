@@ -302,7 +302,7 @@ func show_advice() -> void:
 	_board.set_highlights(ids)
 	# In the strip and not in a balloon over it: the reason a card is refused
 	# is shown there too and must stay readable.
-	_hud.set_line("Emily’s advice: %s" % advice.text)
+	_hud.set_line("%s’s advice: %s" % [CastNames.of(&"emily"), advice.text])
 
 
 ## Shows the last finished trick of the hand in play, or every trick of a
@@ -498,9 +498,9 @@ func _update_help() -> void:
 
 
 func _build() -> void:
-	_room.seat("James", Vector2(240.0, 206.0), 2.7)
-	_room.seat("William", Vector2(640.0, 140.0), 2.4)
-	_room.seat("Emily", Vector2(1040.0, 206.0), 2.7)
+	_room.seat(CastNames.of(&"james"), Vector2(240.0, 206.0), 2.7)
+	_room.seat(CastNames.of(&"william"), Vector2(640.0, 140.0), 2.4)
+	_room.seat(CastNames.of(&"emily"), Vector2(1040.0, 206.0), 2.7)
 	add_child(_room)
 	_board = HandBoard.new()
 	_board.name = "HandBoard"

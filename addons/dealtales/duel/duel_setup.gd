@@ -10,6 +10,10 @@ var opponent: Duel.Character = Duel.Character.JAMES
 ## What the host calls that character, or nothing for the usual name. The
 ## play and the lines stay the character's own.
 var opponent_name: String = ""
+## How the opponent plays, or null for the character's own way. It is not
+## part of [method to_data], since it may hold a host's own code: a host
+## that sets one sets it again after reading a setup back.
+var opponent_profile: DuelProfile
 ## True to show both hands, so the other side can explain itself.
 var face_up: bool = false
 var commentary: Commentary.Level = Commentary.Level.FULL
@@ -87,7 +91,7 @@ func _read_choices(data: Dictionary) -> bool:
 	var seed_text: String = str(data.get("seed", ""))
 	var character: int = _whole(data.get("opponent"))
 	var level: int = _whole(data.get("commentary"))
-	if not seed_text.is_valid_int() or not Duel.CHARACTER_NAMES.has(character):
+	if not seed_text.is_valid_int() or not Duel.CHARACTER_KEYS.has(character):
 		return false
 	if not Commentary.is_level(level) or not data.get("face_up") is bool:
 		return false

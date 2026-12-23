@@ -239,7 +239,7 @@ func _on_focus(control: Control) -> void:
 	if reduced_motion or settings.fast or not is_ancestor_of(control):
 		return
 	var box: Rect2 = control.get_global_rect().grow(-4.0)
-	_edge.flash([box], 0.21, ExampleStyle.FOCUS)
+	_edge.flash([box], 0.21, TableSkin.worn().focus)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -343,9 +343,9 @@ func _build() -> void:
 	room.reach = Vector2(980.0, 540.0)
 	room.lamp = Vector2(890.0, 380.0)
 	room.window_at = Rect2(560.0, 40.0, 132.0, 118.0)
-	room.seat("James", Vector2(790.0, 164.0), 2.0)
-	room.seat("William", Vector2(950.0, 176.0), 2.0)
-	room.seat("Emily", Vector2(1110.0, 200.0), 2.0)
+	room.seat(CastNames.of(&"james"), Vector2(790.0, 164.0), 2.0)
+	room.seat(CastNames.of(&"william"), Vector2(950.0, 176.0), 2.0)
+	room.seat(CastNames.of(&"emily"), Vector2(1110.0, 200.0), 2.0)
 	room.set_still(true)
 	_panel.add_child(room)
 	var title: Label = ExampleStyle.title("Hearts" if embedded else "DealTales", 60)
@@ -353,7 +353,7 @@ func _build() -> void:
 	_panel.add_child(title)
 	var about: Label = ExampleStyle.label("Hearts, taught at the table. An example project.", 20)
 	about.visible = not embedded
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	about.position = Vector2(122.0, 110.0)
 	_panel.add_child(about)
 	var column: VBoxContainer = VBoxContainer.new()
@@ -364,7 +364,7 @@ func _build() -> void:
 	var shade: Panel = _shade
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ink: StyleBoxFlat = StyleBoxFlat.new()
-	ink.bg_color = Color(ExampleStyle.INK_PANEL, 0.72)
+	ink.bg_color = Color(TableSkin.worn().ink_panel, 0.72)
 	ink.set_corner_radius_all(18)
 	shade.add_theme_stylebox_override("panel", ink)
 	_panel.add_child(shade)
@@ -390,12 +390,12 @@ func _build() -> void:
 	var keys: Label = ExampleStyle.label(
 		"Up and Down choose. Enter opens. Esc comes back here.", 15
 	)
-	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	keys.position = Vector2(120.0, 686.0)
 	_panel.add_child(keys)
 	_build_fan()
 	_hint = ExampleStyle.label("Esc  Menu", 14)
-	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_hint.position = Vector2(14.0, 694.0)
 	_hint.hide()
 	add_child(_hint)
@@ -423,7 +423,7 @@ func _add_hint(column: VBoxContainer, key: StringName, text: String) -> void:
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hint: Label = ExampleStyle.label(text, 14)
 	hint.name = "Hint_%s" % key
-	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(6.0, -3.0)
 	holder.add_child(hint)
 	column.add_child(holder)

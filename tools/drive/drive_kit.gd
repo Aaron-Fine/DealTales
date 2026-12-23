@@ -20,6 +20,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		var pair: PackedStringArray = argument.trim_prefix("--").split("=", true, 1)
 		_arguments[pair[0]] = pair[1] if pair.size() > 1 else "1"
+	# --skin=res://....tres shows the same run in another look.
+	if _arguments.has("skin"):
+		TableSkin.wear(load(_arguments["skin"]) as TableSkin)
 
 
 func _announce(scene_name: String, route: String, method: String) -> void:
@@ -63,9 +66,12 @@ func _finish(minimum_checks: int) -> void:
 	get_tree().quit(0 if passed else 1)
 
 
-func _open(path: String) -> Node:
+## [param prepare] is called with the scene before it enters the tree.
+func _open(path: String, prepare: Callable = Callable()) -> Node:
 	var packed: PackedScene = load(path) as PackedScene
 	var scene: Node = packed.instantiate()
+	if prepare.is_valid():
+		prepare.call(scene)
 	get_tree().root.add_child(scene)
 	get_tree().current_scene = scene
 	return scene

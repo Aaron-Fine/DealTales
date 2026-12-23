@@ -23,14 +23,14 @@ var winning: int = -1:
 
 
 func _draw() -> void:
-	draw_polyline(_stretch(0.0, TAU, 72), Color(ExampleStyle.GOLD, 0.34), 2.0, true)
+	draw_polyline(_stretch(0.0, TAU, 72), Color(TableSkin.worn().gold, 0.34), 2.0, true)
 	if winning < 0:
 		return
 	var seat: Hearts.Seat = winning as Hearts.Seat
 	# Seen from the side, the ends of the ring are steeper: they get less.
 	var half: float = HALF_STRETCH if absf(sin(ANGLES[seat])) > 0.5 else HALF_STRETCH * 1.3
 	draw_polyline(
-		_stretch(ANGLES[seat] - half, ANGLES[seat] + half, 24), ExampleStyle.GOLD, 6.0, true
+		_stretch(ANGLES[seat] - half, ANGLES[seat] + half, 24), TableSkin.worn().gold, 6.0, true
 	)
 
 

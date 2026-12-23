@@ -48,7 +48,9 @@ var _slots_used: Dictionary[String, PackedStringArray] = {}
 
 
 func _init(lines: DialogueResource = null) -> void:
-	_resource = lines if lines != null else load(PATH) as DialogueResource
+	_resource = lines if lines != null else TableSkin.worn().hand_lines
+	if _resource == null:
+		_resource = load(PATH) as DialogueResource
 	for cue: String in _resource.get_cues():
 		_slots_used[cue] = _find_slots(cue)
 
@@ -92,7 +94,7 @@ func resolve(line: LessonLine) -> String:
 	var authored: DialogueLine = await DialogueManager.get_next_dialogue_line(
 		_resource, cue, [slots(line)]
 	)
-	return authored.text if authored != null else ""
+	return CastNames.put_in(authored.text) if authored != null else ""
 
 
 ## The values a cue may print, each from the typed line. A slot the line
@@ -103,6 +105,8 @@ static func slots(line: LessonLine) -> Dictionary[String, String]:
 		_put_card(given, "card", line.card)
 	if line.has_led_suit:
 		given["led"] = HeartsRuleText.suit_name(line.led_suit)
+	if line.key == LessonLine.REMARK_VOID_HOLDS_QUEEN and line.has_seat:
+		given["about"] = HandText.seat_name(line.seat)
 	var decision: PlayDecision = line.decision
 	if decision != null:
 		_put_suit(given, decision.subject_suit if decision.has_subject_suit else decision.card.suit)

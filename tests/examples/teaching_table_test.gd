@@ -54,7 +54,7 @@ func test_a_full_open_hand_names_each_speaker_and_plays_as_the_runner_does() -> 
 				if line.speaker != Hearts.Speaker.TABLE:
 					assert_str(words).is_equal(line.rule_text)
 			else:
-				assert_str(speaker).is_equal(BalloonLinePresenter.SPEAKER_NAMES[line.speaker])
+				assert_str(speaker).is_equal(BalloonLinePresenter.speaker_name(line.speaker))
 			if line.is_praise():
 				praised = true
 				assert_str(speaker).is_not_equal("Table")
