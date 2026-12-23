@@ -80,3 +80,12 @@ The [US Copyright Office overview](https://www.copyright.gov/register/tx-games.h
 ## Example sounds
 
 Six unmodified Ogg clips from Kenney Vleugels’ Casino Audio 1.1 in Kenney Game Assets All-in-1 3.8.0 are [CC0](../examples/shared/casino/License.txt). The [manifest](../dependencies.toml) lists filenames and hashes. The Linux distribution includes the pack notice alongside the font notices. Pitch and volume changes happen at playback.
+
+## Cassino
+
+Consulted 2026-12-22. [Pagat](https://www.pagat.com/fishing/casino.html)
+covers dealing, captures, building, scoring and sweep variants.
+[Wikipedia](https://en.wikipedia.org/wiki/Cassino_%28card_game%29) provides
+background on the game and its variants. The [DealTales convention](cassino-rules.md)
+records local choices, including settlement when nobody captures. The wording,
+fixtures and implementation are original.

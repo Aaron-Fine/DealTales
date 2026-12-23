@@ -2,6 +2,8 @@
 
 Created 2026-12-18 · Revised 2026-12-20 · Design contract for the teaching trick and the v0.2 playable hand
 
+For the two-player game, see [Cassino rules](cassino-rules.md).
+
 The lesson needs one ruleset and three rules. A player should be able to tell why the four of spades is illegal, why James can discard the queen, and why a club wins a trick worth 13 points. All three answers come from the same code that settles play.
 
 ## What goes where

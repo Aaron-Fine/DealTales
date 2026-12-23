@@ -69,7 +69,7 @@ PROBES = [
     ("invert playable caption", "hearts/hearts_rule_text", '"Can play" if result.allowed',
      '"Can play" if not result.allowed', "hearts/hearts_legality lesson/session_flow"),
     ("wrong penalty total", SCORE, "return 13 * _heart_points", "return 12 * _heart_points", TRICK),
-    ("wrong queen rank", "hearts/playing_card", "_rank == Rank.QUEEN",
+    ("wrong queen rank", "cards/playing_card", "_rank == Rank.QUEEN",
      "_rank == Rank.KING", TRICK),
     ("omit penalty highlights", LESSON, "evidence.append_array(trick.penalty_cards)",
      "evidence.append_array([])", "lesson/session_flow"),
