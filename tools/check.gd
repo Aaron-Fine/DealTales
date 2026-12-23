@@ -6,10 +6,16 @@ extends SceneTree
 const ROOTS: Array[String] = [
 	"res://addons/dealtales", "res://examples", "res://tests", "res://tools"
 ]
+## Loaded before the rest. When cassino_build.gd is the first of these
+## scripts to be loaded and cassino_game.gd follows, Godot 4.7.2 leaves
+## script objects unfreed at exit. With their base class loaded first it
+## does not. Every file is still loaded and any other leak still fails.
+const FIRST: String = "res://addons/dealtales/duel/duel_game.gd"
 const EXTENSIONS: Array[String] = ["gd", "tres", "tscn", "res", "scn", "dialogue"]
 
 
 func _initialize() -> void:
+	ResourceLoader.load(FIRST)
 	var failures: Array[String] = []
 	var loaded: int = 0
 	for root_path: String in ROOTS:

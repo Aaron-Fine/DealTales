@@ -299,8 +299,11 @@ func _refresh() -> void:
 	_column.position.y = 120.0 if stored_match != null else 158.0
 	if stored_match != null:
 		waiting.text = (
-			"Go on with hand %d: you have %d"
-			% [stored_match.next_hand_number, stored_match.totals[Hearts.Seat.LEARNER]]
+			"Go on with hand %d, on %s"
+			% [
+				stored_match.next_hand_number,
+				HeartsRuleText.points_text(stored_match.totals[Hearts.Seat.LEARNER])
+			]
 		)
 	var problems: PackedStringArray = settings.issue_texts()
 	for key: StringName in PLAY_KEYS:

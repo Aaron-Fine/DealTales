@@ -50,7 +50,8 @@ func show_games() -> void:
 		_tiles[Duel.GAME_KEYS[game]].set_record(text)
 	var hearts: String = store.hearts_text()
 	if store.hearts_match != null:
-		hearts += "   ·   a match is waiting"
+		# One line is all a tile has room for.
+		hearts = "A match is waiting"
 	_tiles[&"hearts"].set_record(hearts)
 	for each: GameTile in _tiles.values():
 		each.set_still(store.reduced_motion)

@@ -67,4 +67,18 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 
 **Status 2026-12-21.** Every row but F02 has an automated check, in the headless suites, the scene suites or the scripted runs of the editor build and the export. See [verification](verification.md#the-talking-table--v03). F02 is open: no learner has been watched.
 
-Mid-hand save and resume, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.
+## Four games • v0.4.0
+
+| ID | Pass condition |
+|---|---|
+| G04 | A whole match of Cassino, Cribbage and Gin Rummy can be played against each character under every option. Generated matches keep 52 cards and accept no illegal move. |
+| G05 | A played table and a bare session agree on scores and turns for the same seed and moves. |
+| T05 | Advice rests only on what the learner may know, changes nothing, and earns no praise when followed. This holds in all four games. |
+| T06 | Every rule of the three games has a page, and every page with an example works it out by the game's own code. |
+| S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
+| S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
+| I03 | One Esc goes back one step, from a table to its lobby to the four games. |
+
+**Status 2026-12-23.** Every row has an automated check. No person has reviewed the tables or learned a game from them.
+
+Mid-hand save and resume of Hearts, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.

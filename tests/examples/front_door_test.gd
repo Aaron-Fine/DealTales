@@ -96,7 +96,7 @@ func test_a_hearts_match_goes_on_at_its_next_hand() -> void:
 	menu._keep(mark)
 	_door.free()
 	await _open(FrontStore.new(FILE))
-	assert_str(_door.tile(&"hearts").record_text()).contains("a match is waiting")
+	assert_str(_door.tile(&"hearts").record_text()).is_equal("A match is waiting")
 	assert_int(_door.store.hearts.hand_count).is_equal(2)
 	assert_int(_door.store.hearts.values[HeartsSettings.QUEEN_POINTS]).is_equal(5)
 	_door.open_hearts()

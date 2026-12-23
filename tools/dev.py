@@ -25,6 +25,7 @@ import urllib.request
 import xml.etree.ElementTree as ElementTree
 import zipfile
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -581,7 +582,7 @@ EXPORT_FORBIDDEN_WORDS = (
     "driver.gd",
     "drive_kit.gd",
     "isolation_smoke",
-    "check.gd",
+    "/check.gd",
 )
 EXPORT_REQUIRED = (
     "examples/front/front_door.tscn",
@@ -807,15 +808,25 @@ def chosen_drives(only: str) -> list[tuple[str, str, str]]:
     return chosen
 
 
+def add_jobs(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=max(1, min(4, (os.cpu_count() or 2) - 1)),
+        help="how many scripted runs play at once",
+    )
+
+
 def cmd_screenshot(args: argparse.Namespace) -> None:
     """Drive both examples on a virtual display and save named checkpoints."""
     engine, _version = check_engine()
     import_project(engine)
     shots = prepare_output(Path(args.directory))
     seen: list[str] = []
-    for scene, route, method in chosen_drives(args.only):
-        print(f"{scene} {route} {method}")
-        seen += run_rendered(
+
+    def play(drive: tuple[str, str, str]) -> list[str]:
+        scene, route, method = drive
+        return run_rendered(
             [
                 engine,
                 "--path",
@@ -830,6 +841,14 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
             ],
             f"rendered run {scene} {route} {method}",
         ).splitlines()
+
+    # Each run has its own engine and its own display, and names its images
+    # after itself, so several may play at once.
+    drives = chosen_drives(args.only)
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for (scene, route, method), lines in zip(drives, pool.map(play, drives)):
+            print(f"{scene} {route} {method}: ok")
+            seen += lines
     if args.only:
         print(f"screenshot: only {args.only}, so the outcomes are not compared")
     else:
@@ -1370,10 +1389,10 @@ def cmd_export_play(args: argparse.Namespace) -> None:
     stage = stage_export_drive(output)
     shots = prepare_output(output / "shots")
     log: list[str] = []
-    for scene, route, method in DRIVES:
-        print(f"{scene} {route} {method}")
-        log.append(f"## {scene} {route} {method}")
-        result = run_rendered(
+
+    def play(drive: tuple[str, str, str]) -> str:
+        scene, route, method = drive
+        return run_rendered(
             [
                 str(stage / "DealTales.x86_64"),
                 "--display-driver",
@@ -1384,9 +1403,14 @@ def cmd_export_play(args: argparse.Namespace) -> None:
             ],
             f"exported build {scene} {route} {method}",
         )
-        if "template=true" not in result:
-            raise DevError("the run did not report an export template build.")
-        log.append(result)
+
+    with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
+        for (scene, route, method), result in zip(DRIVES, pool.map(play, DRIVES)):
+            print(f"{scene} {route} {method}: ok")
+            log.append(f"## {scene} {route} {method}")
+            if "template=true" not in result:
+                raise DevError("the run did not report an export template build.")
+            log.append(result)
     report_outcomes("\n".join(log).splitlines())
     (output / "export-play.log").write_text("\n".join(log) + "\n", encoding="utf-8")
     print(f"export-play: ok, log in {output / 'export-play.log'}")
@@ -1481,6 +1505,7 @@ def main() -> int:
     shots = commands.add_parser("screenshot", help="rendered run of both examples under Xvfb")
     shots.add_argument("directory")
     shots.add_argument("--only", default="", help="one SCENE or SCENE:ROUTE, for example play:open")
+    add_jobs(shots)
     shots.set_defaults(handler=cmd_screenshot)
     baselines = commands.add_parser("baselines", help="compare checkpoints with tests/baselines")
     baselines.add_argument("directory")
@@ -1494,6 +1519,7 @@ def main() -> int:
     export.set_defaults(handler=cmd_export_linux)
     export_play = commands.add_parser("export-play", help="drive the exported build under Xvfb")
     export_play.add_argument("directory")
+    add_jobs(export_play)
     export_play.set_defaults(handler=cmd_export_play)
     report = commands.add_parser("test-report", help="check the GdUnit4 JUnit report")
     report.add_argument("directory")

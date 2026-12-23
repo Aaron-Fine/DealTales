@@ -82,9 +82,21 @@ Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitti
 
 **Exit** — All MVP checks pass in a packaged desktop build. Document remaining issues, whether learners can explain a legal restriction and apply a tactic on a new deal, and whether they chose to play a second hand.
 
-## After the MVP
+## Four games • v0.4
 
-Defer named presets and house-rule comparisons. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Try Cassino first to challenge single-card actions. Use Cribbage and Gin Rummy to test scoring and meld abstractions later. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
+The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Built 2026-12-23:
+
+- [x] **Cassino, Cribbage and Gin Rummy** as whole matches against any of the three characters, with lessons, advice, reasons, praise, a rules page and options. See [the three games](duel-games.md).
+- [x] **A front door** with the four games, their results and a place to go on from. It is the main scene. The Hearts menu is one step in.
+- [x] **Hearts** gains advice on request, a look back at all thirteen tricks of a scored hand, three named rule sets, settings that last, and matches that go on another day.
+- [ ] Hold the rules of the three games against a source. Most are not checked.
+- [ ] Watch a person learn a game they do not know. Nothing here has been tried by a learner.
+
+**Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the two open points are closed.
+
+## After v0.4
+
+House-rule comparisons stay deferred. Named presets came in v0.4. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Hearts still has no mid-hand save. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
 
 ## Dependency decisions • 2026-12-19
 

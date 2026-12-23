@@ -140,6 +140,12 @@ With hands concealed the characters say little by design: no bot explains a play
 
 `examples/host/host_hand.tscn` is the host's side of it: a story beat, a hand started with the teaching bots, a beat chosen from the cues of the hand, the `HandBoundary` kept as plain data and the match resumed from it on a second table. See [narrative events](narrative-events.md).
 
+## Advice in Hearts as built • v0.4
+
+`HandSession.advise()` returns a `HandAdvice` for the learner's pass or play: what the card-tracking profile would do with the learner's ordinary observation, in both visibility modes, and its catalogued reason. It returns null when it is not the learner's turn. Asking changes no state digest and no bot decision. When the advised card is then played, the standout judge is not asked, so nobody is praised for following advice. The table shows it in the strip above the hand, where the reason a card is refused also stands, and lights the card. It is one player's preference and is worded as Emily's, never as the best play.
+
+The other three games do the same. See [the three games](duel-games.md#who-you-play-against).
+
 ## Four small fixtures
 
 - **Hearts.** Clubs led, J♣ currently high, last seat holds 3♣ and 9♣. Both lose this trick. A teacher can justify preserving the three. An evaluator looking only at the winner must report a tie.
