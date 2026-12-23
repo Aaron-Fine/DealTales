@@ -286,3 +286,39 @@ Emily: I keep a heart in reserve. {{Card}} goes.
 ~ reason_keep_stopper_james
 James: One heart’s on moon patrol. Off you go, {{card}}.
 => END
+
+~ reason_try_moon_william
+William: I kept the ace of hearts. If the pass helps, I’ll try for every penalty card.
+=> END
+
+~ reason_try_moon_emily
+Emily: I kept my high cards. I’m looking for a chance to shoot the moon.
+=> END
+
+~ reason_try_moon_james
+James: I kept the ace of hearts. Anyone else looking up at the moon?
+=> END
+
+~ reason_keep_control_william
+William: I’m playing {{card}} for the moon. I need every heart and the queen of spades.
+=> END
+
+~ reason_keep_control_emily
+Emily: I’m still after all fourteen penalty cards.
+=> END
+
+~ reason_keep_control_james
+James: I’m after the moon. Yes, I want the queen too!
+=> END
+
+~ reason_abandon_moon_william
+William: Someone else took a penalty card. I’ll give up on the moon.
+=> END
+
+~ reason_abandon_moon_emily
+Emily: I needed every penalty card. I missed one, so that ends my attempt.
+=> END
+
+~ reason_abandon_moon_james
+James: There goes my moon. Back to dodging points!
+=> END

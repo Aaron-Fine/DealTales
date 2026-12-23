@@ -1,8 +1,8 @@
 # Content bill for the teaching MVP
 
-Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · 67 lines authored
+Created 2026-12-20 · Revised 2026-12-22 · Draft 0.3 · 76 lines authored
 
-The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The original 34 lines, 24 public remarks and nine strategist lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
+The [plan](plan.md) asks for the authored lines to be counted before any is written. This is that count for v0.3.0. It lists every line the [teaching planner](teaching.md) can request, the factual text that already ships for each, and three sizes of authored set. **The original 34 lines, 24 public remarks and 18 strategist lines are authored** in [`examples/play/character_lines.dialogue`](../examples/play/character_lines.dialogue), and their final wording is recorded [below](#the-authored-set). The owner may still edit any of them: a line is one cue in that file.
 
 ## Decided by the owner • 2026-12-20
 
@@ -238,17 +238,20 @@ Notes on safety, for whoever edits these:
 
 ## Strategist lines
 
-Three reasons × three voices × one context adds nine lines. The moderate set now has 34 reasons and reactions, nine praise lines and 24 remarks, or 67 cues. William explains, Emily counts and James jokes. All use at most the played card. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording. The default teaching lineup never asks for these cues.
+Six reasons in three voices add 18 lines. The moderate set now has 43 reasons and reactions, nine praise lines and 24 remarks, or 76 cues. William explains, Emily counts and James jokes. All use at most the played card. The [dialogue file](../examples/play/character_lines.dialogue) holds the wording. The default teaching lineup never asks for these cues.
 
 | Reason key | Factual basis | Voices | Availability |
 |---|---|---:|---|
+| `reason_try_moon` | The pass kept A♥ and the other honours for a possible attempt | 3 | Strategist |
+| `reason_keep_control` | The seat aims for all fourteen penalty cards and no other seat has taken one | 3 | Strategist |
+| `reason_abandon_moon` | Another seat took a penalty on the last trick, ending the attempt | 3 | Strategist |
 | `reason_keep_stopper` | A heart stays in reserve against a possible moon | 3 | Strategist |
 | `reason_pay_to_stop` | The play takes the lead for now with points at stake | 3 | Strategist |
 | `reason_block_moon` | The last penalty stays out of the sole collector’s trick | 3 | Strategist |
 
 ## Three tones
 
-The owner asked that each character have one tone, unlike the other two. All 67 lines are written to these.
+The owner asked that each character have one tone, unlike the other two. All 76 lines are written to these.
 
 | Character | Role | Tone |
 |---|---|---|

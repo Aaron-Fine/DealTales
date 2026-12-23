@@ -104,7 +104,7 @@ Added 2026-12-20 for the [complete convention](rules.md#the-complete-convention-
 | 1 | Snapshot drift | Resume from a hand-boundary snapshot. Compare scores, hand number, next deal, taught concepts and cue ledger. Leave mid-hand and confirm the same deal restarts. Built headless in v0.3: `tests/play/hand_boundary_test.gd` resumes three seeds under two lengths from every hand boundary, after a round trip through text, and compares every later deal, action, score and cue, the totals, the later snapshots, the taught concepts and the ledger. It leaves a hand half-way and gets the same deal. It refuses another schema, an unknown ruleset, revision or policy value and a damaged field of each kind, each with a typed reason, and restores a snapshot's own rule values when they differ from the defaults. `just test-random` resumes every twentieth run. Not yet done through the example project's host. |
 | 2 | Rules permit impossible states | Full Hearts fixtures and 10,000 generated legal histories preserve 52 unique cards, suit obligations and 26 raw penalty points before adjustments. Built in v0.2 as `just test-random`: run N picks one of 108 policy combinations, a deal and random or bot play. The check keeps its own account of the hand from the dealt cards and the ruleset's values, and the game must match it exactly: the seat to play, the whole legal set, each trick's winner and cost, each seat's cards, the raw points and the charged points. It calls none of the rule helpers under test. Three deliberate rule changes were each caught: a legal card left out, tricks won by rank alone, and a shooter charged with the rest. 10,000 runs passed on 2026-12-20 in 183 s. No history failed, so no regression fixture was needed. |
 | 3 | Ordinary strategy sees hidden cards | T02 in `tests/strategy/hidden_information_test.gd` compares the plays, passes and reasons of casual, positional, card-tracking and strategist seats. Swap two cards the acting seat cannot know and replay all earlier actions. Count only reachable pairs with identical observations, including match context. Memory comes from public history and the seat’s own hand. `tests/play/narrative_cue_test.gd` rebuilds concealed-match cues from public plays and scores. `hand_session_concealed_test.gd` checks payloads and twin runs at every commentary level. Cues are public when raised. |
-| 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. Automated part built in v0.3: `tests/teaching/claim_trace_test.gd` checks each claim of each reason against all four hands for every decision of 60 played hands under four profile assignments, using checks that call no strategy rule, and adds explicit positions for all three strategist reasons before checking reason coverage. Every catalogue entry names what its claims rest on. Human review of disagreements and of misleading certainty is not done. |
+| 4 | Teachers invent reasons | Trace each claim to a rule, observation, deduction, preference or measured comparison. Human-review disagreements and misleading certainty. Automated part built in v0.3: `tests/teaching/claim_trace_test.gd` checks each claim of each reason against all four hands for every decision of 60 played hands under four profile assignments, using checks that call no strategy rule, and adds explicit positions for all six strategist reasons before checking reason coverage. Every catalogue entry names what its claims rest on. Human review of disagreements and of misleading certainty is not done. |
 | 5 | Narrative cues misattribute luck | Run the matrix below. Check both emitted events and forbidden reactions. Hearts rows run in v0.3 as `tests/play/narrative_cue_test.gd`: emitted cues and forbidden reactions are both asserted. |
 | 6 | Generalization costs exceed savings | Add Cassino captures, Cribbage cut enumeration and Gin meld fixtures. Record changes to the core API and effort per game before extracting shared abstractions. |
 | 7 | Explanations interrupt play | Observe a learner trying a new deal unaided. Record misunderstood rules and repeated interruptions. Trim automatic dialogue first. Not run: it needs a person. Groundwork in v0.3: commentary has three levels and a skip, and at the full level a bot voiced a reason about 6.8 times a hand in 1,600 sampled hands. |
@@ -153,10 +153,53 @@ On 32000–32999 the all-tracker reference averaged 6.942 points. Each omission 
 
 The earlier 24 starts on 6000–6023 left ReadScore unproven. On 32000–32399, 400 paired matches to 100 per configuration, ReadScore earned 90 wins (22.5%) against 101.5 (25.375%) without it. The paired difference was −2.875 percentage points (approximate 95% interval −4.83 to −0.92). Drop ReadScore. ExtendMatch stayed out after its earlier tie. EarlyWin stayed out because its earlier small estimate was compatible with a loss. No trial reasons or dialogue ship.
 
-### Final report
+### Task 7 final report
 
 With the profile fixed, 34000–34999 gave **6.813 points per seat** against three trackers versus 6.877 at the all-tracker table. The paired difference was −0.064 (95% interval −0.1223 to −0.0057). The strategist conceded 716/1,000 scripted moons versus 737/1,000 without the three defences, preventing 21 and introducing none. On 34000–34399 it earned 99.5/400 match wins (24.875%, approximate 95% interval 20.65% to 29.10%). There is no clear match advantage over 25%.
 
 Each scripted attempt gives the next seat clockwise A♥ K♥ Q♥ A♠ K♠ A♣ A♦ plus six shuffled cards on a hold deal. The attacker leads high hearts when legal, otherwise plays high and discards low when void. Every attempt counts. These deliberately strong hands measure defence against this script only.
 
-Run `godot-4.7.2 --headless -s tools/strategy_arena.gd -- card_tracking positional none 30000 31000` and reverse the names for the teacher comparison. For the [strategist arena](../tools/strategist_arena.gd) use `godot-4.7.2 --headless -s tools/strategist_arena.gd -- hands 34000 35000`. Substitute `shooter` or `matches 34000 34400` as appropriate. Append comma-separated omissions such as `block_moon,keep_stopper,pay_to_stop`. End indices are exclusive. Rows give index, challenger and reference totals. Divide hand totals by four seats per index. Other modes use one result per index and leave the reference column zero. Challenger seats rotate by index modulo four, with the same seat in both arms. Tied match winners share one win.
+Run `godot-4.7.2 --headless -s tools/strategy_arena.gd -- card_tracking positional none 30000 31000` and reverse the names for the teacher comparison. For the [strategist arena](../tools/strategist_arena.gd) use `godot-4.7.2 --headless -s tools/strategist_arena.gd -- hands 34000 35000 pass,shoot_moon`. Use `shooter` or `matches 34000 34400` with the same omissions for Task 7. Append comma-separated omissions such as `block_moon,keep_stopper,pay_to_stop`. End indices are exclusive. The first three row fields give index, challenger and reference totals. Divide hand totals by four seats per index. Scripted attacks and matches use one result per index and leave the reference column zero. Challenger seats rotate by index modulo four, with the same seat in both arms. Tied match winners share one win.
+
+## Task 8 shooting trials
+
+The [strategist arena](../tools/strategist_arena.gd) uses Godot 4.7.2 and the mixed indices described above. Count an attempt once per challenger after the exchange or on a hold, before anyone plays. Count success only when the rules name that seat as shooter. A speculative pass alone earns no attempt. Abandonment still counts as a failure. Measure adjusted points over all hands, including hands that failed to qualify after a speculative pass.
+
+Use `godot-4.7.2 --headless -s tools/strategist_arena.gd -- hands 100000 106000`. Replace the mode and bounds as below. End bounds are exclusive. Each row ends with attempts, successes and speculative passes. Append `pass`, `shoot_moon` or a defence name to remove it. Omitting both `pass,shoot_moon` restores Task 7.
+
+* `hands` compares with trackers. `previous` compares with Task 7 against three Task 7 opponents. In the latter mode the first result is the paired difference summed over four seats. Divide by four and include zero rows. Identical passes and no eligible attempt guarantee identical play without running the tricks.
+* `control` and `defenders` give the rotating challenger A K Q and three random lower clubs, A K of hearts and spades, A♦ and two further random hearts or spades on a hold. Compare with Task 7 in the same seat against three trackers or three current strategists respectively. `passing` uses the same strong holdings against strategists with left, right and across passes in rotation. These trials test a particular family of strong hands. They cannot estimate the frequency of attempts or the overall benefit.
+* `matches` rotates the challenger against three trackers to 100. Ties split the win. An interval for win share uses the sample standard deviation of these shares across independent starts.
+
+### Tuning and selection
+
+Tuning used 50000–66699. On 50200–51699 an optimistic pass allowing missing controls cost 0.505 points per seat against Task 7 despite seven successes in seven attempts. There were 490 speculative passes. On 51700–66699, requiring six aces or kings and at least five cards in a suit still cost 0.00115 points per seat. Requiring the full suit and spade conditions and allowing just one extra loser instead gave 19 successes in 25 attempts and saved 0.00058 points per seat. The latter two intervals included zero.
+
+On selection indices 70000–89999 that one-extra-loser pass cost 47 points across 80,000 seats relative to omitting the pass. Require the six high controls as well and keep jacks through aces. No ordinary hand in this block used the tightened pass. Shooting after the exchange won 15 of 17 attempts and saved 66 points across 80,000 seats. The paired interval included zero. Retain the pass for its performance on the strong deals below. Its benefit on ordinary deals remains uncertain.
+
+| Selection, 70000–70299 | Strong hold against strategists | Strong pass against strategists |
+|---|---:|---:|
+| Full, points per hand (successes/attempts) | 2.637 (267/300) | 4.293 (154/155) |
+| Omit moon pass | 2.637 (267/300) | 11.360 (0/0) |
+| Omit shooting play | 13.727 (0/0) | 9.350 (0/0) |
+| Task 7 | 13.727 (0/0) | 11.360 (0/0) |
+
+On 70000–70499 against trackers the full strategist averaged 6.8795, the same without BlockMoon, 6.889 without KeepStopper and 6.978 without PayToStop. Retain BlockMoon on the tie for the certainty described in Task 7. All four configurations made both attempts.
+
+### Held-out report
+
+The strategy was fixed before one report on 100000–119999. Subsets below share starts and are reported separately. Intervals are approximate 95% intervals, paired by deal for points.
+
+On 100000–105999 against trackers, **6.7920 versus 6.8553 points per seat**, a difference of −0.0633 (−0.0857 to −0.0410). Five attempts succeeded in 24,000 seat trials, with no failures and no speculative passes. The overall comparison includes the three defences.
+
+On 100000–100999 the strategist earned 254 wins including fractional ties in 1,000 matches to 100 against trackers. Win share was 25.4% (22.72% to 28.08%). An advantage over 25% remains unproven. The challenger made one speculative pass and won six of six attempts across these matches.
+
+On 100000–119999 against Task 7 the shooter won **20 of 27 attempts (74.1%)** across 80,000 seat trials. Only one pass used the new tactic. The strategist saved 83 points in total, a paired difference of −0.00104 per seat (−0.00281 to +0.00074). This does not establish an ordinary points advantage over Task 7. The larger advantage over trackers cannot be attributed to shooting alone.
+
+On 100000–100299 the stronger table stopped 41 hold attempts, compared with six stopped by trackers. In the passing trial 299 speculative passes led to 157 attempts across the 300 deals. Means include all 300 deals per row.
+
+| Strong deal | Successful attempts | Strategist points | Task 7 points | Paired difference (95% interval) |
+|---|---:|---:|---:|---:|
+| Hold against trackers | 294/300 | 0.483 | 13.277 | −12.793 (−13.882 to −11.705) |
+| Hold against strategists | 259/300 | 3.293 | 13.470 | −10.177 (−11.494 to −8.860) |
+| Pass against strategists | 154/157 | 4.610 | 11.087 | −6.477 (−7.973 to −4.980) |

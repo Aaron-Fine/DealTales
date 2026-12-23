@@ -31,6 +31,16 @@ static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 	var support: Array[PlayingCard] = decision.supporting_cards
 	var text: String = ""
 	match decision.reason:
+		Hearts.StrategyReason.KEEP_CONTROL:
+			text = (
+				"%s %s in a bid to take every heart and the queen of spades."
+				% [_does(seat, "plays"), card]
+			)
+		Hearts.StrategyReason.ABANDON_MOON:
+			text = (
+				"Another seat took a penalty card. %s %s with the moon out of reach."
+				% [_does(seat, "plays"), card]
+			)
 		Hearts.StrategyReason.BLOCK_MOON:
 			text = (
 				"%s %s to keep the last penalty card from the only seat that has taken any."
@@ -174,6 +184,8 @@ static func pass_text(decision: PassDecision, target: Hearts.Seat) -> String:
 		"%s %s to %s." % [_does(seat, "passed"), card_list(decision.cards), _object(target)]
 	)
 	match decision.reason:
+		Hearts.StrategyReason.TRY_MOON:
+			return "%s The ace of hearts stayed home for a possible moon." % given
 		Hearts.StrategyReason.PASS_SHORT_SUIT:
 			var suit: PlayingCard.Suit = decision.subject_suit
 			return (

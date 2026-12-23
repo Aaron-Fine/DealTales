@@ -211,7 +211,7 @@ func test_t01_profiles_pass_differently_from_the_same_thirteen_cards() -> void:
 	assert_int(casual.reason).is_equal(Hearts.StrategyReason.PASS_DANGER)
 	assert_str(HandTestSupport.ids(casual.supporting_cards)).is_equal("QS AH JH")
 	# Two spades cannot protect the queen. The two clubs go with her.
-	for kind: StrategyProfile.Kind in [POSITIONAL, TRACKING]:
+	for kind: StrategyProfile.Kind in [POSITIONAL, TRACKING, StrategyProfile.Kind.STRATEGIST]:
 		var planned: PassDecision = _passed(kind, hand)
 		assert_str(HandTestSupport.ids(planned.cards)).is_equal("QS 5C 2C")
 		assert_int(planned.reason).is_equal(Hearts.StrategyReason.PASS_SHORT_SUIT)

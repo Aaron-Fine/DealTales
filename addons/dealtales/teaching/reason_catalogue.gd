@@ -217,6 +217,12 @@ static func _build() -> void:
 		notable,
 		[seen, deduced, wanted]
 	)
+	for attack: Hearts.StrategyReason in [
+		Hearts.StrategyReason.TRY_MOON,
+		Hearts.StrategyReason.KEEP_CONTROL,
+		Hearts.StrategyReason.ABANDON_MOON,
+	]:
+		_add(reasons, attack, TeachingConcept.MOON, notable, [seen, deduced, wanted])
 	for reason: Hearts.StrategyReason in Hearts.STRATEGY_REASON_KEYS:
 		if reasons.has(reason):
 			_entries.append(reasons[reason])

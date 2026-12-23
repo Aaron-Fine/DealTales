@@ -94,6 +94,8 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 	var holds_queen: bool = hand.hand(seat).has(PlayingCard.from_id(QUEEN))
 	var holds: bool = false
 	match decision.reason:
+		Hearts.StrategyReason.KEEP_CONTROL, Hearts.StrategyReason.ABANDON_MOON:
+			holds = _moon_status(hand.observation(seat), decision)
 		Hearts.StrategyReason.PAY_TO_STOP:
 			holds = _strategist_claim(hand.observation(seat), decision)
 		Hearts.StrategyReason.KEEP_STOPPER, Hearts.StrategyReason.BLOCK_MOON:
@@ -219,10 +221,13 @@ func _trace(seed_value: int, profiles: ProfileAssignment, ruleset: HeartsRuleset
 		for seat: Hearts.Seat in Hearts.seats():
 			var passed: PassDecision = game.bot_pass(seat)
 			_counts[passed.reason] = _counts.get(passed.reason, 0) + 1
-			var whole_suit: bool = true
+			var supported: bool = true
 			if passed.reason == Hearts.StrategyReason.PASS_SHORT_SUIT:
-				whole_suit = _passes_whole_suit(_own(hand, seat, passed.subject_suit), passed)
-			if not whole_suit or passed.cards.size() != 3:
+				supported = _passes_whole_suit(_own(hand, seat, passed.subject_suit), passed)
+			if passed.reason == Hearts.StrategyReason.TRY_MOON:
+				var ace: PlayingCard = PlayingCard.from_id(&"AH")
+				supported = ace in hand.hand(seat) and ace not in passed.cards
+			if not supported or passed.cards.size() != 3:
 				_problems.append("seed %d: %s passes without its claim" % [seed_value, seat])
 		for seat: Hearts.Seat in Hearts.seats():
 			hand.submit_pass(seat, game.bot_pass(seat).cards)
@@ -273,6 +278,7 @@ func test_every_claim_of_every_decision_holds_on_the_whole_table() -> void:
 	_trace(11, ProfileAssignment.uniform(StrategyProfile.Kind.POSITIONAL))
 	assert_array(_problems.slice(0, 5)).is_empty()
 	_strategist_claims()
+	_shooting_claims()
 	# Every reason fired, so every claim was put to the test.
 	var missing: Array[String] = []
 	for reason: Hearts.StrategyReason in Hearts.StrategyReason.values():
@@ -521,3 +527,41 @@ func test_last_queen_stays_back_when_void_or_following() -> void:
 		assert_str(play.card.id).is_equal("5S")
 		assert_int(play.reason).is_equal(Hearts.StrategyReason.BLOCK_MOON)
 		assert_bool(_strategist_claim(seen, play)).is_true()
+
+
+func _moon_status(seen: SeatObservation, decision: PlayDecision) -> bool:
+	var settled: Array[TrickResult] = seen.knowledge.tricks
+	for trick: TrickResult in settled:
+		if trick.winner != seen.seat and _has_penalty(trick.plays):
+			return decision.reason == Hearts.StrategyReason.ABANDON_MOON and trick == settled.back()
+	return decision.reason == Hearts.StrategyReason.KEEP_CONTROL
+
+
+func _shooting_claims() -> void:
+	var seat: Hearts.Seat = Hearts.Seat.EMILY
+	var kind: StrategyProfile.Kind = StrategyProfile.Kind.STRATEGIST
+	var strategy: HeartsStrategy = StrategyProfile.strategy(kind)
+	var original: String = "AS KS QS JS TS 9S AH KH QH JH 3C AD KD"
+	var seen: SeatObservation = ProfileFixture.observation(seat, original, [])
+	var give: PassDecision = StrategyProfile.choose_pass(kind, seen, 3)
+	assert_int(give.reason).is_equal(Hearts.StrategyReason.TRY_MOON)
+	assert_str(HandTestSupport.ids(give.cards)).is_equal("3C 9S TS")
+	assert_str(HeartsReasonText.pass_text(give, Hearts.Seat.LEARNER)).contains("ace of hearts")
+	_counts[give.reason] = 1
+	var history: Array[String] = ["W:2C E:3C L:4C J:5C"]
+	seen = ProfileFixture.observation(seat, original.replace("3C ", ""), history, "J:6C W:7C")
+	var keep: PlayDecision = strategy.choose(seen)
+	assert_int(keep.reason).is_equal(Hearts.StrategyReason.KEEP_CONTROL)
+	assert_str(keep.card.id).is_equal("9S")
+	assert_str(HeartsReasonText.play_text(keep, seen)).contains("nine of spades")
+	assert_bool(_moon_status(seen, keep)).is_true()
+	_counts[keep.reason] = 1
+	history.append("J:6C W:7C E:9S L:2H")
+	seen = ProfileFixture.observation(seat, "AS KS QS JS TS AH KH QH JH AD KD", history, "W:2S")
+	var abandon: PlayDecision = strategy.choose(seen)
+	assert_int(abandon.reason).is_equal(Hearts.StrategyReason.ABANDON_MOON)
+	var normal: HeartsStrategy = StrategyProfile.strategy(StrategyProfile.Kind.CARD_TRACKING)
+	assert_object(abandon.card).is_same(normal.choose(seen).card)
+	assert_str(HeartsReasonText.play_text(abandon, seen)).contains("took a penalty card")
+	assert_bool(_moon_status(seen, abandon)).is_true()
+	_counts[abandon.reason] = 1

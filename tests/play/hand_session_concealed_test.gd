@@ -168,6 +168,33 @@ func test_p10_no_payload_holds_a_card_the_learner_could_not_know_yet() -> void:
 func test_n02_no_payload_holds_a_card_the_learner_could_not_know_yet_with_full_commentary() -> void:
 	_talking = true
 	_check_p10_no_payload_holds_a_card_the_learner_could_not_know_yet()
+	_check_moon_visibility(HandTestSupport.moon_deal(), "reason_keep_control")
+	# Give William a sixth ace or king to make the moon pass worth trying.
+	var hands: Array[String] = HandTestSupport.MOON_HANDS.duplicate()
+	hands[0] = hands[0].replace("7H", "KD")
+	hands[3] = hands[3].replace("KD", "7H")
+	_check_moon_visibility(HandTestSupport.deal(hands), "reason_try_moon")
+
+
+func _check_moon_visibility(deal: HeartsDeal, expected: String) -> void:
+	var setup: HandSetup = _with(
+		HandSetup.from_deal(HandTestSupport.standard_ruleset(), deal, Hearts.Visibility.CONCEALED)
+	)
+	setup.profiles = ProfileAssignment.uniform(StrategyProfile.Kind.STRATEGIST)
+	var harness: HandHarness = HandHarness.started(setup)
+	harness.play_out()
+	if deal.hand_number == 4:
+		var score: HandScore = harness.results[0].hands[0].score
+		assert_bool(score.has_shooter).is_true()
+		assert_int(score.shooter).is_equal(Hearts.Seat.WILLIAM)
+	assert_array(_unknown_cards(harness)).is_empty()
+	for key: String in ["reason_keep_control", "reason_try_moon", "reason_abandon_moon"]:
+		assert_array(harness.audience.entries_containing(key)).is_empty()
+	setup.visibility = Hearts.Visibility.OPEN
+	var open: HandHarness = HandHarness.started(setup)
+	open.play_out()
+	assert_array(open.audience.entries_containing(expected)).is_not_empty()
+	assert_str(open.played_ids()).is_equal(harness.played_ids())
 
 
 func _check_p10_no_payload_holds_a_card_the_learner_could_not_know_yet() -> void:

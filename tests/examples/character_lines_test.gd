@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
 extends GdUnitTestSuite
-## The 67 authored character lines of a full hand: each is a key the
+## The 76 authored character lines of a full hand: each is a key the
 ## planner can ask for, each uses only slots the typed line supplies, and
 ## each resolves, with every slot filled, wherever it comes up in a set of
 ## seeded matches. No brace reaches the screen.
@@ -17,6 +17,9 @@ const STRATEGIST: Array[StringName] = [
 	&"reason_block_moon",
 	&"reason_pay_to_stop",
 	&"reason_keep_stopper",
+	&"reason_try_moon",
+	&"reason_keep_control",
+	&"reason_abandon_moon",
 ]
 const AUTHORED: Dictionary[String, Array] = {
 	"william":
@@ -65,7 +68,7 @@ const BAD_GRAMMAR: Array[String] = [
 var _lines: CharacterLines = CharacterLines.new()
 
 
-func test_the_file_holds_exactly_the_chosen_67_lines() -> void:
+func test_the_file_holds_exactly_the_chosen_76_lines() -> void:
 	var expected: Array[String] = []
 	for bot: String in AUTHORED:
 		for key: StringName in STRATEGIST:
@@ -78,7 +81,7 @@ func test_the_file_holds_exactly_the_chosen_67_lines() -> void:
 			for variation: int in [1, 2]:
 				var key: StringName = StringName("remark_%s_%d" % [occasion, variation])
 				expected.append("%s_%s" % [key, bot])
-	assert_int(expected.size()).is_equal(67)
+	assert_int(expected.size()).is_equal(76)
 	assert_array(Array(_lines.cues())).contains_exactly_in_any_order(expected)
 
 

@@ -13,7 +13,7 @@ extends RefCounted
 ## [br]- CARD_TRACKING adds what was played: who failed to follow which
 ## suit, whether the queen is still out and which cards of a suit remain.
 ## Its memory is a [CardMemory], built from public history alone.
-## [br]- STRATEGIST adds moon defence to card tracking.
+## [br]- STRATEGIST adds shooting and moon defence to card tracking.
 ##
 ## A profile always answers with a legal card: every rule chooses among
 ## [method SeatObservation.allowed_cards]. The first rule of each list is
@@ -57,6 +57,10 @@ static func choose_pass(kind: Kind, observation: SeatObservation, count: int) ->
 		return PassStrategy.choose(observation, count)
 	if kind == Kind.POSITIONAL:
 		return PositionalPass.choose_by_length(observation, count)
+	if kind == Kind.STRATEGIST:
+		var attack: PassDecision = MoonPlan.evaluate(observation).exchange(observation, count)
+		if attack != null:
+			return attack
 	return PositionalPass.choose(observation, count)
 
 
@@ -68,6 +72,7 @@ static func strategist_rules() -> Array[StrategyRule]:
 		rules.pop_front(), BlockMoonRule.new(), PayToStopRule.new(), KeepStopperRule.new()
 	]
 	ordered.append_array(rules)
+	ordered.insert(1, ShootMoonRule.new(HeartsStrategy.new(ordered)))
 	return ordered
 
 
