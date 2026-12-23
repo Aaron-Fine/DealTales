@@ -42,6 +42,11 @@ func _seen() -> CribbageView:
 	return _view as CribbageView
 
 
+func _closing(result: DuelResult) -> String:
+	var lost: Duel.Seat = Duel.other(result.winner)
+	return CribbageGame.skunk_text(result.scores[lost], setup.rules.value(CribbageGame.TARGET))
+
+
 #region The cards
 
 

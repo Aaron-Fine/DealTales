@@ -45,7 +45,7 @@ const HAND_ARC: float = 2400.0
 const RAISE: float = 20.0
 const MIDDLE: Rect2 = Rect2(20.0, 194.0, 942.0, 276.0)
 const SIDE: Rect2 = Rect2(982.0, 166.0, 278.0, 376.0)
-const BAND: Rect2 = Rect2(110.0, 474.0, 762.0, 78.0)
+const BAND: Rect2 = Rect2(110.0, 462.0, 762.0, 78.0)
 const BUBBLE: Rect2 = Rect2(668.0, 62.0, 592.0, 58.0)
 const ACTIONS: Rect2 = Rect2(982.0, 552.0, 278.0, 150.0)
 const MOVE_SECONDS: float = 0.34
@@ -167,8 +167,9 @@ func _process(delta: float) -> void:
 		_bubble_left -= delta
 		if _bubble_left <= 0.0:
 			bubble.clear()
-	# A line that waits covers the band, and nothing shows through it.
-	_story.visible = not balloon.is_waiting()
+	# A line that waits covers the band, and nothing shows through it. The
+	# panel at the end would cut the words in half and says them itself.
+	_story.visible = not balloon.is_waiting() and result_panel == null
 	_prompt.visible = _story.visible
 	if session == null or is_paused():
 		return
@@ -266,6 +267,11 @@ func _offer_next_deal() -> void:
 	_offer(&"next", "Next deal")
 
 
+## What a game has to say about how its match ended, beyond the score.
+func _closing(_result: DuelResult) -> String:
+	return ""
+
+
 func _finish() -> void:
 	_redraw()
 	var result: DuelResult = session.result()
@@ -276,6 +282,7 @@ func _finish() -> void:
 	result_panel = DuelResultPanel.new()
 	result_panel.result = result
 	result_panel.remark = remark
+	result_panel.closing = _closing(result)
 	result_panel.again_pressed.connect(play_again)
 	result_panel.leave_pressed.connect(exit_requested.emit)
 	add_child(result_panel)
@@ -774,7 +781,7 @@ func _update_plates() -> void:
 
 ## What a plate says under the score.
 func _role(side: Duel.Seat) -> String:
-	return "dealt this hand" if _view.dealer == side else ""
+	return "dealer" if _view.dealer == side else ""
 
 
 #endregion
@@ -806,7 +813,7 @@ func _build() -> void:
 	add_child(other)
 	_story = _band_label(20, 0.0)
 	_story.name = "Story"
-	_prompt = _band_label(17, 36.0)
+	_prompt = _band_label(17, 30.0)
 	_prompt.name = "Prompt"
 	_prompt.add_theme_color_override("font_color", TableSkin.worn().title)
 	_action_box = VBoxContainer.new()

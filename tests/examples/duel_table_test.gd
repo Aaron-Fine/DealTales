@@ -52,6 +52,9 @@ func _assert_parity(setup: DuelSetup) -> void:
 			twin.deal_next()
 	assert_array(_stage.session.scores()).is_equal(twin.scores())
 	assert_bool(_stage.result_panel != null).is_true()
+	# The panel stands where the line about the table was.
+	_stage._process(0.01)
+	assert_bool(_stage._story.visible or _stage._prompt.visible).is_false()
 	assert_int(_player.turns).is_greater(8)
 
 
@@ -120,6 +123,28 @@ func test_a_choice_that_is_not_allowed_says_why_and_keeps_the_turn() -> void:
 	assert_bool(_stage.is_choosing()).is_true()
 	assert_str(_stage.story_text()).is_not_empty()
 	assert_int(_stage.session.view().hand.size()).is_equal(view.hand.size())
+
+
+## A build is offered in words, an ace by its name.
+func test_a_build_is_put_in_a_sentence() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.OFF)
+	_player.to_turn()
+	var stage: CassinoStage = _stage as CassinoStage
+	stage._chosen = DuelTestSupport.card("AC")
+	stage._picked = DuelTestSupport.cards("8S")
+	assert_str(stage._sum_text(false)).is_equal("The 8 and your ace make 9.")
+	stage._picked = DuelTestSupport.cards("3D 5C")
+	assert_str(stage._sum_text(false)).is_equal("3 + 5 = 8, and your ace makes 9.")
+
+
+func test_a_skunk_is_named_when_the_match_is_over() -> void:
+	_open(Duel.GameId.CRIBBAGE, 22, Commentary.Level.OFF)
+	var result: DuelResult = DuelResult.new()
+	result.winner = Duel.Seat.OPPONENT
+	result.scores = [90, 121]
+	assert_str(_stage._closing(result)).contains("skunk")
+	result.scores = [91, 121]
+	assert_str(_stage._closing(result)).is_empty()
 
 
 ## Nothing in the tree names a card the learner may not see: not a node, a

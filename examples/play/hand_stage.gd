@@ -302,7 +302,17 @@ func show_advice() -> void:
 	_board.set_highlights(ids)
 	# In the strip and not in a balloon over it: the reason a card is refused
 	# is shown there too and must stay readable.
-	_hud.set_line("%s’s advice: %s" % [CastNames.of(&"emily"), advice.text])
+	_hud.set_line("%s’s advice: %s" % [CastNames.of(&"emily"), _as_advice(advice.text)])
+
+
+## A reason says what the learner does. Advice asks for it: "You play the
+## seven" becomes "Play the seven".
+static func _as_advice(reason: String) -> String:
+	for verb: String in ["play", "lead", "pass", "discard", "risk"]:
+		var start: String = "You %s " % verb
+		if reason.begins_with(start):
+			return verb.capitalize() + " " + reason.trim_prefix(start)
+	return reason
 
 
 ## Shows the last finished trick of the hand in play, or every trick of a

@@ -49,7 +49,7 @@ static func default_rules() -> DuelRules:
 				DuelOption.of(
 					TARGET,
 					"Match length",
-					"The first side to reach this score wins.",
+					"The first player to reach this score wins.",
 					[100, 50, 1],
 					["100 points", "50 points", "One deal"]
 				),
@@ -178,7 +178,7 @@ func _check(side: Duel.Seat, move: DuelMove) -> DuelCheck:
 		DRAW:
 			return _check_draw(move)
 	if move.kind != DISCARD and move.kind != KNOCK:
-		return DuelCheck.no(&"discard_now", "You have eleven cards. Let one go.")
+		return DuelCheck.no(&"discard_now", "You have eleven cards. Discard one.")
 	if move.card == null or not _hands[side].has(move.card):
 		return DuelCheck.no(&"not_held", "Choose a card from your hand.")
 	return _check_letting_go(side, move)
@@ -190,7 +190,7 @@ func _check_draw(move: DuelMove) -> DuelCheck:
 	if move.kind != TAKE:
 		return DuelCheck.no(&"draw_first", "Draw a card first, from the stock or the pile.")
 	if _stock_only:
-		return DuelCheck.no(&"stock_only", "Both sides passed that card. Draw from the stock.")
+		return DuelCheck.no(&"stock_only", "Both players passed that card. Draw from the stock.")
 	return DuelCheck.yes()
 
 

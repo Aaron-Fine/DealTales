@@ -655,7 +655,9 @@ func _describe_pass() -> void:
 	for card: Card in _hands[Hearts.Seat.LEARNER].get_cards():
 		var chosen: bool = _selected.has(card.card_id)
 		card.accessibility_description = "Chosen to pass." if chosen else "Not chosen."
-	_pass_button.text = "Pass %d chosen (P)" % _selected.size()
+	_pass_button.text = (
+		"Pass %d chosen (P)" % _selected.size() if not _selected.is_empty() else "Pass (P)"
+	)
 
 
 func _offer_pass() -> void:
@@ -923,7 +925,7 @@ func _prepare(hand: CardHand) -> void:
 
 
 func _build_pass_button() -> void:
-	_pass_button = ExampleStyle.button("Pass 0 chosen (P)", 18)
+	_pass_button = ExampleStyle.button("Pass (P)", 18)
 	_pass_button.name = "PassButton"
 	_pass_button.position = Vector2(1080.0, 626.0)
 	_pass_button.custom_minimum_size = Vector2(172.0, 46.0)

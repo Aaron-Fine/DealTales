@@ -109,7 +109,7 @@ func _ready() -> void:
 	_text.add_theme_color_override("default_color", TableSkin.worn().text)
 	_footer = ExampleStyle.label("", 18)
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint = ExampleStyle.label("", 13 if compact else 16)
+	_hint = ExampleStyle.label("", 15 if compact else 16)
 	_hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	if compact:
 		_build_compact(plate)

@@ -20,7 +20,7 @@ const PASS_REFUSALS: Dictionary[Hearts.RuleReason, String] = {
 }
 
 ## A seat has reached the target and the lowest seats are level.
-const PLAYS_ON: String = "The lowest seats are level, so another hand is played."
+const PLAYS_ON: String = "The lowest scores are tied, so another hand is played."
 
 
 static func seat_name(seat: Hearts.Seat) -> String:

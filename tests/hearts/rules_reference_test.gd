@@ -121,7 +121,7 @@ func test_t03_the_examples_of_choice_show_what_the_rules_allow() -> void:
 	var hearts: RuleExample = entries["breaking_hearts"].example
 	assert_str(_ids(hearts.legal)).is_equal("6S JD")
 	assert_str(_ids(hearts.illegal)).is_equal("7H 3H")
-	assert_str(hearts.caption).ends_with("and leads and no heart has been played.")
+	assert_str(hearts.caption).ends_with("and leads. No heart has been played.")
 
 
 func test_t03_the_examples_of_a_trick_a_moon_and_an_ending_are_worked_out() -> void:
@@ -132,16 +132,14 @@ func test_t03_the_examples_of_a_trick_a_moon_and_an_ending_are_worked_out() -> v
 	assert_str(winner.caption).is_equal(
 		(
 			"William leads. The cards are: William the nine of diamonds, Emily the king of"
-			+ " diamonds, the learner the ace of spades, James the three of diamonds."
+			+ " diamonds, you the ace of spades, James the three of diamonds."
 		)
 	)
 	assert_str(winner.outcome).is_equal("Emily wins with the king of diamonds and takes 0 points.")
 	var cost: RuleExample = entries["penalties"].example
 	assert_int(cost.winner).is_equal(Hearts.Seat.LEARNER)
 	assert_int(cost.points).is_equal(14)
-	assert_str(cost.outcome).is_equal(
-		"The learner wins with the eight of clubs and takes 14 points."
-	)
+	assert_str(cost.outcome).is_equal("You win with the eight of clubs and take 14 points.")
 	var moon: RuleExample = entries["shooting_the_moon"].example
 	assert_array(moon.taken).is_equal([26, 0, 0, 0])
 	assert_array(moon.charged).is_equal([0, 26, 26, 26])

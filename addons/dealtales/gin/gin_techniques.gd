@@ -37,7 +37,7 @@ class TakeForAMeld:
 		key = &"take_meld"
 		title = "Take only what makes a meld"
 		idea = (
-			"A card from the pile tells the other side what you collect. Take it when it "
+			"A card from the pile tells the other player what you collect. Take it when it "
 			+ "completes a meld, and draw from the stock otherwise."
 		)
 
@@ -65,7 +65,7 @@ class TakeForAMeld:
 		if with_top.meld_of(top).is_empty():
 			return because(
 				move,
-				"%s completes no meld, and taking it would show what this hand is after." % card,
+				"%s completes no meld, and taking it would show what this hand needs." % card,
 				&"leave_card"
 			)
 		return because(
@@ -78,7 +78,7 @@ class CheapHand:
 
 	func _init() -> void:
 		key = &"dearest_loose"
-		title = "Let the dearest loose card go"
+		title = "Discard the costliest loose card"
 		idea = "Loose cards cost their pips if the deal ends now, so the high ones go first."
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
@@ -193,7 +193,7 @@ class LighterHand:
 		title = "Get lighter as the deal goes on"
 		idea = (
 			"Early you can hold a high pair and hope. With every draw the end comes nearer, so "
-			+ "later the dear cards go, hope or not."
+			+ "later the costly cards go, hope or not."
 		)
 
 	func matters(outlook: DuelOutlook) -> float:
@@ -235,7 +235,7 @@ class WhatTheyPickUp:
 	func _init() -> void:
 		key = &"what_they_pick_up"
 		title = "Watch what they pick up"
-		idea = "Do not let go a card that goes with one the other side took from the pile."
+		idea = "Do not discard a card that goes with one the other player took from the pile."
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var here: GinOutlook = outlook as GinOutlook
@@ -253,7 +253,7 @@ class WhatTheyPickUp:
 		return because(
 			move,
 			(
-				"%s goes with what the other side has picked up, so it stays."
+				"%s goes with what the other player has picked up, so it stays."
 				% DuelText.capital(HeartsRuleText.card_phrase(instead.card))
 			)
 		)
@@ -268,10 +268,10 @@ class DeadCards:
 
 	func _init() -> void:
 		key = &"dead_cards"
-		title = "Late on, let go what nobody can use"
+		title = "Late on, discard what nobody can use"
 		idea = (
 			"A card is dead when the cards it would meld with are gone or in your own hand. The "
-			+ "longer the deal lasts, the more a dead card is worth letting go."
+			+ "longer the deal lasts, the better a dead card is to discard."
 		)
 
 	func matters(outlook: DuelOutlook) -> float:
@@ -294,11 +294,11 @@ class DeadCards:
 			return null
 		var card: String = DuelText.capital(HeartsRuleText.card_phrase(left.card))
 		if uses == 0:
-			return because(move, "%s can make no meld for the other side any more." % card)
+			return because(move, "%s can no longer make a meld for the other player." % card)
 		return because(
 			move,
 			(
-				"%s gives the other side less to work with than %s would."
+				"%s gives the other player less to work with than %s would."
 				% [card, HeartsRuleText.card_phrase(instead.card)]
 			)
 		)
@@ -310,7 +310,7 @@ class Echo:
 
 	func _init() -> void:
 		key = &"echo"
-		title = "Echo what they let go"
+		title = "Echo what they discard"
 		idea = (
 			"Somebody who throws a nine is not collecting nines. Another nine is one of the "
 			+ "safer cards to throw after it."
@@ -332,7 +332,7 @@ class Echo:
 		return because(
 			move,
 			(
-				"The other side let %s go, so %s is not likely to help it."
+				"The other player discarded %s, so %s is not likely to help them."
 				% [
 					HeartsRuleText.card_phrase(_thrown(here.seen, move.card)),
 					HeartsRuleText.card_phrase(move.card)
@@ -379,7 +379,7 @@ class Echo:
 		var words: String = "Nothing is left loose. That is gin."
 		if left > 0:
 			words = (
-				"The loose cards cost only %d. Knocking now gives the other side no more turns."
+				"The loose cards cost only %d. Knocking now gives the other player no more turns."
 				% left
 			)
 		var choice: DuelChoice = because(move, words, &"gin" if left == 0 else &"knock")
@@ -396,7 +396,7 @@ class KnockAtOnce:
 	func _init() -> void:
 		key = &"knock_at_once"
 		title = "Knock as soon as you may"
-		idea = "An early knock catches the other side with a hand full of loose cards."
+		idea = "An early knock catches the other player with a hand full of loose cards."
 
 	func enough(here: GinOutlook) -> int:
 		return here.seen.limit
@@ -415,7 +415,7 @@ class KnockWhenCheap:
 		key = &"knock_when_cheap"
 		title = "Later, knock only with a cheap hand"
 		idea = (
-			"The longer a deal lasts, the less the other side has loose. What wins early is "
+			"The longer a deal lasts, the less the other player has loose. What wins early is "
 			+ "undercut late."
 		)
 

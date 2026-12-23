@@ -48,7 +48,7 @@ func _judge_discard(seen: GinView, card: PlayingCard) -> DuelVerdict:
 				DuelVerdict.Kind.REMARK,
 				&"broke_meld",
 				(
-					"%s was part of a meld. Your loose cards now cost %d. Letting %s go would have left %d."
+					"%s was part of a meld. Your loose cards now cost %d. Discarding %s would have left %d."
 					% [
 						DuelText.capital(HeartsRuleText.card_phrase(card)),
 						chosen.deadwood,

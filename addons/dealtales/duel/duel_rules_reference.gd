@@ -83,8 +83,8 @@ static func _cribbage(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			"The race",
 			(
 				(
-					"The first to %d points wins, and the match ends on that point, in the "
-					+ "middle of a deal or a count if need be. The deal changes sides each time."
+					"The first to %d points wins, and the match ends on that point, even in the "
+					+ "middle of a deal or a count. The players take turns to deal."
 				)
 				% target
 			),
@@ -96,9 +96,9 @@ static func _cribbage(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				&"crib",
 				"The crib",
 				(
-					"Both sides get six cards, keep four and lay two away face down. Those four "
+					"Both players get six cards, keep four and lay two away face down. Those four "
 					+ "make the crib, a second hand that counts for the dealer. Fives, pairs and "
-					+ "neighbors are generous cards: good in your own crib, dear in the other one."
+					+ "neighbors are generous cards: good in your own crib, costly in the other one."
 				),
 				[
 					_row(
@@ -126,9 +126,9 @@ static func _cribbage(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			&"play",
 			"The play",
 			(
-				"The side that did not deal lays a card first, then both take turns and add up. "
-				+ "The count may not pass 31. A side with no card that fits says “go” and the "
-				+ "other plays on. Whoever lays the last card under 31 scores 1, and the count "
+				"The player who did not deal lays a card first. Then both take turns and add up. "
+				+ "The count may not pass 31. A player with no card that fits says “go” and the "
+				+ "other goes on. Whoever lays the last card under 31 scores 1, and the count "
 				+ "starts again. An ace counts one and a picture card ten."
 			),
 			[_row("The count so far", "TC 8D KH", "28. Only a three or lower still fits.")]
@@ -186,7 +186,7 @@ static func _cribbage(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			&"order",
 			"Who counts first",
 			(
-				"The side that did not deal counts first, then the dealer’s hand, then the crib. "
+				"The player who did not deal counts first, then the dealer’s hand, then the crib. "
 				+ "Near the end of the race that decides matches."
 			),
 			[]
@@ -242,8 +242,8 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			&"turn",
 			"A turn",
 			(
-				"Draw one card, then let one go. Draw the top of the pile, which the other side "
-				+ "sees, or the top of the stock, which it does not. A card just taken from the "
+				"Draw one card, then discard one. Draw the top of the pile, which the other player "
+				+ "sees, or the top of the stock, which they do not. A card just taken from the "
 				+ "pile may not go straight back."
 			),
 			[]
@@ -252,32 +252,26 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			&"first_card",
 			"The first card",
 			(
-				"The deal turns one card up. The side that did not deal may take it or pass, "
-				+ "then the dealer may. If both pass, the first side draws from the stock."
+				"The deal turns one card up. The player who did not deal may take it or pass, "
+				+ "then the dealer may. If both pass, the first player draws from the stock."
 			),
 			[]
 		),
 	]
 	if limit > 0:
-		(
-			found
-			. append(
+		found.append(
+			RuleReferenceEntry.with_rows(
+				&"knock",
+				"Knocking",
 				(
-					RuleReferenceEntry
-					. with_rows(
-						&"knock",
-						"Knocking",
-						(
-							(
-								"When you let a card go and the rest has %d deadwood or less, you may knock. "
-								+ "Both hands are laid down. If yours has less deadwood you score the "
-								+ "difference."
-							)
-							% limit
-						),
-						[_melded("Ready to knock", "3C 4C 5C 9D 9H 9S JH QH KH AS")]
+					(
+						"If your discard leaves you %d deadwood or less, you may knock with it. "
+						+ "Both hands are laid down. If yours has less deadwood you score the "
+						+ "difference."
 					)
-				)
+					% limit
+				),
+				[_melded("Ready to knock", "3C 4C 5C 9D 9H 9S JH QH KH AS")]
 			)
 		)
 		(
@@ -289,13 +283,13 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 						&"lay_off",
 						"Laying off",
 						(
-							"After a knock the other side may add its loose cards to the knocker’s melds, "
+							"After a knock the other player may add loose cards to the knocker’s melds, "
 							+ "and they no longer count against it."
 						),
 						[
 							_row("The knocker’s run", "3C 4C 5C"),
 							_row(
-								"Loose cards of the other side",
+								"The other player’s loose cards",
 								"6C 7C KD",
 								"The six and seven go. The king costs 10."
 							),
@@ -304,18 +298,24 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				)
 			)
 		)
-		found.append(
-			RuleReferenceEntry.with_rows(
-				&"undercut",
-				"The undercut",
+		(
+			found
+			. append(
 				(
-					(
-						"If the other side ends level with the knocker or lower, it scores the "
-						+ "difference and %d more. A knock with a high count is a risk."
+					RuleReferenceEntry
+					. with_rows(
+						&"undercut",
+						"The undercut",
+						(
+							(
+								"If the other player ends with as little as the knocker or less, they score the "
+								+ "difference and %d more. A knock with a high count is a risk."
+							)
+							% undercut
+						),
+						[]
 					)
-					% undercut
-				),
-				[]
+				)
 			)
 		)
 	found.append(
@@ -324,7 +324,7 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			"Gin",
 			(
 				(
-					"No deadwood at all is gin. It scores the other side’s deadwood and %d more, "
+					"No deadwood at all is gin. It scores the other player’s deadwood and %d more, "
 					+ "and nothing may be laid off against it."
 				)
 				% gin
@@ -339,10 +339,9 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			(
 				(
 					"If two cards are left in the stock and nobody has knocked, the deal is void "
-					+ "and the same side deals again. Otherwise the winner deals. The first to %s "
-					+ "wins the match."
+					+ "and the same player deals again. Otherwise the winner deals. %s"
 				)
-				% DuelText.points(rules.value(GinGame.TARGET))
+				% DuelLessons.first_to(rules.value(GinGame.TARGET))
 			),
 			[]
 		)
@@ -360,8 +359,8 @@ static func _cassino(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				&"points",
 				"What counts",
 				(
-					"Cards you take are scored at the end of the deal. Most cards is 3 points and "
-					+ "most spades 1. When both sides are level nobody gets those."
+					"Cards you take are scored at the end of the deal. The most cards is 3 points "
+					+ "and the most spades 1. When the players tie, nobody gets those."
 				),
 				[
 					_row("Big Cassino", "TD", "2 points"),
@@ -406,8 +405,8 @@ static func _cassino(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				"Building",
 				(
 					"Put a card on others so that together they make a number you hold, and say the "
-					+ "number. On your next turn you may take them all with it. The other side may "
-					+ "too, if it holds that number. A build is only taken whole."
+					+ "number. On your next turn you may take them all with it. The other player may "
+					+ "too, if they hold that number. A build is only taken whole."
 				),
 				[
 					_row("Your cards", "3H 8C"),
@@ -423,9 +422,9 @@ static func _cassino(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				&"raise",
 				"Changing a build",
 				(
-					"A build of one group may be raised with a card from the hand, by either side, "
-					+ "to another number that side holds. Either side may also add a card or a "
-					+ "group that makes the same number, if it keeps a card that takes the build. "
+					"Either player may raise a build of one group with a card from the hand, to "
+					+ "another number they hold. Either may also add a card or a group that makes "
+					+ "the same number, if they keep a card that takes the build. "
 					+ "A build of several groups can no longer be raised. Whoever changed a build "
 					+ "last owns it."
 				),
@@ -464,11 +463,11 @@ static func _cassino(rules: DuelRules) -> Array[RuleReferenceEntry]:
 					"New cards and the end",
 					(
 						(
-							"When both hands are empty each side gets four more cards. The table gets none. "
-							+ "After the last hand, whoever took cards last also gets what is left. The first "
-							+ "to %s wins the match. If both are level there, play goes on."
+							"When both hands are empty each player gets four more cards. The table gets none. "
+							+ "After the last hand, whoever took cards last also gets what is left. %s "
+							+ "If both are tied there, play goes on."
 						)
-						% DuelText.points(rules.value(CassinoGame.TARGET))
+						% DuelLessons.first_to(rules.value(CassinoGame.TARGET))
 					),
 					[]
 				)

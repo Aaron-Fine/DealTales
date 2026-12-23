@@ -97,6 +97,6 @@ static func dress(surface: ColorRect) -> void:
 
 static func controls(muted: bool, reduced: bool) -> String:
 	return (
-		"M  %s     ·     V  %s"
-		% ["Unmute" if muted else "Mute", "Full motion" if reduced else "Reduce motion"]
+		"M  %s   ·   V  %s"
+		% ["Unmute" if muted else "Mute", "Full motion" if reduced else "Less motion"]
 	)

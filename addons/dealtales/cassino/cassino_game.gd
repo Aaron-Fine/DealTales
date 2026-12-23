@@ -42,7 +42,7 @@ static func default_rules() -> DuelRules:
 				DuelOption.of(
 					TARGET,
 					"Match length",
-					"The first side ahead with this many points after a deal wins.",
+					"The first player ahead with this many points after a deal wins.",
 					[21, 11, 1],
 					["21 points", "11 points", "One deal"]
 				),

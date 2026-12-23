@@ -142,7 +142,7 @@ The example project shows all of the above at the full-hand table, `examples/pla
 - **The level.** The chooser sets it before the deal. At the table C, or the button that shows the level, steps it: full, off, rules only. It takes effect from the next line and moves no card (H02). A match made from the settings keeps the level for the next one.
 - **Skip.** S, or its button, calls `skip_to_learner()` and plays the other seats' cards at once.
 - **The last trick.** T, or its button, opens `TrickPanel`: the four cards where their seats played them, the order, who took the trick, what it cost and the rule's sentence about it. It is drawn from `previous_trick()` alone, so it is the same with hands open and concealed.
-- **The rules.** H at the table, or “Rules reference” in the menu, opens `RulesScreen`, built from `rules_reference()` for the match in play or from the settings chosen in the menu. Each rule has its worked example drawn with card faces: what is on the table, what a seat holds, which cards it may play and which card wins.
+- **The rules.** H at the table, or “How to play” in the menu, opens `RulesScreen`, built from `rules_reference()` for the match in play or from the settings chosen in the menu. Each rule has its worked example drawn with card faces: what is on the table, what a seat holds, which cards it may play and which card wins.
 - **A new project talks.** `PlaySettings` now starts at full commentary with the teaching bots. `PlaySettings.plain()` is the quiet table of v0.2, and a `HandSetup` nobody touches is as quiet as before.
 
 With hands concealed the characters say little by design: no bot explains a play from a hand nobody sees, so the table explains the rules and a character speaks only to praise.

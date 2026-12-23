@@ -12,7 +12,7 @@ signal rules_requested
 signal practice_requested
 signal back_requested
 
-const SURE: String = "Drop the waiting match and start?"
+const SURE: String = "Give up the waiting match?"
 const ROW_LEFT: float = 560.0
 const ROW_WIDTH: float = 690.0
 const ROW_STEP: float = 74.0
@@ -25,7 +25,7 @@ const ABOUT: Dictionary[Duel.GameId, String] = {
 	Duel.GameId.CASSINO:
 	"Take cards from the table by matching them or by adding them up. A fine first game.",
 	Duel.GameId.CRIBBAGE:
-	"Keep four cards, give two away, and race around the board on fifteens, pairs and runs.",
+	"Keep four cards, give two away, and race around the board with fifteens, pairs and runs.",
 	Duel.GameId.GIN:
 	"Draw and discard until your cards fall into sets and runs, then knock before it is too late.",
 }
@@ -97,14 +97,17 @@ func _build_buttons() -> void:
 		_add(
 			column,
 			&"continue",
-			"Go on: you %d, %s %d" % [scores[0], Duel.character_name(stored.opponent), scores[1]],
+			(
+				"Continue: you %d, %s %d"
+				% [scores[0], Duel.character_name(stored.opponent), scores[1]]
+			),
 			continue_requested
 		)
 	var fresh: Button = _add(column, &"play", "New match", play_requested)
 	if stored != null:
 		fresh.pressed.disconnect(play_requested.emit)
 		fresh.pressed.connect(_start_over.bind(fresh))
-	_add(column, &"rules", "How it is played", rules_requested)
+	_add(column, &"rules", "How to play", rules_requested)
 	if game == Duel.GameId.CRIBBAGE:
 		_add(column, &"practice", "Practice counting hands", practice_requested)
 	_add(column, &"back", "All games", back_requested)
@@ -150,8 +153,8 @@ func _build_rows() -> void:
 			func() -> bool: return table.rules.value(id) == option.default_value()
 		)
 	_row(
-		"The other hand",
-		"Face up, the other side can say what it plans with the cards it holds.",
+		"Your opponent’s hand",
+		"Face up, your opponent can say what each card is for.",
 		func() -> String: return "Face up, to learn from" if table.face_up else "Face down",
 		func(_steps: int) -> void: table.face_up = not table.face_up,
 		func() -> bool: return not table.face_up
@@ -181,7 +184,9 @@ func _show_opponent() -> void:
 	_portrait.who = Duel.character_name(who)
 	var words: PackedStringArray = PackedStringArray([store.record_text(game)])
 	if store.wins_against(game, who) > 0:
-		words.append("%d against %s" % [store.wins_against(game, who), Duel.character_name(who)])
+		words.append(
+			"%d of them against %s" % [store.wins_against(game, who), Duel.character_name(who)]
+		)
 	if store.best_of(game) > 0:
 		words.append("best %s" % DuelText.points(store.best_of(game)))
 	_record.text = "   ·   ".join(words)

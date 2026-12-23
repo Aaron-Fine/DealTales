@@ -43,9 +43,9 @@ func _init(who: String) -> void:
 	_score.size = Vector2(80.0, 40.0)
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_score)
-	_role = ExampleStyle.label("", 14)
+	_role = ExampleStyle.label("", 15)
 	_role.add_theme_color_override("font_color", TableSkin.worn().text_muted)
-	_role.position = Vector2(12.0, 64.0)
+	_role.position = Vector2(12.0, 62.0)
 	add_child(_role)
 
 

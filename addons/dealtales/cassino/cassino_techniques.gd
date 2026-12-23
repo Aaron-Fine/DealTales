@@ -79,7 +79,7 @@ class MostCards:
 	func _init() -> void:
 		key = &"most_cards"
 		title = "Take the most cards"
-		idea = "Take as many cards as one card can. Most cards is worth three points."
+		idea = "Take as many cards as one card can. Having the most is worth three points."
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		match move.kind:
@@ -135,7 +135,7 @@ class Build:
 		title = "Build for next turn"
 		idea = (
 			"Join cards into a number you hold and take them all together next turn. A build "
-			+ "ties the other side’s hands: only that number takes it."
+			+ "ties the other player’s hands: only that number takes it."
 		)
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
@@ -212,11 +212,13 @@ class LeaveLittle:
 			return null
 		var card: String = DuelText.capital(HeartsRuleText.card_phrase(move.card))
 		if move.kind != CassinoGame.TRAIL:
-			return because(move, "This leaves the other side less to take than the other ways.")
+			return because(
+				move, "This leaves the other player less to take than anything else would."
+			)
 		if here.can_take:
 			return because(move, "What there is to take now would open the table for more.")
 		return because(
-			move, "Nothing here can be taken. %s leaves the other side less to take." % card
+			move, "Nothing here can be taken. %s leaves the other player less to take." % card
 		)
 
 
@@ -267,8 +269,8 @@ class CountThePiles:
 		key = &"count_the_piles"
 		title = "Count the piles"
 		idea = (
-			"Remember how many cards and spades each side has. A close race makes every one "
-			+ "count, and a race that is over makes none."
+			"Remember how many cards and spades each player has. In a close race every one "
+			+ "counts. Once a race is decided, none do."
 		)
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
@@ -340,7 +342,7 @@ class CountDown:
 		key = &"count_down"
 		title = "Count down the last cards"
 		idea = (
-			"When the deck is out, the cards you have not seen are the other side’s hand. Play "
+			"When the deck is out, the cards you have not seen are the other player’s hand. Play "
 			+ "the end through to the last card. Whoever takes last gets what is left."
 		)
 

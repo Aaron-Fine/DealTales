@@ -270,7 +270,7 @@ func _build() -> void:
 	_add_tile(
 		&"gin",
 		"Gin Rummy",
-		"Gather sets and runs, and end the deal before they do.",
+		"Gather sets and runs, and end the deal before your opponent does.",
 		["7H", "8H", "9H"],
 		open_lobby.bind(Duel.GameId.GIN)
 	)

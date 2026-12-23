@@ -32,8 +32,8 @@ const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
 const HOST_SCENE: PackedScene = preload("res://examples/host/host.tscn")
 const HOST_HAND_SCENE: PackedScene = preload("res://examples/host/host_hand.tscn")
 const FAN: Array[String] = ["TH", "JH", "QS", "KH", "AH"]
-const NORMAL_HINT: String = "Hands face down, as at a real table. You see only your own cards."
-const OPEN_HINT: String = "Every hand is shown, so the table can explain each play."
+const NORMAL_HINT: String = "The other hands are face down, as at a real table."
+const OPEN_HINT: String = "Every hand is shown, so each play is explained."
 ## The entries that start a hand. Both are refused while the rules cannot
 ## be played.
 const HINT_HEIGHT: float = 20.0
@@ -318,7 +318,7 @@ func _refresh() -> void:
 	_shade.size = Vector2(420.0, 600.0 - _shade.position.y)
 	if stored_match != null:
 		waiting.text = (
-			"Go on with hand %d, on %s"
+			"Continue with hand %d, on %s"
 			% [
 				stored_match.next_hand_number,
 				HeartsRuleText.points_text(stored_match.totals[Hearts.Seat.LEARNER])
@@ -376,9 +376,9 @@ func _build() -> void:
 	_add_button(column, &"play_open", "Play with hands face up", open_face_up_hand)
 	_add_hint(column, &"play_open", OPEN_HINT)
 	_add_button(column, &"lesson", "Learn with one trick (two minutes)", open_lesson)
-	_add_button(column, &"host", "Host story: one trick", open_host)
-	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
-	_add_button(column, &"rules", "Rules reference", open_rules)
+	_add_button(column, &"host", "Story: one trick", open_host)
+	_add_button(column, &"host_hand", "Story: two hands", open_host_hand)
+	_add_button(column, &"rules", "How to play", open_rules)
 	_add_button(column, &"settings", "Settings", open_settings)
 	_add_button(column, &"quit", "All games" if embedded else "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
@@ -388,13 +388,13 @@ func _build() -> void:
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(_summary)
 	var keys: Label = ExampleStyle.label(
-		"Up and Down choose. Enter opens. Esc comes back here.", 15
+		"Up and Down choose. Enter opens. Esc returns to this menu.", 15
 	)
 	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	keys.position = Vector2(120.0, 686.0)
 	_panel.add_child(keys)
 	_build_fan()
-	_hint = ExampleStyle.label("Esc  Menu", 14)
+	_hint = ExampleStyle.label("Esc  Menu", 15)
 	_hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_hint.position = Vector2(14.0, 694.0)
 	_hint.hide()
@@ -421,7 +421,7 @@ func _add_hint(column: VBoxContainer, key: StringName, text: String) -> void:
 	var holder: Control = Control.new()
 	holder.custom_minimum_size = Vector2(0.0, HINT_HEIGHT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hint: Label = ExampleStyle.label(text, 14)
+	var hint: Label = ExampleStyle.label(text, 15)
 	hint.name = "Hint_%s" % key
 	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(6.0, -3.0)

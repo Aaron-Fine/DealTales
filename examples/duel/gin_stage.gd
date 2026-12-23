@@ -48,7 +48,7 @@ func _build_table() -> void:
 	map.position = Vector2(12.0, 132.0)
 	panel.add_child(map)
 	var legend: Label = ExampleStyle.label(
-		"Gold is yours. Struck out is gone. Underlined is known to be across the table.", 13
+		"Gold: yours. Boxed: on the pile. Struck out: gone. Underlined: your opponent has it.", 13
 	)
 	legend.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -60,7 +60,7 @@ func _build_table() -> void:
 	_took.position = Vector2(16.0, 292.0)
 	_took.size = Vector2(248.0, 70.0)
 	panel.add_child(_took)
-	_stock_label = ExampleStyle.label("", 14)
+	_stock_label = ExampleStyle.label("", 15)
 	_stock_label.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_stock_label.position = STOCK_AT + Vector2(-20.0, DuelCard.SIZE.y + 6.0)
 	_stock_label.size = Vector2(DuelCard.SIZE.x + 40.0, 20.0)
@@ -295,7 +295,7 @@ func _begin_turn() -> void:
 func _offer_discard(seen: GinView) -> void:
 	_clear_actions()
 	if _chosen == null:
-		_ask("Choose a card to let go.")
+		_ask("Choose a card to discard.")
 		_offer(&"discard", "Discard", false)
 		return
 	var after: GinHand = GinDiscard.after(seen.hand, _chosen)

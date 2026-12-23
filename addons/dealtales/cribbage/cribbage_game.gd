@@ -382,10 +382,18 @@ func _end_match() -> void:
 	phase = MATCH_OVER
 	var won: Duel.Seat = winner()
 	var text: String = "%s out with %d." % [DuelText.does(won, "peg"), scores[won]]
-	# A skunk is more than thirty behind in the full game and a double one
-	# more than sixty, or as much of a shorter game: a quarter and a half.
-	if scores[Duel.other(won)] * 2 <= rules.value(TARGET) - 1:
-		text += " A double skunk: the other peg is half the board behind."
-	elif scores[Duel.other(won)] * 4 <= rules.value(TARGET) * 3 - 3:
-		text += " A skunk: the other peg is a quarter of the board behind."
+	var skunk: String = skunk_text(scores[Duel.other(won)], rules.value(TARGET))
+	if not skunk.is_empty():
+		text += " " + skunk
 	_tell(&"match_over", won, text)
+
+
+## What a wide win is called, or nothing. A skunk leaves the loser more than
+## thirty behind in the full game and a double one more than sixty, or as
+## much of a shorter game: a quarter and a half.
+static func skunk_text(loser_score: int, target: int) -> String:
+	if loser_score * 2 <= target - 1:
+		return "A double skunk, won by half the board."
+	if loser_score * 4 <= target * 3 - 3:
+		return "A skunk, won by a quarter of the board."
+	return ""

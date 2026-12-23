@@ -10,7 +10,7 @@ enum Place { UNSEEN = 0, MINE = 1, OPEN = 2, GONE = 3, THEIRS = 4 }
 
 const CELL: Vector2 = Vector2(18.0, 24.0)
 const LEFT: float = 20.0
-const RANKS: Array[String] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "T", "J", "Q", "K"]
+const RANKS: Array[String] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
 const SUITS: Array[PlayingCard.Suit] = [
 	PlayingCard.Suit.SPADES,
 	PlayingCard.Suit.HEARTS,
@@ -85,7 +85,7 @@ func _draw_cell(card: PlayingCard) -> void:
 		RANKS[order - 1],
 		HORIZONTAL_ALIGNMENT_CENTER,
 		CELL.x,
-		14,
+		14 if RANKS[order - 1].length() == 1 else 12,
 		ink
 	)
 	if place == Place.GONE:

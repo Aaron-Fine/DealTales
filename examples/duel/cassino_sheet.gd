@@ -45,9 +45,9 @@ func _init(other: String) -> void:
 	map.position = Vector2(12.0, 228.0)
 	add_child(map)
 	var legend: Label = _text(
-		"Gold is yours. A box is on the table. Struck out is taken.",
+		"Gold: yours. Boxed: on the table. Struck out: taken.",
 		Vector2(16.0, 328.0),
-		13,
+		14,
 		false,
 		248.0
 	)

@@ -115,7 +115,7 @@ class WhoseCrib:
 		title = "Mind whose crib it is"
 		idea = (
 			"The two cards you lay away score for the dealer. Give your own crib fives, pairs "
-			+ "and neighbors. Give the other side’s cards that lie far apart."
+			+ "and neighbors. Give the other player’s crib cards that lie far apart."
 		)
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
@@ -139,7 +139,7 @@ class WhoseCrib:
 					DuelText.average(keep.hand_mean),
 					DuelText.rank_label(keep.away[0]),
 					DuelText.rank_label(keep.away[1]),
-					"the dealer’s own" if here.own_crib else "the other side’s",
+					"the dealer’s own" if here.own_crib else "the other player’s",
 					DuelText.average(keep.crib_mean),
 					"more" if here.own_crib else "to them"
 				]
@@ -280,7 +280,7 @@ class WeighTheReply:
 		key = &"least_risk"
 		title = "Weigh the reply"
 		idea = (
-			"Every card you play offers the other side something. Count what could follow it, "
+			"Every card you play offers the other player something. Count what could follow it, "
 			+ "and how likely they are to hold that."
 		)
 
@@ -331,7 +331,7 @@ class PairTrap:
 	func _init() -> void:
 		key = &"pair_trap"
 		title = "Play from a pair"
-		idea = "Holding two of a rank, play one. If the other side pairs it, the third makes six."
+		idea = "Holding two of a rank, play one. If the other player pairs it, the third makes six."
 
 	func value(outlook: DuelOutlook, move: DuelMove) -> float:
 		var here: CribbageOutlook = outlook as CribbageOutlook
@@ -367,7 +367,7 @@ class BoardPosition:
 		key = &"board_position"
 		title = "Look at the board"
 		idea = (
-			"A deal brings the dealer about sixteen points and the other side about ten. Ahead "
+			"A deal brings the dealer about sixteen points and the other player about ten. Ahead "
 			+ "of that pace, play safe. Behind it, take chances for points."
 		)
 
@@ -387,7 +387,7 @@ class BoardPosition:
 		var ahead: bool = here.race() > 0.0
 		var words: String = "Behind in the race, points now are worth a risk."
 		if ahead:
-			words = "Ahead in the race, it pays to give the other side little."
+			words = "Ahead in the race, it pays to give the other player little."
 		if here.is_lay_away():
 			return CribbageTechniques.say_keep(move, key, words)
 		return because(move, words)

@@ -181,7 +181,7 @@ func _build_session() -> void:
 		settings.hand_count = clampi(
 			settings.hand_count + steps, PlaySettings.MIN_HANDS, PlaySettings.MAX_HANDS
 		)
-	var speed: SettingRow = _session_row("Speed", "How briskly the other seats play. F changes it.")
+	var speed: SettingRow = _session_row("Speed", "How fast the other seats play. F changes it.")
 	speed.value_text = func() -> String: return "Fast" if settings.fast else "Normal"
 	speed.is_default = func() -> bool: return not settings.fast
 	speed.step = func(_steps: int) -> void: settings.fast = not settings.fast
@@ -265,7 +265,7 @@ func _build_teaching() -> void:
 		var teaching: bool = settings.bots == PlaySettings.Bots.TEACHING
 		settings.bots = PlaySettings.Bots.ALL_CASUAL if teaching else PlaySettings.Bots.TEACHING
 	var praise: SettingRow = _session_row(
-		"Praise from", "Points a play of yours must avoid to be praised. 0 is never."
+		"Praise from", "Points a play must save you to earn praise."
 	)
 	praise.value_text = func() -> String:
 		if settings.standout_in_force() == 0:
@@ -279,7 +279,7 @@ func _build_teaching() -> void:
 			settings.standout_in_force() + steps, 0, settings.max_standout_points()
 		)
 	var lessons: SettingRow = _session_row(
-		"Lessons", "Each idea is explained once. Change this to hear them again."
+		"Lessons", "Each idea is explained once. Change to hear again."
 	)
 	lessons.value_text = func() -> String:
 		var had: int = settings.introduced.size()
@@ -321,7 +321,7 @@ func _build_seed(y: float) -> void:
 	words.add_theme_constant_override("separation", 0)
 	row.add_child(words)
 	words.add_child(ExampleStyle.label("Seed of the deal", 17, true))
-	var about: Label = ExampleStyle.label("Empty deals at random. Shown with the score.", 13)
+	var about: Label = ExampleStyle.label("Leave empty for a random deal.", 15)
 	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	words.add_child(about)
 	_seed = LineEdit.new()

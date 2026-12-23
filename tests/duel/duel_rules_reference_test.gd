@@ -38,3 +38,27 @@ func test_the_worked_examples_come_to_known_numbers() -> void:
 	assert_str(results["The six fits the run or the set"]).is_equal("Deadwood 9")
 	assert_str(results["Ready to knock"]).is_equal("Deadwood 1")
 	assert_str(results["Gin"]).is_equal("Deadwood 0")
+
+
+## A target of one point is how a match of one deal is stored. Nobody is told
+## to be the first to 1.
+func test_a_match_of_one_deal_is_called_that() -> void:
+	for game: Duel.GameId in [Duel.GameId.CASSINO, Duel.GameId.GIN]:
+		var target: StringName = (
+			CassinoGame.TARGET if game == Duel.GameId.CASSINO else GinGame.TARGET
+		)
+		var rules: DuelRules = DuelKit.rules(game)
+		for one_deal: bool in [true, false]:
+			if one_deal:
+				rules.choose(target, 1)
+			else:
+				rules = DuelKit.rules(game)
+			var said: String = ""
+			for key: StringName in DuelLessons.TEXTS:
+				if key.begins_with("gin_" if game == Duel.GameId.GIN else "cassino_"):
+					said += DuelLessons.text(key, rules)
+			for entry: RuleReferenceEntry in DuelRulesReference.entries(rules):
+				said += entry.text
+			assert_bool(said.contains("One deal decides")).is_equal(one_deal)
+			assert_bool(said.contains("first to 1 ")).is_false()
+			assert_str(said).not_contains("{")

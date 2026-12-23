@@ -73,10 +73,10 @@ const BREAKING_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
 ## What the hearts example says has not happened yet, for each policy
 ## that bars a heart lead until something has.
 const UNBROKEN_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
-	HeartsPolicies.HeartsBreaking.HEART_PLAYED: " and no heart has been played",
-	HeartsPolicies.HeartsBreaking.QUEEN_SPARED: " and no heart has been played",
+	HeartsPolicies.HeartsBreaking.HEART_PLAYED: ". No heart has been played",
+	HeartsPolicies.HeartsBreaking.QUEEN_SPARED: ". No heart has been played",
 	HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED:
-	" and neither a heart nor the queen of spades has been played",
+	". Neither a heart nor the queen of spades has been played",
 }
 
 const VOID_ANY: String = "A seat with no card of the suit led may play any card."
@@ -258,9 +258,9 @@ static func _scoring(
 						"A match played to a target ends after the hand in which a seat"
 						+ " reaches %s. The lowest total wins."
 						+ (
-							" While seats are level on the lowest total another hand is played."
+							" While seats are tied on the lowest total another hand is played."
 							if policies.ties == HeartsPolicies.Ties.PLAY_ON
-							else " Seats level on the lowest total share the win."
+							else " Seats tied on the lowest total share the win."
 						)
 					)
 					% HeartsRuleText.points_text(policies.target_score)
@@ -272,7 +272,7 @@ static func _scoring(
 
 
 static func seat_name(seat: Hearts.Seat) -> String:
-	return "the learner" if Hearts.is_learner(seat) else CastNames.of(Hearts.seat_key(seat))
+	return "you" if Hearts.is_learner(seat) else CastNames.of(Hearts.seat_key(seat))
 
 
 ## "the two of clubs, the king of diamonds and the four of spades".
@@ -285,6 +285,11 @@ static func card_list(cards: Array[PlayingCard]) -> String:
 	var last: String = names[names.size() - 1]
 	names.remove_at(names.size() - 1)
 	return "%s and %s" % [", ".join(names), last]
+
+
+## "You lead" or "William leads", to start a sentence.
+static func _does(seat: Hearts.Seat, verb: String) -> String:
+	return "%s %s%s" % [_start(seat_name(seat)), verb, "" if Hearts.is_learner(seat) else "s"]
 
 
 ## The text with its first letter in upper case.
@@ -377,13 +382,14 @@ static func _trick_example(rules: HeartsRules, card_ids: String) -> RuleExample:
 	var played: PackedStringArray = PackedStringArray()
 	for play: TrickPlay in example.trick:
 		played.append("%s %s" % [seat_name(play.seat), HeartsRuleText.card_phrase(play.card)])
-	example.caption = "%s leads. The cards are: %s." % [seat_name(result.plays[0].seat), played]
+	example.caption = "%s. The cards are: %s." % [_does(result.plays[0].seat, "lead"), played]
 	example.caption = example.caption.replace("[", "").replace("]", "").replace('"', "")
 	example.outcome = (
-		"%s wins with %s and takes %s."
+		"%s with %s and %s %s."
 		% [
-			_start(seat_name(result.winner)),
+			_does(result.winner, "win"),
 			HeartsRuleText.card_phrase(result.winning_card),
+			"take" if Hearts.is_learner(result.winner) else "takes",
 			HeartsRuleText.points_text(result.points),
 		]
 	)
@@ -438,9 +444,9 @@ static func _end_example(snapshot: HeartsRulesSnapshot) -> RuleExample:
 	for seat: Hearts.Seat in Hearts.seats():
 		if example.totals[seat] == lowest:
 			example.winners.append(seat)
-			names.append(_start(seat_name(seat)))
+			names.append(seat_name(seat))
 	example.caption = (
-		"After %d %s the totals are William %d, Emily %d, the learner %d and James %d."
+		"After %d %s the totals are William %d, Emily %d, you %d and James %d."
 		% [
 			hands,
 			"hand" if hands == 1 else "hands",
@@ -453,12 +459,12 @@ static func _end_example(snapshot: HeartsRulesSnapshot) -> RuleExample:
 	if not snapshot.policies.ends_match(example.totals):
 		example.winners.clear()
 		example.outcome = (
-			"William has reached %d, but %s are level on %d, so another hand is played."
+			"William has reached %d, but %s are tied on %d, so another hand is played."
 			% [target, " and ".join(names), lowest]
 		)
 		return example
 	example.outcome = (
 		"William has reached %d, so the match is over. %s share the win on %d."
-		% [target, " and ".join(names), lowest]
+		% [target, _start(" and ".join(names)), lowest]
 	)
 	return example

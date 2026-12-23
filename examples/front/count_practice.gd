@@ -140,7 +140,7 @@ func _finish() -> void:
 	else:
 		streak = 0
 		_story.text = "It is worth %d. %s" % [count.total, count.spoken()]
-	_prompt.text = "Enter deals the next one."
+	_prompt.text = "Press Enter for the next hand."
 	_refresh()
 
 
@@ -193,7 +193,12 @@ func _build() -> void:
 	_badge.position = Vector2(960.0, 228.0)
 	_badge.hide()
 	add_child(_badge)
-	var over: Label = _text("starter", Vector2(CARDS_LEFT + STEP * 4.0 + 34.0, 172.0), 15, 96.0)
+	var over: Label = _text(
+		"starter",
+		Vector2(CARDS_LEFT + STEP * 4.0 + 34.0, CARDS_TOP + CardPicture.FULL_SIZE.y + 8.0),
+		15,
+		96.0
+	)
 	over.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	over.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_story = _text("", Vector2(140.0, 376.0), 23, 1000.0)

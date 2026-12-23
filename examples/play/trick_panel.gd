@@ -76,8 +76,8 @@ func _ready() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(row)
-	_before = _step_button("< Before", -1)
-	_after = _step_button("After >", 1)
+	_before = _step_button("< Previous", -1)
+	_after = _step_button("Next >", 1)
 	row.add_child(_before)
 	row.add_child(_after)
 	_close = ExampleStyle.button("Back to the hand (Esc)", 17)

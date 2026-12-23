@@ -15,8 +15,8 @@ signal changed
 
 const BIG_STEP: int = 10
 ## Space between the row's border and its words, so no text touches it.
-const PAD_TOP: int = 6
-const PAD_BOTTOM: int = 8
+const PAD_TOP: int = 5
+const PAD_BOTTOM: int = 7
 const PAD_LEFT: int = 12
 const PAD_RIGHT: int = 8
 const ARROW_SIZE: Vector2 = Vector2(30.0, 28.0)
@@ -73,7 +73,7 @@ func _ready() -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(heading)
 	row.add_child(_arrow("<", -1))
-	_value = ExampleStyle.label("", 14, true)
+	_value = ExampleStyle.label("", 15, true)
 	_value.custom_minimum_size = Vector2(value_width, ARROW_SIZE.y)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -81,12 +81,12 @@ func _ready() -> void:
 	_value.add_theme_constant_override("line_spacing", -3)
 	row.add_child(_value)
 	row.add_child(_arrow(">", 1))
-	_note = ExampleStyle.label("", 13)
+	_note = ExampleStyle.label("", 15)
 	_note.custom_minimum_size = Vector2(56.0, 0.0)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note.visible = show_note
 	row.add_child(_note)
-	var about: Label = ExampleStyle.label(description, 13)
+	var about: Label = ExampleStyle.label(description, 15)
 	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	about.clip_text = true
 	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

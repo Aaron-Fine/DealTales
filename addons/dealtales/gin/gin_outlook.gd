@@ -40,7 +40,7 @@ func _init(view: GinView) -> void:
 
 func settled() -> DuelChoice:
 	if seen.phase != GinGame.DISCARD and seen.stock_only:
-		return DuelChoice.of(moves[0], &"forced", "Both sides passed the first card.")
+		return DuelChoice.of(moves[0], &"forced", "Both players passed the first card.")
 	return null
 
 

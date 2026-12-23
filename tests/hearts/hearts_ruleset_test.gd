@@ -277,13 +277,13 @@ func test_summary_states_the_active_rules_from_the_snapshot() -> void:
 			[
 				"Passing: Left, right, across, then no pass",
 				"Opening lead: The two of clubs leads",
-				"First trick: No hearts or queen of spades, unless nothing else is held",
+				"First trick: No penalty cards, unless nothing else is held",
 				"Leading hearts: After a heart has been played",
 				"Points for a heart: 1",
 				"Points for the queen of spades: 7",
 				"Shooting the moon: The shooter's score drops by the hand's total",
 				"Target score: 100",
-				"Ties: Seats level on the lowest score share the result",
+				"Ties: Seats tied on the lowest score share the win",
 			]
 		)
 	)

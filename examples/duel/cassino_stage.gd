@@ -344,10 +344,18 @@ func _sum_text(nothing_picked: bool) -> String:
 	if parts.size() > 1:
 		words += " = %d" % sum
 	if not _matching(CassinoGame.TAKE).is_empty():
-		return "Your %d takes %s." % [DuelGame.order(_chosen), _taken_text()]
+		return "Your %s takes %s." % [_own_name(), _taken_text()]
 	var own: int = DuelGame.order(_chosen)
-	var yours: String = "ace" if own == 1 else str(own)
+	var yours: String = _own_name()
+	if parts.size() == 1:
+		return "The %s and your %s make %d." % ["ace" if sum == 1 else words, yours, sum + own]
 	return "%s, and your %s makes %d." % [words, yours, sum + own]
+
+
+## The chosen card's number in a sentence.
+func _own_name() -> String:
+	var own: int = DuelGame.order(_chosen)
+	return "ace" if own == 1 else str(own)
 
 
 ## What the chosen card takes, group by group: “the build of 8, 8 and 3 + 5”.

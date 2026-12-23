@@ -16,6 +16,8 @@ const BEST_TEXTS: Dictionary[Duel.GameId, String] = {
 var result: DuelResult
 ## Something the host adds, such as a first win against somebody.
 var remark: String = ""
+## What the game says about the end, such as a skunk.
+var closing: String = ""
 var _again: Button
 var _leave: Button
 
@@ -42,6 +44,8 @@ func _ready() -> void:
 	column.add_child(ExampleStyle.title(_headline(), 38))
 	column.add_child(ExampleStyle.label(_score_line(), 19))
 	var facts: PackedStringArray = PackedStringArray()
+	if not closing.is_empty():
+		facts.append(closing.trim_suffix("."))
 	if not remark.is_empty():
 		facts.append(remark)
 	if result.best[Duel.Seat.LEARNER] > 0:
@@ -78,15 +82,13 @@ func _headline() -> String:
 
 
 func _score_line() -> String:
-	var apart: int = absi(result.scores[0] - result.scores[1])
 	return (
-		"%s: you %d, %s %d. %s over %s."
+		"%s: you %d, %s %d, after %s."
 		% [
 			Duel.GAME_NAMES[result.game],
 			result.scores[0],
 			result.opponent_name,
 			result.scores[1],
-			DuelText.capital(DuelText.points(apart)) + " apart",
 			DuelText.count_of(result.deals, "deal")
 		]
 	)

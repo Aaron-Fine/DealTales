@@ -15,7 +15,7 @@ William: Sit down, sit down. A quiet table is the best kind of school.
 => END
 
 ~ greet_emily_1
-Emily: Cut the cards. I count, you know.
+Emily: Good evening. I count cards, you know.
 => END
 
 ~ greet_emily_2
@@ -367,11 +367,11 @@ James: By a whisker! I don’t think my heart can take another. Another?
 => END
 
 ~ win_easily_william_1
-William: The cards ran one way tonight. Pick one hand of it and we’ll look at it together.
+William: The cards ran one way tonight. Do not judge yourself by one evening of it.
 => END
 
 ~ win_easily_william_2
-William: A long evening for you. Try the open cards next time, and I’ll tell you what I see.
+William: A long evening for you. Play me with the hands face up next time, and I’ll tell you what I am thinking.
 => END
 
 ~ win_easily_emily_1

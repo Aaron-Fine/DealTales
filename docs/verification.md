@@ -45,7 +45,7 @@ Eight separate reviews by agents looked at the four games on 2026-12-23: softwar
 
 - A match of four hands as the usual Hearts sitting. It still starts at one hand, which is kinder to a first visit. The settings offer four.
 - A deal of the day, harder opponents for the three new games, and practice at gin discards.
-- Texts under 15 pixels in the settings rows and a few labels.
+- Texts under 15 pixels. Settings rows, hints and plates now have at least 15. The map of the 52 cards, its legend, the column heads of the Cassino sheet and the marks under melds stay at 12 to 14, where there is no room for more.
 - One stage flag that names a hosted two-player table.
 
 ### The baselines • v0.3
@@ -100,7 +100,7 @@ Added 2026-12-20 for the [complete convention](rules.md#the-complete-convention-
 | K07 | Sum the points taken in a hand: thirteen times the heart value plus the queen value, 26 with the shipped values. |
 | K08 | One seat takes all fourteen penalty cards: that seat scores 0 and the others 26 each. Thirteen hearts without Q♠ is no moon. Starting from 58/42/64/70 with the first seat shooting, expect 58/68/90/96. Under `SUBTRACT_FROM_SHOOTER` the shooter scores −26 and the others 0. |
 | K09 | One hand, three hands and play to a target each end with exactly one result. A target match ends at the first hand that leaves a seat at or over it, and not before. |
-| K10 | Two seats level on the lowest total are both listed and the tie fact is set. A sole low total lists one seat and no tie. |
+| K10 | Two seats tied on the lowest total are both listed and the tie fact is set. A sole low total lists one seat and no tie. |
 | K11 | Each invalid setting in the [rules contract](rules.md#the-complete-convention--v02) is refused before a card is dealt and no port is called. A conflict names both settings. Every catalog value outside its range or enum is refused under its own setting ID. Every combination a chooser can build from the catalog is valid. |
 
 ## Full game and later checks

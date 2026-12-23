@@ -31,7 +31,7 @@ The first value of an option is the default. Options are `DuelOption` records, s
 |---|---|---|
 | Deal | Six cards each, two laid away to the dealer's crib. The deal changes sides each time. | Main |
 | Starter | A jack is 2 for the dealer. | Main |
-| The play | The side that did not deal begins. Up to 31. Fifteen 2, thirty-one 2, pairs 2, 6 and 12, runs in any order, and 1 for the last card under 31, never on top of a thirty-one. After that the other side begins, if it has a card. | Main |
+| The play | The player who did not deal begins. Up to 31. Fifteen 2, thirty-one 2, pairs 2, 6 and 12, runs in any order, and 1 for the last card under 31, never on top of a thirty-one. After that the other player begins, if they have a card. | Main |
 | The count | Fifteens, pairs, runs, flush of four or five, one for nobs. The crib needs all five for a flush. The dealer's hand comes second and the crib last. | Main |
 | `target` | 121, 61 or 31. The match ends on the winning point, in the middle of anything. | 121: Main. The others: Ours |
 | `counting` | The table counts, or the learner says a number first. A wrong number costs nothing. | Ours. Muggins, optional in the main text, is not played |
@@ -45,9 +45,9 @@ The first value of an option is the default. Options are `DuelOption` records, s
 | Taken card | May not go straight back on the pile. | Main |
 | `limit` | Knock at 10 or less, at 5 or less, or only with gin. | 10: Main. The others: Ours |
 | `bonuses` | Gin 20 and undercut 10, or 25 each. | 20 and 10: Main. 25 each: Variation |
-| Laying off | Only on the melds of a knocker without gin, and only by the other side. | Main |
+| Laying off | Only on the melds of a knocker without gin, and only by the other player. | Main |
 | Undercut | Level counts as an undercut, with the bonus. | Main |
-| Void deal | Two cards left in the stock and no knock. The same side deals again. The other side gets no last chance at the final discard. | Main. A last chance is a variation |
+| Void deal | Two cards left in the stock and no knock. The same player deals again. The other player gets no last chance at the final discard. | Main. A last chance is a variation |
 | Next deal | The winner deals. | Main. The loser, or taking turns, are variations |
 | `target` | 100, 50 or one deal. | 100: Main. The others: Ours |
 | Game and line bonuses | Not played. They settle how much a match is worth, and nothing here is played for a stake. | Main |
@@ -64,11 +64,11 @@ Everybody decides from a `DuelOutlook`, made from their own `DuelView`. It has n
 |---|---|---|---|
 | Cassino | Takes the most cards | Takes what scores, builds, leaves a card whose twin he holds, leaves no sweep | Leaves little for the likely reply, follows the race for cards and spades, and counts the last hand down to the end |
 | Cribbage | Keeps the points as they lie, takes points in the play and keeps small cards | Averages over every starter and keeps the count safe | Averages, minds whose crib it is, weighs the likely reply, sets a trap with a pair, keeps cards for the play, and changes with the place on the board |
-| Gin Rummy | Takes only for a meld, throws the dearest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Counts the cards that still help, for less with every draw, and gets lighter instead. Minds what was picked up, echoes a rank that was let go, throws cards whose neighbours are gone, and weighs a knock against the cards that would make gin |
+| Gin Rummy | Takes only for a meld, throws the costliest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Counts the cards that still help, for less with every draw, and gets lighter instead. Minds what was picked up, echoes a rank that was discarded, throws cards whose neighbours are gone, and weighs a knock against the cards that would make gin |
 
 The rules page of each game lists the techniques in words, first habits before further ones.
 
-**Adaptive** techniques change with the match: the place on the cribbage board, the stage of a gin deal and how near the other side is to winning, the piles at Cassino. Others can be added without touching these, see [adding one](using-it.md#add-to-it).
+**Adaptive** techniques change with the match: the place on the cribbage board, the stage of a gin deal and how near the other player is to winning, the piles at Cassino. Others can be added without touching these, see [adding one](using-it.md#add-to-it).
 
 **What they are worth.** `just bench-techniques` plays the full set against the same set with one technique less, the same cards twice with the seats changed. On 2026-12-23:
 
