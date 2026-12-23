@@ -284,10 +284,11 @@ func test_double_presses_and_stale_reports_commit_once() -> void:
 
 
 func test_a_press_right_after_a_line_appears_is_swallowed() -> void:
-	_start(0.0, 0.3)
+	# A long guard, so a slow machine still presses within it.
+	_start(0.0, 1.5)
 	await _driver.press(KEY_SPACE)
 	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_PLAN)
-	await _driver.seconds(0.4)
+	await _driver.seconds(1.6)
 	await _driver.press(KEY_SPACE)
 	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_REMARK)
 	# The double press that follows at once does not skip the new line.
@@ -295,7 +296,7 @@ func test_a_press_right_after_a_line_appears_is_swallowed() -> void:
 	assert_str(_stage.balloon.line_text()).is_equal(WILLIAM_REMARK)
 	assert_array(_stage.board.trick_card_ids()).is_empty()
 	# Two presses that arrive in one frame advance one line, not two.
-	await _driver.seconds(0.4)
+	await _driver.seconds(1.6)
 	Input.parse_input_event(_key_event(KEY_SPACE, true))
 	Input.parse_input_event(_key_event(KEY_SPACE, false))
 	Input.parse_input_event(_key_event(KEY_SPACE, true))

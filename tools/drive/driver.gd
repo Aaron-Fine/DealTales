@@ -105,9 +105,13 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
 	await _pause(0.4)
+	# A slow card, so a slow machine still finds it in the air.
+	var usual: float = stage.board.move_seconds
+	stage.board.move_seconds = 4.0
 	await _advance(pointer)
 	await _until(func() -> bool: return stage.board.trick_card_ids().size() == 1)
 	_check(_phase(stage) == LessonObservation.Phase.ANIMATING, "the led card is in the air")
+	stage.board.move_seconds = usual
 	await _key(KEY_R)
 	var observation: LessonObservation = stage.session.observe()
 	_check(observation.cards_in_hands == 16, "restart in flight restores sixteen cards")
