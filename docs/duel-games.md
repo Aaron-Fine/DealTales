@@ -60,7 +60,7 @@ The three characters keep their ways from Hearts. William keeps things safe and 
 
 `A` asks what Emily would do with the learner's cards and why. It rests on the learner's own view. A move made after asking is not praised. Praise comes only from a `DuelJudge`, on what was known before the move, when there was a real choice.
 
-An average that depends on cards nobody has seen is worded as one: “6.2 on average with the starter”.
+An average that depends on cards nobody has seen is worded as one: “averages 7.7 over the 46 starters”.
 
 ## How the code is laid out
 

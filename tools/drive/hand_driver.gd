@@ -426,8 +426,10 @@ func _drive_moon() -> void:
 		await _until(func() -> bool: return _digest() != before)
 		await _key(KEY_S)
 	await _until(_stage.hud.is_score_shown)
+	var fx: TableFx = _stage.board.fx
+	await _until(func() -> bool: return fx.count_of(TableFx.Kind.MOON) == 1)
+	_check(fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
 	await _pause(0.45)
-	_check(_stage.board.fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
 	_check(_stage.hud.score_text().contains("shot the moon"), "the panel names the moon")
 	await _shot("00-moon")
 	await _score_and_compare("moon")

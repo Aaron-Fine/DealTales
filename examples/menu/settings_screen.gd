@@ -23,7 +23,7 @@ const LEFT_WIDTH: float = 790.0
 const RIGHT_WIDTH: float = 430.0
 const TOP: float = 50.0
 ## From the top of one row to the top of the next.
-const ROW_HEIGHT: float = 64.0
+const ROW_HEIGHT: float = 62.0
 const ROW_GAP: float = 4.0
 const LENGTH_TEXTS: Dictionary[MatchLength.Kind, String] = {
 	MatchLength.Kind.ONE_HAND: "One hand",
@@ -193,7 +193,7 @@ func _build_session() -> void:
 	_build_seed(y)
 	_issues = ExampleStyle.label("", 15)
 	_issues.name = "Issues"
-	_issues.position = Vector2(RIGHT, y + ROW_HEIGHT + 2.0)
+	_issues.position = Vector2(RIGHT, y + ROW_HEIGHT)
 	_issues.size = Vector2(RIGHT_WIDTH, 84.0)
 	_issues.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_issues)
@@ -204,7 +204,7 @@ func _build_session() -> void:
 	)
 	_start_open.accessibility_description = "Every hand is shown."
 	_back = ExampleStyle.button("Back to menu (Esc)", 17)
-	_back.position = Vector2(RIGHT, 662.0)
+	_back.position = Vector2(RIGHT, 671.0)
 	_back.pressed.connect(back_requested.emit)
 	add_child(_back)
 
@@ -238,7 +238,7 @@ func _use_preset(preset: StringName) -> void:
 func _start_button(key: String, text: String, x: float, shown: Hearts.Visibility) -> Button:
 	var made: Button = ExampleStyle.button(text, 17)
 	made.name = key
-	made.position = Vector2(x, 606.0)
+	made.position = Vector2(x, 624.0)
 	made.custom_minimum_size = Vector2(211.0, 0.0)
 	made.pressed.connect(start_requested.emit.bind(shown))
 	add_child(made)

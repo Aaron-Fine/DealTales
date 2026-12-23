@@ -123,6 +123,11 @@ func test_an_invalid_combination_shows_the_typed_issue_and_blocks_the_start() ->
 	assert_bool(_screen.start_open_button().disabled).is_true()
 	for issue: SetupIssue in report.issues:
 		assert_str(_screen.issues_text()).contains(HeartsSettingsText.issue_text(issue))
+	# The reason is readable: it stands clear of the buttons it blocks.
+	await _driver.frames(2)
+	var said: Label = _screen.find_child("Issues", true, false)
+	var bottom: float = said.global_position.y + said.get_line_count() * said.get_line_height()
+	assert_float(bottom).is_less_equal(_screen.start_button().global_position.y)
 	for blocked: Button in [_screen.start_button(), _screen.start_open_button()]:
 		blocked.grab_focus()
 		await _driver.press(KEY_ENTER)

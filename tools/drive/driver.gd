@@ -187,8 +187,7 @@ func _play_lesson(
 			_ids(board.highlighted_ids()) == ["JC", "3C", "9C"], "marks hold during Emily's line"
 		)
 		# A double press advances once. It must not also play a learner card.
-		await _advance(pointer)
-		await _advance(pointer)
+		await _double_press(pointer)
 	else:
 		await _advance(pointer)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.LEARNER_INPUT)
@@ -580,5 +579,28 @@ func _advance(pointer: bool) -> void:
 		await _click(Vector2(640.0, 630.0))
 	else:
 		await _key(KEY_SPACE)
+
+
+## Two presses in one frame. Presses with a wait between them are two single
+## ones on a slow machine, and the second may then play a card by right.
+func _double_press(pointer: bool) -> void:
+	if pointer:
+		await _move(Vector2(640.0, 630.0))
+	for count: int in range(2):
+		for pressed: bool in [true, false]:
+			if pointer:
+				var click: InputEventMouseButton = InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = Vector2(640.0, 630.0)
+				click.global_position = click.position
+				click.pressed = pressed
+				Input.parse_input_event(click)
+			else:
+				var key: InputEventKey = InputEventKey.new()
+				key.keycode = KEY_SPACE
+				key.physical_keycode = KEY_SPACE
+				key.pressed = pressed
+				Input.parse_input_event(key)
+	await _pause(0.12)
 
 #endregion
