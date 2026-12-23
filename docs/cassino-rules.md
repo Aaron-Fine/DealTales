@@ -65,3 +65,33 @@ either format extends play another round.
 
 The [headless tests](../tests/cassino/cassino_test.gd) play 200 seeded rounds
 by default. Set `CASSINO_ROUNDS` above 200 for a longer run.
+
+## Asking for plays
+
+Use `CassinoRules.legal_plays(state, seat)` for suggestions to a player or a
+[teacher](cassino-teaching.md). Submit any selection to `evaluate` before
+committing it. An absent suggestion says nothing about legality.
+
+For each held card and target, consider captures with and without a matching
+build separately, and ordinary builds separately from raises. Each case
+offers the empty loose selection when legal, up to 24 single groups, then
+at most four distinct extra combinations. Enumerate groups depth first in
+loose table order, taking earlier cards first. For a new build first complete
+the hand card to the target. For each of the first four starts add the first
+disjoint whole group repeatedly until none fits, searching beyond the cap
+when needed. This gives maximal extensions of those partitions. Other
+partitions can take more cards. A face card only offers individual matches.
+
+The cap cannot remove the last play. Within each case the same held card
+and builds settle all ownership and backing duties. Any legal nonempty
+extension has a legal first group or a legal empty base. Trails are checked
+separately. In particular an owner can capture a standing build with its
+backing card alone.
+
+Exact validation anchors the largest remaining rank, skips interchangeable
+copies and remembers impossible remainders by rank multiplicity. Targets
+stop at ten and each rank has at most four copies. A refusal highlights
+unmatched cards after setting complete groups aside, preferring a single
+surplus when possible. Several different repairs may work. A successful
+result carries a canonical play including automatic joins. Compare these
+with `same_as` to ignore selection order while retaining build identity.

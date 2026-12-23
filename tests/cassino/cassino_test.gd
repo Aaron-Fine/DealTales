@@ -119,9 +119,11 @@ func test_c02_c03_c04_selection_rechecked_on_card_change() -> void:
 	play.loose = _cards("4C 4C")
 	assert_int(game.commit(0, play).reason).is_equal(R.SELECTION)
 	play.loose = _cards("5D 2S AH 4C")
+	assert_array(CassinoRules.evaluate(state, 0, play).evidence).is_equal(_cards("4C"))
 	assert_int(game.commit(0, play).reason).is_equal(R.GROUPS)
 	play.card = PlayingCard.from_id("JC")
 	play.loose = _cards("JD JS")
+	assert_array(CassinoRules.evaluate(state, 0, play).evidence).is_equal(_cards("JS"))
 	assert_int(game.commit(0, play).reason).is_equal(R.FACE)
 	play.loose = _cards("JD")
 	assert_bool(CassinoRules.evaluate(state, 0, play).allowed).is_true()
@@ -131,18 +133,94 @@ func test_c02_c03_c04_selection_rechecked_on_card_change() -> void:
 	assert_array(state.loose).is_equal(_cards("3H 4C 4D JD JS"))
 
 
-func test_c04_partition_backtracks_and_enumerates_each_selection_once() -> void:
-	# 5+2+A strands the 6. Use 5+3, 6+2 and 4+3+A with either three.
-	var state: CassinoState = _position("8C", "5D 2C AC 3D 6S 4H 3S").state
-	var full: int = 0
-	var plays: Array[CassinoPlay] = CassinoRules.legal_plays(state, 0)
-	# Seven single groups, five pairs of groups, one triple and a trail.
-	assert_int(plays.size()).is_equal(14)
-	for play: CassinoPlay in plays:
-		assert_bool(CassinoRules.evaluate(state, 0, play).allowed).is_true()
-		if play.loose.size() == 7:
-			full += 1
-	assert_int(full).is_equal(1)
+func test_c04_small_selections_against_brute_force() -> void:
+	var random: DealRandom = DealRandom.from_seed(456)
+	for sample: int in 40:
+		var deck: Array[PlayingCard] = random.shuffled_deck()
+		var held: PlayingCard = deck.pop_back()
+		var state: CassinoState = CassinoState.new()
+		state.hands[0].add(held)
+		state.loose = deck.slice(0, 6)
+		var groups: CassinoGroups = CassinoGroups.new(state.loose)
+		var target: int = CassinoRules.value(held)
+		var offered: Array[CassinoPlay] = CassinoRules.legal_plays(state, 0)
+		for mask: int in range(1, 64):
+			var cards: Array[PlayingCard] = groups.cards(mask)
+			var play: CassinoPlay = CassinoPlay.new(K.CAPTURE, held, cards)
+			var expected: bool = _brute(cards, target, 0)
+			assert_bool(CassinoRules.evaluate(state, 0, play).allowed).is_equal(expected)
+			var found: bool = false
+			for option: CassinoPlay in offered:
+				if option.same_as(play):
+					assert_bool(found).is_false()
+					found = true
+			var total: int = 0
+			for card: PlayingCard in cards:
+				total += CassinoRules.value(card)
+			if found or total == target:
+				assert_bool(found).is_equal(expected)
+
+
+func _brute(cards: Array[PlayingCard], target: int, subtotal: int) -> bool:
+	if cards.is_empty():
+		return subtotal == 0
+	if target > 10:
+		return cards.size() == 1 and cards[0].rank == target
+	for card: PlayingCard in cards:
+		var total: int = subtotal + CassinoRules.value(card)
+		if total <= target:
+			var rest: Array[PlayingCard] = cards.duplicate()
+			rest.erase(card)
+			if _brute(rest, target, total % target):
+				return true
+	return false
+
+
+func test_c04_c05_crowded_table() -> void:
+	for count: int in [24, 30]:
+		var state: CassinoState = _position("TC 9C 8C 7C", "").state
+		for rank: String in "A2345678":
+			for suit: String in "DSHC":
+				var card: PlayingCard = PlayingCard.from_id(rank + suit)
+				if state.loose.size() < count and not state.hands[0].has(card):
+					state.loose.append(card)
+		var start: int = Time.get_ticks_usec()
+		var offered: Array[CassinoPlay] = CassinoRules.legal_plays(state, 0)
+		var selection: CassinoPlay = CassinoPlay.new(
+			K.CAPTURE, PlayingCard.from_id("TC"), state.loose
+		)
+		var invalid: CassinoResult = CassinoRules.evaluate(state, 0, selection)
+		selection.card = PlayingCard.from_id("7C" if count == 24 else "9C")
+		if count == 30:
+			selection.loose.erase(PlayingCard.from_id("3D"))
+		var valid: CassinoResult = CassinoRules.evaluate(state, 0, selection)
+		var elapsed: int = Time.get_ticks_usec() - start
+		print("crowded ", count, " cards ", offered.size(), " plays ", elapsed, " us")
+		assert_bool(valid.allowed).is_true()
+		assert_int(invalid.reason).is_equal(R.GROUPS)
+		assert_bool(offered.is_empty()).is_false()
+		assert_int(elapsed).is_less(50000)
+
+
+func test_c07_c08_join_alone_and_two_obligations() -> void:
+	var game: CassinoRound = _position("5C 5H 7S", "", "7C")
+	var five: CassinoBuild = CassinoBuild.new(5, [CardList.new(_cards("2D 3H"))], 1)
+	var seven: CassinoBuild = CassinoBuild.new(7, [CardList.new(_cards("3D 4H"))], 0)
+	game.state.builds = [five, seven]
+	var wrong: CassinoPlay = CassinoPlay.new(
+		K.CAPTURE, PlayingCard.from_id("7S"), [], [seven, five]
+	)
+	assert_array(CassinoRules.evaluate(game.state, 0, wrong).evidence).is_equal(five.cards())
+	var join: CassinoPlay = CassinoPlay.new(K.BUILD, PlayingCard.from_id("5C"), [], [], 5)
+	var result: CassinoResult = game.commit(0, join)
+	(
+		assert_bool(result.canonical.same_as(CassinoPlay.new(K.BUILD, join.card, [], [five], 5)))
+		. is_true()
+	)
+	assert_bool(game.state.build_at(5).multiple).is_true()
+	assert_int(game.state.build_at(5).owner).is_equal(0)
+	game.state.turn = 0
+	assert_int(CassinoRules.legal_plays(game.state, 0).size()).is_equal(2)
 
 
 func test_c05_c06_c08_c09_raise_transfers_obligation_and_capture_releases_it() -> void:

@@ -21,7 +21,10 @@ static func evaluate(state: CassinoState, seat: int, play: CassinoPlay) -> Cassi
 	for i: int in play.builds.size():
 		if not state.builds.has(play.builds[i]) or play.builds.find(play.builds[i]) != i:
 			return CassinoResult.new(R.SELECTION, play)
-	return _evaluate(state, seat, play, false)
+	var canonical: CassinoPlay = play.normalized(state)
+	var result: CassinoResult = _evaluate(state, seat, canonical, false)
+	result.canonical = canonical
+	return result
 
 
 ## Enumeration already proves table membership, disjointness and exact sums.
@@ -71,9 +74,9 @@ static func _capture(play: CassinoPlay, grouped: bool) -> CassinoResult:
 		return CassinoResult.new()
 	for pile: CassinoBuild in play.builds:
 		if pile.value != target:
-			return CassinoResult.new(R.BUILD_VALUE, play)
+			return CassinoResult.new(R.BUILD_VALUE, play, pile)
 	if not grouped and not CassinoGroups.new(play.loose).split(target, []):
-		return CassinoResult.new(R.GROUPS, play)
+		return _leftovers(play.loose, target)
 	return CassinoResult.new()
 
 
@@ -128,9 +131,15 @@ static func _form(
 	else:
 		loose.append(play.card)
 	if not CassinoGroups.new(loose).split(target, parts):
-		return CassinoResult.new(R.GROUPS, play)
+		return _leftovers(loose, target)
 	var result: CassinoResult = CassinoResult.new()
 	result.formed = CassinoBuild.new(target, parts, seat)
+	return result
+
+
+static func _leftovers(cards: Array[PlayingCard], target: int) -> CassinoResult:
+	var result: CassinoResult = CassinoResult.new(R.GROUPS)
+	result.evidence = CassinoGroups.new(cards).remainder(target)
 	return result
 
 

@@ -89,3 +89,7 @@ covers dealing, captures, building, scoring and sweep variants.
 background on the game and its variants. The [DealTales convention](cassino-rules.md)
 records local choices, including settlement when nobody captures. The wording,
 fixtures and implementation are original.
+
+The [Cassino teachers](cassino-teaching.md) derive from the project design
+and duplicate-round experiments in this repository. No external strategy
+text, code or training data was used.

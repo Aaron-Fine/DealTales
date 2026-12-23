@@ -20,6 +20,7 @@ enum Reason {
 	BUILD_VALUE = 14
 }
 
+var canonical: CassinoPlay
 var reason: Reason
 var evidence: Array[PlayingCard] = []
 var allowed: bool:
@@ -32,6 +33,22 @@ var formed: CassinoBuild
 func _init(why: Reason = Reason.OK, play: CassinoPlay = null, proof: CassinoBuild = null) -> void:
 	reason = why
 	if play == null:
+		return
+	if why == Reason.BUILD_VALUE:
+		evidence = proof.cards()
+		return
+	if why == Reason.FACE:
+		if play.kind == CassinoPlay.Kind.BUILD:
+			evidence.append(play.card)
+			return
+		var matched: bool = false
+		for item: PlayingCard in play.loose:
+			if not matched and item.rank == play.card.rank:
+				matched = true
+			else:
+				evidence.append(item)
+		for pile: CassinoBuild in play.builds:
+			evidence.append_array(pile.cards())
 		return
 	if play.card != null:
 		evidence.append(play.card)

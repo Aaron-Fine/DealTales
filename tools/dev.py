@@ -1791,7 +1791,8 @@ ISOLATION_STAGE = (2.0, [*DEV_COMMAND, "isolation"])
 
 def arena_shard(engine: str, args: argparse.Namespace, bounds: tuple[int, int]) -> list[list[int]]:
     start, end = bounds
-    command = [engine, "--headless", "--path", str(ROOT), "-s", "res://tools/strategy_arena.gd",
+    script = "cassino_arena" if args.cassino else "strategy_arena"
+    command = [engine, "--headless", "--path", str(ROOT), "-s", f"res://tools/{script}.gd",
                "--", args.a, args.b, args.without, str(start), str(end)]
     with tempfile.TemporaryDirectory() as home:
         result = run_group(
@@ -1813,13 +1814,18 @@ def cmd_arena(args: argparse.Namespace) -> None:
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         groups = pool.map(partial(arena_shard, engine, args), zip(edges, edges[1:]))
         rows = [row for group in groups for row in group]
-    differences = [(row[0] - row[1]) / 4 for row in rows]
+    rounds = 2 if args.cassino else 4
+    differences = [(row[0] - row[1]) / rounds for row in rows]
     mean = sum(differences) / args.count
     interval = "undefined for one deal"
     if args.count > 1:
         ss = sum((d - mean) ** 2 for d in differences)
         margin = 1.96 * math.sqrt(ss / (args.count * (args.count - 1)))
         interval = f"[{mean - margin:+.4f}, {mean + margin:+.4f}]"
+    if args.cassino:
+        print(f"{args.count} deals from {args.start}, {args.a} minus {args.b} "
+              f"{mean:+.4f} points/round, paired 95% CI {interval}")
+        return
     print(f"{args.count} deals from {args.start}, A minus B {mean:+.4f} points/hand, "
           f"deal-clustered 95% CI {interval}")
     tactic = args.without.lower()
@@ -1896,6 +1902,7 @@ def main() -> int:
     export_play.add_argument("directory")
     export_play.set_defaults(handler=cmd_export_play)
     arena = commands.add_parser("compare-strategies")
+    arena.add_argument("--cassino", action="store_true")
     arena.add_argument("a")
     arena.add_argument("b")
     arena.add_argument("count", type=int, nargs="?", default=1000)

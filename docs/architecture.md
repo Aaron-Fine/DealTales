@@ -8,6 +8,8 @@ These decisions supersede the December 17 dual-host and Rust-first proposals and
 
 Keep Hearts state, rules and strategies in scene-independent RefCounted classes. Use explicit types, stable card IDs and isolated per-session collections. Keep authored definitions separate from mutable runtime state. Run rules headlessly. Start with one concrete game and extract shared code as reuse appears.
 
+Shared card definitions, lists and the dealing generator live in `addons/dealtales/cards/`. The two-seat rules, public observations and [teachers](cassino-teaching.md) live in `addons/dealtales/cassino/`. Cassino keeps its own action and round types.
+
 **Rust escape hatch.** Keep expensive evaluators callable with plain inputs and results. Profile a representative exported build if a preview misses 2 ms or routine decisions exceed 50 ms repeatedly. These are investigation targets. Optimize the algorithm first. Only introduce a narrow optional GDExtension if a measured bottleneck remains and a benchmark demonstrates material improvement. Require result parity on fixtures and a functioning GDScript fallback. No Rust tooling or accelerator API in the POC.
 
 ## ADR 002 • One decision, two audiences

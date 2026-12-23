@@ -2,6 +2,7 @@
 class_name CassinoRound
 extends RefCounted
 
+var history: Array[CassinoPlay] = []
 var state: CassinoState
 var dealer: int
 var finished: bool:
@@ -43,6 +44,8 @@ func commit(seat: int, play: CassinoPlay) -> CassinoResult:
 	var result: CassinoResult = CassinoRules.evaluate(state, seat, play)
 	if not result.allowed:
 		return result
+	play = result.canonical
+	history.append(play)
 	state.hands[seat].remove(play.card)
 	for card: PlayingCard in play.loose:
 		state.loose.erase(card)
@@ -54,9 +57,6 @@ func commit(seat: int, play: CassinoPlay) -> CassinoResult:
 		CassinoPlay.Kind.CAPTURE:
 			_capture(seat, play)
 		CassinoPlay.Kind.BUILD:
-			var joined: CassinoBuild = state.build_at(play.value)
-			if joined != null:
-				state.builds.erase(joined)
 			state.builds.append(result.formed)
 	state.turn = 1 - seat
 	if state.hands[0].size() + state.hands[1].size() == 0:

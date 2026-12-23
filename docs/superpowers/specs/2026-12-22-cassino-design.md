@@ -27,15 +27,17 @@ Invariants for generated games: 52 cards always accounted for once. Some legal p
 
 `PlayingCard`, `CardList` and the dealing generator move to `addons/dealtales/cards/`, since a second game needs them. Nothing else is shared yet. The `class_name`s stay, so no caller changes.
 
-`addons/dealtales/cassino/` holds the ruleset, state, one evaluation for legality, the round, scoring and text. A play is a typed `CassinoPlay`: kind, hand card, loose cards, builds, value. `CassinoRules.evaluate(state, seat, play)` returns allowed or a stable reason with the cards that prove it, and `legal_plays(state, seat)` enumerates. Table, bots and commit use the same evaluation. The concealed seat's cards reach no port.
+`addons/dealtales/cassino/` holds the ruleset, state, one evaluation for legality, the round, scoring and text. A play is a typed `CassinoPlay`: kind, hand card, loose cards, builds, value. `CassinoRules.evaluate(state, seat, play)` returns allowed or a stable reason with the cards that prove it, and `legal_plays(state, seat)` offers [bounded suggestions](../../cassino-rules.md#asking-for-plays). Table, bots and commit use the same evaluation. The concealed seat's cards reach no port.
 
 ## Teachers
 
 | Profile | Rules in order, forced play first |
 |---|---|
-| Matcher | Largest single capture by rank. Trail the lowest card. |
-| Combiner | Prefer captures holding the ten of diamonds, the two of spades, aces, then spades, then count. Combine disjoint groups. Build when the captured value rises and the opponent is not known to hold it. Never trail an ace or a high scorer when another card will do. |
-| Counter | Adds public memory: ranks already gone, so builds the opponent cannot take, trails that cannot be paired, and avoiding a table that can be swept. Holds a face card for the last play when dealing. |
+| Matcher | Highest single loose match, then lowest trail. |
+| Combiner | Weight captures by individual points, spades and card count. Then build away from known matches, then trail cheaply. |
+| Counter | Take scoring sweeps. Compare builds with captures using unseen rank counts. Avoid exposed final-deal builds. Use Combiner’s trail order. |
+
+The [teachers and experiments](../../cassino-teaching.md) revise the original preferences. A face held to the end need not capture anything. Counting ranks helps price builds, but preferring high trails with few outstanding matches lost ground in selection.
 
 Each profile must beat the one before it in duplicate rounds, the interval excluding zero.
 
