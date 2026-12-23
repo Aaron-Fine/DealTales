@@ -73,6 +73,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 |---|---|
 | G04 | A whole match of Cassino, Cribbage and Gin Rummy can be played against each character under every option. Generated matches keep 52 cards and accept no illegal move. |
 | G05 | A played table and a bare session agree on scores and turns for the same seed and moves. |
+| G06 | Every way into a game starts with the other hands face down: the menus, `just play-hand`, the whole-hand host story and a setup nobody touched. Face up is a choice. The one-trick lesson is the exception, since it teaches by showing every hand. |
 | T05 | Advice rests only on what the learner may know, changes nothing, and earns no praise when followed. This holds in all four games. |
 | T06 | Every rule of the three games has a page, and every page with an example works it out by the game's own code. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |

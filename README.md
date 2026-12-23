@@ -2,11 +2,11 @@
 
 Created 2026-12-17 · Revised 2026-12-23 · Draft 0.5
 
-DealTales is a Godot add-on for learning traditional card games through play, built to run as a mini-game inside a host story. In a face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
+DealTales is a Godot add-on for learning traditional card games through play, built to run as a mini-game inside a host story. The games are played with the other hands face down, as at a real table. In a short face-up Hearts lesson, opponents explain their own choices, the table shows which rules apply, and the characters react to the result.
 
 ## Project status
 
-Four games can be played: Hearts, Cassino, Cribbage and Gin Rummy. The last three are new in v0.4, each a whole match against one of three characters, with [their conventions and what is still unchecked](docs/duel-games.md). Hearts is a full hand or match against three bots who play in three different ways and say why, with the rules explained as they come up, the other hands face down as at a real table or face up, and every rule policy selectable. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. See [Run it](#run-it) and the [development guide](docs/tooling.md). No packaged build is published yet. Watching a new learner play is still to do.
+Four games can be played: Hearts, Cassino, Cribbage and Gin Rummy. The last three are new in v0.4, each a whole match against one of three characters, with [their conventions](docs/duel-games.md), checked against Pagat. Hearts is a full hand or match against three bots who play in three different ways and say why, with the rules explained as they come up, the other hands face down as at a real table or face up, and every rule policy selectable. Start with the [delivery plan](docs/plan.md). A throwaway spike came first, to find out whether one taught trick is worth playing. The rules, strategies and lesson session are typed GDScript under `addons/dealtales/` and run headlessly against fake ports. The first table uses Simple Cards v2 and the first lines use Dialogue Manager 4, both behind ports so the add-on depends on neither. See [Run it](#run-it) and the [development guide](docs/tooling.md). No packaged build is published yet. Watching a new learner play is still to do.
 
 ## Run it
 
@@ -16,7 +16,7 @@ You need Linux x86_64, Git, Python 3.11 or later, [just](https://github.com/case
 just setup        # once per checkout
 just verify       # lint, load every script and scene, run the headless tests
 just play         # the four games
-just play-hand    # straight to a full hand of Hearts under the standard rules, every hand face up
+just play-hand    # straight to a full hand of Hearts under the standard rules, the other hands face down
 just play-lesson  # the lesson: one face-up Hearts trick
 just play-host    # a short host story that starts the lesson and reacts to its result
 ```

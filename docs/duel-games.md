@@ -6,50 +6,53 @@ Three games for two under one session. The learner plays against William, Emily 
 
 ## Conventions
 
-**How far these are checked.** Hardly at all, for Cassino above all. No rules page could be opened from the machine this was written on, only search excerpts. “Excerpt” means one of them states the rule, or the part named. “Not checked” means the rule was written from general knowledge and nobody has held it against a source. Check every row before a release.
+**How far these are checked.** Every row was held against Pagat's pages on 2026-12-23: [Casino](https://www.pagat.com/fishing/casino.html), [Gin Rummy](https://www.pagat.com/rummy/ginrummy.html) and [Six Card Cribbage](https://www.pagat.com/adders/crib6.html). “Main” means the page describes the rule in its main text. “Variation” means it lists it as something some players do. “Ours” means it is a choice of this project. The wording below and in the game is ours.
 
 The first value of an option is the default. Options are `DuelOption` records, so a chooser is built from them.
 
 ### Cassino
 
-| Rule | As played | Checked |
+| Rule | As played | Pagat |
 |---|---|---|
-| Deal | Four cards each and four face up. Four more each when both hands are empty. | Not checked |
-| Points | Most cards 3, most spades 1, 10♦ 2, 2♠ 1, each ace 1. A level count of cards or spades scores for nobody. | Not checked |
-| Taking | One card takes cards of its rank and groups that add up to it, as many as there are. | Not checked |
-| `pictures` | A picture card takes one card of its rank, or every match. | Excerpt: picture cards have no number. Not checked: how many one takes |
-| Building | A build is made for a number the builder holds and is taken whole. A build of one group may be raised by either side. The last to change it owns it. | Excerpt: the owner. Not checked: the rest |
-| Leaving a card | Not while you own a build. | Not checked |
-| `sweeps` | 1 point each, or nothing. | Excerpt: optional |
-| Last cards | What is left on the table goes to the side that took last. It is no sweep. | Not checked |
-| `target` | 21, 11 or one deal. Level at the target plays on. | Excerpt: 21, and a tie plays on |
+| Deal | Four cards each and four face up. Four more each when both hands are empty, none to the table. The table says when the last are dealt. The deal changes sides. | Main |
+| Points | Most cards 3, most spades 1, 10♦ 2, 2♠ 1, each ace 1. A level count of cards or spades scores for nobody. | Main |
+| Taking | One card takes cards of its rank and groups that add up to it, as many as there are. Each card serves in one group. A card may be left though it could take. | Main |
+| `pictures` | A picture card takes one card of its rank, or every match. | One: Main. Every match: Ours |
+| Building | A build is made with a card from the hand, for a number the builder holds, and is taken whole by a card of that number. | Main |
+| Changing a build | A build of one group may be raised by a card from the hand. Cards on the table may join as groups of the new number, but never help to raise it. Either side may add a group of the same number, which fixes the number for good. The last to change a build owns it. | Main |
+| Leaving a card | Not while you own a build. An owner may not play the last card that takes it on anything else. | Main |
+| `sweeps` | 1 point each, or nothing. | Nothing: Main. 1 point: Variation, “many people” |
+| Last cards | What is left on the table goes to the side that took last. It is no sweep. | Main |
+| `target` | 21, 11 or one deal. The higher score wins when both get there, and level plays on. | 21: Main. 11: Variation, where only the difference of a deal is scored, which we do not do. One deal: Ours |
 
 ### Cribbage
 
-| Rule | As played | Checked |
+| Rule | As played | Pagat |
 |---|---|---|
-| Deal | Six cards each, two laid away to the dealer's crib. | Excerpt: six cards |
-| Starter | A jack is 2 for the dealer. | Excerpt |
-| The play | Up to 31. Fifteen 2, thirty-one 2, pairs 2, 6 and 12, runs, last card 1. | Excerpt: fifteen, pair, three of a kind, runs, one for go. Not checked: thirty-one, four of a kind |
-| The count | Fifteens, pairs, runs, flush of four or five, one for nobs. The crib needs all five for a flush. | Excerpt: the crib flush. Not checked: the hand flush, nobs |
-| `target` | 121, 61 or 31. The match ends on the winning point. | Excerpt: 121 |
-| `counting` | The table counts, or the learner says a number first. A wrong number costs nothing. There is no muggins. | This project's choice |
-| Skunk | Named when it happens. It is worth nothing extra. | Excerpt: optional |
+| Deal | Six cards each, two laid away to the dealer's crib. The deal changes sides each time. | Main |
+| Starter | A jack is 2 for the dealer. | Main |
+| The play | The side that did not deal begins. Up to 31. Fifteen 2, thirty-one 2, pairs 2, 6 and 12, runs in any order, and 1 for the last card under 31, never on top of a thirty-one. After that the other side begins, if it has a card. | Main |
+| The count | Fifteens, pairs, runs, flush of four or five, one for nobs. The crib needs all five for a flush. The dealer's hand comes second and the crib last. | Main |
+| `target` | 121, 61 or 31. The match ends on the winning point, in the middle of anything. | 121: Main. The others: Ours |
+| `counting` | The table counts, or the learner says a number first. A wrong number costs nothing. | Ours. Muggins, optional in the main text, is not played |
+| Skunk | Named when the loser has 90 or less of 121, and a double skunk at 60 or less, or as much of a shorter game. It is worth nothing extra, since no stake is played for. | Variation |
 
 ### Gin Rummy
 
-| Rule | As played | Checked |
+| Rule | As played | Pagat |
 |---|---|---|
-| Deal | Ten cards each and one turned up. The side that did not deal has first refusal, then the dealer. | Not checked |
-| Taken card | May not go straight back on the pile. | Not checked |
-| `limit` | Knock at 10 or less, at 5 or less, or only with gin. | Not checked |
-| `bonuses` | Gin and undercut 25 each, or gin 20 and undercut 10. Sources differ. | Excerpt: gin 20 or 25, undercut 10 to 25 |
-| Undercut | Level counts as an undercut, with the bonus. | Excerpt: early rules gave no bonus for a tie |
-| Void deal | Two cards left in the stock and no knock. The same side deals again. | Not checked |
-| Next deal | The loser deals. | Not checked |
-| `target` | 100, 50 or one deal. There are no line or game bonuses. | Excerpt: 100, and a 100-point bonus we leave out |
+| Deal | Ten cards each and one turned up. The side that did not deal has first refusal, then the dealer. If both pass, the first side draws from the stock. | Main |
+| Taken card | May not go straight back on the pile. | Main |
+| `limit` | Knock at 10 or less, at 5 or less, or only with gin. | 10: Main. The others: Ours |
+| `bonuses` | Gin 20 and undercut 10, or 25 each. | 20 and 10: Main. 25 each: Variation |
+| Laying off | Only on the melds of a knocker without gin, and only by the other side. | Main |
+| Undercut | Level counts as an undercut, with the bonus. | Main |
+| Void deal | Two cards left in the stock and no knock. The same side deals again. The other side gets no last chance at the final discard. | Main. A last chance is a variation |
+| Next deal | The winner deals. | Main. The loser, or taking turns, are variations |
+| `target` | 100, 50 or one deal. | 100: Main. The others: Ours |
+| Game and line bonuses | Not played. They settle how much a match is worth, and nothing here is played for a stake. | Main |
 
-Sources, all as search excerpts, December 2026: Pagat on [Cribbage](https://pagat.com/adders/crib6.html), [Gin Rummy](https://pagat.com/rummy/ginrummy.html) and [Casino](https://www.pagat.com/fishing/casino.html) and Wikipedia on the [rules of cribbage](https://en.wikipedia.org/wiki/Rules_of_cribbage), [Gin Rummy](https://en.wikipedia.org/wiki/Gin_rummy) and [Cassino](https://en.wikipedia.org/wiki/Cassino_(card_game)), [Official Game Rules on Gin Rummy](https://officialgamerules.org/game-rules/gin-rummy/) and [Cat's Cassino](https://catsatcards.com/Games/Cassino.html). The wording is ours.
+Three rows were wrong before this check: the loser dealt at gin, the gin bonuses began at 25 each, and only one skunk was named.
 
 ## Who you play against
 
@@ -79,6 +82,6 @@ Tables are under `examples/duel/`, one stage per game on the shared `DuelStage`.
 
 ## Checks
 
-`tests/duel`, `tests/cassino`, `tests/cribbage` and `tests/gin` cover the rules, strategies and session. `just test-duels` plays generated matches and checks after every move that all 52 cards are there once, that illegal moves change nothing and that no view names a hidden card. The scripted runs `duel:cassino`, `duel:cribbage` and `duel:gin` start at the first screen, play a match through the table and compare it with a bare session.
+`just test-duels` runs in CI too, with 200 matches. `tests/duel`, `tests/cassino`, `tests/cribbage` and `tests/gin` cover the rules, strategies and session. `just test-duels` plays generated matches and checks after every move that all 52 cards are there once, that illegal moves change nothing and that no view names a hidden card. The scripted runs `duel:cassino`, `duel:cribbage` and `duel:gin` start at the first screen, play a match through the table and compare it with a bare session.
 
 No person has been watched learning any of these games.

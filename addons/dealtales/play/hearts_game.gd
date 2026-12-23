@@ -26,7 +26,7 @@ var rules: HeartsRules:
 	get:
 		return _rules
 
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN:
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED:
 	get:
 		return _visibility
 
@@ -78,7 +78,7 @@ var cue_thresholds: CueThresholds:
 var advised: PlayingCard
 
 var _rules: HeartsRules
-var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var _visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var _length: MatchLength
 var _prefix: StringName
 var _match_id: StringName

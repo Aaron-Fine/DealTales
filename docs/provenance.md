@@ -49,7 +49,7 @@ Use [Pagat Hearts](https://www.pagat.com/reverse/hearts.html) as the preferred s
 
 Product descriptions are design references. No third-party code or art is included. For each rule variant record the source, access date, independent summary, variant choices and fixture IDs before implementing it.
 
-Pagat was not reachable when Cassino, Cribbage and Gin Rummy were written. [Their page](duel-games.md#conventions) lists the sources used and marks each rule that nobody has checked.
+Cassino, Cribbage and Gin Rummy were written from general knowledge and search excerpts, then held row by row against Pagat's pages on 2026-12-23. [Their page](duel-games.md#conventions) says for each rule whether it is Pagat's main text, a variation or a choice of ours. No page, printout or passage is kept in this repository.
 
 ## Hearts reference register
 

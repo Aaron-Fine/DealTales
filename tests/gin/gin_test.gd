@@ -117,7 +117,7 @@ func test_the_other_side_level_or_lower_is_an_undercut() -> void:
 		Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.KNOCK, "8D")
 	)
 	assert_bool((events[1] as GinEnding).is_undercut).is_true()
-	assert_array(game.scores).is_equal([0, 25])
+	assert_array(game.scores).is_equal([0, 10])
 	game.deal_next()
 	assert_int(game.dealer).is_equal(Duel.Seat.OPPONENT)
 
@@ -132,8 +132,8 @@ func test_nothing_is_laid_off_against_gin() -> void:
 	)
 	assert_array(DuelTestSupport.kinds(events)).is_equal([&"gin", &"ending"])
 	assert_array((events[1] as GinEnding).laid_off).is_empty()
-	# 6, 7, king and four are 27, and 25 for gin.
-	assert_array(game.scores).is_equal([52, 0])
+	# 6, 7, king and four are 27, and 20 for gin.
+	assert_array(game.scores).is_equal([47, 0])
 
 
 func test_a_dear_hand_may_not_knock_and_is_told_the_cost() -> void:
@@ -158,15 +158,15 @@ func test_the_options_change_what_a_knock_needs_and_what_gin_is_worth() -> void:
 		game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.STOCK))
 		var knock: DuelMove = DuelTestSupport.move(GinGame.KNOCK, "8H")
 		assert_bool(game.check(Duel.Seat.LEARNER, knock).allowed).is_equal(limit == 10)
-	var classic: DuelRules = GinGame.default_rules()
-	assert_array([GinGame.gin_bonus(classic), GinGame.undercut_bonus(classic)]).is_equal([25, 25])
-	classic.choose(GinGame.BONUSES, GinGame.CLASSIC)
-	assert_array([GinGame.gin_bonus(classic), GinGame.undercut_bonus(classic)]).is_equal([20, 10])
+	var rules: DuelRules = GinGame.default_rules()
+	assert_array([GinGame.gin_bonus(rules), GinGame.undercut_bonus(rules)]).is_equal([20, 10])
+	rules.choose(GinGame.BONUSES, GinGame.MODERN)
+	assert_array([GinGame.gin_bonus(rules), GinGame.undercut_bonus(rules)]).is_equal([25, 25])
 
 
 func test_the_match_ends_on_the_deal_that_reaches_the_target() -> void:
 	var game: GinGame = DuelTestSupport.gin(LAID, "6C 7C 2D 2H 2S QC QD QS KD 4D", "TC", "9C")
-	game.scores = [48, 99]
+	game.scores = [53, 99]
 	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.PASS))
 	game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(GinGame.PASS))
 	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.STOCK))

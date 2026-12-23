@@ -55,7 +55,7 @@ const HANDS: int = 2
 
 ## The seed of the match. Zero draws one at random.
 @export var match_seed: int = 0
-@export var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+@export var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 
 var beat: Beat = Beat.INTRO
 ## The table in play, or null while the story talks.

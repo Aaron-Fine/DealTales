@@ -89,10 +89,10 @@ The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Bu
 - [x] **Cassino, Cribbage and Gin Rummy** as whole matches against any of the three characters, with lessons, advice, reasons, praise, a rules page and options. See [the three games](duel-games.md).
 - [x] **A front door** with the four games, their results and a place to go on from. It is the main scene. The Hearts menu is one step in.
 - [x] **Hearts** gains advice on request, a look back at all thirteen tricks of a scored hand, three named rule sets, settings that last, and matches that go on another day.
-- [ ] Hold the rules of the three games against a source. Most are not checked.
+- [x] Hold the rules of the three games against a source. Done 2026-12-23 against Pagat, [row by row](duel-games.md#conventions).
 - [ ] Watch a person learn a game they do not know. Nothing here has been tried by a learner.
 
-**Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the two open points are closed.
+**Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the open point is closed.
 
 ## After v0.4
 

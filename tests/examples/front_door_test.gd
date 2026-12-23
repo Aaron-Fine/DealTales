@@ -230,3 +230,16 @@ func test_whole_numbers_and_marked_text_come_back_as_they_were() -> void:
 	}
 	var text: String = JSON.stringify(WholeNumbers.pack(data))
 	assert_that(WholeNumbers.unpack(JSON.parse_string(text))).is_equal(data)
+
+
+## Cards face down is how the games are played. Face up is a choice.
+func test_every_way_into_a_game_starts_with_the_other_cards_hidden() -> void:
+	var hidden: Hearts.Visibility = Hearts.Visibility.CONCEALED
+	assert_int(HandSetup.new().visibility).is_equal(hidden)
+	assert_int(PlaySettings.new().visibility).is_equal(hidden)
+	assert_int(PlaySettings.plain().visibility).is_equal(hidden)
+	var story: PackedScene = load("res://examples/host/host_hand.tscn")
+	var host: HostHandStory = auto_free(story.instantiate())
+	assert_int(host.visibility).is_equal(hidden)
+	for game: Duel.GameId in Duel.games():
+		assert_bool(DuelSetup.of(game, 1).face_up).is_false()

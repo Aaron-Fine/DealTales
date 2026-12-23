@@ -10,6 +10,8 @@ const TABLE_LEFT: float = 34.0
 const TABLE_TOP: float = 176.0
 const TABLE_SCALE: float = 0.88
 const TABLE_STEP: float = 92.0
+## How far the name of a build hangs below it, clear of a chosen card's frame.
+const MARK_DROP: float = 9.0
 const TABLE_ROW: float = 128.0
 const TABLE_RIGHT: float = 950.0
 const BUILD_STEP: float = 24.0
@@ -98,7 +100,7 @@ func _table_spots(seen: CassinoView) -> Array[DuelSpot]:
 		_build_marks.add(
 			at.x,
 			at.x + width,
-			at.y + DuelCard.SIZE.y * TABLE_SCALE + 1.0,
+			at.y + DuelCard.SIZE.y * TABLE_SCALE + MARK_DROP,
 			"%d, %s" % [build.value, whose],
 			true
 		)
@@ -327,9 +329,25 @@ func _sum_text(nothing_picked: bool) -> String:
 	if parts.size() > 1:
 		words += " = %d" % sum
 	if not _matching(CassinoGame.TAKE).is_empty():
-		return "Your %d takes this: %s." % [DuelGame.order(_chosen), words]
+		return "Your %d takes %s." % [DuelGame.order(_chosen), _taken_text()]
 	var own: int = DuelGame.order(_chosen)
 	return "%s, and %d with your %d." % [words, sum + own, own]
+
+
+## What the chosen card takes, group by group: “the build of 8, 8 and 3 + 5”.
+func _taken_text() -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for number: int in _picked_builds:
+		parts.append("the build of %d" % _seen().build(number).value)
+	if not _picked.is_empty():
+		for group: Array in CassinoSums.split(_picked, DuelGame.order(_chosen)):
+			var numbers: PackedStringArray = PackedStringArray()
+			for card: PlayingCard in group:
+				numbers.append(str(DuelGame.order(card)))
+			parts.append(" + ".join(numbers))
+	if parts.size() < 2:
+		return "".join(parts)
+	return "%s and %s" % [", ".join(parts.slice(0, -1)), parts[-1]]
 
 
 func _on_action(key: StringName) -> void:

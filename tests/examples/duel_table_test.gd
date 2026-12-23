@@ -124,6 +124,19 @@ func test_a_choice_that_is_not_allowed_says_why_and_keeps_the_turn() -> void:
 
 ## Nothing in the tree names a card the learner may not see: not a node, a
 ## tooltip or a description.
+func test_what_a_card_takes_is_said_group_by_group() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.OFF)
+	_player.to_turn()
+	var stage: CassinoStage = _stage as CassinoStage
+	stage._chosen = DuelTestSupport.card("8H")
+	stage._picked = DuelTestSupport.cards("8S 3D 5C")
+	var said: Array[String] = []
+	said.assign(stage._taken_text().split(" and "))
+	assert_array(said).contains_exactly_in_any_order(["8", "3 + 5"])
+	stage._picked = DuelTestSupport.cards("8S")
+	assert_str(stage._taken_text()).is_equal("8")
+
+
 func test_a_concealed_hand_is_nowhere_in_the_tree() -> void:
 	var searched: int = 0
 	for game: Duel.GameId in Duel.games():

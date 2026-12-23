@@ -378,8 +378,10 @@ func _end_match() -> void:
 	phase = MATCH_OVER
 	var won: Duel.Seat = winner()
 	var text: String = "%s out with %d." % [DuelText.does(won, "peg"), scores[won]]
-	# A skunk is more than thirty behind in the full game, or as much of a
-	# shorter one: a quarter of the way.
-	if scores[Duel.other(won)] * 4 <= rules.value(TARGET) * 3 - 3:
+	# A skunk is more than thirty behind in the full game and a double one
+	# more than sixty, or as much of a shorter game: a quarter and a half.
+	if scores[Duel.other(won)] * 2 <= rules.value(TARGET) - 1:
+		text += " A double skunk: the other peg is half the board behind."
+	elif scores[Duel.other(won)] * 4 <= rules.value(TARGET) * 3 - 3:
 		text += " A skunk: the other peg is a quarter of the board behind."
 	_tell(&"match_over", won, text)

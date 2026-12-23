@@ -83,8 +83,8 @@ func _run() -> void:
 func _drive_teach(route: String) -> void:
 	var settings: PlaySettings = PlaySettings.new()
 	settings.seed_text = str(TEACH_SEED)
-	if route == "concealed":
-		settings.visibility = Hearts.Visibility.CONCEALED
+	if route != "concealed":
+		settings.visibility = Hearts.Visibility.OPEN
 	_check(settings.commentary == Commentary.Level.FULL, "a new table talks at the full level")
 	_check(settings.bots == PlaySettings.Bots.TEACHING, "and seats the teaching bots")
 	var runner: HeartsRunner = HeartsRunner.new()

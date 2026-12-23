@@ -88,8 +88,8 @@ func _run() -> void:
 func _drive_hand(route: String) -> void:
 	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = str(HAND_SEED)
-	if route == "concealed":
-		settings.visibility = Hearts.Visibility.CONCEALED
+	if route != "concealed":
+		settings.visibility = Hearts.Visibility.OPEN
 	_start(settings)
 	_check(_concealed == (route == "concealed"), "the table is %s" % route)
 	_check(_stage.board.dealing, "the deal is still arriving")

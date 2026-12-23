@@ -63,8 +63,8 @@ static func default_rules() -> DuelRules:
 					BONUSES,
 					"Bonuses",
 					"What going gin and undercutting a knock are worth.",
-					[MODERN, CLASSIC],
-					["Gin 25, undercut 25", "Gin 20, undercut 10"]
+					[CLASSIC, MODERN],
+					["Gin 20, undercut 10", "Gin 25, undercut 25"]
 				),
 			]
 		)
@@ -133,8 +133,7 @@ func _cards_of(side: Duel.Seat) -> Array[PlayingCard]:
 
 
 ## The winner of a deal deals the next, so the loser gets the first choice
-## of the card turned up. After a void deal the same side
-## deals again.
+## of the card turned up. After a void deal the same side deals again.
 func _next_dealer() -> Duel.Seat:
 	return _next
 

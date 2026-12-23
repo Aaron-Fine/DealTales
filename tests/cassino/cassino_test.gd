@@ -77,6 +77,43 @@ func test_the_other_side_may_raise_a_single_build_and_not_a_multiple() -> void:
 	)
 
 
+func test_a_raise_may_take_in_groups_of_the_new_number_and_no_other_card() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino("4D 3S", "2S 9C TC", "2D 9H AC")
+	game._hands[0].append(DuelTestSupport.card("7S"))
+	game.commit(Duel.Seat.LEARNER, _build("4D", "2D AC", 7))
+	# The two makes nine of the seven, and the nine on the table joins it.
+	var joined: DuelMove = _build("2S", "9H", 9, [1])
+	assert_bool(game.check(Duel.Seat.OPPONENT, joined).allowed).is_true()
+	# Ten would need a card of the table to raise the build.
+	game._loose.append(DuelTestSupport.card("AD"))
+	var borrowed: DuelMove = _build("2S", "AD", 10, [1])
+	assert_bool(game.check(Duel.Seat.OPPONENT, borrowed).allowed).is_false()
+	game.commit(Duel.Seat.OPPONENT, joined)
+	assert_int(game._builds.size()).is_equal(1)
+	assert_bool(game._builds[0].is_multiple()).is_true()
+	assert_int(game._builds[0].cards().size()).is_equal(5)
+
+
+func test_either_side_may_add_to_a_build_of_the_same_number() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino("4D 9S 2C", "6D 9D 9C", "5H 3C")
+	game.commit(Duel.Seat.LEARNER, _build("4D", "5H", 9))
+	game.commit(Duel.Seat.OPPONENT, _build("6D", "3C", 9))
+	assert_int(game._builds.size()).is_equal(1)
+	assert_int(game._builds[0].owner).is_equal(Duel.Seat.OPPONENT)
+	assert_int(game._builds[0].groups.size()).is_equal(2)
+	# It is the other side's now, so the learner may leave a card.
+	assert_str(_check(game, DuelTestSupport.move(CassinoGame.TRAIL, "2C"))).is_equal("yes")
+	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(CassinoGame.TRAIL, "2C"))
+	# A nine alone may join it while another nine is kept.
+	game.commit(Duel.Seat.OPPONENT, _build("9D", "", 9))
+	assert_int(game._builds[0].cards().size()).is_equal(5)
+
+
+func test_a_card_may_be_left_though_it_could_take() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino("8H 2C", "KC", "8S")
+	assert_str(_check(game, DuelTestSupport.move(CassinoGame.TRAIL, "8H"))).is_equal("yes")
+
+
 func test_clearing_the_table_is_a_sweep_and_the_last_taker_gets_the_rest() -> void:
 	var game: CassinoGame = DuelTestSupport.cassino("8H", "KC", "3H 5D")
 	game._deck = []

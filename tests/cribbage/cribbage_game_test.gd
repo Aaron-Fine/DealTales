@@ -15,6 +15,11 @@ func test_what_a_card_pegs() -> void:
 	# 4+5+6 is fifteen and a run of three.
 	assert_int(_peg("4C 6D 5H")).is_equal(5)
 	assert_int(_peg("2C 4D 3H 5S")).is_equal(4)
+	# The last five make a run at once, though no shorter one came before.
+	assert_int(_peg("5C 2D 7H 6S 4C 3D")).is_equal(6)
+	# The last three run again after a run, until a card repeats.
+	assert_int(_peg("5C 3D 4H 5S")).is_equal(3)
+	assert_int(_peg("5C 3D 4H 5S 4D")).is_equal(0)
 	# A repeated card breaks the run.
 	assert_int(_peg("4C 5D 5H 6S")).is_equal(0)
 	assert_int(_peg("KC QD AH TS")).is_equal(2)
@@ -124,6 +129,22 @@ func test_the_race_ends_the_moment_a_peg_reaches_the_target() -> void:
 	assert_array(game.scores).is_equal([30, 31])
 	assert_str(String(cut[-1].kind)).is_equal("match_over")
 	assert_int(game.winner()).is_equal(Duel.Seat.OPPONENT)
+
+
+func test_a_loser_far_behind_is_skunked_by_name_only() -> void:
+	for behind: int in [91, 90, 61, 60]:
+		var game: CribbageGame = DuelTestSupport.cribbage(
+			"4C 5D 6H 6S KC KD", "7C 8D 9H TS 2C 2D", "JS", false, 121
+		)
+		game.scores = [behind, 119]
+		game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(CribbageGame.LAY_AWAY, "", "2C 2D"))
+		var last: Array[DuelEvent] = game.commit(
+			Duel.Seat.LEARNER, DuelTestSupport.move(CribbageGame.LAY_AWAY, "", "KC KD")
+		)
+		var said: String = last[-1].text
+		assert_array(game.scores).is_equal([behind, 121])
+		assert_bool(said.contains("skunk")).is_equal(behind <= 90)
+		assert_bool(said.contains("double skunk")).is_equal(behind <= 60)
 
 
 func test_a_learner_who_counts_first_scores_what_the_hand_is_worth() -> void:

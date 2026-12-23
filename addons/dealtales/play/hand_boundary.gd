@@ -58,7 +58,7 @@ var totals: Array[int] = [0, 0, 0, 0]
 var random_state: int = 0
 ## True when the last hand of the match has been played.
 var match_over: bool = false
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var profiles: ProfileAssignment = ProfileAssignment.all_casual()
 var commentary: Commentary.Level = Commentary.Level.OFF
 ## The [TeachingConcept] IDs the learner has been through.

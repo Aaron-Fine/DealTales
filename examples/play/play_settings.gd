@@ -39,7 +39,7 @@ var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
 var values: Dictionary[StringName, int] = {}
 ## What the other hands show. The menu's entry sets it: face down for a
 ## normal hand, face up for the other. The chooser has no row for it.
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var length_kind: MatchLength.Kind = MatchLength.Kind.ONE_HAND
 ## How many hands a fixed-length match runs.
 var hand_count: int = 4

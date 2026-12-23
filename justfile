@@ -105,7 +105,7 @@ verify: doctor lint check check-typing test-tools test
 play:
     {{ godot }} --path .
 
-# Launch a full hand of Hearts with the standard rules.
+# Launch a full hand of Hearts with the standard rules, the other hands face down.
 play-hand:
     {{ godot }} --path . res://examples/play/play.tscn
 

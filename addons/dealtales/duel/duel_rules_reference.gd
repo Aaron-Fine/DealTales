@@ -383,15 +383,23 @@ static func _cassino(rules: DuelRules) -> Array[RuleReferenceEntry]:
 				]
 			)
 		),
-		RuleReferenceEntry.with_rows(
-			&"raise",
-			"Changing a build",
-			(
-				"A build of one group may be raised with a card from the hand, by either side, "
-				+ "to another number that side holds. Whoever changed it last owns it. A build "
-				+ "of several groups of one number is fixed."
-			),
-			[_row("An ace on a build of 8", "5D 3H AS", "a build of 9 now")]
+		(
+			RuleReferenceEntry
+			. with_rows(
+				&"raise",
+				"Changing a build",
+				(
+					"A build of one group may be raised with a card from the hand, by either side, "
+					+ "to another number that side holds. Either side may also add a card or a "
+					+ "group that makes the same number, if it keeps a card that takes the build. "
+					+ "A build of several groups can no longer be raised. Whoever changed a build "
+					+ "last owns it."
+				),
+				[
+					_row("An ace on a build of 8", "5D 3H AS", "a build of 9 now"),
+					_row("A seven and an ace added", "5D 3H 7C AS", "still 8, and fixed"),
+				]
+			)
 		),
 		RuleReferenceEntry.with_rows(
 			&"leave",
