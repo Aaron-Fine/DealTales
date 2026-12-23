@@ -1169,6 +1169,19 @@ SCENE_TEST_NOISE = (
 SCENE_TEST_LOG = "engine.log"
 
 
+def orphan_suites(lines: list[str]) -> list[str]:
+    """The suites that left nodes behind, which fail a run without a failed test."""
+    found: list[str] = []
+    suite = "a suite"
+    for line in lines:
+        if "Run Test Suite:" in line:
+            suite = line.split("Run Test Suite:", 1)[1].strip()
+        count = re.search(r"\b([1-9]\d*) orphans", line)
+        if count and "Statistics:" in line:
+            found.append(f"{suite} left {count[1]} orphan nodes")
+    return found
+
+
 def scene_test_problems(returncode: int, lines: list[str]) -> list[str]:
     """What is wrong with a scene-test run on a display. Empty when clean.
 
@@ -1177,7 +1190,7 @@ def scene_test_problems(returncode: int, lines: list[str]) -> list[str]:
     code and the test report say.
     """
     kept = [line for line in lines if not any(p.fullmatch(line) for p in SCENE_TEST_NOISE)]
-    problems = [line.strip() for line in diagnostics(kept)]
+    problems = orphan_suites(kept) + [line.strip() for line in diagnostics(kept)]
     if returncode != 0:
         problems.insert(0, f"the engine exited with code {returncode}")
     return problems
@@ -1289,7 +1302,7 @@ def failure_lines(lines: list[str]) -> list[str]:
         if left > 0 and line.strip():
             kept.append(line.rstrip())
             left -= 1
-    return kept
+    return kept + orphan_suites(lines)
 
 
 def print_totals(totals: dict[str, int], directory: str) -> None:

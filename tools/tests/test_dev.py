@@ -481,6 +481,18 @@ class SceneTestDiagnosticsTest(unittest.TestCase):
         with self.assertRaises(dev.DevError):
             self.check(0, ["WARNING: 3 orphan nodes were detected in the test suite."])
 
+    def test_a_suite_that_leaves_nodes_behind_is_named(self) -> None:
+        run = [
+            "Run Test Suite: res://tests/a_test.gd",
+            "  Statistics: 3 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |",
+            "Run Test Suite: res://tests/b_test.gd",
+            "  Statistics: 2 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 14 orphans |",
+            "Overall Summary: 5 test cases | 0 errors | 0 failures | 0 flaky | 14 orphans |",
+        ]
+        named = "res://tests/b_test.gd left 14 orphan nodes"
+        self.assertEqual(dev.failure_lines(run), [named])
+        self.assertEqual(dev.scene_test_problems(0, run), [named])
+
     def test_a_failed_test_and_a_nonzero_exit_fail(self) -> None:
         failed = "  res://tests/examples/hand_scene_test.gd > test_a_full_hand FAILED 2s"
         self.assertEqual(dev.scene_test_problems(0, SCENE_RUN + [failed]), [failed.strip()])
