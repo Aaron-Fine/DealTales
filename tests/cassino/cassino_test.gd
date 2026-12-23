@@ -93,6 +93,30 @@ func test_clearing_the_table_is_a_sweep_and_the_last_taker_gets_the_rest() -> vo
 	assert_array(game.scores).is_equal([4, 0])
 
 
+func test_the_owner_takes_a_build_with_everything_else_that_matches() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino("3H 8C", "KC QC", "5D 6C 2C")
+	game.commit(Duel.Seat.LEARNER, _build("3H", "5D", 8))
+	game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(CassinoGame.TRAIL, "KC"))
+	var take: DuelMove = DuelTestSupport.move(CassinoGame.TAKE, "8C", "6C 2C")
+	take.builds = [1]
+	assert_str(_check(game, take)).is_equal("yes")
+	game.commit(Duel.Seat.LEARNER, take)
+	(
+		assert_str(DuelTestSupport.ids(DuelGame.by_rank(DuelTestSupport.as_cards(game._taken[0]))))
+		. is_equal("2C 3H 5D 6C 8C")
+	)
+	assert_str(DuelTestSupport.ids(game._loose)).is_equal("KC")
+
+
+func test_a_sweep_can_be_worth_nothing() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino("8H 2C", "KC QC", "3H 5D")
+	game.rules.choose(CassinoGame.SWEEPS, 0)
+	var events: Array[DuelEvent] = game.commit(
+		Duel.Seat.LEARNER, DuelTestSupport.move(CassinoGame.TAKE, "8H", "3H 5D")
+	)
+	assert_array(DuelTestSupport.kinds(events)).is_equal([&"take"])
+
+
 func test_the_eleven_points_of_a_deal() -> void:
 	var mine: Array[PlayingCard] = DuelTestSupport.cards("TD 2S AS AC AD")
 	var theirs: Array[PlayingCard] = DuelTestSupport.rest_of_deck(mine)

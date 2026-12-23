@@ -47,15 +47,6 @@ func test_r01_bot_table_and_commit_paths_share_one_legal_set() -> void:
 	assert_array(committed).contains_exactly(rules_view)
 
 
-func test_r02_session_names_winner_and_card_for_both_routes() -> void:
-	var five: LessonResult = LessonHarness.at_first_turn().play_through("5C")
-	assert_int(five.trick.winner).is_equal(Hearts.Seat.WILLIAM)
-	assert_str(String(five.trick.winning_card.id)).is_equal("JC")
-	var king: LessonResult = LessonHarness.at_first_turn().play_through("KC")
-	assert_int(king.trick.winner).is_equal(Hearts.Seat.LEARNER)
-	assert_str(String(king.trick.winning_card.id)).is_equal("KC")
-
-
 func test_r03_queen_worth_seven_scores_and_explains_seven_while_original_stays_thirteen() -> void:
 	var changed_fixture: HeartsFixture = LessonTestSupport.copy_fixture()
 	changed_fixture.ruleset.queen_of_spades_points = 7

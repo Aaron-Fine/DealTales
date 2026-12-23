@@ -65,28 +65,31 @@ func _play(game: CribbageGame, side: Duel.Seat, card: String) -> Array[DuelEvent
 	return game.commit(side, move)
 
 
-func test_the_count_never_passes_31_and_go_is_said() -> void:
+func test_31_is_two_points_and_a_side_that_cannot_play_says_go_once() -> void:
 	var game: CribbageGame = DuelTestSupport.cribbage(
-		"TC JC QC KC 2S 3S", "TD JD QD 9D 4H 5H", "8S", false
+		"TC JC AC 2C QC QH", "TD JD 9D KD 4H 5H", "8S", false
 	)
 	game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(CribbageGame.LAY_AWAY, "", "4H 5H"))
-	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(CribbageGame.LAY_AWAY, "", "JC QC"))
+	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(CribbageGame.LAY_AWAY, "", "QC QH"))
 	_play(game, Duel.Seat.LEARNER, "TC")
 	_play(game, Duel.Seat.OPPONENT, "9D")
-	_play(game, Duel.Seat.LEARNER, "2S")
-	var asked: DuelCheck = game.check(
-		Duel.Seat.OPPONENT, DuelTestSupport.move(CribbageGame.PLAY, "TD")
-	)
-	assert_bool(asked.allowed).is_true()
-	var events: Array[DuelEvent] = _play(game, Duel.Seat.OPPONENT, "TD")
-	# 31 exactly: two points and a new count for the other side.
-	assert_array(DuelTestSupport.kinds(events)).is_equal([&"peg", &"new_count"])
+	# 28 after nine more: only the ace and the two still fit.
+	game._hands[0].erase(DuelTestSupport.card("JC"))
+	game._count = 27
+	game._turn = Duel.Seat.LEARNER
+	var first: Array[DuelEvent] = _play(game, Duel.Seat.LEARNER, "AC")
+	assert_array(DuelTestSupport.kinds(first)).is_equal([&"play", &"says_go"])
+	assert_int(first[1].side).is_equal(Duel.Seat.OPPONENT)
 	assert_int(game.to_act()).is_equal(Duel.Seat.LEARNER)
-	_play(game, Duel.Seat.LEARNER, "KC")
-	_play(game, Duel.Seat.OPPONENT, "JD")
-	_play(game, Duel.Seat.LEARNER, "3S")
-	# 23 now: the queen does not fit, and the learner has nothing left.
-	assert_int(game.deal_points[Duel.Seat.LEARNER]).is_greater_equal(1)
+	var second: Array[DuelEvent] = _play(game, Duel.Seat.LEARNER, "2C")
+	# 30, and the last card is one point. “Go” is not said again.
+	assert_array(DuelTestSupport.kinds(second)).is_equal([&"play", &"go", &"new_count"])
+	assert_int(game.scores[0]).is_equal(1)
+	assert_int(game.to_act()).is_equal(Duel.Seat.OPPONENT)
+	# The learner has no card left and says nothing more.
+	var alone: Array[DuelEvent] = _play(game, Duel.Seat.OPPONENT, "TD")
+	assert_array(DuelTestSupport.kinds(alone)).is_equal([&"play"])
+	assert_int(game.to_act()).is_equal(Duel.Seat.OPPONENT)
 
 
 func test_a_card_past_31_is_refused_with_the_number() -> void:

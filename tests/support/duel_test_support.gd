@@ -37,6 +37,12 @@ static func move(kind: StringName, played: String = "", others: String = "") -> 
 	return DuelMove.of(kind, card(played) if played != "" else null, cards(others))
 
 
+static func as_cards(some: Array) -> Array[PlayingCard]:
+	var found: Array[PlayingCard] = []
+	found.assign(some)
+	return found
+
+
 static func rest_of_deck(used: Array[PlayingCard]) -> Array[PlayingCard]:
 	var left: Array[PlayingCard] = []
 	for each: PlayingCard in PlayingCard.deck():

@@ -29,6 +29,8 @@ var _laid: Array[CribbageView.Laid] = []
 var _count_from: int = 0
 var _count: int = 0
 var _show_step: int = 0
+## True once a side has said “go” in this count.
+var _go_said: bool = false
 var _crib_open: bool = false
 
 
@@ -129,6 +131,7 @@ func _deal() -> void:
 	_laid = []
 	_count_from = 0
 	_count = 0
+	_go_said = false
 	_crib_open = false
 	_away = [[], []]
 	_kept = [[], []]
@@ -261,7 +264,8 @@ func _play(side: Duel.Seat, card: PlayingCard) -> void:
 			return
 		_turn = other if not _hands[other].is_empty() else side
 		_start_count(spent)
-	elif not _can_play(other):
+	elif not _can_play(other) and not _go_said and not _hands[other].is_empty():
+		_go_said = true
 		_tell(
 			&"says_go",
 			other,
@@ -281,6 +285,7 @@ static func _whose(side: Duel.Seat) -> String:
 
 func _start_count(spent: bool) -> void:
 	_count = 0
+	_go_said = false
 	_count_from = _laid.size()
 	if not spent:
 		_tell(&"new_count", _turn, "The count starts again from nothing.")

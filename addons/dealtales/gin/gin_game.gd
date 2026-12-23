@@ -132,7 +132,8 @@ func _cards_of(side: Duel.Seat) -> Array[PlayingCard]:
 	return cards
 
 
-## The loser of a deal deals the next. After a void deal the same side
+## The winner of a deal deals the next, so the loser gets the first choice
+## of the card turned up. After a void deal the same side
 ## deals again.
 func _next_dealer() -> Duel.Seat:
 	return _next
@@ -326,7 +327,7 @@ func _knock(side: Duel.Seat, card: PlayingCard) -> void:
 	_ending = end.plain()
 	scores[end.side] += end.points
 	deal_points[end.side] += end.points
-	_next = Duel.other(end.side)
+	_next = end.side
 	phase = DEAL_OVER
 	_tell(
 		&"gin" if end.is_gin else &"knock",

@@ -235,7 +235,7 @@ func test_r03_every_changed_value_changes_the_words_and_the_example() -> void:
 
 func test_every_policy_combination_yields_a_complete_reference() -> void:
 	var combinations: int = 0
-	for run_index: int in range(108):
+	for run_index: int in range(192):
 		var listed: Array[RuleReferenceEntry] = HeartsRulesReference.entries(
 			HeartsSetup.snapshot_of(HeartsInvariants.ruleset_for(run_index))
 		)
@@ -248,7 +248,7 @@ func test_every_policy_combination_yields_a_complete_reference() -> void:
 				)
 				assert_array(entry.example.legal).is_not_empty()
 		combinations += 1
-	assert_int(combinations).is_equal(108)
+	assert_int(combinations).is_equal(192)
 
 
 func test_g03_h02_a_session_shows_its_own_rules_at_every_commentary_level() -> void:

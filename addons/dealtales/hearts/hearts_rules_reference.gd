@@ -33,6 +33,12 @@ const PASSING_TEXTS: Dictionary[HeartsPolicies.PassCycle, String] = {
 		+ " hand with no pass. The number of the hand decides which. "
 		+ EVERY_SEAT_FIRST
 	),
+	HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS:
+	(
+		"Before every hand each seat gives away %d cards. The direction changes with each"
+		+ " hand, in a round of three: to the left, to the right, across the table. "
+		+ EVERY_SEAT_FIRST
+	),
 	HeartsPolicies.PassCycle.ALWAYS_LEFT:
 	"Before every hand each seat gives %d cards to the seat on its left. " + EVERY_SEAT_FIRST,
 	HeartsPolicies.PassCycle.NONE: "Nobody passes cards in this match.",
@@ -62,6 +68,12 @@ const BREAKING_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
 		"A heart may not be led until a heart or the queen of spades has been played"
 		+ " to an earlier trick. A seat that holds only hearts may lead one."
 	),
+	HeartsPolicies.HeartsBreaking.QUEEN_SPARED:
+	(
+		"A heart may not be led until a heart has been played to an earlier trick."
+		+ " A seat that holds only hearts, or only hearts and the queen of spades, may lead"
+		+ " one."
+	),
 	HeartsPolicies.HeartsBreaking.ANY_TIME: "A heart may be led at any time.",
 }
 
@@ -69,6 +81,7 @@ const BREAKING_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
 ## that bars a heart lead until something has.
 const UNBROKEN_TEXTS: Dictionary[HeartsPolicies.HeartsBreaking, String] = {
 	HeartsPolicies.HeartsBreaking.HEART_PLAYED: " and no heart has been played",
+	HeartsPolicies.HeartsBreaking.QUEEN_SPARED: " and no heart has been played",
 	HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED:
 	" and neither a heart nor the queen of spades has been played",
 }
@@ -250,8 +263,12 @@ static func _scoring(
 				(
 					(
 						"A match played to a target ends after the hand in which a seat"
-						+ " reaches %s. The lowest total wins. Seats level on the lowest"
-						+ " total share the win."
+						+ " reaches %s. The lowest total wins."
+						+ (
+							" While seats are level on the lowest total another hand is played."
+							if policies.ties == HeartsPolicies.Ties.PLAY_ON
+							else " Seats level on the lowest total share the win."
+						)
 					)
 					% HeartsRuleText.points_text(policies.target_score)
 				),
@@ -440,6 +457,13 @@ static func _end_example(snapshot: HeartsRulesSnapshot) -> RuleExample:
 			example.totals[3],
 		]
 	)
+	if not snapshot.policies.ends_match(example.totals):
+		example.winners.clear()
+		example.outcome = (
+			"William has reached %d, but %s are level on %d, so another hand is played."
+			% [target, " and ".join(names), lowest]
+		)
+		return example
 	example.outcome = (
 		"William has reached %d, so the match is over. %s share the win on %d."
 		% [target, " and ".join(names), lowest]

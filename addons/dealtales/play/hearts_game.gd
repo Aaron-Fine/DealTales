@@ -398,8 +398,16 @@ func is_match_over() -> bool:
 			return true
 		MatchLength.Kind.FIXED_HANDS:
 			return _hands_before + _records.size() + 1 >= _length.hand_count
+	return _rules.snapshot.policies.ends_match(_scored.totals_after)
+
+
+## True when a seat has reached the target and the match goes on, because
+## seats are level on the lowest total and the rules say to play on.
+func plays_on_level() -> bool:
+	if _scored == null or _length == null or _length.kind != MatchLength.Kind.TO_TARGET:
+		return false
 	var highest: int = _scored.totals_after.max()
-	return highest >= _rules.snapshot.policies.target_score
+	return highest >= _rules.snapshot.policies.target_score and not is_match_over()
 
 
 ## Adds the scored hand to the match and moves to the next deal. Does

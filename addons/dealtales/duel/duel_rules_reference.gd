@@ -305,7 +305,7 @@ static func _gin(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			(
 				(
 					"If two cards are left in the stock and nobody has knocked, the deal is void "
-					+ "and the same side deals again. Otherwise the loser deals. The first to %s "
+					+ "and the same side deals again. Otherwise the winner deals. The first to %s "
 					+ "wins the match."
 				)
 				% DuelText.points(rules.value(GinGame.TARGET))

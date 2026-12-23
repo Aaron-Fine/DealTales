@@ -100,7 +100,7 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - **Lines.** A full hand speaks only as the table: prompts, refusals, a short line per trick, and the score. Bots play without a line. Commentary, cues beyond `queen_taken` and the rules reference are v0.3.
 - **Measured** on 2026-12-20, headless, one desktop core: a legal preview of a 13-card hand takes 0.05 ms on average and 0.74 ms at worst, a bot's play 0.10 ms and 1.4 ms, a bot's pass 0.16 ms and 0.66 ms, over 100 hands. ADR 001's thresholds for investigation are 2 ms and 50 ms. Nothing was optimised.
 
-**As built in v0.3, the headless half.** Teaching lives under `addons/dealtales/teaching/`. The example project does not use it yet.
+**As built in v0.3, the headless half.** Teaching lives under `addons/dealtales/teaching/`. The full-hand table of the example project speaks through it.
 
 - **ADR 004 as built.** Fact, assessment and dialogue are three types. The fact is a `RuleResult`, a `PlayDecision` or a `NarrativeCue`. The decision to speak is a `TeachingRequest` from the side-effect-free `TeachingPlanner`. The words are a `LessonLine` with a key, a speaker, typed arguments, the cards to raise and factual fallback text. One cue carries skill credit: `standout_play`, raised by the exact `StandoutJudge` for the learner's plays. See [teaching](teaching.md) and [narrative events](narrative-events.md).
 - **Setup additions.** `HandSetup.profiles`, `commentary`, `introduced_concepts`, `cue_thresholds`, `consumed_cue_ids`, `praise_voices`, `praise_count` and `praise_last`. The defaults are every seat casual, commentary off and the score thresholds off. The standout threshold is 3 by default, so a default match now raises `standout_play` cues. They add no port call.

@@ -10,10 +10,14 @@ extends RefCounted
 
 enum OpeningLead { UNSET = 0, TWO_OF_CLUBS = 1 }
 enum FirstTrick { UNSET = 0, NO_PENALTY_CARDS = 1, ANY_CARD = 2 }
-enum HeartsBreaking { UNSET = 0, HEART_PLAYED = 1, HEART_OR_QUEEN_PLAYED = 2, ANY_TIME = 3 }
+enum HeartsBreaking {
+	UNSET = 0, HEART_PLAYED = 1, HEART_OR_QUEEN_PLAYED = 2, ANY_TIME = 3, QUEEN_SPARED = 4
+}
 enum Moon { UNSET = 0, ADD_TO_OTHERS = 1, SUBTRACT_FROM_SHOOTER = 2 }
-enum PassCycle { UNSET = 0, LEFT_RIGHT_ACROSS_HOLD = 1, ALWAYS_LEFT = 2, NONE = 3 }
-enum Ties { UNSET = 0, SHARED = 1 }
+enum PassCycle {
+	UNSET = 0, LEFT_RIGHT_ACROSS_HOLD = 1, ALWAYS_LEFT = 2, NONE = 3, LEFT_RIGHT_ACROSS = 4
+}
+enum Ties { UNSET = 0, SHARED = 1, PLAY_ON = 2 }
 
 ## The pass size of every cycle that passes. A cycle of NONE passes zero.
 const PASS_COUNT: int = 3
@@ -89,6 +93,15 @@ func is_empty() -> bool:
 ## True when at least one seat passes on some hand.
 func passes_cards() -> bool:
 	return _pass_cycle != PassCycle.UNSET and _pass_cycle != PassCycle.NONE
+
+
+## True when these totals end a match played to the target. Under PLAY_ON
+## one seat must also be alone on the lowest total.
+func ends_match(totals: Array[int]) -> bool:
+	var highest: int = totals.max()
+	if highest < _target_score:
+		return false
+	return _ties != Ties.PLAY_ON or totals.count(totals.min()) == 1
 
 
 func fingerprint() -> String:

@@ -48,6 +48,8 @@ enum RuleReason {
 	PASS_NOT_OPEN = 18,
 	OPEN_LEAD_NOT_HEARTS = 19,
 	HEARTS_OR_QUEEN_NOT_PLAYED = 20,
+	ONLY_HEARTS_OR_QUEEN_TO_LEAD = 21,
+	QUEEN_MAY_LEAD = 22,
 }
 
 enum StrategyReason {
@@ -164,6 +166,8 @@ const RULE_REASON_KEYS: Dictionary[RuleReason, StringName] = {
 	RuleReason.ONLY_PENALTY_CARDS: &"only_penalty_cards",
 	RuleReason.HEARTS_NOT_BROKEN: &"hearts_not_broken",
 	RuleReason.ONLY_HEARTS_TO_LEAD: &"only_hearts_to_lead",
+	RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD: &"only_hearts_or_queen_to_lead",
+	RuleReason.QUEEN_MAY_LEAD: &"queen_may_lead",
 	RuleReason.PASS_ACCEPTED: &"pass_accepted",
 	RuleReason.PASS_WRONG_COUNT: &"pass_wrong_count",
 	RuleReason.PASS_REPEATS_CARD: &"pass_repeats_card",
@@ -188,6 +192,8 @@ const REASON_RULES: Dictionary[RuleReason, RuleId] = {
 	RuleReason.ONLY_PENALTY_CARDS: RuleId.FIRST_TRICK,
 	RuleReason.HEARTS_NOT_BROKEN: RuleId.BREAKING_HEARTS,
 	RuleReason.ONLY_HEARTS_TO_LEAD: RuleId.BREAKING_HEARTS,
+	RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD: RuleId.BREAKING_HEARTS,
+	RuleReason.QUEEN_MAY_LEAD: RuleId.BREAKING_HEARTS,
 	RuleReason.PASS_ACCEPTED: RuleId.PASSING,
 	RuleReason.PASS_WRONG_COUNT: RuleId.PASSING,
 	RuleReason.PASS_REPEATS_CARD: RuleId.PASSING,

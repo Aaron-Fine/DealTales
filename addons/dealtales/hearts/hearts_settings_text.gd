@@ -33,6 +33,7 @@ const DESCRIPTIONS: Dictionary[StringName, String] = {
 ## Keyed by setting ID, a slash and the option ID.
 const OPTION_LABELS: Dictionary[String, String] = {
 	"pass_cycle/left_right_across_hold": "Left, right, across, then no pass",
+	"pass_cycle/left_right_across": "Left, right, across, and again",
 	"pass_cycle/always_left": "Always to the left",
 	"pass_cycle/none": "No passing",
 	"opening_lead/two_of_clubs": "The two of clubs leads",
@@ -40,10 +41,12 @@ const OPTION_LABELS: Dictionary[String, String] = {
 	"first_trick/any_card": "Any card may be played",
 	"hearts_breaking/heart_played": "After a heart has been played",
 	"hearts_breaking/heart_or_queen_played": "After a heart or the queen of spades has been played",
+	"hearts_breaking/queen_spared": "After a heart, or with only hearts and the queen of spades",
 	"hearts_breaking/any_time": "At any time",
 	"moon/add_to_others": "Every other seat scores the hand's total",
 	"moon/subtract_from_shooter": "The shooter's score drops by the hand's total",
 	"ties/shared": "Seats level on the lowest score share the result",
+	"ties/play_on": "A match to a target plays on until one seat is lowest",
 }
 
 const ERROR_TEXTS: Dictionary[Hearts.SetupError, String] = {

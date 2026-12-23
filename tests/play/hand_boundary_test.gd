@@ -61,7 +61,7 @@ func test_s03_the_host_receives_a_snapshot_after_every_completed_hand() -> void:
 			record.cues.map(func(cue: NarrativeCue) -> StringName: return cue.id)
 		)
 		assert_int(mark.schema).is_equal(2)
-		assert_str(mark.implementation).is_equal("0.3.0")
+		assert_str(mark.implementation).is_equal("0.4.0")
 		assert_int(mark.hands_played).is_equal(index + 1)
 		assert_int(mark.next_hand_number).is_equal(index + 2)
 		assert_array(mark.totals).is_equal(record.totals_after)

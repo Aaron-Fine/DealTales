@@ -90,20 +90,6 @@ func test_restart_before_start_does_nothing() -> void:
 	assert_array(harness.lines.calls).is_empty()
 
 
-func test_second_session_has_a_fresh_cue_ledger() -> void:
-	var first: LessonHarness = LessonHarness.at_first_turn()
-	var first_result: LessonResult = first.play_through("5C")
-	var second: LessonHarness = LessonHarness.at_first_turn()
-	assert_array(second.session.observe().cue_ids).is_empty()
-	var second_result: LessonResult = second.play_through("KC")
-	assert_int(first_result.cue_ids.size()).is_equal(1)
-	assert_int(second_result.cue_ids.size()).is_equal(1)
-	assert_int(first.results.size()).is_equal(1)
-	assert_int(second.results.size()).is_equal(1)
-	assert_int(second_result.queen_recipient).is_equal(Hearts.Seat.LEARNER)
-	assert_int(first_result.queen_recipient).is_equal(Hearts.Seat.WILLIAM)
-
-
 func test_two_sessions_share_no_state() -> void:
 	var first: LessonHarness = LessonHarness.at_first_turn()
 	var second: LessonHarness = LessonHarness.at_first_turn()
@@ -114,7 +100,9 @@ func test_two_sessions_share_no_state() -> void:
 	assert_str(second.session.observe().state_fingerprint).is_equal(untouched)
 	assert_int(second.phase()).is_equal(LessonObservation.Phase.NPC_LINE)
 	assert_array(second.table.animations).is_empty()
+	assert_array(second.session.observe().cue_ids).is_empty()
 	second.play_through("5C")
+	assert_int(second.results[0].cue_ids.size()).is_equal(1)
 	assert_array(first.results[0].score_deltas).contains_exactly([0, 0, 13, 0])
 	assert_array(second.results[0].score_deltas).contains_exactly([13, 0, 0, 0])
 

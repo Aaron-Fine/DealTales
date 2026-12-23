@@ -103,6 +103,9 @@ func test_a_knock_scores_the_difference_after_the_lay_offs() -> void:
 	# A king and a four are left: 14 against 1.
 	assert_int(end.deadwood_of(Duel.Seat.OPPONENT)).is_equal(14)
 	assert_array(game.scores).is_equal([13, 0])
+	# The winner of a deal deals the next.
+	game.deal_next()
+	assert_int(game.dealer).is_equal(Duel.Seat.LEARNER)
 
 
 func test_the_other_side_level_or_lower_is_an_undercut() -> void:
@@ -115,6 +118,8 @@ func test_the_other_side_level_or_lower_is_an_undercut() -> void:
 	)
 	assert_bool((events[1] as GinEnding).is_undercut).is_true()
 	assert_array(game.scores).is_equal([0, 25])
+	game.deal_next()
+	assert_int(game.dealer).is_equal(Duel.Seat.OPPONENT)
 
 
 func test_nothing_is_laid_off_against_gin() -> void:
@@ -139,6 +144,36 @@ func test_a_dear_hand_may_not_knock_and_is_told_the_cost() -> void:
 	assert_str(knock.text).contains("at most 10")
 	var back: DuelCheck = game.check(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.DISCARD, "TD"))
 	assert_str(String(back.reason)).is_equal("just_taken")
+
+
+func test_the_options_change_what_a_knock_needs_and_what_gin_is_worth() -> void:
+	for limit: int in [10, 5, 0]:
+		# Loose: the seven of hearts, once the eight is let go.
+		var game: GinGame = DuelTestSupport.gin(
+			"3C 4C 5C 9D 9H 9S JH QH KH 7H", JUNK.replace("QC", "2H"), "TD", "8H"
+		)
+		game.rules.choose(GinGame.LIMIT, limit)
+		game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.PASS))
+		game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(GinGame.PASS))
+		game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.STOCK))
+		var knock: DuelMove = DuelTestSupport.move(GinGame.KNOCK, "8H")
+		assert_bool(game.check(Duel.Seat.LEARNER, knock).allowed).is_equal(limit == 10)
+	var classic: DuelRules = GinGame.default_rules()
+	assert_array([GinGame.gin_bonus(classic), GinGame.undercut_bonus(classic)]).is_equal([25, 25])
+	classic.choose(GinGame.BONUSES, GinGame.CLASSIC)
+	assert_array([GinGame.gin_bonus(classic), GinGame.undercut_bonus(classic)]).is_equal([20, 10])
+
+
+func test_the_match_ends_on_the_deal_that_reaches_the_target() -> void:
+	var game: GinGame = DuelTestSupport.gin(LAID, "6C 7C 2D 2H 2S QC QD QS KD 4D", "TC", "9C")
+	game.scores = [48, 99]
+	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.PASS))
+	game.commit(Duel.Seat.OPPONENT, DuelTestSupport.move(GinGame.PASS))
+	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.STOCK))
+	game.commit(Duel.Seat.LEARNER, DuelTestSupport.move(GinGame.KNOCK, "AS"))
+	assert_array(game.scores).is_equal([100, 99])
+	assert_bool(game.is_match_over()).is_true()
+	assert_int(game.winner()).is_equal(Duel.Seat.LEARNER)
 
 
 func test_both_passing_leaves_only_the_stock() -> void:

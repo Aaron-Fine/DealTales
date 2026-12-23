@@ -26,6 +26,9 @@ const PASS_REFUSALS: Dictionary[Hearts.RuleReason, String] = {
 	Hearts.RuleReason.PASS_NOT_OPEN: "No pass is due now.",
 }
 
+## A seat has reached the target and the lowest seats are level.
+const PLAYS_ON: String = "The lowest seats are level, so another hand is played."
+
 
 static func seat_name(seat: Hearts.Seat) -> String:
 	return SEAT_NAMES[seat]
@@ -91,6 +94,8 @@ static func prompt_key(options: Array[RuleResult]) -> StringName:
 			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
 				return LessonLine.PROMPT_OPENING_LEAD
 			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD, Hearts.RuleReason.QUEEN_MAY_LEAD:
 				return LessonLine.PROMPT_LEAD
 			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS:
 				return LessonLine.PROMPT_LEAD

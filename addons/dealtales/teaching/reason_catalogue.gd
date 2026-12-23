@@ -24,12 +24,14 @@ const RULE_CONCEPTS: Dictionary[Hearts.RuleReason, StringName] = {
 	Hearts.RuleReason.ONLY_PENALTY_CARDS: TeachingConcept.FIRST_TRICK,
 	Hearts.RuleReason.HEARTS_NOT_BROKEN: TeachingConcept.BREAKING_HEARTS,
 	Hearts.RuleReason.ONLY_HEARTS_TO_LEAD: TeachingConcept.BREAKING_HEARTS,
+	Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD: TeachingConcept.BREAKING_HEARTS,
 	Hearts.RuleReason.PASS_ACCEPTED: TeachingConcept.PASSING,
 	Hearts.RuleReason.PASS_WRONG_COUNT: TeachingConcept.PASSING,
 	Hearts.RuleReason.PASS_REPEATS_CARD: TeachingConcept.PASSING,
 	Hearts.RuleReason.PASS_NOT_OPEN: TeachingConcept.PASSING,
 	Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS: TeachingConcept.BREAKING_HEARTS,
 	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED: TeachingConcept.BREAKING_HEARTS,
+	Hearts.RuleReason.QUEEN_MAY_LEAD: TeachingConcept.BREAKING_HEARTS,
 }
 
 static var _entries: Array[ReasonEntry] = []

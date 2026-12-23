@@ -1,6 +1,6 @@
 # Delivery plan
 
-Created 2026-12-18 · Revised 2026-12-21 · Proposed milestones · Spike built, not yet shown to a learner · v0.1 headless core built
+Created 2026-12-18 · Revised 2026-12-23 · v0.1 to v0.4 built · not yet shown to a learner
 
 Three questions, in order of how likely each is to end the project.
 
@@ -95,6 +95,8 @@ The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Bu
 **Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the two open points are closed.
 
 ## After v0.4
+
+**What is left needs a person.** Every open box on this page asks for one: watch somebody play, launch the export by hand, or look at the baselines and sign them. Two may hold code up afterwards. The baseline comparison becomes a gate in CI once `REVIEW.toml` is signed, and a learner's trouble decides what to change next.
 
 House-rule comparisons stay deferred. Named presets came in v0.4. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Hearts still has no mid-hand save. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
 

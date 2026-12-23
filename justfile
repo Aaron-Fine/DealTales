@@ -10,7 +10,7 @@ dev := python + " tools/dev.py"
 owned := "addons/dealtales examples tests tools"
 gdformat := ".venv/bin/gdformat"
 gdlint := ".venv/bin/gdlint"
-reports := "reports"
+reports := "build/reports"
 screenshots := "build/screenshots"
 export := "build/linux"
 
@@ -41,22 +41,22 @@ lint:
 check:
     {{ dev }} check
 
+# The suites are dealt out over several engines, `--jobs` of them, each
+# with a user folder of its own. Underlying call: `$GODOT --headless --path .
+# -s -d --remote-debug tcp://127.0.0.1:0
+# res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -a SUITE`.
 # The --remote-debug port is never bound. It keeps a parse error from
 # dropping the engine into its interactive debugger. The isolation step
 # plays the lesson in an empty project that holds only addons/dealtales.
 # Run the headless GdUnit4 tests and require a report with tests in it.
 test:
-    rm -rf {{ reports }}
-    timeout 600 {{ godot }} --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 \
-        res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
-        --ignoreHeadlessMode -c -a res://tests -rd res://{{ reports }}
-    {{ dev }} test-report {{ reports }}
+    {{ dev }} test {{ reports }}
     {{ dev }} isolation
 
 # `just test` runs the same suites headless. This run has a display and a
 # renderer, so focus, layout and drawing code really execute. Underlying
 # call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path . -s
-# res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/examples`.
+# res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a SUITE`, one display each.
 # Run the example scene tests on a private Xvfb display.
 test-scenes:
     {{ dev }} test-scenes build/reports-scenes

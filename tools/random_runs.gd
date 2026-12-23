@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 # Seeded invariant runs over generated legal hands. Run through
 # `just test-random`. Arguments after `--`: --count=N and --start=N.
-# Every run picks one of 108 policy combinations and one of 81 profile
+# Every run picks one of 192 policy combinations and one of 81 profile
 # assignments. Every RESUME_EVERY-th run also plays a three-hand match
 # twice, straight through and from a stored snapshot, and compares them.
 # Prints every failing run with its ruleset, deal and actions. Exits 1 when

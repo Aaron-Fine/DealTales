@@ -892,6 +892,8 @@ func _present_score() -> void:
 	line.rule_text = HandText.hand_score(board)
 	if over:
 		line.rule_text += " " + HandText.match_result(board)
+	elif _game.plays_on_level():
+		line.rule_text += " " + HandText.PLAYS_ON
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return
