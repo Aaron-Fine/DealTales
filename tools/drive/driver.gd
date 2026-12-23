@@ -90,6 +90,7 @@ func _drive_lesson(route: String, pointer: bool) -> void:
 	_prefix = "%s-then-%s" % [_prefix, other]
 	await _play_lesson(stage, other, pointer, false, false)
 	await _restart_in_flight(stage, pointer)
+	await _double_press_into_open_hand(stage, pointer)
 
 
 ## R while the led card is in the air: the lesson starts over and nothing
@@ -123,6 +124,31 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	)
 	_check(stage.session.observe().refusal_count == 0, "the restarted run starts clean")
 	await _shot("15-restarted-in-flight")
+
+
+## With reduced motion Emily's card lands inside the press that answers
+## her, so the second half of a double press meets an open hand: a focused
+## card, or a card under the pointer. It must play nothing.
+func _double_press_into_open_hand(stage: LessonStage, pointer: bool) -> void:
+	var board: TableBoard = stage.board
+	stage.reduced_motion = true
+	await _advance(pointer)
+	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
+	await _pause(0.4)
+	await _advance(pointer)
+	await _until(func() -> bool: return _line(stage) == &"reason_preserve_low")
+	await _pause(0.4)
+	if pointer:
+		await _click_twice(_card_point(board, "5C"))
+	else:
+		await _key_twice(KEY_SPACE)
+	_check(
+		_phase(stage) == LessonObservation.Phase.LEARNER_INPUT, "the double press opens the hand"
+	)
+	_check(
+		_ids(board.trick_card_ids()) == ["JC", "9C"], "its second half plays no card of the learner"
+	)
+	stage.reduced_motion = false
 
 
 ## Plays one run by one input method. With [param thorough] it stops at
@@ -192,6 +218,7 @@ func _play_lesson(
 		await _advance(pointer)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.LEARNER_INPUT)
 	await _pause(0.5)
+	await _until(func() -> bool: return not board.guarding_presses)
 	_check(_ids(board.trick_card_ids()) == ["JC", "9C"], "Emily plays 9 of clubs, once")
 	_check(
 		_ids(board.hand_card_ids(Hearts.Seat.LEARNER)).size() == 4,

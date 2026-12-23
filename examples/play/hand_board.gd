@@ -205,7 +205,6 @@ func _ready() -> void:
 		if not CardGlobal.has_layout(layout):
 			push_error("Simple Cards has no layout '%s'. Run `just setup`." % layout)
 	add_child(sound)
-	add_child(_guard)
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
 		_hands[seat] = _make_hand(seat, MINI_SPACING, MINI_SIZE)
 	_trick = CardHand.new()

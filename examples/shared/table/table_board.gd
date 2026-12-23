@@ -92,6 +92,12 @@ var reduced_motion: bool = false:
 				hand.arrange(0.0)
 			_trick.arrange(0.0)
 
+## Read by tests and the scripted run. True for the moment after the hand
+## opens in which a press plays nothing.
+var guarding_presses: bool:
+	get:
+		return _guard.is_guarding()
+
 var _guard: PressGuard = PressGuard.new()
 var _stopped: bool = false
 var _effect: TrickEffect
@@ -125,7 +131,6 @@ func _ready() -> void:
 			)
 		)
 	add_child(sound)
-	add_child(_guard)
 	_build_trick()
 	for seat: Hearts.Seat in Hearts.seats():
 		_build_seat(seat)

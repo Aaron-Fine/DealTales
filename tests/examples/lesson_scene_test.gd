@@ -278,14 +278,45 @@ func test_a_double_press_on_the_last_line_does_not_play_a_card() -> void:
 	assert_str(String(_stage.board.focused_card_id())).is_equal("5C")
 	await _driver.press(KEY_SPACE)
 	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C"])
-	# A press that began too soon plays nothing when it is let go later.
+	# An early press on a card that may not be played is no refusal either.
+	await _driver.focus_card(_stage, "4S")
+	await _driver.press(KEY_SPACE)
+	assert_int(_stage.session.observe().refusal_count).is_equal(0)
+	assert_str(_stage.balloon.line_text()).is_equal(TABLE_PROMPT)
+	await _driver.focus_card(_stage, "5C")
+	# A press that began too soon plays nothing, held or let go later.
 	await _driver.key_down(KEY_SPACE)
 	_stage.board.min_read_seconds = 0.0
+	await _driver.key_echo(KEY_SPACE)
+	await _driver.key_echo(KEY_SPACE)
 	await _driver.key_up(KEY_SPACE)
 	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C"])
 	assert_int(_stage.session.observe().phase).is_equal(LessonObservation.Phase.LEARNER_INPUT)
 	await _driver.press(KEY_SPACE)
 	assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C", "5C"])
+
+
+func test_the_press_guard_runs_out_by_itself_and_starts_again_with_the_next_hand() -> void:
+	_start()
+	_stage.board.min_read_seconds = 0.3
+	for run: int in range(2):
+		await _driver.press(KEY_SPACE)
+		await _driver.press(KEY_SPACE)
+		assert_str(_stage.balloon.line_text()).is_equal(EMILY_LINE)
+		# Both presses in one frame: a slow frame cannot use up the guard.
+		var opened: int = Time.get_ticks_msec()
+		for pressed: bool in [true, false, true, false]:
+			Input.parse_input_event(_key_event(KEY_SPACE, pressed))
+		await _driver.frames()
+		assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C"])
+		var over: bool = await _driver.until(
+			func() -> bool: return not _stage.board.guarding_presses
+		)
+		assert_bool(over).is_true()
+		assert_int(Time.get_ticks_msec() - opened).is_greater_equal(300)
+		await _driver.press(KEY_SPACE)
+		assert_array(_ids(_stage.board.trick_card_ids())).contains_exactly(["JC", "9C", "5C"])
+		await _driver.press(KEY_R)
 
 
 func test_restart_restores_the_fixture_and_allows_the_other_choice() -> void:

@@ -312,6 +312,8 @@ func _refuse(option: RuleResult) -> void:
 func _drag_away(card_id: StringName) -> void:
 	var before: String = _digest()
 	var home: Vector2 = _stage.board.card_node(card_id).position
+	# Past the guard, or it would hide a click the drag should not make.
+	await _until(func() -> bool: return not _stage.board.guarding_presses)
 	await _drag(_strip(card_id), HandBoard.TRICK_CENTER)
 	await _pause(0.3)
 	_check(_digest() == before, "a drag commits nothing")
