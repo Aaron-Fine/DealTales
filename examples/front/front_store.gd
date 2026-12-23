@@ -19,6 +19,11 @@ var reduced_motion: bool = false
 var fast: bool = false
 ## The longest run of hands counted right in the practice.
 var best_streak: int = 0
+## The choices of the Hearts settings, and a Hearts match to go on with.
+var hearts: PlaySettings = PlaySettings.new()
+var hearts_match: HandBoundary
+var hearts_played: int = 0
+var hearts_won: int = 0
 var _tables: Dictionary[Duel.GameId, DuelSetup] = {}
 var _matches: Dictionary[Duel.GameId, Dictionary] = {}
 var _played: Dictionary[Duel.GameId, int] = {}
@@ -99,6 +104,19 @@ func record_text(game: Duel.GameId) -> String:
 	return "Won %d of %d" % [_won[game], _played[game]]
 
 
+func hearts_text() -> String:
+	if hearts_played == 0:
+		return "Not played yet"
+	return "Won %d of %d" % [hearts_won, hearts_played]
+
+
+## A Hearts match is won by the lowest score. A shared one counts too.
+func record_hearts(result: MatchResult) -> void:
+	hearts_played += 1
+	if result.winners.has(Hearts.Seat.LEARNER):
+		hearts_won += 1
+
+
 ## Writes the file whole beside the old one and then puts it in its place,
 ## so a crash in between leaves the old one.
 func save() -> bool:
@@ -132,6 +150,14 @@ func to_data() -> Dictionary:
 		"fast": fast,
 		"best_streak": best_streak,
 		"games": games,
+		"hearts":
+		{
+			"played": hearts_played,
+			"won": hearts_won,
+			# See [WholeNumbers]: the random state needs all of its 64 bits.
+			"settings": WholeNumbers.pack(PlaySettingsData.write(hearts)),
+			"match": WholeNumbers.pack(hearts_match.to_data() if hearts_match != null else {}),
+		},
 	}
 
 
@@ -142,6 +168,10 @@ func _read(data: Dictionary) -> void:
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
 	best_streak = _count(data.get("best_streak"))
+	var part_of_hearts: Variant = data.get("hearts")
+	if part_of_hearts is Dictionary:
+		var part: Dictionary = part_of_hearts
+		_read_hearts(part)
 	var stored: Variant = data.get("games")
 	if not stored is Dictionary:
 		return
@@ -151,6 +181,23 @@ func _read(data: Dictionary) -> void:
 		if found is Dictionary:
 			var part: Dictionary = found
 			_read_game(game, part)
+
+
+func _read_hearts(part: Dictionary) -> void:
+	hearts_played = _count(part.get("played"))
+	hearts_won = mini(_count(part.get("won")), hearts_played)
+	var chosen: Variant = WholeNumbers.unpack(part.get("settings"))
+	if chosen is Dictionary:
+		var choices: Dictionary = chosen
+		PlaySettingsData.read(hearts, choices)
+	var stored: Variant = WholeNumbers.unpack(part.get("match"))
+	if stored is Dictionary:
+		var data: Dictionary = stored
+		if data.is_empty():
+			return
+		var mark: HandBoundary = HandBoundary.from_data(data)
+		if HandSetup.resuming(mark).validate().is_ok():
+			hearts_match = mark
 
 
 func _read_game(game: Duel.GameId, part: Dictionary) -> void:

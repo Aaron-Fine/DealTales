@@ -53,6 +53,22 @@ func test_the_door_offers_four_games_and_goes_back_a_step_at_a_time() -> void:
 	assert_bool(_door.tile(&"gin").has_focus()).is_true()
 
 
+## A real key press: one Esc is one step, from the table to its lobby and
+## from the lobby to the four games.
+func test_one_esc_goes_back_one_step() -> void:
+	for key: StringName in [&"cassino", &"cribbage", &"gin"]:
+		await _open()
+		_door.tile(key).pressed.emit()
+		(_door.current as Lobby).button(&"play").pressed.emit()
+		await _driver.frames()
+		assert_bool(_door.current is DuelStage).is_true()
+		await _driver.press(KEY_ESCAPE)
+		assert_bool(_door.current is Lobby).is_true()
+		await _driver.press(KEY_ESCAPE)
+		assert_object(_door.current).is_null()
+		_door.free()
+
+
 func test_hearts_opens_the_menu_it_always_had() -> void:
 	await _open()
 	_door.tile(&"hearts").pressed.emit()
@@ -61,6 +77,38 @@ func test_hearts_opens_the_menu_it_always_had() -> void:
 	assert_str(menu.button(&"quit").text).is_equal("All games")
 	menu.button(&"quit").pressed.emit()
 	assert_object(_door.current).is_null()
+
+
+## Two hands of Hearts: the first is kept with the choices, and another
+## visit goes on with the second.
+func test_a_hearts_match_goes_on_at_its_next_hand() -> void:
+	var store: FrontStore = FrontStore.new(FILE)
+	store.hearts.length_kind = MatchLength.Kind.FIXED_HANDS
+	store.hearts.hand_count = 2
+	store.hearts.values[HeartsSettings.QUEEN_POINTS] = 5
+	await _open(store)
+	_door.open_hearts()
+	var setup: HandSetup = store.hearts.make_setup()
+	var runner: HeartsRunner = HeartsRunner.new()
+	runner.run(setup)
+	var mark: HandBoundary = runner.boundaries[0]
+	var menu: MainMenu = _door.current as MainMenu
+	menu._keep(mark)
+	_door.free()
+	await _open(FrontStore.new(FILE))
+	assert_str(_door.tile(&"hearts").record_text()).contains("a match is waiting")
+	assert_int(_door.store.hearts.hand_count).is_equal(2)
+	assert_int(_door.store.hearts.values[HeartsSettings.QUEEN_POINTS]).is_equal(5)
+	_door.open_hearts()
+	menu = _door.current as MainMenu
+	assert_bool(menu.button(&"continue").has_focus()).is_true()
+	menu.button(&"continue").pressed.emit()
+	var stage: HandStage = menu.current as HandStage
+	assert_int(stage.session.observe().hand_number).is_equal(2)
+	assert_array(stage.session.observe().totals).is_equal(mark.totals)
+	assert_int(stage.session.boundary().random_state).is_equal(mark.random_state)
+	menu._keep(runner.boundaries[-1])
+	assert_object(_door.store.hearts_match).is_null()
 
 
 func test_a_choice_in_the_lobby_reaches_the_table_and_the_next_visit() -> void:
@@ -140,6 +188,7 @@ func test_a_damaged_file_costs_only_its_damaged_part() -> void:
 	gin["played"] = "many"
 	gin["lessons"] = [4, "no_such_lesson"]
 	games["cassino"] = 12
+	data["hearts"] = {"settings": {"bots": 77}, "match": "gone", "played": -3}
 	_write(JSON.stringify(data))
 	var read: FrontStore = FrontStore.new(FILE)
 	assert_bool(read.muted).is_true()
@@ -173,3 +222,11 @@ func test_the_practice_counts_a_right_answer_and_starts_over_on_a_wrong_one() ->
 	assert_int(practice.best_streak).is_equal(2)
 	assert_int(practice.streak).is_equal(0)
 	practice.free()
+
+
+func test_whole_numbers_and_marked_text_come_back_as_they_were() -> void:
+	var data: Dictionary = {
+		"state": -9223372036854775807, "text": "#5", "list": [1, "two", true, {"deep": 0}]
+	}
+	var text: String = JSON.stringify(WholeNumbers.pack(data))
+	assert_that(WholeNumbers.unpack(JSON.parse_string(text))).is_equal(data)

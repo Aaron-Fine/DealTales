@@ -556,11 +556,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	var handled: bool = true
 	if key.keycode == KEY_ESCAPE:
+		# Marked before the signal: it may free this table, and then the same
+		# press would reach the screen behind it.
+		get_viewport().set_input_as_handled()
 		if rules_screen != null:
 			close_rules()
 		else:
 			exit_requested.emit()
-	elif key.keycode == KEY_M:
+		return
+	if key.keycode == KEY_M:
 		set_muted(not muted)
 	elif key.keycode == KEY_V:
 		set_reduced_motion(not reduced_motion)

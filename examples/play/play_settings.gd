@@ -3,7 +3,8 @@ class_name PlaySettings
 extends RefCounted
 ## What the example project lets a person choose before a hand: a value for
 ## every setting of a catalog, and the options of the sitting that are not
-## rules. Held in memory for the run. Nothing is written to disk.
+## rules. Held in memory for the run. [PlaySettingsData]
+## turns it into plain data for a host that keeps it.
 ##
 ## The rules come from [method HeartsSettings.catalog] and nothing here
 ## names one of them. Whether a combination may be played is asked of

@@ -82,3 +82,18 @@ static func _by_seat(values: Array[int]) -> String:
 
 static func _object_name(seat: Hearts.Seat) -> String:
 	return "yourself" if seat == Hearts.Seat.LEARNER else seat_name(seat)
+
+
+## The prompt follows the reasons the evaluation gave, never a count.
+static func prompt_key(options: Array[RuleResult]) -> StringName:
+	for option: RuleResult in options:
+		match option.reason:
+			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
+				return LessonLine.PROMPT_OPENING_LEAD
+			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.VOID_IN_LED_SUIT, Hearts.RuleReason.ONLY_PENALTY_CARDS:
+				return LessonLine.PROMPT_VOID
+	return LessonLine.PROMPT_FOLLOW_SUIT

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name TableTools
 extends HBoxContainer
-## The four small buttons along the top of the full-hand table, each
-## with its key: the last trick, the rules, how much the table says, and
+## The five small buttons along the top of the full-hand table, each
+## with its key: advice, the last trick, the rules, how much the table says, and
 ## skip. They take clicks and never keyboard focus, which stays with the
 ## cards. The stage decides what each press does.
 
+signal advice_pressed
 signal trick_pressed
 signal rules_pressed
 signal talk_pressed
@@ -18,6 +19,7 @@ func _init() -> void:
 	name = "TableTools"
 	alignment = BoxContainer.ALIGNMENT_END
 	add_theme_constant_override("separation", 8)
+	_add(&"advice", "AdviceTool", "A  Advice", advice_pressed)
 	_add(&"trick", "TrickTool", "T  Last trick", trick_pressed)
 	_add(&"rules", "RulesTool", "H  Rules", rules_pressed)
 	_add(&"talk", "TalkTool", "C  Commentary: off", talk_pressed)
@@ -26,10 +28,12 @@ func _init() -> void:
 
 
 ## What the buttons say and whether there is a trick to look back at.
-## [param talk] is the commentary level in words.
-func update(talk: String, has_trick: bool) -> void:
+## [param talk] is the commentary level in words. [param tricks] is how
+## many tricks can be looked at: more than one once the hand is scored.
+func update(talk: String, tricks: int) -> void:
 	_buttons[&"talk"].text = "C  Commentary: %s" % talk
-	_buttons[&"trick"].disabled = not has_trick
+	_buttons[&"trick"].text = "T  All tricks" if tricks > 1 else "T  Last trick"
+	_buttons[&"trick"].disabled = tricks == 0
 
 
 ## Takes the buttons away for good: the session is closed and nothing

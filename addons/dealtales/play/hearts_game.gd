@@ -73,6 +73,10 @@ var cue_thresholds: CueThresholds:
 	get:
 		return _thresholds.duplicate_thresholds()
 
+## The card the learner was advised to play this turn, or null. Playing it
+## is not judged: nobody is praised for following advice.
+var advised: PlayingCard
+
 var _rules: HeartsRules
 var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
 var _length: MatchLength
@@ -209,6 +213,7 @@ func begin_hand() -> void:
 	_previous = null
 	_standout = null
 	_broke_hearts = false
+	advised = null
 	_scored = null
 
 
@@ -264,7 +269,7 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 	# What the learner could know before the card leaves the hand. Only
 	# the learner's plays are judged, so no bot is ever praised.
 	var seen: SeatObservation = null
-	if Hearts.is_learner(seat) and _thresholds.standout_points > 0:
+	if Hearts.is_learner(seat) and _thresholds.standout_points > 0 and card != advised:
 		seen = _round.observation(seat)
 	# The reason kept for the look back at the trick is worked out from
 	# the card and the public state, before the play and with no hand
@@ -274,6 +279,8 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 		shown = _round.played_reason(card)
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
+	if verdict.allowed and Hearts.is_learner(seat):
+		advised = null
 	if verdict.allowed:
 		_trick_reasons.append(shown)
 		_trick_decisions.append(decision)

@@ -277,6 +277,19 @@ func _inspect(observation: HandObservation) -> void:
 	await _shot("08-focus-last-card")
 
 
+## The whole of a scored hand, trick by trick, and back to the score.
+func _review_hand() -> void:
+	var trick_panel: TrickPanel = _stage.trick_panel
+	await _key(KEY_T)
+	_check(trick_panel.title_text().begins_with("Trick 13 of 13"), "T opens every trick")
+	await _key(KEY_LEFT)
+	_check(trick_panel.title_text().begins_with("Trick 12 of 13"), "Left goes one back")
+	await _pause(0.3)
+	await _shot("11b-all-tricks")
+	await _key(KEY_ESCAPE)
+	_check(not trick_panel.is_open(), "Esc comes back to the score")
+
+
 func _refuse(option: RuleResult) -> void:
 	var before: HandObservation = _stage.session.observe()
 	var unchanged: String = _digest()
@@ -498,6 +511,7 @@ func _score_and_compare(route: String) -> void:
 		# The light under the leaders' names has ended: a kept image.
 		await _rest()
 		await _shot("11-hand-score")
+		await _review_hand()
 	# Enter on the panel: the match ends with one result and a new one starts.
 	await _key(KEY_ENTER)
 	await _after_score()

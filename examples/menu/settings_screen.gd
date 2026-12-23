@@ -41,6 +41,7 @@ var _issues: Label
 var _start: Button
 var _start_open: Button
 var _reset: Button
+var _presets: Dictionary[StringName, Button] = {}
 var _back: Button
 
 
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_reset.position = Vector2(LEFT, y + 6.0)
 	_reset.pressed.connect(reset_rules)
 	add_child(_reset)
+	_build_presets(y + 6.0)
 	_build_session()
 	refresh()
 	for row: SettingRow in _rule_rows.values():
@@ -104,6 +106,11 @@ func start_button() -> Button:
 ## The button that starts a hand with every hand face up.
 func start_open_button() -> Button:
 	return _start_open
+
+
+## The button of a named set of rules.
+func preset_button(preset: StringName) -> Button:
+	return _presets.get(preset)
 
 
 #endregion
@@ -200,6 +207,31 @@ func _build_session() -> void:
 	_back.position = Vector2(RIGHT, 662.0)
 	_back.pressed.connect(back_requested.emit)
 	add_child(_back)
+
+
+## Named rule sets beside the button that puts the standard ones back. Each
+## fills in the rows above it, where the choice can be read and changed.
+func _build_presets(y: float) -> void:
+	var x: float = LEFT + 262.0
+	for preset: StringName in HeartsPresets.ids():
+		if preset == HeartsPresets.STANDARD:
+			continue
+		var made: Button = ExampleStyle.button(HeartsPresets.LABELS[preset], 17)
+		made.name = "Preset_%s" % preset
+		made.position = Vector2(x, y)
+		made.pressed.connect(_use_preset.bind(preset))
+		add_child(made)
+		x += made.get_combined_minimum_size().x + 10.0
+		_presets[preset] = made
+
+
+## A target score means nothing to a match of one hand, so the short match
+## is also played to its target.
+func _use_preset(preset: StringName) -> void:
+	settings.values.merge(HeartsPresets.values(preset), true)
+	if preset == HeartsPresets.SHORT:
+		settings.length_kind = MatchLength.Kind.TO_TARGET
+	refresh()
 
 
 ## One of the two buttons that start a hand with the chosen values.

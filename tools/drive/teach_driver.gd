@@ -236,6 +236,7 @@ func _teach_turn(turn: int) -> void:
 	_check_table("turn %d" % turn)
 	if turn == LOOK_BACK_TURN:
 		await _look_back()
+		await _ask_advice()
 	if turn == RULES_TURN:
 		await _read_rules()
 	if turn == QUIET_TURN:
@@ -292,6 +293,21 @@ func _look_back() -> void:
 	_check(_digest() == digest, "and changed nothing in it")
 	if not _pointer:
 		_check(_stage.board.focused_card_id() == focused, "the keyboard is back on its card")
+
+
+## A, or its button: what Emily would do with the learner's cards.
+func _ask_advice() -> void:
+	var digest: String = _digest()
+	if _pointer:
+		await _click(_stage.hud.tools.button(&"advice").get_global_rect().get_center())
+	else:
+		await _key(KEY_A)
+	_check(_stage.hud.line_text().begins_with("Emily’s advice: "), "A brings advice")
+	_check(_stage.board.highlighted_ids().size() == 1, "and lights the card it is about")
+	_check(_phase(_stage) == HandObservation.Phase.LEARNER_INPUT, "the learner still chooses")
+	_check(_digest() == digest, "asking changed nothing")
+	_check_table("the advice")
+	await _talk_shot("04b-advice")
 
 
 ## H, or its button: the rules of this match, read rule by rule.

@@ -29,7 +29,7 @@ signal exit_requested
 ## At a hosted table: the learner answered the score of the last hand.
 signal continue_requested
 
-const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H]
+const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A]
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
 ## The balloon fills the band between the trick and the learner's cards
 ## and grows upward from its lower edge when a line needs more room.
@@ -146,6 +146,7 @@ func _ready() -> void:
 	_balloon.advance_requested.connect(_board.sound.click)
 	_balloon.exempt = _hud.tools.controls()
 	_board.table_rebuilt.connect(_update_tools)
+	_hud.tools.advice_pressed.connect(show_advice)
 	_hud.tools.trick_pressed.connect(show_previous_trick)
 	_hud.tools.rules_pressed.connect(open_rules)
 	_hud.tools.talk_pressed.connect(cycle_commentary)
@@ -198,6 +199,14 @@ func begin(hand_setup: HandSetup = null) -> SetupReport:
 	if mine == _begins and report.is_ok():
 		_show_setup(chosen, report.rules)
 		_update_tools()
+	return report
+
+
+## Goes on with a match a host stored between two hands. What follows it is
+## a match from [member settings] again, not the stored one once more.
+func resume(mark: HandBoundary) -> SetupReport:
+	var report: SetupReport = begin(HandSetup.resuming(mark))
+	_host_setup = null
 	return report
 
 
@@ -256,17 +265,35 @@ func cycle_commentary() -> void:
 	set_commentary(levels[(levels.find(commentary()) + 1) % levels.size()])
 
 
-## Shows the last finished trick of the hand in play. Reading it asks
-## nothing of the session, and closing it gives the keyboard back to
-## whatever waits for the learner then.
+## Emily’s advice for the turn, with the cards it is about lit. The
+## learner still chooses. Nothing happens when it is not their turn.
+func show_advice() -> void:
+	if is_overlay_open() or is_closed():
+		return
+	var advice: HandAdvice = _session.advise()
+	if advice == null:
+		return
+	var ids: Array[StringName] = []
+	for card: PlayingCard in advice.cards:
+		ids.append(card.id)
+	_board.sound.click()
+	_board.set_highlights(ids)
+	# In the strip and not in a balloon over it: the reason a card is refused
+	# is shown there too and must stay readable.
+	_hud.set_line("Emily’s advice: %s" % advice.text)
+
+
+## Shows the last finished trick of the hand in play, or every trick of a
+## hand that is scored. Reading it asks nothing of the session, and closing
+## it gives the keyboard back to whatever waits for the learner then.
 func show_previous_trick() -> void:
 	if is_overlay_open() or is_closed():
 		return
-	var view: TrickView = _session.previous_trick()
-	if view == null:
+	var views: Array[TrickView] = _session.tricks_to_review()
+	if views.is_empty():
 		return
 	_cover(true)
-	_trick_panel.open(view)
+	_trick_panel.open_all(views)
 	_open_edge(_trick_panel.box())
 
 
@@ -327,6 +354,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match key.keycode:
 		KEY_C:
 			cycle_commentary()
+		KEY_A:
+			show_advice()
 		KEY_T:
 			show_previous_trick()
 		KEY_H:
@@ -378,8 +407,10 @@ func _update_tools() -> void:
 	if is_closed():
 		_hud.tools.shut()
 		return
-	var has_trick: bool = _session.previous_trick() != null
-	_hud.tools.update(PlaySettings.COMMENTARY_TEXTS[_session.commentary()].to_lower(), has_trick)
+	_hud.tools.update(
+		PlaySettings.COMMENTARY_TEXTS[_session.commentary()].to_lower(),
+		_session.tricks_to_review().size()
+	)
 
 
 func _on_session_finished(match_result: MatchResult) -> void:

@@ -22,6 +22,10 @@ signal returned
 ## The learner wants to go back to where the menu was opened from. Only
 ## when it is [member embedded].
 signal leave_requested
+## [member stored_match] changed: a hand of a longer match was completed or
+## its last one was played.
+signal match_kept
+signal match_finished(result: MatchResult)
 
 const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
 const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
@@ -39,6 +43,9 @@ var settings: PlaySettings = PlaySettings.new()
 ## True when the front door opened this menu: the last entry and Esc go
 ## back there. On its own the last entry quits.
 var embedded: bool = false
+## A match to go on with, or null. Whoever opens the menu keeps it between
+## visits.
+var stored_match: HandBoundary
 ## The scene that is open, or null while the menu itself is up.
 var current: Node
 
@@ -46,6 +53,7 @@ var _panel: Control
 var _buttons: Dictionary[StringName, Button] = {}
 var _hints: Dictionary[StringName, Label] = {}
 var _summary: Label
+var _column: VBoxContainer
 var _hint: Label
 var _muted: bool = false
 var _reduced: bool = false
@@ -61,7 +69,7 @@ func _ready() -> void:
 	add_child(_edge)
 	get_viewport().gui_focus_changed.connect(_on_focus)
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_focus_first()
 
 
 #region Opening and closing
@@ -90,6 +98,28 @@ func open_play(visibility: Hearts.Visibility) -> void:
 	stage.autostart = false
 	stage.exit_requested.connect(close_current)
 	_open(stage)
+
+
+## Goes on with the stored match at its next hand, with its own rules.
+func open_stored_match() -> void:
+	if current != null or stored_match == null:
+		return
+	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
+	stage.settings = settings
+	stage.reduced_motion = _reduced
+	stage.autostart = false
+	stage.exit_requested.connect(close_current)
+	_open(stage, stored_match)
+
+
+## A completed hand of a match that goes on is kept. The last hand of the
+## kept match takes it away, and a single hand beside it does not.
+func _keep(mark: HandBoundary) -> void:
+	if not mark.match_over:
+		stored_match = mark
+	elif stored_match != null and stored_match.seed_value == mark.seed_value:
+		stored_match = null
+	match_kept.emit()
 
 
 func open_lesson() -> void:
@@ -161,7 +191,7 @@ func close_current() -> void:
 	_hint.hide()
 	_panel.show()
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_focus_first()
 	returned.emit()
 
 
@@ -216,7 +246,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		leave_requested.emit()
 
 
-func _open(scene: Node) -> void:
+func _open(scene: Node, mark: HandBoundary = null) -> void:
 	if current != null:
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
@@ -230,7 +260,12 @@ func _open(scene: Node) -> void:
 	if scene is HandStage:
 		var table: HandStage = scene as HandStage
 		table.muted = _muted
-		table.begin()
+		table.session.hand_completed.connect(_keep)
+		table.match_finished.connect(match_finished.emit)
+		if mark != null:
+			table.resume(mark)
+		else:
+			table.begin()
 	elif scene is LessonStage:
 		var lesson: LessonStage = scene as LessonStage
 		lesson.muted = _muted
@@ -253,7 +288,20 @@ func _on_start_requested(visibility: Hearts.Visibility) -> void:
 	open_play(visibility)
 
 
+func _focus_first() -> void:
+	_buttons[&"continue" if stored_match != null else &"play"].grab_focus()
+
+
 func _refresh() -> void:
+	var waiting: Button = _buttons[&"continue"]
+	waiting.visible = stored_match != null
+	# The extra entry takes the room of the line under the title.
+	_column.position.y = 120.0 if stored_match != null else 158.0
+	if stored_match != null:
+		waiting.text = (
+			"Go on with hand %d: you have %d"
+			% [stored_match.next_hand_number, stored_match.totals[Hearts.Seat.LEARNER]]
+		)
 	var problems: PackedStringArray = settings.issue_texts()
 	for key: StringName in PLAY_KEYS:
 		_buttons[key].disabled = not problems.is_empty()
@@ -287,6 +335,8 @@ func _build() -> void:
 	column.custom_minimum_size = Vector2(380.0, 0.0)
 	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
+	_column = column
+	_add_button(column, &"continue", "", open_stored_match)
 	_add_button(column, &"play", "Play a normal hand", open_normal_hand)
 	_add_hint(column, &"play", NORMAL_HINT)
 	_add_button(column, &"play_open", "Play with hands face up", open_face_up_hand)

@@ -48,6 +48,10 @@ func show_games() -> void:
 		if store.stored_match(game) != null:
 			text += "   ·   a match is waiting"
 		_tiles[Duel.GAME_KEYS[game]].set_record(text)
+	var hearts: String = store.hearts_text()
+	if store.hearts_match != null:
+		hearts += "   ·   a match is waiting"
+	_tiles[&"hearts"].set_record(hearts)
 	for each: GameTile in _tiles.values():
 		each.set_still(store.reduced_motion)
 	_tiles[_last].grab_focus()
@@ -57,8 +61,17 @@ func open_hearts() -> void:
 	_last = &"hearts"
 	var menu: MainMenu = MENU_SCENE.instantiate() as MainMenu
 	menu.embedded = true
+	menu.settings = store.hearts
+	menu.stored_match = store.hearts_match
+	menu.match_kept.connect(_keep_hearts.bind(menu))
+	menu.match_finished.connect(store.record_hearts)
 	menu.leave_requested.connect(show_games)
 	_open(menu)
+
+
+func _keep_hearts(menu: MainMenu) -> void:
+	store.hearts_match = menu.stored_match
+	store.save()
 
 
 func open_lobby(game: Duel.GameId) -> void:
@@ -163,7 +176,7 @@ func _open(scene: Node) -> void:
 func _close() -> void:
 	if current == null:
 		return
-	if current is Lobby:
+	if current is Lobby or current is MainMenu:
 		store.save()
 	remove_child(current)
 	current.queue_free()
@@ -215,7 +228,6 @@ func _build() -> void:
 		["5H", "QS", "KH"],
 		open_hearts
 	)
-	_tiles[&"hearts"].set_record("The game the lessons began with")
 	_add_tile(
 		&"cassino",
 		"Cassino",

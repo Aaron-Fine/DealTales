@@ -202,6 +202,21 @@ func test_the_sitting_options_shape_the_setup() -> void:
 	assert_int(settings.last_seed).is_equal(random.seed_value)
 
 
+func test_a_named_set_fills_in_the_rows_and_reset_takes_it_back() -> void:
+	var settings: PlaySettings = PlaySettings.plain()
+	_open_screen(settings)
+	_screen.preset_button(HeartsPresets.LOOSE).pressed.emit()
+	assert_str(_screen.rule_row(HeartsSettings.HEARTS_BREAKING).note_text()).is_equal("changed")
+	assert_str(_screen.rule_row(HeartsSettings.FIRST_TRICK).note_text()).is_equal("changed")
+	_screen.preset_button(HeartsPresets.SHORT).pressed.emit()
+	assert_str(_screen.rule_row(HeartsSettings.HEARTS_BREAKING).note_text()).is_equal("default")
+	assert_str(_screen.rule_row(HeartsSettings.TARGET_SCORE).shown_value()).is_equal("50")
+	assert_int(settings.length_kind).is_equal(MatchLength.Kind.TO_TARGET)
+	assert_bool(_screen.can_start()).is_true()
+	_screen.reset_rules()
+	assert_str(settings.rules_line()).is_equal("Standard rules.")
+
+
 func test_the_menu_is_walked_by_keyboard() -> void:
 	_open_menu()
 	await _driver.frames(4)
