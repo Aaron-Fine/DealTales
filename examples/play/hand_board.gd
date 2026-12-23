@@ -53,22 +53,33 @@ enum Mode { LOCKED = 0, PLAY = 1, PASS = 2 }
 const CARD_SIZE: Vector2 = Vector2(96.0, 134.0)
 const MINI_SIZE: Vector2 = Vector2(48.0, 67.0)
 const HAND_SIZE: int = 13
-const LEARNER_SPACING: float = 64.0
-const MINI_SPACING: float = 21.0
-const HAND_ORIGINS: Dictionary[Hearts.Seat, Vector2] = {
-	Hearts.Seat.WILLIAM: Vector2(490.0, 58.0),
-	Hearts.Seat.EMILY: Vector2(960.0, 252.0),
-	Hearts.Seat.LEARNER: Vector2(208.0, 582.0),
-	Hearts.Seat.JAMES: Vector2(20.0, 252.0),
-}
-## Where a seat's tricks go and its effects appear.
+const LEARNER_SPACING: float = 62.0
+## How much a hand is bent. A concealed hand is held as people hold one. A
+## hand that is open lies flatter, so that every index can be read.
+const LEARNER_RADIUS: float = 4200.0
+const OPEN_SPACING: float = 21.0
+const OPEN_RADIUS: float = 900.0
+const CLOSED_SPACING: float = 11.0
+const CLOSED_RADIUS: float = 130.0
+## The middle of each seat's hand: the place of its cards, of its tricks
+## and of its effects.
 const SEAT_ANCHORS: Dictionary[Hearts.Seat, Vector2] = {
-	Hearts.Seat.WILLIAM: Vector2(640.0, 92.0),
-	Hearts.Seat.EMILY: Vector2(1110.0, 286.0),
-	Hearts.Seat.LEARNER: Vector2(640.0, 650.0),
-	Hearts.Seat.JAMES: Vector2(170.0, 286.0),
+	Hearts.Seat.WILLIAM: Vector2(640.0, 224.0),
+	Hearts.Seat.EMILY: Vector2(1040.0, 312.0),
+	Hearts.Seat.LEARNER: Vector2(640.0, 632.0),
+	Hearts.Seat.JAMES: Vector2(240.0, 312.0),
 }
-const TRICK_CENTER: Vector2 = Vector2(640.0, 310.0)
+## The hands follow the edge of the round table.
+const SEAT_TURNS: Dictionary[Hearts.Seat, float] = {
+	Hearts.Seat.WILLIAM: 0.0,
+	Hearts.Seat.EMILY: 0.15,
+	Hearts.Seat.LEARNER: 0.0,
+	Hearts.Seat.JAMES: -0.15,
+}
+## The learner's cards are gone by then, and the score covers the rest.
+const MOON_AT: Vector2 = Vector2(640.0, 604.0)
+const TRICK_CENTER: Vector2 = Vector2(640.0, 362.0)
+const TRICK_SCALE: float = 0.8
 ## Half the height of the heart that breaks beside the table's facts.
 const HEART_REACH: float = 20.0
 const RAISE_LEGAL: float = -12.0
@@ -157,6 +168,7 @@ var _waits: Array[Tween] = []
 var _hands: Dictionary[Hearts.Seat, CardHand] = {}
 var _trick: CardHand
 var _trick_shape: SeatCrossShape = SeatCrossShape.new()
+var _ring: TrickRing = TrickRing.new()
 var _cards: Dictionary[StringName, Card] = {}
 var _options: Dictionary[StringName, RuleResult] = {}
 var _highlighted: Array[StringName] = []
@@ -179,13 +191,16 @@ func _ready() -> void:
 			push_error("Simple Cards has no layout '%s'. Run `just setup`." % layout)
 	add_child(sound)
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
-		_hands[seat] = _make_hand(seat, MINI_SPACING, MINI_SIZE)
+		_hands[seat] = _make_hand(seat)
+	_ring.name = "TrickRing"
+	_ring.position = TRICK_CENTER
+	add_child(_ring)
 	_trick = CardHand.new()
 	_trick.name = "Trick"
 	_trick.shape = _trick_shape
 	_trick.position = TRICK_CENTER
 	_prepare(_trick)
-	_hands[Hearts.Seat.LEARNER] = _make_hand(Hearts.Seat.LEARNER, LEARNER_SPACING, CARD_SIZE)
+	_hands[Hearts.Seat.LEARNER] = _make_hand(Hearts.Seat.LEARNER)
 	_build_pass_button()
 	fx.name = "TableFx"
 	fx.z_index = 100
@@ -275,9 +290,9 @@ func play_card(token: int, seat: Hearts.Seat, card: PlayingCard) -> void:
 		return
 	_face(node).highlighted = false
 	_face(node).tag = ""
-	_face(node).fanned = false
 	node.position_offset = Vector2.ZERO
-	_reset_card(node)
+	if Hearts.is_learner(seat):
+		_reset_card(node)
 	sound.play(TableSound.SLIDE, -11.0, randf_range(0.94, 1.08))
 	_trick_shape.seats.append(seat)
 	# A listener may restart or close the session from the hook. The table
@@ -291,7 +306,7 @@ func play_card(token: int, seat: Hearts.Seat, card: PlayingCard) -> void:
 	_launching = null
 	_flying_id = card.id
 	var config: Card.MoveConfig = Card.MoveConfig.new(_motion(move_seconds))
-	config.position_callable = CardFlight.travel
+	config.position_callable = CardFlight.travel.bind(TRICK_SCALE)
 	node.move_completed.connect(_on_play_landed.bind(token, generation), CONNECT_ONE_SHOT)
 	node.move_to(_trick, config)
 
@@ -331,14 +346,14 @@ func collect(token: int, trick: TrickResult) -> void:
 	if trick.points > 0 and not reduced_motion and not skipping:
 		var point: Vector2 = SEAT_ANCHORS[trick.winner] + Vector2(0.0, -8.0)
 		if Hearts.is_learner(trick.winner):
-			point = Vector2(1140, 656)
+			point = Vector2(1040, 540)
 		fx.count(point, trick.points)
 	if trick.queen_of_spades_taken():
 		sound.play(TableSound.QUEEN, -5.0, 0.68)
 		sound.play(TableSound.PLACE, -9.0, 0.55)
 		var queen: Card = _queen_in_trick()
 		if queen != null and not reduced_motion and not skipping:
-			fx.burst(queen.global_position - global_position + CARD_SIZE * 0.5)
+			fx.burst(TRICK_CENTER + queen.position + queen.size * 0.5)
 	_after(_wait(hold_seconds), _sweep.bind(token, trick.winner))
 
 
@@ -346,17 +361,16 @@ func collect(token: int, trick: TrickResult) -> void:
 func clear_trick() -> void:
 	for card: Card in _trick.get_cards():
 		_cards.erase(card.card_id)
-	_trick.clear_and_free()
-	_trick_shape.seats.clear()
+	_empty_trick()
 
 
 ## The moon: a bigger effect and its own sound over the shooter's seat.
-func celebrate_moon(seat: Hearts.Seat) -> void:
+func celebrate_moon() -> void:
 	sound.play(TableSound.QUEEN, -3.0, 0.5)
 	sound.play(TableSound.FAN, -6.0, 0.6)
 	sound.play(TableSound.TICK, -8.0, 1.6)
 	if not reduced_motion:
-		fx.moon(SEAT_ANCHORS[seat])
+		fx.moon(MOON_AT)
 
 
 ## Hearts are broken: a small heart splits at [param at], the place the
@@ -540,8 +554,7 @@ func _fill(view: TableSnapshot) -> void:
 	_focus_id = &""
 	_last_focus_id = &""
 	_pass_button.hide()
-	_trick.clear_and_free()
-	_trick_shape.seats.clear()
+	_empty_trick()
 	# A card of the old table that was in no hand and not yet in the trick.
 	_launching = null
 	for stray: Node in get_children():
@@ -551,6 +564,7 @@ func _fill(view: TableSnapshot) -> void:
 	for seat_view: TableSeatView in view.seats:
 		var hand: CardHand = _hands[seat_view.seat]
 		hand.clear_and_free()
+		hand.shape = _fan_of(seat_view.seat, seat_view.face_up)
 		var layout: StringName = LessonCardData.MINI_LAYOUT
 		if Hearts.is_learner(seat_view.seat):
 			layout = LessonCardData.FACE_LAYOUT
@@ -559,7 +573,6 @@ func _fill(view: TableSnapshot) -> void:
 				var node: Card = _make_card(card, layout)
 				_put(node, hand)
 				if Hearts.is_learner(seat_view.seat):
-					_face(node).fanned = true
 					_watch_focus(node)
 		else:
 			for _index: int in range(seat_view.card_count):
@@ -567,6 +580,7 @@ func _fill(view: TableSnapshot) -> void:
 	for play: TrickPlay in view.trick:
 		_trick_shape.seats.append(play.seat)
 		_put(_make_card(play.card, LessonCardData.FACE_LAYOUT), _trick)
+	_ring.winning = _winning_seat()
 	_set_interactive(false)
 
 
@@ -583,7 +597,8 @@ func _deal_in() -> void:
 			if round_index >= hand.get_card_count():
 				continue
 			var card: Card = hand.get_card_at(round_index)
-			_face(card).deal_from = TRICK_CENTER - hand.position - card.position - card.size * 0.5
+			var away: Vector2 = TRICK_CENTER - card.position - card.size * 0.5
+			_face(card).deal_from = away.rotated(-card.rotation)
 			_face(card).deal_time = -_wait(deal_stagger) * index
 			index += 1
 	dealing = true
@@ -678,6 +693,28 @@ func _sweep(token: int, winner: Hearts.Seat) -> void:
 	_after(seconds, collect_finished.emit.bind(token))
 
 
+func _empty_trick() -> void:
+	_trick.clear_and_free()
+	_trick_shape.seats.clear()
+	_ring.winning = -1
+
+
+## The seat whose card is the highest of the suit led, or -1 before a lead.
+func _winning_seat() -> int:
+	var best: PlayingCard = null
+	var seat: int = -1
+	var cards: Array[Card] = _trick.get_cards()
+	for index: int in range(mini(cards.size(), _trick_shape.seats.size())):
+		var data: LessonCardData = cards[index].card_data as LessonCardData
+		var card: PlayingCard = data.playing_card if data != null else null
+		if card == null:
+			continue
+		if best == null or (card.suit == best.suit and card.rank > best.rank):
+			best = card
+			seat = _trick_shape.seats[index]
+	return seat
+
+
 func _queen_in_trick() -> Card:
 	for card: Card in _trick.get_cards():
 		var data: LessonCardData = card.card_data as LessonCardData
@@ -696,19 +733,23 @@ func _leave_fan(seat: Hearts.Seat, held: Card, card: PlayingCard) -> Card:
 		leaving = hand.get_card_at(hand.get_card_count() - 1) if not hand.is_empty() else null
 	var from: Vector2 = SEAT_ANCHORS[seat] - CARD_SIZE * 0.5
 	if leaving != null:
-		from = leaving.global_position - global_position + (MINI_SIZE - CARD_SIZE) * 0.5
+		from = leaving.position + (MINI_SIZE - CARD_SIZE) * 0.5
 		hand.remove_child(leaving)
 		leaving.free()
 	_cards.erase(card.id)
 	var played: Card = _make_card(card, LessonCardData.FACE_LAYOUT)
 	add_child(played)
 	played.position = from
+	# As small as the card that left the hand. It grows on its way.
+	played.scale = Vector2.ONE * MINI_SIZE.x / CARD_SIZE.x
 	return played
 
 
-func _on_play_landed(_card: Card, token: int, generation: int) -> void:
+func _on_play_landed(card: Card, token: int, generation: int) -> void:
 	if generation != _generation:
 		return
+	card.scale = Vector2.ONE * TRICK_SCALE
+	_ring.winning = _winning_seat()
 	_flying_id = &""
 	sound.play(TableSound.PLACE, -10.0, randf_range(0.95, 1.05))
 	_after(_wait(beat_seconds), play_finished.emit.bind(token))
@@ -802,8 +843,11 @@ func _update_durations() -> void:
 
 
 func _reset_card(card: Card) -> void:
-	card.scale = Vector2.ONE
-	card.rotation = 0.0
+	# A card at rest stands as its container has it: bent with its fan, or
+	# small and a little askew in the trick.
+	var holder: CardContainer = card.get_parent() as CardContainer
+	card.scale = Vector2.ONE * (TRICK_SCALE if holder == _trick and _trick != null else 1.0)
+	card.rotation_degrees = holder.get_card_target_rotation(card) if holder != null else 0.0
 	var face: LessonCardFace = card.get_layout() as LessonCardFace
 	if face != null:
 		face.reset_motion()
@@ -850,16 +894,23 @@ func _ids_in(container: CardContainer) -> Array[StringName]:
 	return ids
 
 
-func _make_hand(seat: Hearts.Seat, spacing: float, card_size: Vector2) -> CardHand:
+func _make_hand(seat: Hearts.Seat) -> CardHand:
 	var hand: CardHand = CardHand.new()
-	var shape: LineShape = LineShape.new(0.0, (HAND_SIZE - 1) * spacing + card_size.x, spacing)
-	shape.alignment = LineShape.Alignment.CENTER
-	hand.shape = shape
+	hand.shape = _fan_of(seat, true)
 	hand.name = "Hand%s" % HandText.seat_name(seat)
-	hand.position = HAND_ORIGINS[seat]
-	hand.custom_minimum_size = Vector2((HAND_SIZE - 1) * spacing + card_size.x, card_size.y)
 	_prepare(hand)
 	return hand
+
+
+## How a seat holds its cards. The learner's hand never depends on how the
+## others hold theirs.
+func _fan_of(seat: Hearts.Seat, open: bool) -> FanShape:
+	var middle: Vector2 = SEAT_ANCHORS[seat]
+	if Hearts.is_learner(seat):
+		return FanShape.new(LEARNER_SPACING, LEARNER_RADIUS, middle)
+	if open:
+		return FanShape.new(OPEN_SPACING, OPEN_RADIUS, middle, SEAT_TURNS[seat])
+	return FanShape.new(CLOSED_SPACING, CLOSED_RADIUS, middle, SEAT_TURNS[seat])
 
 
 func _prepare(hand: CardHand) -> void:
@@ -874,7 +925,7 @@ func _prepare(hand: CardHand) -> void:
 func _build_pass_button() -> void:
 	_pass_button = ExampleStyle.button("Pass 0 chosen (P)", 18)
 	_pass_button.name = "PassButton"
-	_pass_button.position = Vector2(1090.0, 636.0)
+	_pass_button.position = Vector2(1080.0, 626.0)
 	_pass_button.custom_minimum_size = Vector2(172.0, 46.0)
 	_pass_button.pressed.connect(_offer_pass)
 	_pass_button.hide()

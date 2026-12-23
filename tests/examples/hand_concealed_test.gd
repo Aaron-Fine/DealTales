@@ -30,7 +30,7 @@ func test_a_concealed_table_never_holds_or_names_a_hidden_card() -> void:
 		await get_tree().process_frame
 
 
-func test_hidden_seats_hold_card_backs_and_a_count() -> void:
+func test_hidden_seats_hold_card_backs() -> void:
 	_begin(11, Hearts.Visibility.CONCEALED)
 	await _driver.to_input()
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
@@ -43,7 +43,7 @@ func test_hidden_seats_hold_card_backs_and_a_count() -> void:
 			assert_int(node.get_focus_mode_with_override()).is_equal(Control.FOCUS_NONE)
 			assert_int(node.get_mouse_filter_with_override()).is_equal(Control.MOUSE_FILTER_IGNORE)
 		assert_array(_stage.board.hand_card_ids(seat)).is_empty()
-		assert_str(_stage.hud.plate_text(seat)).contains("13 cards")
+		assert_str(_stage.hud.plate_text(seat)).contains("0 pts")
 	assert_int(_stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
 	assert_str(_stage.hud.facts_text()).contains("Hands face down")
 	assert_str(_stage.hud.facts_text()).not_contains("Seed")

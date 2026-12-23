@@ -5,16 +5,16 @@ extends DuelStage
 ## hand sorted into melds and deadwood, and at the side what is known of
 ## every card. A deal ends with both hands laid down meld by meld.
 
-const STOCK_AT: Vector2 = Vector2(250.0, 214.0)
+const STOCK_AT: Vector2 = Vector2(250.0, 238.0)
 const PILE_LEFT: float = 420.0
-const PILE_TOP: float = 214.0
+const PILE_TOP: float = 238.0
 const PILE_STEP: float = 30.0
 const PILE_SHOWN: int = 9
 const GAP: float = 20.0
 const LAID_SCALE: float = 0.72
 const LAID_LEFT: float = 150.0
 const LAID_STEP: float = 60.0
-const LAID_TOPS: Array[float] = [312.0, 176.0]
+const LAID_TOPS: Array[float] = [338.0, 208.0]
 const STOCK_KEY: StringName = &"stock"
 
 var map: CardMap = CardMap.new()
@@ -107,15 +107,22 @@ func _spots() -> Array[DuelSpot]:
 		var at: Vector2 = Vector2(PILE_LEFT + PILE_STEP * (index - from), PILE_TOP)
 		var gone: DuelSpot = DuelSpot.of(seen.discards[index], at)
 		var is_top: bool = index == seen.discards.size() - 1
-		gone.fanned = not is_top
 		gone.dimmed = not is_top
 		gone.note = "on the pile"
 		if is_top and is_choosing():
 			gone.enabled = (seen.phase == GinGame.UPCARD or (drawing and not seen.stock_only))
 		spots.append(gone)
-	spots.append_array(_other_spots(36.0))
+	spots.append_array(_other_spots())
 	spots.append_array(_melded_hand(seen))
 	return spots
+
+
+func _pack_at() -> Vector2:
+	return STOCK_AT
+
+
+func _pack_scale() -> float:
+	return 1.0
 
 
 ## The hand in the order of its melds, with brackets under them.
@@ -128,16 +135,15 @@ func _melded_hand(seen: GinView) -> Array[DuelSpot]:
 	if _chosen != null:
 		raised.append(_chosen)
 	var gaps: float = GAP * maxf(0.0, groups.size() - 1.0)
-	var room: float = HAND_RIGHT - HAND_LEFT - DuelCard.SIZE.x - gaps
-	var step: float = minf(72.0, room / maxf(1.0, seen.hand.size() - 1.0))
-	var x: float = HAND_LEFT + (room - step * (seen.hand.size() - 1)) * 0.5
+	var wide: float = HAND_RIGHT - HAND_LEFT - DuelCard.SIZE.x - gaps
+	var step: float = minf(72.0, wide / maxf(1.0, seen.hand.size() - 1.0))
+	var x: float = HAND_LEFT + (wide - step * (seen.hand.size() - 1)) * 0.5
 	var spots: Array[DuelSpot] = []
 	for index: int in range(groups.size()):
 		var left: float = x
 		for each: PlayingCard in groups[index]:
 			var spot: DuelSpot = DuelSpot.of(each, Vector2(x, HAND_TOP))
 			spot.enabled = is_choosing() and seen.phase == GinGame.DISCARD
-			spot.fanned = true
 			if raised.has(each):
 				spot.at.y -= RAISE
 				spot.note = "chosen"
@@ -153,8 +159,6 @@ func _melded_hand(seen: GinView) -> Array[DuelSpot]:
 		if is_meld:
 			words = "run" if GinHand.is_run(groups[index]) else "set"
 		marks.add(left, right, HAND_TOP + DuelCard.SIZE.y + 2.0, words, is_meld)
-	if not spots.is_empty():
-		spots[-1].fanned = false
 	return spots
 
 
@@ -176,7 +180,6 @@ func _laid_down() -> Array[DuelSpot]:
 				spot.dimmed = not is_meld
 				if _ending.laid_off.has(each):
 					spot.lit = true
-				spot.fanned = true
 				spots.append(spot)
 				x += LAID_STEP
 			var words: String = (
@@ -200,7 +203,7 @@ func _show(event: DuelEvent) -> float:
 			_ending = null
 			sound.play(TableSound.FAN)
 			_redraw(0.4)
-			pause = 0.9
+			pause = 0.7 + _deal_seconds()
 		&"take", &"stock":
 			sound.play(TableSound.SLIDE)
 			_redraw()
@@ -210,12 +213,15 @@ func _show(event: DuelEvent) -> float:
 		&"knock", &"gin":
 			sound.play(TableSound.QUEEN)
 			_redraw()
+			# The score stands still until both hands lie open.
+			_scores_wait = true
 			pause = 1.2
 		&"ending":
 			_ending = event as GinEnding
+			_scores_wait = false
 			_redraw(0.55)
 			_score_fx(event.side, event.points)
-			pause = 1.4
+			pause = 2.4
 	return pause
 
 

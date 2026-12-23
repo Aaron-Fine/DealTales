@@ -153,8 +153,9 @@ func test_table_explanations_read_the_event_they_follow() -> void:
 	var same: Array[Hearts.PassDirection] = []
 	assert_str(HeartsReasonText.passing_text(Hearts.PassDirection.ACROSS, 3, same)).is_equal(
 		(
-			"Before every hand, each seat passes 3 cards across the table."
-			+ " Every seat chooses before any passed card arrives."
+			"First, give three cards to William."
+			+ " High cards take tricks, so most people give those away."
+			+ " You choose before you see what you get."
 		)
 	)
 	assert_str(HeartsReasonText.opening_lead_text(Hearts.Seat.WILLIAM)).is_equal(

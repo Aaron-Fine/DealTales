@@ -146,6 +146,18 @@ With hands concealed the characters say little by design: no bot explains a play
 
 The other three games do the same. See [the three games](duel-games.md#who-you-play-against).
 
+## Looking back as built • v0.4
+
+Once a hand is scored, `Hindsight` looks for a trick in which the learner took points and a lower card of theirs was certain to lose: a card already on the table outranked it. The costliest one stands under the scores as one sentence. All cards have been played by then, so nothing hidden is told. A learner who led that trick, or who took every point, is told nothing. This is the one place where the table corrects a play with the hands face down.
+
+With hands concealed the characters also talk about what everybody saw: `TableTalk` reacts to public cues at most three times a hand, at `FULL` only, and never waits for an answer.
+
+The lessons a learner has had are kept between matches. “Lessons” in the settings brings them back.
+
+## Spending high cards and stopping a moon • v0.4
+
+The positional and the card-tracking profile gained three rules after an expert read-through. On the first trick, where no points can fall, they win with the highest card (`free_first_trick`). Last to play and unable to duck, they win with the highest card and keep the queen of spades back (`spend_high`). When one other seat has every point so far and at least six, they take a heart from it when they can and give it none (`stop_moon`). In 260 sampled hands the tracker let a moon run while last to play with a stopper 11 times instead of 57.
+
 ## Four small fixtures
 
 - **Hearts.** Clubs led, J♣ currently high, last seat holds 3♣ and 9♣. Both lose this trick. A teacher can justify preserving the three. An evaluator looking only at the winner must report a tie.

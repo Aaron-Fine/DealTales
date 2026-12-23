@@ -38,7 +38,7 @@ func _judge_keep(seen: CribbageView, move: DuelMove) -> DuelVerdict:
 					DuelVerdict.Kind.PRAISE,
 					&"best_keep",
 					(
-						"%s averages %s over the 46 starters. None of the fifteen ways to keep four does better."
+						"%s averages %s with the starter. None of the fifteen ways to keep four does better."
 						% [DuelText.ranks(chosen.kept), DuelText.average(chosen.hand_mean)]
 					),
 					chosen.kept
@@ -51,12 +51,11 @@ func _judge_keep(seen: CribbageView, move: DuelMove) -> DuelVerdict:
 			DuelVerdict.Kind.REMARK,
 			&"better_keep",
 			(
-				"%s averages %s over the 46 starters. Keeping %s would average %s."
+				"%s was the better four: %s on average with the starter, against %s for yours."
 				% [
-					DuelText.ranks(chosen.kept),
-					DuelText.average(chosen.hand_mean),
-					DuelText.ranks(best.kept),
-					DuelText.average(best.hand_mean)
+					DuelText.capital(DuelText.ranks(best.kept)),
+					DuelText.average(best.hand_mean),
+					DuelText.average(chosen.hand_mean)
 				]
 			),
 			chosen.kept

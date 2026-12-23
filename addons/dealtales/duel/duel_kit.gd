@@ -11,7 +11,10 @@ static func rules(game: Duel.GameId) -> DuelRules:
 			return CassinoGame.default_rules()
 		Duel.GameId.GIN:
 			return GinGame.default_rules()
-	return CribbageGame.default_rules()
+		Duel.GameId.CRIBBAGE:
+			return CribbageGame.default_rules()
+	_unknown(game)
+	return null
 
 
 static func game_for(match_rules: DuelRules, seed_value: int) -> DuelGame:
@@ -20,7 +23,10 @@ static func game_for(match_rules: DuelRules, seed_value: int) -> DuelGame:
 			return CassinoGame.new(match_rules, seed_value)
 		Duel.GameId.GIN:
 			return GinGame.new(match_rules, seed_value)
-	return CribbageGame.new(match_rules, seed_value)
+		Duel.GameId.CRIBBAGE:
+			return CribbageGame.new(match_rules, seed_value)
+	_unknown(match_rules.game)
+	return null
 
 
 static func strategy(game: Duel.GameId, character: Duel.Character) -> DuelStrategy:
@@ -30,8 +36,11 @@ static func strategy(game: Duel.GameId, character: Duel.Character) -> DuelStrate
 			made = CassinoStrategy.new()
 		Duel.GameId.GIN:
 			made = GinStrategy.new()
-		_:
+		Duel.GameId.CRIBBAGE:
 			made = CribbageStrategy.new()
+		_:
+			_unknown(game)
+			return null
 	made.character = character
 	return made
 
@@ -42,7 +51,16 @@ static func judge(game: Duel.GameId) -> DuelJudge:
 			return CassinoJudge.new()
 		Duel.GameId.GIN:
 			return GinJudge.new()
-	return CribbageJudge.new()
+		Duel.GameId.CRIBBAGE:
+			return CribbageJudge.new()
+	_unknown(game)
+	return null
+
+
+## A new game must be named in every function here. One that is missing says
+## so and does not come up as another game.
+static func _unknown(game: Duel.GameId) -> void:
+	push_error("DuelKit has no classes for game %d." % game)
 
 
 ## What this side would do, as a sentence about [param who]: "Lay away the

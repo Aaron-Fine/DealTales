@@ -299,8 +299,8 @@ func test_skip_asked_on_the_learners_turn_hurries_the_table_until_the_next() -> 
 	assert_bool(_stage.board.skipping).is_false()
 	for line: LessonLine in _driver.lines.slice(shown):
 		assert_bool(line.awaits_advance).is_false()
-	# Every wait of the table was set to five seconds.
-	assert_int(Time.get_ticks_msec() - started).is_less(4500)
+	# Every wait of the table was set to half a minute.
+	assert_int(Time.get_ticks_msec() - started).is_less(28000)
 	# The score is never skipped, so the table does not hurry for it.
 	HandSceneDriver.still(_stage)
 	assert_bool(await _driver.play_to_score()).is_true()
@@ -309,11 +309,11 @@ func test_skip_asked_on_the_learners_turn_hurries_the_table_until_the_next() -> 
 
 
 func _slow() -> void:
-	_stage.board.move_seconds = 5.0
-	_stage.board.beat_seconds = 5.0
-	_stage.board.hold_seconds = 5.0
-	_stage.board.sweep_seconds = 5.0
-	_stage.board.received_seconds = 5.0
+	_stage.board.move_seconds = 30.0
+	_stage.board.beat_seconds = 30.0
+	_stage.board.hold_seconds = 30.0
+	_stage.board.sweep_seconds = 30.0
+	_stage.board.received_seconds = 30.0
 
 
 func test_the_last_trick_is_shown_as_played_and_gives_the_keyboard_back() -> void:

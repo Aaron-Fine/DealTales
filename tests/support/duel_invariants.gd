@@ -16,7 +16,7 @@ static func check_run(run: int) -> String:
 	var random: DealRandom = DealRandom.from_seed(run * 7919 + 11)
 	for _index: int in range(5):
 		random.next_below(2)
-	var id: Duel.GameId = Duel.games()[run % 3]
+	var id: Duel.GameId = Duel.games()[run % Duel.games().size()]
 	var rules: DuelRules = DuelKit.rules(id)
 	for option: DuelOption in rules.options():
 		rules.choose(option.id, option.values[random.next_below(option.values.size())])

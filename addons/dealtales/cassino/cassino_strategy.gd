@@ -11,6 +11,12 @@ extends DuelStrategy
 ## William. Emily works out the danger herself.
 const BUILD_TRUST: float = 0.6
 const TRAIL_COST: float = 0.05
+const HAND_SIZE: int = 4
+## How many moves are thought through. A table full of small cards allows
+## thousands of captures that differ by a card.
+const MOST_WEIGHED: int = 80
+const CROWDED: int = 300
+const MOST_WEIGHED_CROWDED: int = 12
 
 var _moves: Array[DuelMove] = []
 
@@ -21,12 +27,26 @@ func choose(view: DuelView) -> DuelChoice:
 	_moves = CassinoMoves.of(seen)
 	var best: DuelMove = _moves[0]
 	var best_value: float = -INF
-	for move: DuelMove in _moves:
+	for move: DuelMove in _worth_weighing(seen):
 		var value: float = _value(seen, move)
 		if value > best_value + 0.0001:
 			best = move
 			best_value = value
 	return _explain(seen, best)
+
+
+## Every move, or the ones that touch the dearest cards when there are too
+## many to think through. A card left on the table is always among them.
+func _worth_weighing(seen: CassinoView) -> Array[DuelMove]:
+	if _moves.size() <= MOST_WEIGHED:
+		return _moves
+	var worth: Dictionary[DuelMove, float] = {}
+	for move: DuelMove in _moves:
+		var is_trail: bool = move.kind == CassinoGame.TRAIL
+		worth[move] = INF if is_trail else CassinoWorth.of(CassinoWorth.taken_by(seen, move))
+	var ranked: Array[DuelMove] = _moves.duplicate()
+	ranked.sort_custom(func(a: DuelMove, b: DuelMove) -> bool: return worth[a] > worth[b])
+	return ranked.slice(0, MOST_WEIGHED_CROWDED if _moves.size() > CROWDED else MOST_WEIGHED)
 
 
 func _value(seen: CassinoView, move: DuelMove) -> float:
@@ -74,16 +94,25 @@ static func left_for_other(seen: CassinoView, after: CassinoView) -> float:
 			unseen += 1
 			left[DuelGame.order(card)] = left.get(DuelGame.order(card), 0) + 1
 			sample[DuelGame.order(card)] = card
-	if seen.other_count == 0:
-		return 0.0
+	# An empty hand is filled again before the next turn, unless the deck is
+	# out.
+	var other_count: int = seen.other_count
+	if other_count == 0:
+		if seen.stock_count == 0:
+			return 0.0
+		other_count = HAND_SIZE
+	var on_table: int = after.loose.size()
+	for each: CassinoBuild in after.builds:
+		on_table += each.cards().size()
 	var risk: float = 0.0
 	for order: int in left:
 		var got: Array[PlayingCard] = CassinoWorth.best_take(
 			after.loose, after.builds, sample[order], seen.takes_all_pictures
 		)
 		if not got.is_empty():
-			var held: float = 1.0 - pow(1.0 - float(left[order]) / unseen, seen.other_count)
-			risk += CassinoWorth.of(got) * held
+			var held: float = 1.0 - pow(1.0 - float(left[order]) / unseen, other_count)
+			var sweeps: bool = seen.counts_sweeps and got.size() == on_table
+			risk += (CassinoWorth.of(got) + (1.0 if sweeps else 0.0)) * held
 	return risk
 
 
@@ -102,8 +131,11 @@ func _explain(seen: CassinoView, move: DuelMove) -> DuelChoice:
 				move,
 				&"build",
 				(
-					"A %d in hand takes all of it next turn, and until then only another %d can."
-					% [move.amount, move.amount]
+					(
+						"Your %s takes it all next turn. Only another %s could take it first, "
+						+ "or a card that raises it."
+					)
+					% [DuelText.number(move.amount), DuelText.number(move.amount)]
 				)
 			)
 			choice.notable = true
@@ -149,8 +181,8 @@ func _trail_words(seen: CassinoView, card: PlayingCard) -> String:
 		return "What there is to take now would open the table for more."
 	if character == Duel.Character.EMILY and _moves.size() > 1:
 		return (
-			"Nothing here can be taken. Of these cards %s leaves the least behind."
-			% HeartsRuleText.card_phrase(card)
+			"Nothing here can be taken. %s gives the other side the least."
+			% DuelText.capital(HeartsRuleText.card_phrase(card))
 		)
 	if CassinoWorth.points(card) == 0 and seen.hand.size() > 1:
 		return "Nothing here can be taken, and this card scores nothing by itself."

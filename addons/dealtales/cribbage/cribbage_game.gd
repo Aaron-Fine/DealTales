@@ -217,7 +217,11 @@ func _lay_away(side: Duel.Seat, cards: Array[PlayingCard]) -> void:
 	)
 	if _starter.rank == PlayingCard.Rank.JACK:
 		_score(
-			&"heels", dealer, 2, "A jack is turned: two for his heels, to the dealer.", [_starter]
+			&"heels",
+			dealer,
+			2,
+			"A jack is turned up, which gives the dealer 2: “two for his heels”.",
+			[_starter]
 		)
 
 

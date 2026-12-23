@@ -51,6 +51,9 @@ var commentary: Commentary.Level = Commentary.Level.FULL
 var bots: Bots = Bots.TEACHING
 ## The fewest points a play must certainly avoid or shed to be praised.
 var standout_points: int = CueThresholds.DEFAULT_STANDOUT_POINTS
+## The ideas the table has explained to this learner. A new match does not
+## explain them again. A match that is resumed carries its own list.
+var introduced: Array[StringName] = []
 ## The seed of the last setup made, so the table can show it.
 var last_seed: int = 0
 
@@ -156,6 +159,7 @@ func standout_in_force() -> int:
 func _teach(setup: HandSetup) -> HandSetup:
 	setup.profiles = profiles()
 	setup.commentary = commentary
+	setup.introduced_concepts = introduced.duplicate()
 	setup.cue_thresholds.standout_points = standout_in_force()
 	return setup
 

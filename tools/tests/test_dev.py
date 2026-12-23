@@ -8,9 +8,12 @@ the repository. Nothing here deletes inside the real checkout.
 from __future__ import annotations
 
 import os
+import signal
 import struct
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -536,6 +539,26 @@ class ShardTest(unittest.TestCase):
         seen = {dev.run_alone(command, "probe", 30)[1][0] for _ in range(2)}
         self.assertEqual(len(seen), 2)
         self.assertNotIn(os.environ.get("XDG_DATA_HOME", ""), seen)
+
+    def test_an_interrupt_leaves_no_engine_behind(self) -> None:
+        note = self.folder / "pid"
+        engine = f"import os, time; open({str(note)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+        runner = (
+            f"import signal, sys; sys.path.insert(0, {str(Path(dev.__file__).parent)!r})\n"
+            "import dev\n"
+            "signal.signal(signal.SIGINT, dev.on_interrupt)\n"
+            f"dev.run_alone([sys.executable, '-c', {engine!r}], 'probe', 60)"
+        )
+        started = subprocess.Popen([sys.executable, "-c", runner], stderr=subprocess.DEVNULL)
+        until = time.monotonic() + 20
+        while time.monotonic() < until and not (note.exists() and note.read_text()):
+            time.sleep(0.05)
+        pid = int(note.read_text())
+        started.send_signal(signal.SIGINT)
+        self.assertNotEqual(started.wait(20), 0)
+        while time.monotonic() < until and Path(f"/proc/{pid}/cmdline").exists():
+            time.sleep(0.05)
+        self.assertFalse(Path(f"/proc/{pid}/cmdline").exists())
 
 
 def display(size: str = "1280x720") -> str:

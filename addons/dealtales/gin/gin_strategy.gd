@@ -9,6 +9,9 @@ extends DuelStrategy
 
 ## How many of the cheapest discards Emily weighs.
 const WEIGHED: int = 4
+## From here on the deal may end before the next turn. It ends with two cards
+## in the stock.
+const LAST_TURNS: int = 4
 
 
 func choose(view: DuelView) -> DuelChoice:
@@ -38,11 +41,16 @@ func _draw(seen: GinView) -> DuelChoice:
 		)
 		choice.cards = meld
 		return choice
+	var melds: bool = not GinHand.best(DuelGame.with_card(seen.hand, top)).meld_of(top).is_empty()
 	choice = DuelChoice.of(
 		DuelMove.of(refuse),
 		&"leave_card",
 		(
-			"%s completes no meld, and taking it would show what this hand is after."
+			(
+				"%s would make a meld but leave the hand no cheaper."
+				if melds
+				else "%s completes no meld, and taking it would show what this hand is after."
+			)
 			% DuelText.capital(HeartsRuleText.card_phrase(top))
 		)
 	)
@@ -138,7 +146,11 @@ func _knock_move(seen: GinView, pick: GinDiscard, ranked: Array[GinDiscard]) -> 
 	if character != Duel.Character.JAMES:
 		var turns: int = 31 - seen.stock_count
 		var enough: int = 10 if turns < 14 else 6
-		if character == Duel.Character.EMILY and seen.other_took.size() >= 2:
+		# With the stock down to its last cards nobody scores. Any knock that
+		# may win is better than that.
+		if seen.stock_count <= LAST_TURNS:
+			enough = seen.limit
+		elif character == Duel.Character.EMILY and seen.other_took.size() >= 2:
 			enough -= 3
 		card = cheapest
 		if card.deadwood > enough:

@@ -29,6 +29,9 @@ const HEART_SPLIT: float = 0.25
 const BURST_INK: Color = Color("171329")
 
 var fast: bool = false
+## Reduced motion: numbers appear and fade in place.
+var still: bool = false
+
 var _marks: Array[Mark] = []
 var _halves: Array[PackedVector2Array] = []
 var _crack: PackedVector2Array
@@ -124,7 +127,10 @@ func sweep(cards: Array[Card], to: Vector2, seconds: float) -> void:
 		var copy: LessonCardFace = LessonCardFace.new()
 		copy.card_resource = card.card_data
 		copy.card_size = Vector2i(card.size)
-		_fly(copy, card.global_position - global_position, to, seconds, 0.5)
+		var center: Vector2 = card.get_global_transform() * card.pivot_offset - global_position
+		copy.scale = card.scale
+		copy.rotation = card.rotation
+		_fly(copy, center - card.size * 0.5, to, seconds, 0.5)
 
 
 ## Card backs travel from one seat to another, one after the other. Their
@@ -266,7 +272,7 @@ func _sparks(at: Vector2, t: float, rays: int, reach: float) -> void:
 
 func _draw_count(mark: Mark) -> void:
 	var ink: Color = Color(ExampleStyle.ACCENT, 1.0 - smoothstep(0.87, 1.2, mark.age))
-	var point: Vector2 = mark.at + Vector2(-60.0, -25.0 * mark.age)
+	var point: Vector2 = mark.at + Vector2(-60.0, 0.0 if still else -25.0 * mark.age)
 	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
 	draw_string_outline(
 		font, point, mark.count_text(), HORIZONTAL_ALIGNMENT_CENTER, 120, 34, 6, Color.BLACK
@@ -278,7 +284,7 @@ func _draw_heart(at: Vector2, t: float, reach: float) -> void:
 	var fade: float = 1.0 - smoothstep(0.55, 1.0, t)
 	var radius: float = reach * (0.4 + 0.6 * (1.0 - pow(1.0 - t, 3.0)))
 	var split: float = reach * HEART_SPLIT * smoothstep(0.3, 1.0, t)
-	var red: Color = Color(LessonCardFace.RED_INK, 0.95 * fade)
+	var red: Color = Color(CardArt.RED_INK, 0.95 * fade)
 	for half: int in range(2):
 		var side: float = -1.0 if half == 0 else 1.0
 		draw_set_transform(

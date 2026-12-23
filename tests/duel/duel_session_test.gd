@@ -148,6 +148,45 @@ func _move(session: DuelSession) -> void:
 	session.offer(coach.choose(session.view_for_stand_in()).move)
 
 
+## A lesson nobody read was not given: dealing again gives it.
+func test_a_lesson_cut_off_by_a_new_deal_is_still_given() -> void:
+	for game: Duel.GameId in Duel.games():
+		var session: DuelSession = DuelSession.new(_setup(game))
+		session.next()
+		assert_array(session.introduced).is_empty()
+		session.deal_again()
+		var given: Array[StringName] = []
+		for beat: DuelBeat in _drain(session):
+			if beat.line != null and beat.line.kind == DuelLine.Kind.LESSON:
+				given.append(beat.line.key)
+		var intro: StringName = StringName("%s_intro" % Duel.GAME_KEYS[game])
+		assert_int(given.count(intro)).is_equal(1)
+
+
+## A host may call the characters what it likes. What they say is filed
+## under who they are.
+func test_a_host_can_name_the_other_player() -> void:
+	var setup: DuelSetup = _setup(Duel.GameId.GIN)
+	setup.opponent_name = "Mira"
+	setup.introduced = [&"gin_intro"]
+	var later: DuelSetup = DuelSetup.from_data(setup.to_data())
+	assert_str(later.name_of_opponent()).is_equal("Mira")
+	assert_array(later.introduced).is_equal([&"gin_intro"])
+	var session: DuelSession = DuelSession.new(later)
+	var told: String = "\n".join(_story(session, 40))
+	assert_str(told).contains("Mira")
+	assert_str(told).not_contains("James")
+
+
+func test_a_match_from_before_a_rule_option_was_added_can_be_played_on() -> void:
+	var stored: Dictionary = _setup(Duel.GameId.GIN).to_data()
+	var rules: Dictionary = stored["rules"]
+	rules.erase(String(GinGame.BONUSES))
+	var setup: DuelSetup = DuelSetup.from_data(stored)
+	var usual: int = GinGame.default_rules().value(GinGame.BONUSES)
+	assert_int(setup.rules.value(GinGame.BONUSES)).is_equal(usual)
+
+
 func test_damaged_data_is_refused_and_never_repaired() -> void:
 	var good: Dictionary = _setup(Duel.GameId.GIN).to_data()
 	assert_object(DuelSetup.from_data(good)).is_not_null()
@@ -160,6 +199,11 @@ func test_damaged_data_is_refused_and_never_repaired() -> void:
 		assert_object(DuelSetup.from_data(wrong)).is_null()
 	var marked: Dictionary = good.duplicate(true)
 	marked["mark"] = {"state": -4, "scores": [0, 0], "dealer": 0, "deal": 1}
+	assert_object(DuelSetup.from_data(marked)).is_null()
+	# A match with a side at the target is over and cannot go on.
+	marked["mark"] = {"state": 9, "scores": [99, 0], "dealer": 0, "deal": 4}
+	assert_object(DuelSetup.from_data(marked)).is_not_null()
+	marked["mark"] = {"state": 9, "scores": [100, 0], "dealer": 0, "deal": 4}
 	assert_object(DuelSetup.from_data(marked)).is_null()
 
 

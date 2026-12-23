@@ -22,8 +22,13 @@ const FELT_DARK: Color = Color("17452f")
 const TEXT: Color = Color("f4f1e6")
 const TEXT_MUTED: Color = Color("b9cdbf")
 const PANEL: Color = Color(0.05, 0.07, 0.09, 0.94)
-const PANEL_BORDER: Color = Color("e8e2cf")
+const PANEL_BORDER: Color = Color("cdb374")
+## Marks what the learner may act on now, and nothing else.
 const ACCENT: Color = Color("f2b705")
+## The quiet gold of rims, rings and titles.
+const GOLD: Color = Color("e0bd6a")
+const TITLE: Color = Color("ffe9b8")
+const INK_PANEL: Color = Color("17231f")
 const FOCUS: Color = Color("3fa9ff")
 
 
@@ -34,6 +39,14 @@ static func label(text: String, font_size: int, bold: bool = false) -> Label:
 	made.add_theme_font_size_override("font_size", font_size)
 	made.add_theme_color_override("font_color", TEXT)
 	made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return made
+
+
+## A title in the serif of the dialogue.
+static func title(text: String, font_size: int) -> Label:
+	var made: Label = label(text, font_size)
+	made.add_theme_font_override("font", DIALOGUE_FONT)
+	made.add_theme_color_override("font_color", TITLE)
 	return made
 
 
@@ -53,17 +66,17 @@ static func button(text: String, font_size: int = 20) -> Button:
 	made.add_theme_font_override("font", INTERFACE_BOLD_FONT)
 	made.add_theme_font_size_override("font_size", font_size)
 	var normal: StyleBoxFlat = StyleBoxFlat.new()
-	normal.bg_color = Color("2d3b46")
+	normal.bg_color = Color("17332a")
 	normal.set_corner_radius_all(8)
 	normal.set_border_width_all(2)
 	normal.border_color = PANEL_BORDER
 	normal.set_content_margin_all(10)
 	var hover: StyleBoxFlat = normal.duplicate()
-	hover.bg_color = Color("3b4d5b")
+	hover.bg_color = Color("24493d")
 	hover.shadow_color = Color(ACCENT, 0.24)
 	hover.shadow_size = 3
 	var pressed: StyleBoxFlat = normal.duplicate()
-	pressed.bg_color = Color("18252c")
+	pressed.bg_color = Color("0f231c")
 	pressed.border_color = ACCENT
 	var focus: StyleBoxFlat = StyleBoxFlat.new()
 	focus.draw_center = false
@@ -88,10 +101,10 @@ static func small_button(text: String) -> Button:
 		box.content_margin_left = 9
 		box.content_margin_right = 9
 		box.set_border_width_all(1)
-		box.set_corner_radius_all(6)
+		box.set_corner_radius_all(14)
 		made.add_theme_stylebox_override(state, box)
 	var off: StyleBoxFlat = made.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
-	off.bg_color = Color(0.12, 0.16, 0.19, 0.6)
+	off.bg_color = Color(0.08, 0.12, 0.1, 0.5)
 	off.border_color = Color(PANEL_BORDER, 0.3)
 	made.add_theme_stylebox_override("disabled", off)
 	made.add_theme_color_override("font_disabled_color", Color(TEXT_MUTED, 0.6))

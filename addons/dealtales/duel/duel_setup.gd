@@ -7,6 +7,9 @@ extends RefCounted
 var rules: DuelRules
 var seed_value: int = 1
 var opponent: Duel.Character = Duel.Character.JAMES
+## What the host calls that character, or nothing for the usual name. The
+## play and the lines stay the character's own.
+var opponent_name: String = ""
 ## True to show both hands, so the other side can explain itself.
 var face_up: bool = false
 var commentary: Commentary.Level = Commentary.Level.FULL
@@ -23,6 +26,10 @@ static func of(game: Duel.GameId, seed_number: int) -> DuelSetup:
 	return setup
 
 
+func name_of_opponent() -> String:
+	return opponent_name if not opponent_name.is_empty() else Duel.character_name(opponent)
+
+
 ## The setup that goes on from here, as plain data a host can store.
 func to_data() -> Dictionary:
 	var data: Dictionary = {
@@ -33,7 +40,10 @@ func to_data() -> Dictionary:
 		"opponent": int(opponent),
 		"face_up": face_up,
 		"commentary": int(commentary),
+		"introduced": introduced.map(func(key: StringName) -> String: return String(key)),
 	}
+	if not opponent_name.is_empty():
+		data["opponent_name"] = opponent_name
 	if mark != null:
 		data["mark"] = {
 			"state": mark.random_state,
@@ -44,8 +54,10 @@ func to_data() -> Dictionary:
 	return data
 
 
-## Reads stored data back. Returns null when any of it is missing, of the
-## wrong kind or outside what the rules allow. Nothing is repaired.
+## Reads stored data back. Returns null when any of it is of the wrong kind
+## or outside what the rules allow. Nothing is repaired. A rule option the
+## data does not name was added later and takes its usual value, so an older
+## match can still be played on.
 static func from_data(data: Dictionary) -> DuelSetup:
 	var game: int = _whole(data.get("game"))
 	if _whole(data.get("schema")) != 1 or not Duel.GAME_KEYS.has(game):
@@ -55,7 +67,7 @@ static func from_data(data: Dictionary) -> DuelSetup:
 		return null
 	if data.has("mark"):
 		setup.mark = _read_mark(data.get("mark"))
-		if setup.mark == null:
+		if setup.mark == null or setup.mark.scores.max() >= setup.rules.value(&"target"):
 			return null
 	return setup
 
@@ -65,7 +77,8 @@ func _read_rules(stored: Variant) -> bool:
 		return false
 	var values: Dictionary = stored
 	for option: DuelOption in rules.options():
-		if not rules.choose(option.id, _whole(values.get(String(option.id)))):
+		var key: String = String(option.id)
+		if values.has(key) and not rules.choose(option.id, _whole(values.get(key))):
 			return false
 	return true
 
@@ -82,6 +95,18 @@ func _read_choices(data: Dictionary) -> bool:
 	opponent = character as Duel.Character
 	commentary = level as Commentary.Level
 	face_up = data.get("face_up") == true
+	opponent_name = str(data.get("opponent_name", ""))
+	return _read_lessons(data.get("introduced", []))
+
+
+func _read_lessons(stored: Variant) -> bool:
+	if not stored is Array:
+		return false
+	var keys: Array = stored
+	for key: Variant in keys:
+		if not key is String:
+			return false
+		introduced.append(StringName(str(key)))
 	return true
 
 

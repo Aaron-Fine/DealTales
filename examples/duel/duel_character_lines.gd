@@ -15,8 +15,8 @@ var _said: Dictionary[String, int] = {}
 
 ## The words for a key of [constant DuelReactions.KEYS], or nothing when
 ## nobody wrote any. [param start] picks where a match begins.
-func resolve(key: StringName, speaker: String, start: int) -> String:
-	var stem: String = "%s_%s" % [key, speaker.to_lower()]
+func resolve(key: StringName, who: Duel.Character, start: int) -> String:
+	var stem: String = "%s_%s" % [key, Duel.CHARACTER_KEYS[who]]
 	var choices: PackedStringArray = cues_for(stem)
 	if choices.is_empty():
 		return ""

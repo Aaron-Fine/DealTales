@@ -19,6 +19,8 @@ var kind: Kind = Kind.LESSON
 var key: StringName = &""
 ## Who says it: a character by name, or the table.
 var speaker: String = "Table"
+## The character behind a reaction, whatever the host calls them.
+var character: Duel.Character = Duel.Character.JAMES
 var text: String = ""
 var cards: Array[PlayingCard] = []
 var is_praise: bool = false

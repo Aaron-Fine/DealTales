@@ -14,6 +14,8 @@ extends RefCounted
 ## [DuelView] and the judgment in the [DuelJudge]. The session decides
 ## only what is said and when, by the [enum Commentary.Level].
 
+const BIG_MOMENTS: Array[StringName] = [&"show", &"ending", &"tally"]
+
 var setup: DuelSetup
 var commentary: Commentary.Level = Commentary.Level.FULL
 ## Lessons given so far, the ones from the setup included.
@@ -25,6 +27,7 @@ var _other: DuelStrategy
 var _coach: DuelStrategy
 var _judge: DuelJudge
 var _queue: Array[DuelBeat] = []
+var _best: Array[int] = [0, 0]
 var _started: bool = false
 var _greeted: bool = false
 ## True once advice was asked for the move now to be made.
@@ -47,7 +50,7 @@ func _init(match_setup: DuelSetup, with_audience: bool = true) -> void:
 
 
 func opponent_name() -> String:
-	return Duel.character_name(setup.opponent)
+	return setup.name_of_opponent()
 
 
 ## The learner's view, with the other hand when the hands are face up.
@@ -99,9 +102,11 @@ func result() -> DuelResult:
 	var made: DuelResult = DuelResult.new()
 	made.game = setup.rules.game
 	made.opponent = setup.opponent
+	made.opponent_name = setup.name_of_opponent()
 	made.winner = _game.winner()
 	made.scores = scores()
 	made.deals = _game.deal_number
+	made.best = _best.duplicate()
 	made.seed_value = setup.seed_value
 	made.cues = cues.duplicate()
 	return made
@@ -117,6 +122,7 @@ func to_resume() -> DuelSetup:
 	later.rules = rules()
 	later.seed_value = setup.seed_value
 	later.opponent = setup.opponent
+	later.opponent_name = setup.opponent_name
 	later.face_up = setup.face_up
 	later.commentary = commentary
 	later.introduced = introduced.duplicate()
@@ -130,11 +136,16 @@ func to_resume() -> DuelSetup:
 
 
 ## The next thing to show, or null when it is the learner's turn or the
-## deal is over.
+## deal is over. A lesson counts as given once it is handed over here.
 func next() -> DuelBeat:
 	if _queue.is_empty():
 		_go_on()
-	return _queue.pop_front() if not _queue.is_empty() else null
+	if _queue.is_empty():
+		return null
+	var beat: DuelBeat = _queue.pop_front()
+	if beat.line != null and beat.line.kind == DuelLine.Kind.LESSON:
+		introduced.append(beat.line.key)
+	return beat
 
 
 ## Whether the learner may do this now. Changes nothing.
@@ -211,7 +222,9 @@ func _go_on() -> void:
 	var events: Array[DuelEvent] = _game.commit(Duel.Seat.OPPONENT, choice.move)
 	for index: int in range(events.size()):
 		_enqueue(events[index])
-		if index == 0 and not setup.face_up and choice.notable:
+		# A character says one thing at a time. What it feels goes first.
+		var reacts: bool = DuelReactions.key_for(events[index]) != &""
+		if index == 0 and not setup.face_up and choice.notable and not reacts:
 			_say_reason(choice, choice.public_why)
 
 
@@ -222,10 +235,13 @@ func _enqueue_all(events: Array[DuelEvent]) -> void:
 
 func _enqueue(event: DuelEvent) -> void:
 	event.text = _with_name(event.text)
+	if event.kind in BIG_MOMENTS:
+		_best[event.side] = maxi(_best[event.side], event.points)
 	_queue.append(DuelBeat.happened(event))
+	if event.kind == &"deal":
+		_teach(&"intro")
 	if not _greeted:
 		_greeted = true
-		_teach(&"intro")
 		_react(&"greet")
 	_teach(StringName("after_%s" % event.kind))
 	var cue: StringName = DuelReactions.key_for(event)
@@ -237,16 +253,22 @@ func _teach(topic: StringName) -> void:
 	if commentary == Commentary.Level.OFF:
 		return
 	var concept: StringName = StringName("%s_%s" % [Duel.GAME_KEYS[setup.rules.game], topic])
-	if introduced.has(concept):
+	if introduced.has(concept) or _is_queued(concept):
 		return
 	var text: String = DuelLessons.text(concept, _game.rules)
 	if text.is_empty():
 		return
-	introduced.append(concept)
 	var line: DuelLine = DuelLine.new()
 	line.key = concept
 	line.text = _with_name(text)
 	_queue.append(DuelBeat.said(line))
+
+
+func _is_queued(concept: StringName) -> bool:
+	for beat: DuelBeat in _queue:
+		if beat.line != null and beat.line.key == concept:
+			return true
+	return false
 
 
 func _say_verdict(verdict: DuelVerdict) -> void:
@@ -279,6 +301,7 @@ func _react(cue: StringName) -> void:
 	line.kind = DuelLine.Kind.REACTION
 	line.key = cue
 	line.speaker = opponent_name()
+	line.character = setup.opponent
 	_queue.append(DuelBeat.said(line))
 
 

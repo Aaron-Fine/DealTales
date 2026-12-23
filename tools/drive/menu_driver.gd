@@ -217,7 +217,7 @@ func _play_both_entries(menu: MainMenu) -> void:
 	_check(not _all_text(normal).to_lower().contains("concealed"), "in the words of the menu")
 	for seat: Hearts.Seat in BOTS:
 		_check(normal.board.hand_nodes(seat).size() == 13, "seat %d holds thirteen backs" % seat)
-		_check(normal.hud.plate_text(seat).contains("13 cards"), "seat %d has its count" % seat)
+		_check(normal.hud.plate_text(seat).contains("0 pts"), "seat %d has no points yet" % seat)
 	_check(_shown_ids().size() == 13, "the learner sees their own thirteen cards")
 	await _pause(0.9)
 	_check_table("the normal hand from the menu")

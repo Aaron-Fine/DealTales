@@ -125,3 +125,15 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 **Kept from the earlier decisions.** One evaluation answers legality, feedback and the bots. A side decides from a view that cannot name a hidden card. The seed is the host's. The add-on names no plug-in.
 
 **The example's store.** `FrontStore` under `examples/front/` writes one JSON file, `user://dealtales.json`, schema 1: options, results, lessons given, the Hearts settings, a Hearts `HandBoundary` between two hands, and the two-player deal in play. The add-on still writes nothing. A field that cannot be read is dropped and the rest is kept. A stored Hearts match that `HandSetup.validate` refuses is dropped whole. Whole numbers are written as marked text by `WholeNumbers`, since a JSON number cannot hold the 64 bits of a random state.
+
+## ADR 009 • Stay flat, and extend our own card layer
+
+**Decision (2026-12-23).** The tables stay two-dimensional. Hearts and the lesson keep Simple Cards. The two-player tables use `DuelCard`, `DuelField` and `DuelSpot` of the example project, which gained what they lacked: a pack on the table, cards that rise and cast a shadow in flight, a turn in perspective when a card is shown, and hands held in an arc. [Card3D](https://github.com/tdecker91/Card3D) was read and measured and is not used.
+
+**Why not Card3D.** It gives real perspective and lighting. It has no keyboard focus and nothing for assistive tools, and both are requirements here. The tables would have to be rewritten, by an estimate some 2,000 lines, and its drag-and-drop model does not match a game where a card is chosen and confirmed. On the software renderer that CI uses a small 3D table took about 323 ms a frame against 16 ms for the flat one, so the scripted runs would not be practical. On a graphics card the speed would not matter.
+
+**What the look comes from instead.** A room drawn behind the table (`TableRoom`), the other players sitting in it (`Sitter`), lamplight on the cloth and cards with height. These are shapes and shaders, so there is no picture to license.
+
+**Cost.** The room makes a frame about half as dear again on the software renderer, 36 ms against 25 ms for the Hearts table. It is drawn anew each frame though it does not move. Bake it into a texture if that ever matters.
+
+**Look again** when a game needs the player to look around the table, or when Card3D gains keyboard focus.

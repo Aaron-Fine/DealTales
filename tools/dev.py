@@ -10,6 +10,7 @@ subcommands. Python is a development dependency only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -608,6 +610,27 @@ EXPORT_REQUIRED = (
 )
 
 
+# The engines started and not yet ended, so Ctrl-C can take them all down.
+# Each has a process group of its own, which a terminal's Ctrl-C misses.
+RUNNING: dict[int, subprocess.Popen[str]] = {}
+STOPPED = threading.Event()
+
+
+def stop_running() -> None:
+    """Stop every engine this program started and has not seen end."""
+    for pid, process in list(RUNNING.items()):
+        if process.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(pid, signal.SIGTERM)
+
+
+def on_interrupt(_number: int, _frame: object) -> None:
+    """Take the engines down on Ctrl-C or a request to end, then leave."""
+    STOPPED.set()
+    stop_running()
+    raise KeyboardInterrupt
+
+
 def run_alone(command: list[str], label: str, timeout: int) -> tuple[int, list[str]]:
     """Run an engine with a user folder of its own. Return its exit code and output.
 
@@ -627,6 +650,9 @@ def run_alone(command: list[str], label: str, timeout: int) -> tuple[int, list[s
             env=environment,
             start_new_session=True,
         )
+        RUNNING[process.pid] = process
+        if STOPPED.is_set():
+            stop_running()
         try:
             output, _ = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired as error:
@@ -635,6 +661,8 @@ def run_alone(command: list[str], label: str, timeout: int) -> tuple[int, list[s
             for line in output.splitlines()[-60:]:
                 print(f"  {ANSI.sub('', line)}")
             raise DevError(f"{label} timed out: {' '.join(command)}") from error
+        finally:
+            RUNNING.pop(process.pid, None)
     return process.returncode, [ANSI.sub("", line) for line in output.splitlines()]
 
 
@@ -1645,8 +1673,13 @@ def main() -> int:
     report.add_argument("directory")
     report.set_defaults(handler=cmd_test_report)
     args = parser.parse_args()
+    signal.signal(signal.SIGINT, on_interrupt)
+    signal.signal(signal.SIGTERM, on_interrupt)
     try:
         args.handler(args)
+    except KeyboardInterrupt:
+        print("stopped", file=sys.stderr)
+        return 130
     except DevError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

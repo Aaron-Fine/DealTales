@@ -59,7 +59,7 @@ func _ready() -> void:
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ExampleStyle.dress(felt)
 	add_child(felt)
-	var heading: Label = ExampleStyle.label("Rules in play", 26, true)
+	var heading: Label = ExampleStyle.title("Rules in play", 28)
 	heading.position = Vector2(LIST_LEFT, 12.0)
 	add_child(heading)
 	var hint: Label = ExampleStyle.label(subtitle, 15)

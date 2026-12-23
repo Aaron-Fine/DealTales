@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name TableTools
 extends HBoxContainer
-## The five small buttons along the top of the full-hand table, each
-## with its key: advice, the last trick, the rules, how much the table says, and
-## skip. They take clicks and never keyboard focus, which stays with the
+## The six small buttons along the top of the full-hand table, each
+## with its key: advice, the last trick, the rules, how much the table says, skip
+## and the list of keys. They take clicks and never keyboard focus, which stays with the
 ## cards. The stage decides what each press does.
 
 signal advice_pressed
@@ -11,6 +11,7 @@ signal trick_pressed
 signal rules_pressed
 signal talk_pressed
 signal skip_pressed
+signal keys_pressed
 
 var _buttons: Dictionary[StringName, Button] = {}
 
@@ -24,6 +25,7 @@ func _init() -> void:
 	_add(&"rules", "RulesTool", "H  Rules", rules_pressed)
 	_add(&"talk", "TalkTool", "C  Commentary: off", talk_pressed)
 	_add(&"skip", "SkipTool", "S  Skip to my turn", skip_pressed)
+	_add(&"keys", "KeysTool", "?  Keys", keys_pressed)
 	_buttons[&"trick"].disabled = true
 
 

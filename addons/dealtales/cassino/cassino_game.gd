@@ -147,7 +147,9 @@ func _add_builds(
 	for each: PlayingCard in _loose:
 		if not start.has(each):
 			rest.append(each)
-	for union: Array in CassinoSums.unions(CassinoSums.groups_of(rest, value)):
+	# Many ways to start a build leave less room to add to each.
+	var most: int = maxi(2, CassinoSums.MOST_UNIONS - moves.size())
+	for union: Array in CassinoSums.unions(CassinoSums.groups_of(rest, value), most):
 		var cards: Array[PlayingCard] = []
 		cards.assign(start + union)
 		var move: DuelMove = DuelMove.of(BUILD, card, cards)

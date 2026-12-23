@@ -146,6 +146,20 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 			holds = shown_by == decision.subject_seat and truly_void and stays_out
 		Hearts.StrategyReason.SAFE_LOW_LEAD:
 			holds = leads and _cannot_win(hand, seat, card)
+		Hearts.StrategyReason.SPEND_HIGH:
+			holds = follows and trick.size() == 3 and card.rank > _winner(trick).rank
+			for held: PlayingCard in same_suit:
+				holds = holds and held.rank > _winner(trick).rank
+				holds = holds and (held.rank <= card.rank or held.is_queen_of_spades())
+		Hearts.StrategyReason.FREE_FIRST_TRICK:
+			holds = follows and hand.tricks().is_empty() and card.rank == _top(same_suit)
+		Hearts.StrategyReason.STOP_MOON:
+			var taken: Array[int] = hand.position().scores()
+			var alone: bool = taken[decision.subject_seat] >= StopMoonRule.SUSPICIOUS
+			for other: Hearts.Seat in Hearts.seats():
+				alone = alone and (other == decision.subject_seat or taken[other] == 0)
+			var takes: bool = follows and trick.size() == 3 and card.rank > _winner(trick).rank
+			holds = alone and (takes or (void_now and not card.is_penalty_card()))
 	return holds
 
 

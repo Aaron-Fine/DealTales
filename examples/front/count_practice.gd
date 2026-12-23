@@ -29,7 +29,7 @@ var _fx: TableFx = TableFx.new()
 var _story: Label
 var _prompt: Label
 var _streak: Label
-var _number: Label
+var _number: NumberStepper = NumberStepper.new()
 var _say: Button
 var _said: int = 0
 var _items: Array[CribbageCount.Item] = []
@@ -152,7 +152,7 @@ func _refresh() -> void:
 	for spot: DuelSpot in spots:
 		spot.lit = _lit.has(spot.card)
 	_field.arrange(spots, 0.3)
-	_number.text = str(_said)
+	_number.number = _said
 	_say.text = "Next hand" if _answered else "Say %d" % _said
 	_say.disabled = is_counting()
 	if not _say.disabled and is_inside_tree():
@@ -183,7 +183,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _build() -> void:
-	_text("Count the hand", Vector2(60.0, 40.0), 40, 700.0)
+	var title: Label = ExampleStyle.title("Count the hand", 44)
+	title.position = Vector2(60.0, 34.0)
+	add_child(title)
 	_streak = _text("", Vector2(62.0, 100.0), 18, 500.0)
 	_streak.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	add_child(_field)
@@ -205,12 +207,8 @@ func _build() -> void:
 	row.position = Vector2(140.0, 500.0)
 	row.custom_minimum_size = Vector2(1000.0, 0.0)
 	add_child(row)
-	row.add_child(_stepper("–", -1))
-	_number = ExampleStyle.label("0", 44, true)
-	_number.custom_minimum_size = Vector2(80.0, 0.0)
-	_number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_number.stepped.connect(say_more)
 	row.add_child(_number)
-	row.add_child(_stepper("+", 1))
 	_say = ExampleStyle.button("Say 0", 24)
 	_say.name = "Say"
 	_say.custom_minimum_size = Vector2(170.0, 0.0)
@@ -226,14 +224,6 @@ func _build() -> void:
 	_sound.muted = muted
 	add_child(_sound)
 	add_child(_fx)
-
-
-func _stepper(words: String, amount: int) -> Button:
-	var made: Button = ExampleStyle.button(words, 26)
-	made.custom_minimum_size = Vector2(62.0, 0.0)
-	made.focus_mode = Control.FOCUS_NONE
-	made.pressed.connect(say_more.bind(amount))
-	return made
 
 
 func _text(words: String, at: Vector2, font_size: int, width: float) -> Label:

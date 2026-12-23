@@ -7,12 +7,12 @@ extends DuelStage
 ## cards are chosen, and a choice that is not allowed says why.
 
 const TABLE_LEFT: float = 34.0
-const TABLE_TOP: float = 176.0
+const TABLE_TOP: float = 204.0
 const TABLE_SCALE: float = 0.88
 const TABLE_STEP: float = 92.0
 ## How far the name of a build hangs below it, clear of a chosen card's frame.
 const MARK_DROP: float = 9.0
-const TABLE_ROW: float = 128.0
+const TABLE_ROW: float = 126.0
 const TABLE_RIGHT: float = 950.0
 const BUILD_STEP: float = 24.0
 
@@ -32,7 +32,7 @@ var _build_marks: MeldMarks = MeldMarks.new()
 
 
 func _build_table() -> void:
-	sheet = CassinoSheet.new(Duel.character_name(setup.opponent))
+	sheet = CassinoSheet.new(setup.name_of_opponent())
 	sheet.position = SIDE.position
 	sheet.size = SIDE.size
 	add_child(sheet)
@@ -49,7 +49,8 @@ func _seen() -> CassinoView:
 
 func _spots() -> Array[DuelSpot]:
 	var seen: CassinoView = _before if _before != null else _seen()
-	var spots: Array[DuelSpot] = _table_spots(seen)
+	var spots: Array[DuelSpot] = _pack_spots(_seen().stock_count)
+	spots.append_array(_table_spots(seen))
 	if _reaching != null:
 		var beside: Vector2 = Vector2(TABLE_LEFT, TABLE_TOP)
 		for spot: DuelSpot in spots:
@@ -59,7 +60,7 @@ func _spots() -> Array[DuelSpot]:
 		var played: DuelSpot = DuelSpot.of(_reaching, beside, TABLE_SCALE)
 		played.lit = true
 		spots.append(played)
-	var others: Array[DuelSpot] = _other_spots(52.0)
+	var others: Array[DuelSpot] = _other_spots()
 	spots.append_array(others)
 	var raised: Array[PlayingCard] = []
 	if _chosen != null:
@@ -89,7 +90,6 @@ func _table_spots(seen: CassinoView) -> Array[DuelSpot]:
 				cards[index], at + Vector2(BUILD_STEP * index, 0.0), TABLE_SCALE
 			)
 			spot.enabled = is_choosing() and _chosen != null
-			spot.fanned = index < cards.size() - 1
 			spot.lit = picked
 			spot.note = "in a build of %d" % build.value
 			spot.dimmed = _chosen != null and not _fits_build(build.number)
@@ -163,6 +163,7 @@ func _show(event: DuelEvent) -> float:
 			sound.play(TableSound.FAN)
 			_redraw(0.4)
 			_keep_table()
+			pause = 0.7 + _deal_seconds()
 		&"take":
 			return _reach(event)
 		&"sweep":
@@ -185,6 +186,8 @@ func _show(event: DuelEvent) -> float:
 				field.target = plates[event.side].heart()
 			_redraw()
 			_keep_table()
+			if event.kind == &"new_cards":
+				pause = 0.7 + _deal_seconds()
 	return pause
 
 
@@ -279,9 +282,21 @@ func _matching(kind: StringName) -> Array[DuelMove]:
 		if move.kind != kind or move.card != _chosen:
 			continue
 		wanted.amount = move.amount
+		if kind == CassinoGame.BUILD:
+			wanted.builds = _builds_raised(move.amount)
 		if wanted.fingerprint() == move.fingerprint():
 			found.append(move)
 	return found
+
+
+## The chosen builds less those that already are of this number: cards built
+## to the number of a build join it without being told to.
+func _builds_raised(amount: int) -> Array[int]:
+	var raised: Array[int] = []
+	for number: int in _picked_builds:
+		if _seen().build(number).value != amount:
+			raised.append(number)
+	return raised
 
 
 func _move_of(kind: StringName) -> DuelMove:
@@ -331,7 +346,8 @@ func _sum_text(nothing_picked: bool) -> String:
 	if not _matching(CassinoGame.TAKE).is_empty():
 		return "Your %d takes %s." % [DuelGame.order(_chosen), _taken_text()]
 	var own: int = DuelGame.order(_chosen)
-	return "%s, and %d with your %d." % [words, sum + own, own]
+	var yours: String = "ace" if own == 1 else str(own)
+	return "%s, and your %s makes %d." % [words, yours, sum + own]
 
 
 ## What the chosen card takes, group by group: “the build of 8, 8 and 3 + 5”.
@@ -366,7 +382,8 @@ func _on_action(key: StringName) -> void:
 		move.amount = DuelGame.order(_chosen)
 		for card: PlayingCard in _picked:
 			move.amount += DuelGame.order(card)
-		for number: int in _picked_builds:
+		move.builds = _builds_raised(move.amount)
+		for number: int in move.builds:
 			move.amount += _seen().build(number).value
 	_play(move)
 

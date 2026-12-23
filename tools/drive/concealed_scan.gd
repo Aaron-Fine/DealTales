@@ -175,6 +175,7 @@ static func _rule_sentences(
 		[
 			HeartsRuleText.goal_reminder(snapshot.heart_points, snapshot.queen_of_spades_points),
 			HeartsRuleText.objective_text(snapshot.heart_points, snapshot.queen_of_spades_points),
+			HeartsReasonText.objective_text(snapshot.heart_points, snapshot.queen_of_spades_points),
 		]
 	)
 	texts.append_array(PackedStringArray(HeartsRuleText.REASON_TEXTS.values()))

@@ -24,9 +24,10 @@ func _init(title: String, about: String, cards: Array[String]) -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	accessibility_name = title
 	accessibility_description = about
-	_box.bg_color = Color(0.05, 0.07, 0.09, 0.72)
+	_box.bg_color = Color(ExampleStyle.INK_PANEL, 0.97)
+	_box.set_corner_radius_all(16)
 	_ring.draw_center = false
-	_ring.set_corner_radius_all(13)
+	_ring.set_corner_radius_all(20)
 	_ring.set_border_width_all(4)
 	_ring.border_color = ExampleStyle.FOCUS
 	for index: int in range(cards.size()):
@@ -36,8 +37,9 @@ func _init(title: String, about: String, cards: Array[String]) -> void:
 		face.pivot_offset = Vector2(48.0, 190.0)
 		add_child(face)
 		_faces.append(face)
-	var name_label: Label = _line(title, 28, true, 218.0)
-	name_label.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	var name_label: Label = _line(title, 30, true, 214.0)
+	name_label.add_theme_font_override("font", ExampleStyle.DIALOGUE_FONT)
+	name_label.add_theme_color_override("font_color", ExampleStyle.TITLE)
 	_about = _line(about, 17, false, 258.0)
 	_about.size = Vector2(SIZE.x - 40.0, 60.0)
 	_record = _line("", 15, false, 340.0)

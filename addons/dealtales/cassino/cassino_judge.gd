@@ -14,25 +14,7 @@ func judge(view: DuelView, move: DuelMove) -> DuelVerdict:
 		got = CassinoWorth.taken_by(seen, move).slice(1)
 	var best: Array[PlayingCard] = _best(seen, move.card)
 	if best.size() > got.size():
-		if got.is_empty():
-			return DuelVerdict.of(
-				DuelVerdict.Kind.REMARK,
-				&"could_take",
-				(
-					"%s could have taken %s."
-					% [DuelText.capital(HeartsRuleText.card_phrase(move.card)), DuelText.list(best)]
-				)
-			)
-		return DuelVerdict.of(
-			DuelVerdict.Kind.REMARK,
-			&"could_take_more",
-			(
-				"The same card could have taken %s too."
-				% DuelText.list(
-					best.filter(func(card: PlayingCard) -> bool: return not got.has(card))
-				)
-			)
-		)
+		return _more(move.card, got, best)
 	var points: int = CassinoWorth.points_in(got)
 	for card: PlayingCard in seen.hand:
 		var other: Array[PlayingCard] = _best(seen, card)
@@ -64,6 +46,37 @@ func judge(view: DuelView, move: DuelMove) -> DuelVerdict:
 				)
 			)
 	return DuelVerdict.none()
+
+
+## The same card could have taken more.
+static func _more(
+	card: PlayingCard, got: Array[PlayingCard], best: Array[PlayingCard]
+) -> DuelVerdict:
+	if got.is_empty():
+		return DuelVerdict.of(
+			DuelVerdict.Kind.REMARK,
+			&"could_take",
+			(
+				"%s could have taken %s."
+				% [DuelText.capital(HeartsRuleText.card_phrase(card)), DuelText.list(best)]
+			)
+		)
+	# "Too" is true only when nothing taken would have been given up.
+	var adds: bool = got.all(func(each: PlayingCard) -> bool: return best.has(each))
+	if not adds:
+		return DuelVerdict.of(
+			DuelVerdict.Kind.REMARK,
+			&"could_take_instead",
+			"The same card could have taken more: %s." % DuelText.list(best)
+		)
+	return DuelVerdict.of(
+		DuelVerdict.Kind.REMARK,
+		&"could_take_more",
+		(
+			"The same card could have taken %s too."
+			% DuelText.list(best.filter(func(each: PlayingCard) -> bool: return not got.has(each)))
+		)
+	)
 
 
 static func _best(seen: CassinoView, card: PlayingCard) -> Array[PlayingCard]:

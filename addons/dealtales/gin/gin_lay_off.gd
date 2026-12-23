@@ -40,20 +40,25 @@ static func _attach(cards: Array[PlayingCard], knocker_melds: Array[Array]) -> G
 	var made: GinLayOff = GinLayOff.new()
 	for meld: Array in knocker_melds:
 		made.melds.append(meld.duplicate())
-	var moved: bool = true
-	while moved:
-		moved = false
-		for card: PlayingCard in cards:
-			if made.laid_off.has(card):
-				continue
-			for meld: Array in made.melds:
-				if _fits(card, meld):
-					meld.append(card)
-					meld.sort_custom(DuelGame.ace_low)
-					made.laid_off.append(card)
-					moved = true
-					break
+	# Runs first, for as long as anything follows: a card put on a run may
+	# let the next one on, and a card put on a set never does.
+	while made._place(cards, true) or made._place(cards, false):
+		pass
 	return made
+
+
+## Puts one more card on a run, or on a set. False when none fits.
+func _place(cards: Array[PlayingCard], on_run: bool) -> bool:
+	for card: PlayingCard in cards:
+		if laid_off.has(card):
+			continue
+		for meld: Array in melds:
+			if GinHand.is_run(meld) == on_run and _fits(card, meld):
+				meld.append(card)
+				meld.sort_custom(DuelGame.ace_low)
+				laid_off.append(card)
+				return true
+	return false
 
 
 static func _fits(card: PlayingCard, meld: Array) -> bool:

@@ -58,7 +58,7 @@ static func best_take(
 				best = [each]
 		return best
 	var value: int = DuelGame.order(card)
-	for union: Array in CassinoSums.unions(CassinoSums.groups_of(loose, value)):
+	for union: Array in CassinoSums.unions(CassinoSums.groups_of(loose, value), 100):
 		var cards: Array[PlayingCard] = []
 		cards.assign(union)
 		if of(cards) > of(best):

@@ -26,7 +26,7 @@ var _games: Control
 var _tiles: Dictionary[StringName, GameTile] = {}
 var _sound: TableSound = TableSound.new()
 var _last: StringName = &"hearts"
-var _felt: ColorRect
+var _room: TableRoom
 
 
 func _ready() -> void:
@@ -62,12 +62,21 @@ func open_hearts() -> void:
 	_last = &"hearts"
 	var menu: MainMenu = MENU_SCENE.instantiate() as MainMenu
 	menu.embedded = true
+	menu.muted = store.muted
+	menu.reduced_motion = store.reduced_motion
 	menu.settings = store.hearts
 	menu.stored_match = store.hearts_match
 	menu.match_kept.connect(_keep_hearts.bind(menu))
 	menu.match_finished.connect(store.record_hearts)
 	menu.leave_requested.connect(show_games)
 	_open(menu)
+
+
+## Sound and motion are one choice for every game.
+func _take_switches(menu: MainMenu) -> void:
+	store.muted = menu.muted
+	store.reduced_motion = menu.reduced_motion
+	_sound.muted = store.muted
 
 
 func _keep_hearts(menu: MainMenu) -> void:
@@ -115,6 +124,7 @@ func open_table(setup: DuelSetup) -> void:
 	stage.reduced_motion = store.reduced_motion
 	stage.fast = store.fast
 	stage.deal_started.connect(_keep.bind(stage))
+	stage.deal_counted.connect(_keep.bind(stage))
 	stage.match_finished.connect(_on_finished.bind(stage))
 	stage.exit_requested.connect(_leave_table.bind(stage))
 	_open(stage)
@@ -136,13 +146,15 @@ func _go_on(game: Duel.GameId) -> void:
 
 
 func _keep(stage: DuelStage) -> void:
-	store.keep_match(stage.setup.rules.game, stage.session.to_resume())
+	var later: DuelSetup = stage.session.to_resume()
+	if later != null:
+		store.keep_match(stage.setup.rules.game, later)
 	store.keep_lessons(stage.setup.rules.game, stage.session.introduced)
 	store.save()
 
 
 func _on_finished(result: DuelResult, stage: DuelStage) -> void:
-	store.record(result)
+	stage.remark = store.record(result)
 	store.keep_lessons(result.game, stage.session.introduced)
 	store.save()
 
@@ -153,8 +165,11 @@ func _leave_table(stage: DuelStage) -> void:
 	store.fast = stage.fast
 	_sound.muted = store.muted
 	store.table(stage.setup.rules.game).commentary = stage.session.commentary
-	store.keep_lessons(stage.setup.rules.game, stage.session.introduced)
-	store.save()
+	# A match that ended while its last count was still being told is over
+	# all the same.
+	if stage.session.result() != null and not stage.is_reported():
+		store.record(stage.session.result())
+	_keep(stage)
 	open_lobby(stage.setup.rules.game)
 
 
@@ -177,6 +192,8 @@ func _open(scene: Node) -> void:
 func _close() -> void:
 	if current == null:
 		return
+	if current is MainMenu:
+		_take_switches(current as MainMenu)
 	if current is Lobby or current is MainMenu:
 		store.save()
 	remove_child(current)
@@ -199,28 +216,35 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		store.muted = not store.muted
 		_sound.muted = store.muted
 		get_viewport().set_input_as_handled()
+	elif key.keycode == KEY_V and (current == null or current is Lobby):
+		store.reduced_motion = not store.reduced_motion
+		_room.set_still(store.reduced_motion)
+		get_viewport().set_input_as_handled()
 
 
 func _build() -> void:
-	_felt = ColorRect.new()
-	_felt.color = ExampleStyle.FELT
-	_felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(_felt)
-	add_child(_felt)
+	_room = TableRoom.new(&"hearts")
+	_room.middle = Vector2(640.0, 640.0)
+	_room.reach = Vector2(1000.0, 486.0)
+	_room.lamp = Vector2(900.0, 300.0)
+	_room.window_at = Rect2(680.0, 28.0, 104.0, 92.0)
+	_room.seat("William", Vector2(880.0, 112.0), 1.25)
+	_room.seat("Emily", Vector2(1020.0, 116.0), 1.25)
+	_room.seat("James", Vector2(1160.0, 112.0), 1.25)
+	_room.set_still(true)
+	add_child(_room)
 	_games = Control.new()
 	_games.name = "Games"
 	_games.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_games.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_games)
-	var title: Label = ExampleStyle.label("DealTales", 60, true)
-	title.position = Vector2(60.0, 40.0)
+	var title: Label = ExampleStyle.title("DealTales", 64)
+	title.position = Vector2(58.0, 28.0)
 	_games.add_child(title)
 	var about: Label = ExampleStyle.label(
-		"Four card games, taught at the table by the people you play with.", 21
+		"Four card games, taught at the table by the people you play with.", 19
 	)
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	about.position = Vector2(64.0, 116.0)
+	about.position = Vector2(62.0, 112.0)
 	_games.add_child(about)
 	_add_tile(
 		&"hearts",
@@ -256,7 +280,7 @@ func _build() -> void:
 	quit.pressed.connect(_quit)
 	_games.add_child(quit)
 	var keys: Label = ExampleStyle.label(
-		"Left and Right choose. Enter opens. Esc goes back. M mutes.", 15
+		"Left and Right choose. Enter opens. Esc goes back. M mutes. V reduces motion.", 15
 	)
 	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
 	keys.position = Vector2(62.0, 684.0)

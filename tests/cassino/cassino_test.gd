@@ -188,3 +188,22 @@ func test_a_strategy_takes_big_cassino_when_it_can() -> void:
 		var move: DuelMove = strategy.choose(game.view(Duel.Seat.LEARNER)).move
 		assert_str(String(move.card.id)).is_equal("TC")
 		assert_bool(move.cards.has(DuelTestSupport.card("TD"))).is_true()
+
+
+## Nineteen small cards allow tens of thousands of captures. The players
+## still answer, and the largest capture is among those they look at.
+func test_a_crowded_table_is_answered_without_trying_everything() -> void:
+	var game: CassinoGame = DuelTestSupport.cassino(
+		"TS 9S 8S 7S", "KC", "AC AD AH 2C 2D 2H 3C 3D 3H 4C 4D 4H 5C 5D 6C 6D 7C 8C 9C"
+	)
+	var groups: Array[Array] = CassinoSums.groups_of(game._loose, 10)
+	var unions: Array[Array] = CassinoSums.unions(groups)
+	assert_int(unions.size()).is_between(100, CassinoSums.MOST_UNIONS + 1)
+	var most: int = 0
+	for union: Array in unions:
+		most = maxi(most, union.size())
+	assert_int(most).is_greater(10)
+	for who: Duel.Character in Duel.characters():
+		var player: DuelStrategy = DuelKit.strategy(Duel.GameId.CASSINO, who)
+		var choice: DuelChoice = player.choose(game.view(Duel.Seat.LEARNER))
+		assert_str(_check(game, choice.move)).is_equal("yes")

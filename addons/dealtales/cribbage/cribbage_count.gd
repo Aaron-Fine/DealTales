@@ -94,7 +94,10 @@ func spoken() -> String:
 	for index: int in range(items.size()):
 		running += items[index].points
 		var last: bool = index == items.size() - 1 and index > 0
-		said.append("%s%s %d" % ["and " if last else "", name_of(items[index]), running])
+		var words: String = name_of(items[index])
+		if index > 0 and items[index].key == &"pair" and items[index - 1].key == &"pair":
+			words = "another pair makes"
+		said.append("%s%s %d" % ["and " if last else "", words, running])
 	return DuelText.capital(", ".join(said)) + "."
 
 
@@ -108,7 +111,7 @@ static func name_of(item: Item) -> String:
 			return "a pair makes"
 		&"flush":
 			return "a flush makes"
-	return "one for his nob makes"
+	return "one for his nob, the jack of the starter’s suit, makes"
 
 
 ## One group on its own: "A run of three, 3 points".

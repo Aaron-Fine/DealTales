@@ -8,12 +8,12 @@ extends DuelStage
 const LAID_SCALE: float = 0.8
 const LAID_LEFT: float = 262.0
 const LAID_STEP: float = 74.0
-const LAID_OTHER_TOP: float = 180.0
-const LAID_LEARNER_TOP: float = 316.0
+const LAID_OTHER_TOP: float = 204.0
+const LAID_LEARNER_TOP: float = 340.0
 const CRIB_LEFT: float = 34.0
-const STARTER_AT: Vector2 = Vector2(150.0, 246.0)
+const STARTER_AT: Vector2 = Vector2(150.0, 272.0)
 const SHOW_LEFT: float = 236.0
-const SHOW_TOP: float = 232.0
+const SHOW_TOP: float = 262.0
 const SHOW_STEP: float = 108.0
 
 var board: CribBoard = CribBoard.new()
@@ -25,8 +25,7 @@ var _away: Array[PlayingCard] = []
 var _laid_out: Array[PlayingCard] = []
 var _is_crib: bool = false
 var _said: int = 0
-var _stepper: HBoxContainer
-var _said_label: Label
+var _stepper: NumberStepper
 
 
 func _build_table() -> void:
@@ -34,7 +33,7 @@ func _build_table() -> void:
 	board.size = SIDE.size
 	board.target = setup.rules.value(CribbageGame.TARGET)
 	add_child(board)
-	badge.position = Vector2(872.0, 250.0)
+	badge.position = Vector2(872.0, 278.0)
 	badge.hide()
 	add_child(badge)
 
@@ -48,7 +47,8 @@ func _seen() -> CribbageView:
 
 func _spots() -> Array[DuelSpot]:
 	var seen: CribbageView = _seen()
-	var spots: Array[DuelSpot] = _crib_spots(seen)
+	var spots: Array[DuelSpot] = _pack_spots(3)
+	spots.append_array(_crib_spots(seen))
 	if seen.starter != null:
 		var at: Vector2 = STARTER_AT
 		if not _laid_out.is_empty():
@@ -63,7 +63,7 @@ func _spots() -> Array[DuelSpot]:
 			spots.append(
 				DuelSpot.of(_laid_out[index], Vector2(SHOW_LEFT + SHOW_STEP * index, SHOW_TOP))
 			)
-	spots.append_array(_other_spots(46.0))
+	spots.append_array(_other_spots())
 	var hand: Array[DuelSpot] = _hand_spots(seen.hand, _away)
 	for spot: DuelSpot in hand:
 		var fits: bool = seen.count + DuelGame.pips(spot.card) <= CribbagePeg.LIMIT
@@ -83,7 +83,7 @@ func _crib_spots(seen: CribbageView) -> Array[DuelSpot]:
 	var spots: Array[DuelSpot] = []
 	if _is_crib and not _laid_out.is_empty():
 		return spots
-	var top: float = 318.0 if seen.dealer == Duel.Seat.LEARNER else 180.0
+	var top: float = 356.0 if seen.dealer == Duel.Seat.LEARNER else 224.0
 	for index: int in range(seen.crib_count):
 		var at: Vector2 = Vector2(CRIB_LEFT + 9.0 * index, top)
 		spots.append(DuelSpot.back("crib %d" % index, at, OTHER_SCALE))
@@ -118,7 +118,7 @@ func _show(event: DuelEvent) -> float:
 			_laid_out = []
 			sound.play(TableSound.FAN)
 			_redraw(0.4)
-			pause = 0.9
+			pause = 0.7 + _deal_seconds()
 		&"laid_away":
 			_away = []
 			sound.play(TableSound.SLIDE)
@@ -279,20 +279,8 @@ func _on_action(key: StringName) -> void:
 
 func _offer_count() -> void:
 	_ask("Left and Right change the number.")
-	_stepper = HBoxContainer.new()
-	_stepper.alignment = BoxContainer.ALIGNMENT_CENTER
-	_stepper.add_theme_constant_override("separation", 14)
-	for amount: int in [-1, 1]:
-		var step: Button = ExampleStyle.button("–" if amount < 0 else "+", 24)
-		step.custom_minimum_size = Vector2(56.0, 0.0)
-		step.focus_mode = Control.FOCUS_NONE
-		step.pressed.connect(say_more.bind(amount))
-		_stepper.add_child(step)
-	_said_label = ExampleStyle.label("0", 34, true)
-	_said_label.custom_minimum_size = Vector2(70.0, 0.0)
-	_said_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stepper.add_child(_said_label)
-	_stepper.move_child(_said_label, 1)
+	_stepper = NumberStepper.new()
+	_stepper.stepped.connect(say_more)
 	_action_box.add_child(_stepper)
 	_offer(&"say", "Say 0")
 
@@ -302,7 +290,7 @@ func say_more(amount: int) -> void:
 	if action_button(&"say") == null:
 		return
 	_said = clampi(_said + amount, 0, CribbageGame.MOST)
-	_said_label.text = str(_said)
+	_stepper.number = _said
 	action_button(&"say").text = "1   Say %d" % _said
 	sound.click()
 

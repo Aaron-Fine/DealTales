@@ -484,7 +484,7 @@ func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
 	var boxes: Array[Rect2] = []
 	for found: Node in _screen.find_children("*", "PanelContainer", true, false):
 		boxes.append((found as Control).get_global_rect())
-	assert_int(boxes.size()).is_equal(settings.catalog.size() + 7)
+	assert_int(boxes.size()).is_equal(settings.catalog.size() + 8)
 	assert_array(_screen.find_children("*", "Button", false, false)).contains(
 		[_screen.start_button(), _screen.start_open_button()]
 	)

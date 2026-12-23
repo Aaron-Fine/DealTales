@@ -127,6 +127,7 @@ func _play(seen: CribbageView) -> DuelChoice:
 		return DuelChoice.of(move, &"forced", "No other card fits under 31.")
 	var peg: CribbagePeg = CribbagePeg.of(DuelGame.with_card(open, best))
 	var choice: DuelChoice
+	var refused: String = _refused_points(open, options, peg.points)
 	if peg.points > 0:
 		choice = DuelChoice.of(move, &"take_points", "%s." % DuelText.capital(peg.text()))
 		choice.cards = peg.cards
@@ -135,8 +136,13 @@ func _play(seen: CribbageView) -> DuelChoice:
 			move,
 			&"least_risk",
 			(
-				"No points to take. At %d this leaves the least for a reply: about %s on average."
-				% [CribbagePeg.total(DuelGame.with_card(open, best)), DuelText.average(best_risk)]
+				"%s At %d %s leaves %s."
+				% [
+					refused,
+					CribbagePeg.total(DuelGame.with_card(open, best)),
+					HeartsRuleText.card_phrase(best),
+					_reply_words(best_risk)
+				]
 			)
 		)
 	elif open.is_empty() and character == Duel.Character.WILLIAM:
@@ -156,9 +162,30 @@ func _play(seen: CribbageView) -> DuelChoice:
 	return choice
 
 
-## What the other side scores with its next card on average, if it lays
-## the best of what it may hold. An estimate: every unseen card is taken
-## to be equally likely in that hand.
+## "No points to take.", or which card would have scored and was not laid.
+static func _refused_points(
+	open: Array[PlayingCard], options: Array[PlayingCard], taken: int
+) -> String:
+	for card: PlayingCard in options:
+		var points: int = CribbagePeg.of(DuelGame.with_card(open, card)).points
+		if points > taken:
+			return (
+				"%s would score %s now but invites more in return."
+				% [DuelText.capital(HeartsRuleText.card_phrase(card)), DuelText.points(points)]
+			)
+	return "No points to take."
+
+
+static func _reply_words(risk: float) -> String:
+	if risk < 0.35:
+		return "little for a reply"
+	return "a reply worth about %s on average" % DuelText.points(roundi(risk + 0.15))
+
+
+## What the other side scores with its next card on average, if it lays the
+## best of what it may hold. An estimate: every unseen card is taken to be
+## equally likely in that hand. Only one card is laid, so the best reply is
+## counted first and a lesser one only when that one is not held.
 static func risk_after(seen: CribbageView, card: PlayingCard) -> float:
 	var laid: Array[PlayingCard] = DuelGame.with_card(seen.open_cards(), card)
 	var known: Array[PlayingCard] = seen.hand + seen.away
@@ -175,13 +202,20 @@ static func risk_after(seen: CribbageView, card: PlayingCard) -> float:
 			left[DuelGame.order(each)] = left.get(DuelGame.order(each), 0) + 1
 			sample[DuelGame.order(each)] = each
 	var total: int = CribbagePeg.total(laid)
-	var risk: float = 0.0
+	var gains: Dictionary[int, int] = {}
 	for order: int in left:
 		var reply: PlayingCard = sample[order]
 		if total + DuelGame.pips(reply) > CribbagePeg.LIMIT:
 			continue
 		var gain: int = CribbagePeg.of(DuelGame.with_card(laid, reply)).points
 		if gain > 0:
-			var held: float = 1.0 - pow(1.0 - float(left[order]) / unseen, seen.other_count)
-			risk += gain * held
+			gains[order] = gain
+	var by_gain: Array[int] = gains.keys()
+	by_gain.sort_custom(func(a: int, b: int) -> bool: return gains[a] > gains[b])
+	var risk: float = 0.0
+	var not_yet: float = 1.0
+	for order: int in by_gain:
+		var held: float = 1.0 - pow(1.0 - float(left[order]) / unseen, seen.other_count)
+		risk += gains[order] * held * not_yet
+		not_yet *= 1.0 - held
 	return risk

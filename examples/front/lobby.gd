@@ -12,6 +12,7 @@ signal rules_requested
 signal practice_requested
 signal back_requested
 
+const SURE: String = "Drop the waiting match and start?"
 const ROW_LEFT: float = 560.0
 const ROW_WIDTH: float = 690.0
 const ROW_STEP: float = 74.0
@@ -34,16 +35,29 @@ var store: FrontStore
 
 var _buttons: Dictionary[StringName, Button] = {}
 var _rows: Array[SettingRow] = []
+var _record: Label
+var _portrait: Portrait
 
 
 func _ready() -> void:
 	name = "Lobby"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text(Duel.GAME_NAMES[game], Vector2(60.0, 40.0), 46, true, 460.0)
-	_text(ABOUT[game], Vector2(62.0, 108.0), 19, false, 440.0)
-	var record: Label = _text(store.record_text(game), Vector2(62.0, 196.0), 16, false, 440.0)
-	record.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	var room: TableRoom = TableRoom.new(Duel.GAME_KEYS[game])
+	room.middle = Vector2(640.0, 700.0)
+	room.reach = Vector2(1700.0, 780.0)
+	room.window_at = Rect2(1160.0, -120.0, 10.0, 10.0)
+	add_child(room)
+	var title: Label = ExampleStyle.title(Duel.GAME_NAMES[game], 48)
+	title.position = Vector2(60.0, 32.0)
+	add_child(title)
+	_portrait = Portrait.new("", 52.0)
+	_portrait.position = Vector2(400.0, 14.0)
+	add_child(_portrait)
+	_text(ABOUT[game], Vector2(62.0, 122.0), 19, false, 450.0)
+	_record = _text("", Vector2(62.0, 204.0), 16, false, 450.0)
+	_record.add_theme_color_override("font_color", ExampleStyle.GOLD)
+	_show_opponent()
 	_build_buttons()
 	_build_rows()
 	var keys: Label = _text(
@@ -73,7 +87,7 @@ func rows() -> Array[SettingRow]:
 
 func _build_buttons() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
-	column.position = Vector2(60.0, 240.0)
+	column.position = Vector2(60.0, 246.0)
 	column.custom_minimum_size = Vector2(400.0, 0.0)
 	column.add_theme_constant_override("separation", 12)
 	add_child(column)
@@ -86,20 +100,32 @@ func _build_buttons() -> void:
 			"Go on: you %d, %s %d" % [scores[0], Duel.character_name(stored.opponent), scores[1]],
 			continue_requested
 		)
-	_add(column, &"play", "New match", play_requested)
+	var fresh: Button = _add(column, &"play", "New match", play_requested)
+	if stored != null:
+		fresh.pressed.disconnect(play_requested.emit)
+		fresh.pressed.connect(_start_over.bind(fresh))
 	_add(column, &"rules", "How it is played", rules_requested)
 	if game == Duel.GameId.CRIBBAGE:
 		_add(column, &"practice", "Practice counting hands", practice_requested)
 	_add(column, &"back", "All games", back_requested)
 
 
-func _add(column: VBoxContainer, key: StringName, words: String, pressed: Signal) -> void:
+## A new match takes the place of the one that waits, so it is asked once
+## more before the stored one is dropped.
+func _start_over(fresh: Button) -> void:
+	if fresh.text == SURE:
+		play_requested.emit()
+	fresh.text = SURE
+
+
+func _add(column: VBoxContainer, key: StringName, words: String, pressed: Signal) -> Button:
 	var made: Button = ExampleStyle.button(words, 22)
 	made.name = "Lobby_%s" % key
 	made.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	made.pressed.connect(pressed.emit)
 	column.add_child(made)
 	_buttons[key] = made
+	return made
 
 
 func _build_rows() -> void:
@@ -109,7 +135,8 @@ func _build_rows() -> void:
 		"",
 		func() -> String: return HABITS[table.opponent],
 		func(steps: int) -> void:
-			table.opponent = _stepped(Duel.characters(), table.opponent, steps) as Duel.Character,
+			table.opponent = _stepped(Duel.characters(), table.opponent, steps) as Duel.Character
+			_show_opponent(),
 		func() -> bool: return table.opponent == Duel.Character.JAMES
 	)
 	for option: DuelOption in table.rules.options():
@@ -146,6 +173,18 @@ func _build_rows() -> void:
 		func(_steps: int) -> void: store.forget_lessons(game),
 		func() -> bool: return store.lessons(game).is_empty()
 	)
+
+
+## Who sits opposite, and how it went against them so far.
+func _show_opponent() -> void:
+	var who: Duel.Character = store.table(game).opponent
+	_portrait.who = Duel.character_name(who)
+	var words: PackedStringArray = PackedStringArray([store.record_text(game)])
+	if store.wins_against(game, who) > 0:
+		words.append("%d against %s" % [store.wins_against(game, who), Duel.character_name(who)])
+	if store.best_of(game) > 0:
+		words.append("best %s" % DuelText.points(store.best_of(game)))
+	_record.text = "   ·   ".join(words)
 
 
 func _lessons_text() -> String:

@@ -137,6 +137,30 @@ func test_what_a_card_takes_is_said_group_by_group() -> void:
 	assert_str(stage._taken_text()).is_equal("8")
 
 
+## Choosing the build of six and then making six adds to that build, the
+## same as making six without choosing it.
+func test_a_build_can_be_added_to_by_choosing_it() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.OFF)
+	_player.to_turn()
+	var game: CassinoGame = _stage.session._game as CassinoGame
+	game._hands[0] = DuelTestSupport.cards("6H 6S KD")
+	game._loose = DuelTestSupport.cards("9C")
+	var build: CassinoBuild = CassinoBuild.new()
+	build.number = 1
+	build.value = 6
+	build.owner = Duel.Seat.LEARNER
+	build.groups = [DuelTestSupport.cards("2D 4C")]
+	game._builds = [build]
+	_stage._settle()
+	for picked: String in ["", "4C"]:
+		_player.press_card(DuelTestSupport.card("6H"))
+		if not picked.is_empty():
+			_player.press_card(DuelTestSupport.card(picked))
+		assert_array(_stage.action_texts()).contains(["2   Build 6"])
+		_player.press_card(DuelTestSupport.card("6H"))
+	assert_str(_player.fault).is_empty()
+
+
 func test_a_concealed_hand_is_nowhere_in_the_tree() -> void:
 	var searched: int = 0
 	for game: Duel.GameId in Duel.games():
@@ -179,6 +203,23 @@ func test_the_other_hand_face_up_can_be_seen() -> void:
 	assert_int(shown.size()).is_equal(10)
 	for card: PlayingCard in shown:
 		assert_object(_stage.field.card_node(card)).is_not_null()
+
+
+## Home and End jump to the ends of the hand as it lies on the table.
+func test_home_and_end_reach_the_ends_of_the_hand() -> void:
+	_open(Duel.GameId.GIN, 7, Commentary.Level.OFF)
+	assert_bool(_player.to_turn()).is_true()
+	while not _stage.is_choosing() or _stage.field.enabled_cards().size() < 10:
+		_player.make(_stage.session.advise().move)
+		_player.to_turn()
+	var held: Array[PlayingCard] = _stage.field.enabled_cards()
+	await ExampleDriver.new(get_tree()).press(KEY_END)
+	var last: DuelCard = get_viewport().gui_get_focus_owner() as DuelCard
+	await ExampleDriver.new(get_tree()).press(KEY_HOME)
+	var first: DuelCard = get_viewport().gui_get_focus_owner() as DuelCard
+	for card: PlayingCard in held:
+		var x: float = _stage.field.card_node(card).spot.at.x
+		assert_bool(x >= first.spot.at.x and x <= last.spot.at.x).is_true()
 
 
 func test_dealing_again_starts_the_same_deal() -> void:

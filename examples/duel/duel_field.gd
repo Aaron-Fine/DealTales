@@ -3,7 +3,7 @@ class_name DuelField
 extends Control
 ## The cards of a two-player table. A stage says where every card belongs
 ## and the field gets them there: a card that is still on the table moves,
-## a new one comes from the stock and one that is gone leaves.
+## a new one comes from the pack and one that is gone leaves.
 ##
 ## A card that turns over is one node before and after. When the other
 ## side plays, one of its backs becomes that card, so it is seen to come
@@ -35,17 +35,18 @@ func arrange(spots: Array[DuelSpot], seconds: float) -> void:
 	for key: StringName in _cards:
 		if not wanted.has(key):
 			gone.append(key)
-	var fresh: int = 0
 	for index: int in range(spots.size()):
 		var spot: DuelSpot = spots[index]
-		if not _cards.has(spot.key):
-			_turn_over(gone, spot)
-		if not _cards.has(spot.key):
-			_add(spot)
-			fresh += 1
-			_cards[spot.key].take(spot, time * (1.0 + 0.12 * mini(fresh, 8)))
-		else:
-			_cards[spot.key].take(spot, time)
+		var known: bool = _cards.has(spot.key)
+		if not known:
+			_take_over(gone, spot)
+			if not _cards.has(spot.key):
+				_add(spot)
+		if known:
+			# Only a card that is dealt waits for its turn.
+			spot.delay = 0.0
+		_cards[spot.key].still = still
+		_cards[spot.key].take(spot, time)
 		move_child(_cards[spot.key], index)
 	for key: StringName in gone:
 		_send_off(key, time)
@@ -94,6 +95,19 @@ func land() -> void:
 		made.land()
 
 
+## The card of [param cards] that lies furthest to the left, or to the
+## right. Null for none.
+func outermost(cards: Array[PlayingCard], left: bool) -> PlayingCard:
+	var found: PlayingCard = null
+	for card: PlayingCard in cards:
+		if card_node(card) == null:
+			continue
+		var x: float = card_node(card).spot.at.x
+		if found == null or (x < card_node(found).spot.at.x) == left:
+			found = card
+	return found
+
+
 func focus_card(card: PlayingCard) -> void:
 	var made: DuelCard = card_node(card)
 	if made != null and made.focus_mode != Control.FOCUS_NONE:
@@ -101,22 +115,32 @@ func focus_card(card: PlayingCard) -> void:
 
 
 ## One card leaves a hidden place for an open one, or the other way: use
-## its node for the new spot, so it is seen to turn over.
-func _turn_over(gone: Array[StringName], spot: DuelSpot) -> void:
+## its node for the new spot, so it is seen to turn over. A back that goes
+## to another hidden place, such as a card laid away to the crib, moves
+## there face down.
+func _take_over(gone: Array[StringName], spot: DuelSpot) -> void:
+	var found: StringName = &""
 	for key: StringName in gone:
-		var made: DuelCard = _cards[key]
-		if (made.card() == null) != (spot.card == null):
-			gone.erase(key)
-			_cards.erase(key)
-			_cards[spot.key] = made
-			return
+		if (_cards[key].card() == null) != (spot.card == null):
+			found = key
+			break
+		if found == &"" and spot.card == null and _cards[key].card() == null:
+			found = key
+	if found == &"":
+		return
+	gone.erase(found)
+	_cards[spot.key] = _cards[found]
+	_cards.erase(found)
+	spot.delay = 0.0
 
 
 func _add(spot: DuelSpot) -> void:
 	var made: DuelCard = DuelCard.new()
 	made.name = "Card"
-	made.position = source
-	made.scale = Vector2.ONE * spot.scale
+	made.start_from(
+		spot.from if spot.from.is_finite() else source,
+		spot.from_scale if spot.from_scale > 0.0 else spot.scale
+	)
 	made.pressed.connect(_on_pressed.bind(made))
 	add_child(made)
 	_cards[spot.key] = made
@@ -133,6 +157,7 @@ func _send_off(key: StringName, seconds: float) -> void:
 		made.queue_free()
 		return
 	made.stop()
+	made.z_index = DuelCard.FLIGHT_Z
 	var leave: Tween = made.create_tween().set_parallel()
 	leave.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	leave.tween_property(made, "position", target, seconds * 1.3)

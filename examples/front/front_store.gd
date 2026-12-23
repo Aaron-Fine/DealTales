@@ -7,7 +7,8 @@ extends RefCounted
 ## writes it, and the add-on never knows it exists.
 ##
 ## A file that is missing, damaged or from another version counts as
-## empty, part by part: a bad match does not cost the record. An empty
+## empty, part by part: a bad match does not cost the record. A file that
+## cannot be read at all is copied beside itself as [code].old[/code] first. An empty
 ## [member path] keeps everything in memory, for tests and scripted runs.
 
 const PATH: String = "user://dealtales.json"
@@ -29,6 +30,9 @@ var _matches: Dictionary[Duel.GameId, Dictionary] = {}
 var _played: Dictionary[Duel.GameId, int] = {}
 var _won: Dictionary[Duel.GameId, int] = {}
 var _lessons: Dictionary[Duel.GameId, Array] = {}
+## Wins against each character, and the most scored at once.
+var _beaten: Dictionary[Duel.GameId, Dictionary] = {}
+var _best: Dictionary[Duel.GameId, int] = {}
 
 
 func _init(file: String = PATH) -> void:
@@ -38,11 +42,18 @@ func _init(file: String = PATH) -> void:
 		_played[game] = 0
 		_won[game] = 0
 		_lessons[game] = []
+		_beaten[game] = {}
+		_best[game] = 0
 	if not path.is_empty() and FileAccess.file_exists(path):
 		var reader: JSON = JSON.new()
+		var data: Dictionary = {}
 		if reader.parse(FileAccess.get_file_as_string(path)) == OK and reader.data is Dictionary:
-			var data: Dictionary = reader.data
+			data = reader.data
+		if _count(data.get("schema")) == SCHEMA:
 			_read(data)
+		else:
+			# Not ours to read, so not ours to write over either.
+			DirAccess.copy_absolute(path, path + ".old")
 
 
 ## The table last chosen for a game, to change in place.
@@ -91,11 +102,33 @@ func stored_match(game: Duel.GameId) -> DuelSetup:
 	return setup
 
 
-func record(result: DuelResult) -> void:
+## Counts a match. Returns what was special about it, or nothing.
+func record(result: DuelResult) -> String:
+	var remark: String = ""
+	var most: int = result.best[Duel.Seat.LEARNER]
+	if most > _best[result.game]:
+		if _best[result.game] > 0:
+			remark = "A personal best"
+		_best[result.game] = most
 	_played[result.game] += 1
 	if result.learner_won():
 		_won[result.game] += 1
+		var who: String = Duel.CHARACTER_KEYS[result.opponent]
+		var before: int = wins_against(result.game, result.opponent)
+		_beaten[result.game][who] = before + 1
+		if before == 0:
+			remark = "Your first win against %s" % result.opponent_name
 	_matches.erase(result.game)
+	return remark
+
+
+func wins_against(game: Duel.GameId, who: Duel.Character) -> int:
+	return _count(_beaten[game].get(String(Duel.CHARACTER_KEYS[who])))
+
+
+## The most the learner scored at once in a game.
+func best_of(game: Duel.GameId) -> int:
+	return _best[game]
 
 
 func record_text(game: Duel.GameId) -> String:
@@ -138,6 +171,8 @@ func to_data() -> Dictionary:
 			"table": _tables[game].to_data(),
 			"played": _played[game],
 			"won": _won[game],
+			"beaten": _beaten[game].duplicate(),
+			"best": _best[game],
 			"lessons": _lessons[game].map(func(key: StringName) -> String: return String(key)),
 		}
 		if _matches.has(game):
@@ -162,8 +197,6 @@ func to_data() -> Dictionary:
 
 
 func _read(data: Dictionary) -> void:
-	if _count(data.get("schema")) != SCHEMA:
-		return
 	muted = data.get("muted") == true
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
@@ -207,6 +240,13 @@ func _read_game(game: Duel.GameId, part: Dictionary) -> void:
 		_tables[game] = chosen
 	_played[game] = _count(part.get("played"))
 	_won[game] = mini(_count(part.get("won")), _played[game])
+	_best[game] = _count(part.get("best"))
+	var beaten: Variant = part.get("beaten")
+	if beaten is Dictionary:
+		var wins: Dictionary = beaten
+		for who: Duel.Character in Duel.characters():
+			var key: String = Duel.CHARACTER_KEYS[who]
+			_beaten[game][key] = _count(wins.get(key))
 	var had: Variant = part.get("lessons")
 	if had is Array:
 		var keys: Array = had

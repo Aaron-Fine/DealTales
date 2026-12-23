@@ -20,16 +20,32 @@ signal exit_requested
 signal match_finished(result: DuelResult)
 ## A deal is about to start: a good moment for a host to store the match.
 signal deal_started
+## A deal is counted and the match goes on: the next good moment.
+signal deal_counted
 
-const HAND_TOP: float = 556.0
+const HAND_TOP: float = 562.0
 const HAND_LEFT: float = 236.0
 const HAND_RIGHT: float = 962.0
-const OTHER_TOP: float = 56.0
-const OTHER_SCALE: float = 0.66
+const PLATE_TOP: float = 58.0
+## The middle of the other hand: backs held up close together, or faces at
+## a face-up table.
+const OTHER_AT: Vector2 = Vector2(491.0, 163.0)
+const OTHER_SCALE: float = 0.5
+const OTHER_STEP: float = 21.0
+const OPEN_SCALE: float = 0.62
+const OPEN_STEP: float = 38.0
+const SITTER_AT: Vector2 = Vector2(491.0, 100.0)
+## The rest of the pack, on the dealer's side of the table.
+const PACK_AT: Array[Vector2] = [Vector2(40.0, 486.0), Vector2(690.0, 128.0)]
+const PACK_KEY: StringName = &"pack"
+## The longer a hand is dealt, the longer the learner waits for it.
+const DEAL_STEP: float = 0.055
+## How strongly the learner's hand is bent.
+const HAND_ARC: float = 2400.0
 const RAISE: float = 20.0
-const MIDDLE: Rect2 = Rect2(20.0, 166.0, 942.0, 276.0)
+const MIDDLE: Rect2 = Rect2(20.0, 194.0, 942.0, 276.0)
 const SIDE: Rect2 = Rect2(982.0, 166.0, 278.0, 376.0)
-const BAND: Rect2 = Rect2(20.0, 452.0, 942.0, 90.0)
+const BAND: Rect2 = Rect2(110.0, 474.0, 762.0, 78.0)
 const BUBBLE: Rect2 = Rect2(668.0, 62.0, 592.0, 58.0)
 const ACTIONS: Rect2 = Rect2(982.0, 552.0, 278.0, 150.0)
 const MOVE_SECONDS: float = 0.34
@@ -47,9 +63,12 @@ var sound: TableSound = TableSound.new()
 var balloon: LessonBalloon = LessonBalloon.new()
 var bubble: LessonBalloon = LessonBalloon.new()
 var plates: Array[DuelPlate] = []
+var room: TableRoom
 ## The rules page while it is open.
 var rules_screen: RulesScreen
 var result_panel: DuelResultPanel
+## What a host adds to the end of a match while it hears of it.
+var remark: String = ""
 
 ## The view on screen.
 var _view: DuelView
@@ -59,11 +78,13 @@ var _hold: float = 0.0
 var _steps: Array[Step] = []
 var _marked: Array[PlayingCard] = []
 var _reported: bool = false
+var _dealing: bool = false
 ## True while a count is still being gone through: the new score is not
 ## shown before the end of it.
 var _scores_wait: bool = false
 var _title: Label
 var _tools: HBoxContainer
+var _switches: Label
 var _tool_buttons: Dictionary[StringName, Button] = {}
 var _story: Label
 var _prompt: Label
@@ -196,11 +217,26 @@ func _show_event(event: DuelEvent) -> void:
 	_chosen = null
 	if event.kind == &"deal":
 		field.clear()
+		room.calm_down()
 		deal_started.emit()
 	_tell(event.text)
+	_dealing = event.kind == &"deal" or event.kind == &"new_cards"
 	_hold = _show(event)
+	_dealing = false
+	_feel(event)
 	_update_plates()
 	_refresh_side()
+
+
+## The other side shows how it takes a good or a bad moment. Everything it
+## answers to lies open on the table.
+func _feel(event: DuelEvent) -> void:
+	if event.points < 5:
+		return
+	room.set_mood(
+		setup.name_of_opponent(),
+		CharacterArt.Mood.PLEASED if event.side == Duel.Seat.OPPONENT else CharacterArt.Mood.RUEFUL
+	)
 
 
 func _settle() -> void:
@@ -219,7 +255,13 @@ func _settle() -> void:
 	_focus_something()
 
 
+## Whether the end of the match was reported.
+func is_reported() -> bool:
+	return _reported
+
+
 func _offer_next_deal() -> void:
+	deal_counted.emit()
 	_ask("")
 	_offer(&"next", "Next deal")
 
@@ -229,15 +271,23 @@ func _finish() -> void:
 	var result: DuelResult = session.result()
 	if not _reported:
 		_reported = true
+		remark = ""
 		match_finished.emit(result)
 	result_panel = DuelResultPanel.new()
 	result_panel.result = result
+	result_panel.remark = remark
 	result_panel.again_pressed.connect(play_again)
 	result_panel.leave_pressed.connect(exit_requested.emit)
 	add_child(result_panel)
-	if result.learner_won():
-		fx.moon(plates[Duel.Seat.LEARNER].heart())
-	sound.play(TableSound.FAN)
+	var won: bool = result.learner_won()
+	room.set_mood(
+		setup.name_of_opponent(), CharacterArt.Mood.RUEFUL if won else CharacterArt.Mood.PLEASED
+	)
+	if won and not reduced_motion:
+		var shower: Confetti = Confetti.new(Rect2(20.0, 40.0, 942.0, 560.0))
+		shower.z_index = 4
+		add_child(shower)
+	sound.play(TableSound.QUEEN if won else TableSound.FAN, -10.0, 1.25 if won else 0.8)
 
 
 ## Another match under the same rules with new cards.
@@ -292,7 +342,8 @@ func _show_line(line: DuelLine) -> void:
 		DuelLine.Kind.LESSON, DuelLine.Kind.VERDICT:
 			_marked = line.cards.duplicate()
 			if line.is_praise:
-				fx.praise(plates[Duel.Seat.LEARNER].heart())
+				if not reduced_motion:
+					fx.praise(plates[Duel.Seat.LEARNER].heart())
 				sound.play(TableSound.TICK, -14.0, 1.6)
 			_redraw()
 			balloon.show_text(line.speaker, line.text, "", "", true)
@@ -315,7 +366,7 @@ func _say(speaker: String, text: String) -> void:
 func _react(line: DuelLine) -> void:
 	_talk_ticket += 1
 	var ticket: int = _talk_ticket
-	var words: String = await _words.resolve(line.key, line.speaker, setup.seed_value)
+	var words: String = await _words.resolve(line.key, line.character, setup.seed_value)
 	if ticket == _talk_ticket and is_inside_tree():
 		_say(line.speaker, words)
 
@@ -430,38 +481,100 @@ func _redraw(seconds: float = MOVE_SECONDS) -> void:
 	for spot: DuelSpot in spots:
 		if spot.card != null and _marked.has(spot.card):
 			spot.lit = true
+	var pace: float = 0.5 if fast else 1.0
+	_deal_out(spots, pace)
 	field.still = reduced_motion
-	field.arrange(spots, seconds * (0.5 if fast else 1.0))
+	field.arrange(spots, seconds * pace)
+
+
+## Every new card comes off the pack. A deal goes around: a card to the
+## side that did not deal, a card to the dealer, and the table last.
+func _deal_out(spots: Array[DuelSpot], pace: float) -> void:
+	var pack: Vector2 = _pack_at()
+	var turns: Array[int] = [0, 0]
+	for spot: DuelSpot in spots:
+		spot.from = pack
+		spot.from_scale = _pack_scale()
+		if not _dealing:
+			continue
+		var side: int = _side_of(spot)
+		if side < 0:
+			var dealt: int = _view.hand.size() + _view.other_count
+			spot.delay = (dealt + turns[0] + turns[1]) * DEAL_STEP * pace * 0.5
+			continue
+		spot.delay = (turns[side] * 2 + (1 if side == _view.dealer else 0)) * DEAL_STEP * pace
+		turns[side] += 1
+
+
+## The hand a spot belongs to, or -1 for the middle of the table.
+func _side_of(spot: DuelSpot) -> int:
+	if String(spot.key).begins_with("other ") or _view.shown.has(spot.card):
+		return Duel.Seat.OPPONENT
+	return Duel.Seat.LEARNER if _view.hand.has(spot.card) else -1
+
+
+## How long a deal takes to come round, before the last card has landed.
+func _deal_seconds() -> float:
+	return (_view.hand.size() + _view.other_count + 4) * DEAL_STEP
+
+
+## Where new cards come from.
+func _pack_at() -> Vector2:
+	return PACK_AT[_view.dealer]
+
+
+func _pack_scale() -> float:
+	return OTHER_SCALE
+
+
+## The pack as a small pile of backs beside whoever dealt.
+func _pack_spots(cards_left: int) -> Array[DuelSpot]:
+	var spots: Array[DuelSpot] = []
+	for index: int in range(mini(3, cards_left)):
+		var lies: DuelSpot = DuelSpot.back(
+			"%s %d" % [PACK_KEY, index], _pack_at() + Vector2(-2.0, -2.0) * index, _pack_scale()
+		)
+		lies.note = "the pack"
+		spots.append(lies)
+	return spots
 
 
 ## The spots of the learner's hand, centered in its room.
 func _hand_spots(cards: Array[PlayingCard], raised: Array[PlayingCard]) -> Array[DuelSpot]:
 	var spots: Array[DuelSpot] = []
-	var room: float = HAND_RIGHT - HAND_LEFT - DuelCard.SIZE.x
-	var step: float = minf(106.0, room / maxf(1.0, cards.size() - 1.0))
-	var left: float = HAND_LEFT + (room - step * (cards.size() - 1)) * 0.5
+	var wide: float = HAND_RIGHT - HAND_LEFT - DuelCard.SIZE.x
+	var step: float = minf(106.0, wide / maxf(1.0, cards.size() - 1.0))
+	var left: float = HAND_LEFT + (wide - step * (cards.size() - 1)) * 0.5
 	for index: int in range(cards.size()):
+		var aside: float = step * (index - (cards.size() - 1) * 0.5)
 		var spot: DuelSpot = DuelSpot.of(cards[index], Vector2(left + step * index, HAND_TOP))
+		spot.turn = aside / HAND_ARC
+		spot.at.y += aside * aside / (2.0 * HAND_ARC)
 		spot.enabled = is_choosing()
-		spot.fanned = step < 90.0 and index < cards.size() - 1
 		if raised.has(cards[index]):
-			spot.at.y -= RAISE
+			spot.at += Vector2(sin(spot.turn), -cos(spot.turn)) * RAISE
 			spot.note = "chosen"
 		spots.append(spot)
 	return spots
 
 
-## The other hand: backs, or faces at a face-up table.
-func _other_spots(step: float = 40.0) -> Array[DuelSpot]:
+## The other hand: a fan of backs, or faces at a face-up table.
+func _other_spots() -> Array[DuelSpot]:
 	var spots: Array[DuelSpot] = []
 	for index: int in range(_view.other_count):
-		var at: Vector2 = Vector2(HAND_LEFT + step * index, OTHER_TOP)
-		if index < _view.shown.size():
-			var open: DuelSpot = DuelSpot.of(_view.shown[index], at, OTHER_SCALE)
-			open.fanned = true
-			spots.append(open)
-		else:
-			spots.append(DuelSpot.back("other %d" % index, at, OTHER_SCALE))
+		var open: bool = index < _view.shown.size()
+		var scaled: float = OPEN_SCALE if open else OTHER_SCALE
+		var aside: float = index - (_view.other_count - 1) * 0.5
+		aside *= OPEN_STEP if open else OTHER_STEP
+		var at: Vector2 = OTHER_AT + Vector2(aside, 0.0) - DuelCard.SIZE * 0.5 * scaled
+		if open:
+			spots.append(DuelSpot.of(_view.shown[index], at, scaled))
+			continue
+		var held: DuelSpot = DuelSpot.back("other %d" % index, at, scaled)
+		# Held toward the other side, so the fan opens away from the learner.
+		held.turn = -aside / 420.0
+		held.at.y -= aside * aside / 840.0
+		spots.append(held)
 	return spots
 
 
@@ -505,6 +618,7 @@ func open_rules() -> void:
 		return
 	rules_screen = RulesScreen.new()
 	rules_screen.name = "Rules"
+	rules_screen.z_index = 6
 	rules_screen.entries = DuelRulesReference.entries(session.rules())
 	rules_screen.subtitle = "%s as it is played here." % Duel.GAME_NAMES[setup.rules.game]
 	rules_screen.back_requested.connect(close_rules)
@@ -545,6 +659,9 @@ func set_reduced_motion(value: bool) -> void:
 	reduced_motion = value
 	balloon.reduced_motion = value
 	bubble.reduced_motion = value
+	fx.still = value
+	if room != null:
+		room.set_still(value)
 	if value:
 		field.land()
 		fx.clear()
@@ -566,8 +683,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.keycode == KEY_M:
 		set_muted(not muted)
+		_refresh_tools()
 	elif key.keycode == KEY_V:
 		set_reduced_motion(not reduced_motion)
+		_refresh_tools()
 	elif is_paused():
 		handled = false
 	else:
@@ -588,6 +707,12 @@ func _on_table_key(keycode: Key) -> bool:
 			cycle_talk()
 		KEY_F:
 			set_fast(not fast)
+		KEY_HOME, KEY_END:
+			var mine: Array[PlayingCard] = field.enabled_cards().filter(_view.hand.has)
+			var end: PlayingCard = field.outermost(mine, keycode == KEY_HOME)
+			if end == null:
+				return false
+			field.focus_card(end)
 		_:
 			var index: int = int(keycode) - int(KEY_1)
 			if index < 0 or index >= _actions.size() or _actions[index].disabled:
@@ -600,6 +725,7 @@ func _refresh_tools() -> void:
 	_tool_buttons[&"talk"].text = (
 		"C  Commentary: %s" % PlaySettings.COMMENTARY_TEXTS[session.commentary].to_lower()
 	)
+	_switches.text = ExampleStyle.controls(muted, reduced_motion)
 	_tool_buttons[&"fast"].text = "F  Speed: %s" % ("fast" if fast else "normal")
 	_title.text = ("%s against %s" % [Duel.GAME_NAMES[setup.rules.game], session.opponent_name()])
 
@@ -613,10 +739,10 @@ func _focus_something() -> void:
 	if owner_now != null and is_ancestor_of(owner_now) and owner_now.focus_mode != FOCUS_NONE:
 		return
 	var cards: Array[PlayingCard] = field.enabled_cards()
-	for card: PlayingCard in _view.hand:
-		if cards.has(card):
-			field.focus_card(card)
-			return
+	var first: PlayingCard = field.outermost(cards.filter(_view.hand.has), true)
+	if first != null:
+		field.focus_card(first)
+		return
 	for made: Button in _actions:
 		if not made.disabled:
 			made.grab_focus()
@@ -639,6 +765,11 @@ func _update_plates() -> void:
 			plates[side].set_score(_view.scores[side], 0.0 if reduced_motion else 0.6)
 		plates[side].active = _view.to_act == side and not session.is_deal_over()
 		plates[side].set_role(_role(side))
+	var turn: int = _view.to_act if not session.is_deal_over() else -1
+	room.watch(
+		plates[Duel.Seat.LEARNER].heart() if turn == Duel.Seat.LEARNER else MIDDLE.get_center(),
+		setup.name_of_opponent() if turn == Duel.Seat.OPPONENT else ""
+	)
 
 
 ## What a plate says under the score.
@@ -650,20 +781,22 @@ func _role(side: Duel.Seat) -> String:
 
 
 func _build() -> void:
-	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(felt)
-	add_child(felt)
-	_title = ExampleStyle.label("", 22, true)
-	_title.position = Vector2(20.0, 10.0)
+	room = TableRoom.new(Duel.GAME_KEYS[setup.rules.game])
+	room.middle = Vector2(SITTER_AT.x, 566.0)
+	room.reach = Vector2(860.0, 414.0)
+	room.lamp = Vector2(SITTER_AT.x, 330.0)
+	room.window_at = Rect2(262.0, 50.0, 104.0, 92.0)
+	room.seat(setup.name_of_opponent(), SITTER_AT, 1.3)
+	room.set_still(reduced_motion)
+	add_child(room)
+	_title = ExampleStyle.title("", 24)
+	_title.position = Vector2(20.0, 8.0)
 	add_child(_title)
 	_build_tools()
-	var other: DuelPlate = DuelPlate.new(Duel.character_name(setup.opponent))
-	other.position = Vector2(20.0, OTHER_TOP)
+	var other: DuelPlate = DuelPlate.new(setup.name_of_opponent())
+	other.position = Vector2(20.0, PLATE_TOP)
 	var learner: DuelPlate = DuelPlate.new("You")
-	learner.position = Vector2(20.0, HAND_TOP + 24.0)
+	learner.position = Vector2(20.0, HAND_TOP + 22.0)
 	plates = [learner, other]
 	_build_table()
 	add_child(field)
@@ -673,9 +806,9 @@ func _build() -> void:
 	add_child(other)
 	_story = _band_label(20, 0.0)
 	_story.name = "Story"
-	_prompt = _band_label(17, 38.0)
+	_prompt = _band_label(17, 36.0)
 	_prompt.name = "Prompt"
-	_prompt.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_prompt.add_theme_color_override("font_color", ExampleStyle.TITLE)
 	_action_box = VBoxContainer.new()
 	_action_box.name = "Actions"
 	_action_box.position = ACTIONS.position
@@ -686,6 +819,8 @@ func _build() -> void:
 		each.compact = true
 		each.fast = fast
 		each.reduced_motion = reduced_motion
+		# Over a card in flight.
+		each.z_index = 2
 		add_child(each)
 	bubble.name = "Bubble"
 	bubble.place(BUBBLE)
@@ -721,6 +856,11 @@ func _build_tools() -> void:
 	_add_tool(&"fast", "", _toggle_fast)
 	_add_tool(&"again", "R  Deal again", deal_again)
 	_add_tool(&"leave", "Esc  Leave", exit_requested.emit)
+	_switches = ExampleStyle.label("", 15)
+	_switches.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_switches.position = Vector2(20.0, 688.0)
+	_switches.size = Vector2(400.0, 22.0)
+	add_child(_switches)
 
 
 func _toggle_fast() -> void:

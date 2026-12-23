@@ -3,6 +3,8 @@ class_name CassinoSums
 extends RefCounted
 ## Which cards add up to what. Picture cards have no number and never
 ## take part in a sum.
+## The most sets of groups looked at for one card. See [method unions].
+const MOST_UNIONS: int = 400
 
 
 static func has_number(card: PlayingCard) -> bool:
@@ -79,32 +81,43 @@ static func _grow(
 
 
 ## Every set of cards made of groups that share no card, the empty set
-## first.
-static func unions(groups: Array[Array]) -> Array[Array]:
-	var found: Array[Array] = [[]]
-	var seen: Dictionary[String, bool] = {}
-	_join(groups, 0, [], found, seen)
-	return found
-
-
-static func _join(
-	groups: Array[Array],
-	from: int,
-	taken: Array,
-	found: Array[Array],
-	seen: Dictionary[String, bool]
-) -> void:
-	for index: int in range(from, groups.size()):
-		var free: bool = true
-		for card: PlayingCard in groups[index]:
-			free = free and not taken.has(card)
-		if not free:
+## first. Each set is made once however many ways it splits into groups, or
+## a table full of small cards would keep a player waiting for seconds.
+##
+## A crowded table allows tens of thousands of them. No more than [param most]
+## are made then, and one that takes as much as it can is always among them.
+static func unions(groups: Array[Array], most: int = MOST_UNIONS) -> Array[Array]:
+	var bits: Dictionary[PlayingCard, int] = {}
+	var cards: Array[PlayingCard] = []
+	var masks: Array[int] = []
+	var made: Dictionary[int, bool] = {0: true}
+	for group: Array in groups:
+		var mask: int = 0
+		for card: PlayingCard in group:
+			if not bits.has(card):
+				bits[card] = 1 << cards.size()
+				cards.append(card)
+			mask |= bits[card]
+		masks.append(mask)
+		if made.size() >= most:
 			continue
-		var more: Array[PlayingCard] = []
-		more.assign(taken + groups[index])
-		more.sort_custom(PlayingCard.hand_order)
-		var key: String = DuelView.ids(more)
-		if not seen.has(key):
-			seen[key] = true
-			found.append(more)
-		_join(groups, index + 1, more, found, seen)
+		for earlier: int in made.keys():
+			if earlier & mask == 0:
+				made[earlier | mask] = true
+			if made.size() >= most:
+				break
+	if made.size() >= most:
+		var greedy: int = 0
+		for mask: int in masks:
+			if greedy & mask == 0:
+				greedy |= mask
+		made[greedy] = true
+	var found: Array[Array] = []
+	for mask: int in made:
+		var together: Array[PlayingCard] = []
+		for index: int in range(cards.size()):
+			if mask & (1 << index):
+				together.append(cards[index])
+		together.sort_custom(PlayingCard.hand_order)
+		found.append(together)
+	return found

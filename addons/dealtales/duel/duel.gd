@@ -25,6 +25,12 @@ const GAME_NAMES: Dictionary[GameId, String] = {
 	GameId.CRIBBAGE: "Cribbage",
 	GameId.GIN: "Gin Rummy",
 }
+## What a character's authored lines are filed under, whatever it is called.
+const CHARACTER_KEYS: Dictionary[Character, StringName] = {
+	Character.JAMES: &"james",
+	Character.WILLIAM: &"william",
+	Character.EMILY: &"emily",
+}
 const CHARACTER_NAMES: Dictionary[Character, String] = {
 	Character.JAMES: "James",
 	Character.WILLIAM: "William",

@@ -12,8 +12,11 @@ static func make(setup: DuelSetup) -> DuelStage:
 			stage = CribbageStage.new()
 		Duel.GameId.GIN:
 			stage = GinStage.new()
-		_:
+		Duel.GameId.CASSINO:
 			stage = CassinoStage.new()
+		_:
+			push_error("There is no table for game %d." % setup.rules.game)
+			return null
 	stage.name = "Table"
 	stage.setup = setup
 	return stage

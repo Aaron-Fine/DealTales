@@ -22,7 +22,7 @@ func after_test() -> void:
 
 
 func _forget() -> void:
-	for path: String in [FILE, FILE + ".new"]:
+	for path: String in [FILE, FILE + ".new", FILE + ".old"]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 
@@ -154,6 +154,92 @@ func test_a_match_left_in_the_middle_goes_on_from_its_deal() -> void:
 	assert_str(DuelView.ids(stage.session.view().hand)).is_equal(hand)
 
 
+## Left with a deal counted and the next one not yet dealt, the match keeps
+## the points of that deal.
+func test_a_match_left_after_a_deal_is_counted_keeps_its_points() -> void:
+	for game: Duel.GameId in Duel.games():
+		await _open()
+		_door.open_table(_door.store.new_match(game, 7))
+		var stage: DuelStage = _door.current as DuelStage
+		var player: DuelTablePlayer = DuelTablePlayer.new(stage)
+		while player.fault.is_empty() and player.to_turn() and stage.is_choosing():
+			player.make(stage.session.advise().move)
+		assert_str(player.fault).is_empty()
+		var scores: Array[int] = stage.session.scores()
+		assert_int(scores[0] + scores[1]).is_greater(0)
+		stage.exit_requested.emit()
+		var later: DuelSetup = _door.store.stored_match(game)
+		assert_array(later.mark.scores).is_equal(scores)
+		assert_int(later.mark.deal_number).is_equal(2)
+		_door.free()
+
+
+## Leaving a table before its first card must not cost the match on file.
+func test_a_match_opened_and_left_at_once_still_waits() -> void:
+	await _open()
+	var store: FrontStore = _door.store
+	var session: DuelSession = DuelSession.new(store.new_match(Duel.GameId.GIN, 7))
+	session.next()
+	store.keep_match(Duel.GameId.GIN, session.to_resume())
+	_door.open_table(store.stored_match(Duel.GameId.GIN))
+	(_door.current as DuelStage).exit_requested.emit()
+	assert_object(store.stored_match(Duel.GameId.GIN)).is_not_null()
+
+
+## A new match takes the place of the waiting one, so it is asked twice.
+func test_a_new_match_asks_before_it_drops_the_one_that_waits() -> void:
+	await _open()
+	var store: FrontStore = _door.store
+	var session: DuelSession = DuelSession.new(store.new_match(Duel.GameId.GIN, 7))
+	session.next()
+	store.keep_match(Duel.GameId.GIN, session.to_resume())
+	_door.open_lobby(Duel.GameId.GIN)
+	var fresh: Button = (_door.current as Lobby).button(&"play")
+	fresh.pressed.emit()
+	assert_bool(_door.current is Lobby).is_true()
+	assert_str(fresh.text).is_equal(Lobby.SURE)
+	assert_object(store.stored_match(Duel.GameId.GIN)).is_not_null()
+	fresh.pressed.emit()
+	assert_bool(_door.current is DuelStage).is_true()
+
+
+func test_sound_and_motion_are_one_choice_for_every_game() -> void:
+	var store: FrontStore = FrontStore.new("")
+	store.muted = true
+	store.reduced_motion = true
+	await _open(store)
+	_door.open_hearts()
+	var menu: MainMenu = _door.current as MainMenu
+	menu.open_normal_hand()
+	var table: HandStage = menu.current as HandStage
+	assert_bool(table.muted).is_true()
+	assert_bool(table.reduced_motion).is_true()
+	table.muted = false
+	menu.close_current()
+	menu.leave_requested.emit()
+	assert_bool(store.muted).is_false()
+	assert_bool(store.reduced_motion).is_true()
+
+
+## Dealing the last hand again ends the same match a second time.
+func test_a_hearts_match_is_counted_once_however_often_it_ends() -> void:
+	await _open()
+	_door.open_hearts()
+	var menu: MainMenu = _door.current as MainMenu
+	menu.open_normal_hand()
+	var table: HandStage = menu.current as HandStage
+	var setup: HandSetup = PlaySettings.plain().make_setup()
+	var result: MatchResult = HeartsRunner.new().run(setup)
+	var won: int = 1 if result.winners.has(Hearts.Seat.LEARNER) else 0
+	for _time: int in range(2):
+		table.match_finished.emit(result)
+	assert_int(_door.store.hearts_played).is_equal(1)
+	assert_int(_door.store.hearts_won).is_equal(won)
+	table.begin()
+	table.match_finished.emit(result)
+	assert_int(_door.store.hearts_played).is_equal(2)
+
+
 func test_a_finished_match_is_counted_and_no_longer_waits() -> void:
 	var store: FrontStore = FrontStore.new("")
 	assert_str(store.record_text(Duel.GameId.CASSINO)).is_equal("Not played yet")
@@ -177,6 +263,7 @@ func test_a_damaged_file_costs_only_its_damaged_part() -> void:
 		_write(text)
 		var empty: FrontStore = FrontStore.new(FILE)
 		assert_bool(empty.muted).is_false()
+		assert_str(FileAccess.get_file_as_string(FILE + ".old")).is_equal(text)
 		assert_int(empty.table(Duel.GameId.GIN).opponent).is_equal(Duel.Character.JAMES)
 	var store: FrontStore = FrontStore.new("")
 	store.muted = true
@@ -240,6 +327,7 @@ func test_every_way_into_a_game_starts_with_the_other_cards_hidden() -> void:
 	assert_int(PlaySettings.plain().visibility).is_equal(hidden)
 	var story: PackedScene = load("res://examples/host/host_hand.tscn")
 	var host: HostHandStory = auto_free(story.instantiate())
+	add_child(host)
 	assert_int(host.visibility).is_equal(hidden)
 	for game: Duel.GameId in Duel.games():
 		assert_bool(DuelSetup.of(game, 1).face_up).is_false()

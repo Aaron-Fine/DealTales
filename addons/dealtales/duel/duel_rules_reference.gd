@@ -12,7 +12,10 @@ static func entries(rules: DuelRules) -> Array[RuleReferenceEntry]:
 			return _cribbage(rules)
 		Duel.GameId.GIN:
 			return _gin(rules)
-	return _cassino(rules)
+		Duel.GameId.CASSINO:
+			return _cassino(rules)
+	push_error("There is no rules page for game %d." % rules.game)
+	return []
 
 
 static func _row(heading: String, ids: String, result: String = "") -> RuleExample.Row:

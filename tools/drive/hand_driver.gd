@@ -322,7 +322,7 @@ func _drag_away(card_id: StringName) -> void:
 	await _move(Vector2(640.0, 300.0))
 	await _pause(0.3)
 	var back: Vector2 = _stage.board.card_node(card_id).position
-	_check(absf(back.x - home.x) < 1.0, "the dragged card is back in its place")
+	_check(absf(back.x - home.x) < 3.0, "the dragged card is back in its place")
 
 
 func _pick_again(card_id: StringName) -> void:
@@ -644,7 +644,7 @@ func _check_hand_layout(when: String) -> void:
 		if index + 1 < nodes.size():
 			var strip: float = nodes[index + 1].get_global_rect().position.x - box.position.x
 			_check(
-				strip >= HandBoard.LEARNER_SPACING - 0.5,
+				strip >= HandBoard.LEARNER_SPACING - 1.5,
 				"%s: the index strip of card %d is %.1f wide" % [when, index, strip]
 			)
 

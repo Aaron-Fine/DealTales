@@ -94,6 +94,15 @@ func played_reason(
 	return _led_reason(card, opening_trick, hearts_broken)
 
 
+## True on a first trick to which nobody may play a heart or the queen of
+## spades, short of holding nothing else.
+func bars_penalties(state: HeartsState) -> bool:
+	return (
+		state.opening_trick
+		and _snapshot.policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
+	)
+
+
 func _followed_reason(
 	card: PlayingCard, led: PlayingCard.Suit, opening_trick: bool
 ) -> Hearts.RuleReason:

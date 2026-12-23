@@ -30,10 +30,11 @@ signal exit_requested
 signal continue_requested
 
 const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A]
+const KEYS_KEYS: Array[Key] = [KEY_QUESTION, KEY_F1]
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
 ## The balloon fills the band between the trick and the learner's cards
 ## and grows upward from its lower edge when a line needs more room.
-const BALLOON_BOX: Rect2 = Rect2(40.0, 480.0, 1200.0, 66.0)
+const BALLOON_BOX: Rect2 = Rect2(140.0, 478.0, 1000.0, 64.0)
 
 ## When false the stage waits for [method begin].
 @export var autostart: bool = true
@@ -51,6 +52,8 @@ const BALLOON_BOX: Rect2 = Rect2(40.0, 480.0, 1200.0, 66.0)
 			_board.reduced_motion = value
 			_hud.reduced_motion = value
 			_balloon.reduced_motion = value
+			_chat.reduced_motion = value
+			_room.set_still(value)
 			_update_help()
 
 ## The choices a new match is made from. The menu hands its own in.
@@ -96,6 +99,11 @@ var trick_panel: TrickPanel:
 	get:
 		return _trick_panel
 
+## What the others say in passing.
+var chat: TableTalk:
+	get:
+		return _chat
+
 ## The rules page while it is open over the table, else null.
 var rules_screen: RulesScreen:
 	get:
@@ -115,10 +123,18 @@ var setup: HandSetup:
 	get:
 		return _setup
 
+## How many matches this table has begun. "Play again" begins another one and
+## dealing a hand again does not.
+var match_number: int:
+	get:
+		return _begins
+
+var _room: TableRoom = TableRoom.new(&"hearts")
 var _board: HandBoard
 var _hud: HandHud
 var _balloon: LessonBalloon
 var _trick_panel: TrickPanel
+var _chat: TableTalk = TableTalk.new()
 var _edge: EdgeLight = EdgeLight.new()
 var _rules: RulesScreen
 var _table: HandTable
@@ -137,7 +153,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build()
 	_hud.hosted = hosted
-	_table = HandTable.new(_board, _hud)
+	_table = HandTable.new(_board, _hud, _room)
 	_lines = HandLinePresenter.new(_hud, _balloon)
 	_session = HandSession.new(_table, _lines)
 	_lines.line_shown.connect(_board.react)
@@ -151,11 +167,15 @@ func _ready() -> void:
 	_hud.tools.rules_pressed.connect(open_rules)
 	_hud.tools.talk_pressed.connect(cycle_commentary)
 	_hud.tools.skip_pressed.connect(skip_to_turn)
+	_hud.tools.keys_pressed.connect(_hud.keys.toggle)
 	_trick_panel.closed.connect(_on_overlay_closed)
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
 	_hud.menu_pressed.connect(exit_requested.emit)
 	_session.finished.connect(_on_session_finished)
+	_session.cues_released.connect(_on_cues)
+	_session.hand_completed.connect(_on_hand_completed)
+	_board.table_rebuilt.connect(_chat.start_hand)
 	fast = settings.fast
 	if autostart:
 		begin()
@@ -163,6 +183,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _session != null:
+		_remember_lessons()
 		_session.close()
 
 
@@ -187,6 +208,7 @@ func begin(hand_setup: HandSetup = null) -> SetupReport:
 	# Nothing of the match before stays up: not its last trick, not its rules.
 	close_overlay()
 	_begins += 1
+	_confetti_off()
 	var mine: int = _begins
 	_setup = chosen
 	_host_setup = hand_setup
@@ -347,6 +369,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
 			close_overlay()
 		return
+	if key.keycode in KEYS_KEYS or key.unicode == 63:
+		get_viewport().set_input_as_handled()
+		_hud.keys.toggle()
+		return
 	if not KEYS.has(key.keycode):
 		return
 	# Handled first: leaving the table frees it, viewport and all.
@@ -380,6 +406,8 @@ func _on_dismissed() -> void:
 	if is_closed():
 		close_overlay()
 		_board.cancel_motion()
+		_room.set_still(true)
+		_chat.hush()
 		_hud.hide_scores()
 		_hud.tools.shut()
 
@@ -399,7 +427,11 @@ func _cover(on: bool) -> void:
 	_hud.covered = on
 
 
-func _on_line_shown(_step_id: int, _line: LessonLine) -> void:
+func _on_line_shown(_step_id: int, line: LessonLine) -> void:
+	_chat.give_way_to(line.speaker)
+	if _hud.is_score_shown():
+		var talks: bool = _session.commentary() != Commentary.Level.OFF
+		_hud.look_back = Hindsight.find(_session.tricks_to_review()) if talks else null
 	_update_tools()
 
 
@@ -413,8 +445,36 @@ func _update_tools() -> void:
 	)
 
 
+func _on_cues(beat: CueBeat) -> void:
+	if _session.commentary() == Commentary.Level.FULL:
+		_chat.hear(beat)
+
+
+func _on_hand_completed(_mark: HandBoundary) -> void:
+	_remember_lessons()
+
+
+## What this match explained is not explained again in the next one the
+## learner starts. A host keeps that for itself.
+func _remember_lessons() -> void:
+	if _host_setup != null:
+		return
+	for concept: StringName in _session.introduced_concepts():
+		if not settings.introduced.has(concept):
+			settings.introduced.append(concept)
+
+
+func _confetti_off() -> void:
+	for old: Node in find_children("Confetti*", "Confetti", false, false):
+		old.queue_free()
+
+
 func _on_session_finished(match_result: MatchResult) -> void:
 	_result = match_result
+	if match_result.winners.has(Hearts.Seat.LEARNER) and not reduced_motion:
+		var shower: Confetti = Confetti.new(Rect2(0.0, 0.0, 1280.0, 640.0))
+		shower.z_index = 190
+		add_child(shower)
 	match_finished.emit(match_result)
 
 
@@ -438,22 +498,10 @@ func _update_help() -> void:
 
 
 func _build() -> void:
-	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(felt)
-	add_child(felt)
-	var mat: Panel = Panel.new()
-	mat.name = "TrickMat"
-	mat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.bg_color = Color(0.0, 0.0, 0.0, 0.2)
-	box.set_corner_radius_all(48)
-	mat.add_theme_stylebox_override("panel", box)
-	mat.position = Vector2(446.0, 134.0)
-	mat.size = Vector2(388.0, 340.0)
-	add_child(mat)
+	_room.seat("James", Vector2(240.0, 206.0), 2.7)
+	_room.seat("William", Vector2(640.0, 140.0), 2.4)
+	_room.seat("Emily", Vector2(1040.0, 206.0), 2.7)
+	add_child(_room)
 	_board = HandBoard.new()
 	_board.name = "HandBoard"
 	add_child(_board)
@@ -469,8 +517,12 @@ func _build() -> void:
 	_trick_panel = TrickPanel.new()
 	_trick_panel.name = "TrickPanel"
 	add_child(_trick_panel)
+	_chat.z_index = 140
+	add_child(_chat)
 	_edge.z_index = 410
 	add_child(_edge)
+	_room.set_still(reduced_motion)
 	_board.reduced_motion = reduced_motion
 	_hud.reduced_motion = reduced_motion
 	_balloon.reduced_motion = reduced_motion
+	_chat.reduced_motion = reduced_motion

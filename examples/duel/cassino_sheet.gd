@@ -9,8 +9,8 @@ extends Panel
 const ROWS: Array[String] = [
 	"Most cards (3)",
 	"Most spades (1)",
-	"Big Cassino (2)",
-	"Little Cassino (1)",
+	"Big: the 10♦ (2)",
+	"Little: the 2♠ (1)",
 	"Aces (1 each)",
 	"Sweeps (1 each)",
 ]

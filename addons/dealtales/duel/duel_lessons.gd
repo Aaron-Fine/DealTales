@@ -11,22 +11,21 @@ extends RefCounted
 const TEXTS: Dictionary[StringName, String] = {
 	&"cribbage_intro":
 	(
-		"Cribbage is a race around a board to {target}. Cards score when they make fifteen, a "
-		+ "pair or a run, first while they are played and again when the hands are counted."
+		"Cribbage is a race around a board to {target}. You score for cards that add up to "
+		+ "fifteen (picture cards count ten, an ace one), for pairs, and for runs like 6-7-8."
 	),
 	&"cribbage_turn_lay_away":
 	(
-		"Six cards each. Keep four and lay two away. The four cards laid away are the crib, "
-		+ "an extra hand for the dealer. Kind cards help you in your own crib and hurt you in "
-		+ "the other."
+		"Six cards each. Keep the four that score best together. The two you lay away go to "
+		+ "the crib, an extra hand for the dealer. In your own crib fives and pairs help you. "
+		+ "In the other side’s they help the other side."
 	),
 	&"cribbage_after_cut":
 	"The card turned up is the starter. It belongs to every hand when they are counted.",
 	&"cribbage_turn_play":
 	(
-		"Now the play. Lay a card and add it to the count, which may not pass 31. A ten and "
-		+ "every picture card count ten, an ace one. Make 15, a pair or a run with the cards "
-		+ "before yours and you score at once."
+		"Now the play. Lay a card and add it to the count, which may not pass 31. Make the "
+		+ "count 15, or a pair or a run with the cards just before yours, and you score at once."
 	),
 	&"cribbage_after_peg":
 	(
@@ -51,9 +50,9 @@ const TEXTS: Dictionary[StringName, String] = {
 	),
 	&"gin_intro":
 	(
-		"In Gin Rummy you gather melds: three or four of a rank, or a run of three or more in "
-		+ "one suit. What fits in no meld is deadwood and counts against you, a picture card "
-		+ "ten and an ace one."
+		"Gather melds: three or four of a rank, or a run of three or more in one suit. The rest "
+		+ "is deadwood, a picture card ten and an ace one. Get yours to {limit} or less and you "
+		+ "may knock to end the deal. The lower deadwood scores. First to {target} wins."
 	),
 	&"gin_turn_upcard":
 	(
@@ -73,8 +72,8 @@ const TEXTS: Dictionary[StringName, String] = {
 	&"gin_turn_knock":
 	(
 		"Your loose cards could cost {limit} or less now, so you may knock: discard, lay your "
-		+ "hand down and end the deal. The lower deadwood scores the difference. Waiting may "
-		+ "bring gin, and may be too late."
+		+ "hand down and end the deal. The lower deadwood scores the difference. If the other "
+		+ "side ends level or lower, it scores instead."
 	),
 	&"gin_after_knock":
 	(
@@ -91,7 +90,8 @@ const TEXTS: Dictionary[StringName, String] = {
 	&"cassino_intro":
 	(
 		"In Cassino you fish cards off the table. Most cards is worth 3 points and most "
-		+ "spades 1. The ten of diamonds is worth 2, and the two of spades and each ace 1."
+		+ "spades 1. The ten of diamonds is worth 2, and the two of spades and each ace 1. "
+		+ "First to {target} wins."
 	),
 	&"cassino_turn_play":
 	(
@@ -108,12 +108,17 @@ const TEXTS: Dictionary[StringName, String] = {
 	(
 		"You could also build: put a card on others so that they add up to a card you keep, "
 		+ "and take them all with it next turn. It is safe unless the other side holds that "
-		+ "number too."
+		+ "number too, or raises it with a card from the hand."
 	),
 	&"cassino_after_build":
 	(
 		"A build can only be taken whole, by a card of its number. Whoever owns one may not "
 		+ "leave a card on the table until it is gone."
+	),
+	&"cassino_after_sweep":
+	(
+		"That was a sweep: every card on the table taken at once. It is worth a point, so think "
+		+ "twice before you leave a table that one card can clear."
 	),
 	&"cassino_after_new_cards":
 	(
@@ -140,4 +145,7 @@ static func text(key: StringName, rules: DuelRules) -> String:
 	elif rules.game == Duel.GameId.GIN:
 		numbers["limit"] = str(rules.value(GinGame.LIMIT))
 		numbers["gin"] = str(GinGame.gin_bonus(rules))
+		numbers["target"] = str(rules.value(GinGame.TARGET))
+	elif rules.game == Duel.GameId.CASSINO:
+		numbers["target"] = str(rules.value(CassinoGame.TARGET))
 	return words.format(numbers)

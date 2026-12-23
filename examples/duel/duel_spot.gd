@@ -12,11 +12,17 @@ var key: StringName = &""
 var card: PlayingCard
 var at: Vector2
 var scale: float = 1.0
+## How far the card is turned, around its middle.
+var turn: float = 0.0
+## A card that is new on the table starts here, at this size and after
+## this many seconds. It lies face down until it arrives.
+var from: Vector2 = Vector2.INF
+var from_scale: float = 0.0
+var delay: float = 0.0
 var enabled: bool = false
 var dimmed: bool = false
 var lit: bool = false
 var tag: String = ""
-var fanned: bool = false
 ## What a screen reader says besides the card's name.
 var note: String = ""
 

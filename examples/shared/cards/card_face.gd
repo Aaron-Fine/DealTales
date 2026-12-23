@@ -2,8 +2,8 @@
 @tool
 class_name LessonCardFace
 extends CardLayout
-## A card face drawn in the engine: a rank in Atkinson Hyperlegible Next and
-## a project-owned suit symbol from [SuitArt].
+## A card drawn in the engine: a rank in Atkinson Hyperlegible Next, a
+## project-owned suit symbol from [SuitArt] and the art of [CardArt].
 ##
 ## Two markers are kept apart on purpose. A teaching highlight is a thick
 ## gold border with a pointer above the card, on a card the table also
@@ -12,16 +12,13 @@ extends CardLayout
 ##
 ## A card with no data draws a back. Nothing about a concealed card is here.
 
-const PAPER: Color = Color("fbf7ea")
+const PAPER: Color = CardArt.PAPER
 const EDGE: Color = Color("2b2b2b")
-const BLACK_INK: Color = Color("1b1b1b")
-const RED_INK: Color = Color("c4261d")
-const BACK: Color = Color("2f4f7a")
-const BACK_LINE: Color = Color("9db7dc")
-const VEIL: Color = Color(0.07, 0.1, 0.12, 0.5)
-const VEIL_LINE: Color = Color(0.07, 0.1, 0.12, 0.55)
+const VEIL: Color = Color(0.05, 0.08, 0.1, 0.36)
+const VEIL_LINE: Color = Color(0.05, 0.08, 0.1, 0.22)
 const FULL_WIDTH: float = 96.0
-const RANK_SIZE: int = 34
+const RANK_SIZE: int = 32
+const TEN_SIZE: int = 26
 const CORNER: int = 9
 
 # One set of boxes and one pointer outline serve every face. A face sets
@@ -58,17 +55,18 @@ var tag: String = "":
 		tag = value
 		queue_redraw()
 
-## A card in an overlapping hand, where only a strip of it shows: the big
-## suit moves to the lower right corner, clear of the rank and suit index.
-var fanned: bool = false:
-	set(value):
-		fanned = value
-		queue_redraw()
-
 ## A highlight that does not pulse, for a hand where many cards are marked.
 var calm: bool = false
 var still: bool = false
 var winner: bool = false
+## How high a card in flight is over the table, from 0 to 1. Its shadow
+## falls further from it and grows soft.
+var height: float = 0.0:
+	set(value):
+		if height != value:
+			height = value
+			queue_redraw()
+
 var trail: Vector2
 var deal_from: Vector2
 var deal_time: float = 1.0
@@ -170,7 +168,7 @@ func _draw() -> void:
 	# A small face, as in a compact seat, is the same drawing scaled down.
 	var k: float = size.x / FULL_WIDTH
 	_paper.set_corner_radius_all(roundi(CORNER * k))
-	_paper.bg_color = PAPER if data != null else BACK
+	_paper.bg_color = PAPER
 	if highlighted:
 		_paper.shadow_size = roundi((22.0 if winner else 15.0) * k)
 		_paper.shadow_offset = Vector2.ZERO
@@ -179,18 +177,18 @@ func _draw() -> void:
 		_paper.set_border_width_all(maxi(2, roundi(6.0 * k)))
 		_paper.border_color = ExampleStyle.ACCENT
 	else:
-		_paper.shadow_size = roundi(9.0 * k)
-		_paper.shadow_offset = Vector2(1, 4) * k
-		_paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-		_paper.set_border_width_all(2 if k >= 1.0 else 1)
-		_paper.border_color = EDGE
+		_paper.shadow_size = roundi((9.0 + 15.0 * height) * k)
+		_paper.shadow_offset = Vector2(1.0 + 9.0 * height, 4.0 + 22.0 * height) * k
+		_paper.shadow_color = Color(0.0, 0.0, 0.0, 0.35 - 0.12 * height)
+		_paper.set_border_width_all(1)
+		_paper.border_color = CardArt.RIM
 	draw_style_box(_paper, face)
 	if highlighted:
 		_draw_pointer()
 	if focus_ring or focus_amount() > 0.0:
 		_draw_focus_ring(face)
 	if data == null or data.playing_card == null:
-		_hatch(face.grow(-10.0 * k), BACK_LINE, 14.0 * k, true)
+		CardArt.draw_back(self, size)
 		return
 	_draw_face(data.playing_card, k)
 	if dimmed:
@@ -198,7 +196,7 @@ func _draw() -> void:
 		_paper.shadow_size = 0
 		_paper.set_border_width_all(0)
 		draw_style_box(_paper, face)
-		_hatch(face.grow(-4.0), VEIL_LINE, 12.0, false)
+		_hatch(face.grow(-4.0), VEIL_LINE, 16.0)
 	if not tag.is_empty():
 		_draw_tag(k)
 
@@ -231,32 +229,23 @@ static func _ensure_styles() -> void:
 
 
 func _draw_face(card: PlayingCard, k: float) -> void:
-	var ink: Color = RED_INK
-	if card.suit == PlayingCard.Suit.CLUBS or card.suit == PlayingCard.Suit.SPADES:
-		ink = BLACK_INK
+	var ink: Color = CardArt.ink(card.suit)
 	var font: Font = ExampleStyle.INTERFACE_BOLD_FONT
 	var rank: String = HeartsRuleText.card_label(card)
 	rank = rank.left(rank.length() - 1)
-	var rank_size: int = roundi(RANK_SIZE * k)
-	var left: float = 10.0 * k
 	if k < 1.0:
-		# In a fan only a narrow strip shows, so the index hugs the edge and
-		# the two-digit ten is set smaller.
-		rank_size = roundi(RANK_SIZE * k * (0.84 if rank.length() > 1 else 1.12))
-		left = 4.0
-	var baseline: float = 9.0 * k + font.get_ascent(rank_size)
-	draw_string(
-		font, Vector2(left, baseline), rank, HORIZONTAL_ALIGNMENT_LEFT, -1.0, rank_size, ink
-	)
-	if k < 1.0:
-		SuitArt.draw(self, card.suit, Vector2(left + 7.0, 9.0 * k + 30.0), 6.5, ink)
+		# In a small fan only a narrow strip shows, so the index hugs the edge
+		# and the two-digit ten is set smaller.
+		var small: int = roundi(RANK_SIZE * k * (0.88 if rank.length() > 1 else 1.2))
+		var line: float = 9.0 * k + font.get_ascent(small)
+		draw_string(font, Vector2(4.0, line), rank, HORIZONTAL_ALIGNMENT_LEFT, -1.0, small, ink)
+		SuitArt.draw(self, card.suit, Vector2(11.0, 9.0 * k + 30.0), 6.5, ink)
 		SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 9.0, size.y * 0.68), 11.0, ink)
 		return
-	SuitArt.draw(self, card.suit, Vector2(23.0, baseline + 20.0), 11.0, ink)
-	if fanned:
-		SuitArt.draw(self, card.suit, size - Vector2(31.0, 34.0), 23.0, ink)
-		return
-	SuitArt.draw(self, card.suit, Vector2(size.x * 0.5 + 8.0, size.y * 0.64), 27.0, ink)
+	var rank_size: int = TEN_SIZE if rank.length() > 1 else RANK_SIZE
+	draw_string(font, Vector2(7.0, 34.0), rank, HORIZONTAL_ALIGNMENT_LEFT, -1.0, rank_size, ink)
+	SuitArt.draw(self, card.suit, Vector2(18.0, 48.0), 9.0, ink)
+	CardArt.draw_middle(self, card, _pose_transform)
 
 
 func _draw_tag(k: float) -> void:
@@ -275,11 +264,9 @@ func _draw_tag(k: float) -> void:
 	)
 
 
-## Diagonal lines across [param inner], optionally inside a frame. A card
-## back and the veil over an unplayable card are both drawn this way.
-func _hatch(inner: Rect2, line: Color, step: float, framed: bool) -> void:
-	if framed:
-		draw_rect(inner, line, false, 2.0 if step > 10.0 else 1.0)
+## Sparse diagonal lines over a card that may not be played, so the veil
+## does not rest on its shade alone.
+func _hatch(inner: Rect2, line: Color, step: float) -> void:
 	var offset: float = step
 	while offset < inner.size.x + inner.size.y:
 		var from: Vector2 = inner.position + Vector2(minf(offset, inner.size.x), 0.0)

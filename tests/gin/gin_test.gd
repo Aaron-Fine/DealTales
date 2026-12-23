@@ -228,3 +228,12 @@ func test_a_seen_card_is_not_let_go_to_a_hand_that_wants_it() -> void:
 	var seen: GinView = game.view(Duel.Seat.LEARNER) as GinView
 	var emily: DuelStrategy = DuelKit.strategy(Duel.GameId.GIN, Duel.Character.EMILY)
 	assert_str(String(emily.choose(seen).move.card.id)).is_not_equal("9H")
+
+
+## The five of clubs fits the fives and the run. Only on the run does it let
+## the four follow.
+func test_a_card_two_melds_want_is_laid_off_where_another_can_follow() -> void:
+	var melds: Array[Array] = [DuelTestSupport.cards("5D 5S 5H"), DuelTestSupport.cards("6C 7C 8C")]
+	var way: GinLayOff = GinLayOff.best(DuelTestSupport.cards("5C 4C KD"), melds)
+	assert_str(DuelTestSupport.ids(DuelGame.by_rank(way.laid_off))).is_equal("4C 5C")
+	assert_int(way.hand.deadwood).is_equal(10)

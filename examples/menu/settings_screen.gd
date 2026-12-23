@@ -278,6 +278,14 @@ func _build_teaching() -> void:
 		settings.standout_points = clampi(
 			settings.standout_in_force() + steps, 0, settings.max_standout_points()
 		)
+	var lessons: SettingRow = _session_row(
+		"Lessons", "Each idea is explained once. Change this to hear them again."
+	)
+	lessons.value_text = func() -> String:
+		var had: int = settings.introduced.size()
+		return "All to come" if had == 0 else "%d explained" % had
+	lessons.is_default = func() -> bool: return settings.introduced.is_empty()
+	lessons.step = func(_steps: int) -> void: settings.introduced.clear()
 
 
 func _session_row(title: String, description: String) -> SettingRow:
@@ -364,10 +372,10 @@ func _place(row: SettingRow, x: float, y: float, width: float) -> SettingRow:
 
 
 func _heading(text: String, x: float, note: String) -> void:
-	var title: Label = ExampleStyle.label(text, 26, true)
-	title.position = Vector2(x, 12.0)
+	var title: Label = ExampleStyle.title(text, 28)
+	title.position = Vector2(x, 6.0)
 	add_child(title)
 	var hint: Label = ExampleStyle.label(note, 15)
 	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	hint.position = Vector2(x + 110.0, 22.0)
+	hint.position = Vector2(x + 100.0, 20.0)
 	add_child(hint)

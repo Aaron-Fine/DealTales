@@ -207,14 +207,16 @@ func _hide_result() -> void:
 
 
 func _build() -> void:
-	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(felt)
-	add_child(felt)
-	var title: Label = ExampleStyle.label("Hearts: one trick, every hand face up", 22, true)
-	title.position = Vector2(24.0, 16.0)
+	# Every hand is face up, so the cloth fills the view and nobody but the
+	# portraits sits behind it.
+	var room: TableRoom = TableRoom.new(&"hearts")
+	room.middle = Vector2(640.0, 760.0)
+	room.reach = Vector2(1700.0, 900.0)
+	room.lamp = Vector2(640.0, 300.0)
+	room.window_at = Rect2(0.0, -200.0, 10.0, 10.0)
+	add_child(room)
+	var title: Label = ExampleStyle.title("Hearts: one trick", 28)
+	title.position = Vector2(24.0, 6.0)
 	add_child(title)
 	_help = ExampleStyle.label("", 16)
 	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
@@ -255,8 +257,7 @@ func _build_result_panel() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)
 	row.add_child(column)
-	_result_title = ExampleStyle.label("", 24, true)
-	_result_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_result_title = ExampleStyle.title("", 28)
 	column.add_child(_result_title)
 	_result_body = ExampleStyle.label("", 19)
 	_result_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

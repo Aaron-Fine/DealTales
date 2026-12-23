@@ -39,6 +39,15 @@ The four v0.3 runs are in both lanes: the talking table open and concealed, and 
 
 `tools/drive/duel_driver.gd` plays `duel:cassino` and `duel:gin` by pointer and `duel:cribbage` by keyboard. Each starts at the four games, goes through the lobby, asks for advice, opens the rules, plays the match and requires `runner=same`: the table and a bare session given the same moves agree. The Hearts runs also ask for advice and look back through a scored hand. `tests/examples/front_door_test.gd` covers the store, a damaged file, a match that goes on, and one Esc for one step.
 
+### The review panel • v0.4
+
+Eight separate reviews by agents looked at the four games on 2026-12-23: software, extensibility, looks, newcomers, experts, fun, teaching with accessibility, and the card layer. They are models and not people, so they stand in for nobody who has yet to learn a game. What they found that was wrong was fixed. Not taken up:
+
+- A match of four hands as the usual Hearts sitting. It still starts at one hand, which is kinder to a first visit. The settings offer four.
+- A deal of the day, harder opponents for the three new games, and practice at gin discards.
+- Texts under 15 pixels in the settings rows and a few labels.
+- One stage flag that names a hosted two-player table.
+
 ### The baselines • v0.3
 
 `tests/baselines/` holds fourteen checkpoints of surfaces that do not move: the menu, the settings, the rules page, the last-trick panel, lines in the balloon and the host's beat. `tests/baselines/MANIFEST.toml` lists them. `just baselines` compares each listed image with the last `just screenshot` and fails when more than 0.2% of an image's pixels differ by more than 24 of 255 in a channel, when a listed image is missing on either side, when the folder holds an image the manifest does not list, or when there is no manifest. An emptied folder therefore fails instead of matching nothing. `--update` checks every capture before it changes anything, clears the review first, refuses a baselines folder or file that is a symbolic link, and replaces each image by a rename, so a run that stops half-way leaves no signed mixture.
@@ -47,7 +56,7 @@ The host's beat is the choice between two hands of the host story, drawn over fa
 
 CI runs the comparison in the rendered lane as a report that does not fail the lane. It can become a gate, by removing `continue-on-error` from that step of the workflow, once two things are true: a person has looked at the fourteen images and signed `REVIEW.toml`, and one CI run after this change shows all fourteen within the limit, the choice frame near zero. Nothing else stands in the way. The step is left as a report here because signing is a person's step.
 
-The images were replaced on 2026-12-23, when the settings gained the named rule sets and the table its advice button. They were first captured on 2026-12-21 with Mesa llvmpipe at 1280 by 720 and looked at by the implementing agent. On that machine the checkpoints of the exported build match the same fourteen images, the largest difference being 0.001%. **No person has reviewed them.** `tests/baselines/REVIEW.toml` has an empty `reviewed_by`, and the recipe says so on every run. A reviewer looks at each image, then writes a name there. `--update` clears the name again.
+The images were replaced on 2026-12-23, last when the tables got their room and the settings a row for lessons. They were first captured on 2026-12-21 with Mesa llvmpipe at 1280 by 720 and looked at by the implementing agent. On that machine the checkpoints of the exported build match the same fourteen images, the largest difference being 0.001%. **No person has reviewed them.** `tests/baselines/REVIEW.toml` has an empty `reviewed_by`, and the recipe says so on every run. A reviewer looks at each image, then writes a name there. `--update` clears the name again.
 
 For failures, retain the smallest reproducible fixture, exact actions, tool versions, logs and relevant audience-safe captures. At MVP, run seeded full deals and compare fixed-resolution visual checkpoints with reviewed baselines. Investigate changed images before updating baselines.
 

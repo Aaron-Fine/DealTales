@@ -35,7 +35,7 @@ William: That one is mine. Shall we look at where it turned? The next one may be
 => END
 
 ~ win_william_2
-William: Well played all the same. You are closer than the score says.
+William: That was mine. You kept your seat to the end, and that is how it is learned.
 => END
 
 ~ win_emily_1
@@ -43,7 +43,7 @@ Emily: As counted. Again?
 => END
 
 ~ win_emily_2
-Emily: A sound match. The margin was smaller than it looks.
+Emily: That went my way. I would play it again to be sure.
 => END
 
 ~ win_james_1
@@ -340,4 +340,100 @@ James: Come to me, you gorgeous ten.
 
 ~ big_cassino_self_james_2
 James: The good ten! It’s mine!
+=> END
+
+~ win_close_william_1
+William: That was a hair’s breadth. One card, and we would be toasting you.
+=> END
+
+~ win_close_william_2
+William: So close that I held my breath. Shall we find out who has the next one?
+=> END
+
+~ win_close_emily_1
+Emily: Too close. I had counted on more room.
+=> END
+
+~ win_close_emily_2
+Emily: Narrow. You nearly had me.
+=> END
+
+~ win_close_james_1
+James: Phew! I could feel you breathing down my neck.
+=> END
+
+~ win_close_james_2
+James: By a whisker! I don’t think my heart can take another. Another?
+=> END
+
+~ win_easily_william_1
+William: The cards ran one way tonight. Pick one hand of it and we’ll look at it together.
+=> END
+
+~ win_easily_william_2
+William: A long evening for you. Try the open cards next time, and I’ll tell you what I see.
+=> END
+
+~ win_easily_emily_1
+Emily: One-sided. Ask what I would do with your cards. It costs nothing.
+=> END
+
+~ win_easily_emily_2
+Emily: That was the cards as much as you. Again?
+=> END
+
+~ win_easily_james_1
+James: I have no idea how that happened. Really. Let me lose the next one properly.
+=> END
+
+~ win_easily_james_2
+James: Look at me go! Don’t worry, it never lasts.
+=> END
+
+~ lose_close_william_1
+William: By that much! A lovely finish.
+=> END
+
+~ lose_close_william_2
+William: You found the last step. I could see the door from where I sat.
+=> END
+
+~ lose_close_emily_1
+Emily: One more card and it was mine. Well held.
+=> END
+
+~ lose_close_emily_2
+Emily: Closer than I like. Good.
+=> END
+
+~ lose_close_james_1
+James: Argh, so close! I could taste it.
+=> END
+
+~ lose_close_james_2
+James: I was right there! Did you see how right there I was?
+=> END
+
+~ lose_badly_william_1
+William: You left me far behind. I think I am the student now.
+=> END
+
+~ lose_badly_william_2
+William: My word. There was nothing I could teach you tonight.
+=> END
+
+~ lose_badly_emily_1
+Emily: Thorough. I will be thinking about that one.
+=> END
+
+~ lose_badly_emily_2
+Emily: I had nothing. You made sure of it.
+=> END
+
+~ lose_badly_james_1
+James: Was I even playing?
+=> END
+
+~ lose_badly_james_2
+James: They’ll tell stories about this one. Please don’t.
 => END

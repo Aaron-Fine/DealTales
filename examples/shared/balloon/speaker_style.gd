@@ -28,12 +28,25 @@ const SHAPE_NAMES: Dictionary[Shape, String] = {
 	Shape.TRIANGLE: "triangle",
 }
 
+## What a host calls a character, by the name used here.
+static var _renamed: Dictionary[String, String] = {}
+
+
+## Gives a renamed character the face, the mark and the colour of
+## [param usual].
+static func rename(shown: String, usual: String) -> void:
+	_renamed[shown] = usual
+
+
+static func usual_name(shown: String) -> String:
+	return _renamed.get(shown, shown)
+
 
 ## The mark of a speaker, or none for a speaker with no mark of its own,
 ## such as a host story's narrator.
 static func shape(speaker: String) -> Shape:
-	return SHAPES.get(speaker, Shape.NONE)
+	return SHAPES.get(usual_name(speaker), Shape.NONE)
 
 
 static func color(speaker: String) -> Color:
-	return COLORS.get(speaker, ExampleStyle.ACCENT)
+	return COLORS.get(usual_name(speaker), ExampleStyle.ACCENT)

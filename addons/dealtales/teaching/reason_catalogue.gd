@@ -177,6 +177,21 @@ static func _build() -> void:
 		notable,
 		[deduced, ruled]
 	)
+	_add(
+		reasons,
+		Hearts.StrategyReason.SPEND_HIGH,
+		TeachingConcept.SAFE_TRICK,
+		routine,
+		[seen, ruled]
+	)
+	_add(
+		reasons,
+		Hearts.StrategyReason.FREE_FIRST_TRICK,
+		TeachingConcept.SAFE_TRICK,
+		routine,
+		[seen, ruled]
+	)
+	_add(reasons, Hearts.StrategyReason.STOP_MOON, TeachingConcept.MOON, notable, [seen, wanted])
 	for reason: Hearts.StrategyReason in Hearts.STRATEGY_REASON_KEYS:
 		if reasons.has(reason):
 			_entries.append(reasons[reason])

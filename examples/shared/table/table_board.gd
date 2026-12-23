@@ -40,12 +40,7 @@ signal trick_clearing(cards: Array[Card])
 ## Hook: the table was rebuilt from a snapshot.
 signal table_rebuilt
 
-const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
-	Hearts.Seat.WILLIAM: "William",
-	Hearts.Seat.EMILY: "Emily",
-	Hearts.Seat.LEARNER: "You",
-	Hearts.Seat.JAMES: "James",
-}
+const SEAT_NAMES: Dictionary[Hearts.Seat, String] = HandText.SEAT_NAMES
 const CARD_SIZE: Vector2 = Vector2(96.0, 134.0)
 const RAISE: Vector2 = Vector2(0.0, -13.0)
 const WIDE_SPACING: float = 100.0
@@ -57,6 +52,7 @@ const HAND_ORIGINS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.JAMES: Vector2(20.0, 240.0),
 }
 const TRICK_ORIGIN: Vector2 = Vector2(442.0, 240.0)
+const PORTRAIT: float = 50.0
 const CAPTION_IDLE: String = "Left and Right choose a card. Enter or Space plays it."
 const NAVIGATION_ACTIONS: Array[StringName] = [
 	&"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_accept", &"ui_focus_next", &"ui_focus_prev"
@@ -94,6 +90,7 @@ var _seats: Dictionary[StringName, Hearts.Seat] = {}
 var _options: Dictionary[StringName, RuleResult] = {}
 var _highlighted: Array[StringName] = []
 var _plates: Dictionary[Hearts.Seat, Label] = {}
+var _faces: Dictionary[Hearts.Seat, Portrait] = {}
 var _score_labels: Dictionary[Hearts.Seat, Label] = {}
 var _trick_labels: Array[Label] = []
 var _caption_panel: PanelContainer
@@ -154,6 +151,8 @@ func rebuild(view: TableSnapshot) -> void:
 	for play: TrickPlay in view.trick:
 		_trick_labels[_trick.get_card_count()].text = SEAT_NAMES[play.seat]
 		_deal(_make_card(play.card, play.seat), _trick)
+	for face: Portrait in _faces.values():
+		face.mood = CharacterArt.Mood.CALM
 	show_scores(view.scores)
 	_show_caption("")
 	table_rebuilt.emit()
@@ -232,7 +231,7 @@ func play_card(token: int, seat: Hearts.Seat, card_id: StringName) -> void:
 	_reset_card(card)
 	sound.play(TableSound.SLIDE)
 	var config: Card.MoveConfig = Card.MoveConfig.new(0.0 if reduced_motion else move_seconds)
-	config.position_callable = CardFlight.travel
+	config.position_callable = CardFlight.travel.bind(1.0)
 	card.move_completed.connect(_on_play_landed.bind(token, seat, _generation), CONNECT_ONE_SHOT)
 	card.move_to(_trick, config)
 
@@ -407,6 +406,9 @@ func react(_step: int, line: LessonLine) -> void:
 		if face != null:
 			face.winner = true
 			face.queue_redraw()
+	for seat: Hearts.Seat in _faces:
+		var hurt: bool = seat == line.trick_result.winner and line.trick_result.points > 0
+		_faces[seat].mood = CharacterArt.Mood.RUEFUL if hurt else CharacterArt.Mood.PLEASED
 	if line.key == LessonLine.RESULT_QUEEN_TAKEN:
 		sound.play(TableSound.QUEEN, -5.0, 0.68)
 		sound.play(TableSound.PLACE, -9.0, 0.55)
@@ -557,10 +559,15 @@ func _build_seat(seat: Hearts.Seat) -> void:
 		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
 		# Name and score sit above a side hand, clear of a raised card.
-		plate.position = origin + Vector2(2.0, -78.0)
-		score.position = origin + Vector2(104.0, -71.0)
+		plate.position = origin + Vector2(2.0 + PORTRAIT + 12.0, -80.0)
+		score.position = origin + Vector2(2.0 + PORTRAIT + 100.0, -73.0)
 	add_child(plate)
 	add_child(score)
+	if not Hearts.is_learner(seat):
+		var face: Portrait = Portrait.new(SEAT_NAMES[seat], PORTRAIT * 0.5)
+		face.position = plate.position + Vector2(18.0 if wide else -PORTRAIT - 14.0, -10.0)
+		add_child(face)
+		_faces[seat] = face
 	_plates[seat] = plate
 	_score_labels[seat] = score
 

@@ -18,6 +18,8 @@ static func write(settings: PlaySettings) -> Dictionary:
 		"commentary": settings.commentary,
 		"bots": settings.bots,
 		"praise": settings.standout_points,
+		"introduced":
+		Array(settings.introduced.map(func(key: StringName) -> String: return str(key))),
 	}
 
 
@@ -46,6 +48,14 @@ static func read(settings: PlaySettings, data: Dictionary) -> void:
 		settings.bots = bots as PlaySettings.Bots
 	var praise: int = _number(data, "praise", settings.standout_points)
 	settings.standout_points = clampi(praise, 0, settings.max_standout_points())
+	var had: Variant = data.get("introduced")
+	if had is Array:
+		settings.introduced.clear()
+		var keys: Array = had
+		for key: Variant in keys:
+			var concept: StringName = StringName(str(key))
+			if TeachingConcept.is_known(concept) and not settings.introduced.has(concept):
+				settings.introduced.append(concept)
 
 
 static func _number(data: Dictionary, key: String, otherwise: int) -> int:
