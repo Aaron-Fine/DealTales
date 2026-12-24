@@ -17,7 +17,7 @@ extends Control
 ##
 ## Keys: R deals the current hand again, S skips the talk until the
 ## learner's turn, C changes how much the table says, T looks back at the
-## last trick, H opens the rules of this match, F switches the pace, M
+## last trick, H opens the rules of this match, O the settings, F switches the pace, M
 ## mutes, V reduces motion and Esc asks to leave. The four in the middle
 ## are also small buttons along the top. A host or the menu listens to
 ## [signal exit_requested].
@@ -29,7 +29,9 @@ signal exit_requested
 ## At a hosted table: the learner answered the score of the last hand.
 signal continue_requested
 
-const KEYS: Array[Key] = [KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A]
+const KEYS: Array[Key] = [
+	KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A, KEY_O
+]
 const KEYS_KEYS: Array[Key] = [KEY_QUESTION, KEY_F1]
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
 ## The balloon fills the band between the trick and the learner's cards
@@ -55,6 +57,12 @@ const BALLOON_BOX: Rect2 = Rect2(140.0, 478.0, 1000.0, 64.0)
 			_chat.reduced_motion = value
 			_room.set_still(value)
 			_update_help()
+
+## What the table shows to help. A host may set a level of its own before
+## the stage enters the tree, and the table follows every change.
+var aids: TableAids = TableAids.new()
+## The settings all games share, while they are open.
+var settings_page: TableSettings
 
 ## The choices a new match is made from. The menu hands its own in.
 var settings: PlaySettings = PlaySettings.new()
@@ -165,9 +173,10 @@ func _ready() -> void:
 	_hud.tools.advice_pressed.connect(show_advice)
 	_hud.tools.trick_pressed.connect(show_previous_trick)
 	_hud.tools.rules_pressed.connect(open_rules)
+	_hud.tools.settings_pressed.connect(open_settings)
 	_hud.tools.talk_pressed.connect(cycle_commentary)
 	_hud.tools.skip_pressed.connect(skip_to_turn)
-	_hud.tools.keys_pressed.connect(_hud.keys.toggle)
+	_hud.tools.keys_pressed.connect(toggle_keys)
 	_trick_panel.closed.connect(_on_overlay_closed)
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
@@ -177,6 +186,8 @@ func _ready() -> void:
 	_session.hand_completed.connect(_on_hand_completed)
 	_board.table_rebuilt.connect(_chat.start_hand)
 	fast = settings.fast
+	aids.changed.connect(_apply_aids)
+	_apply_aids()
 	if autostart:
 		begin()
 
@@ -290,7 +301,7 @@ func cycle_commentary() -> void:
 ## Emily’s advice for the turn, with the cards it is about lit. The
 ## learner still chooses. Nothing happens when it is not their turn.
 func show_advice() -> void:
-	if is_overlay_open() or is_closed():
+	if is_overlay_open() or is_closed() or not aids.shows(TableAids.ADVICE):
 		return
 	var advice: HandAdvice = _session.advise()
 	if advice == null:
@@ -344,25 +355,65 @@ func open_rules() -> void:
 	_open_edge(Rect2(32, 0, 1216, 54))
 
 
+## The settings all games share, over the table.
+func open_settings() -> void:
+	if is_overlay_open() or is_closed():
+		return
+	settings_page = TableSettings.new()
+	settings_page.aids = aids
+	settings_page.muted = muted
+	settings_page.reduced_motion = reduced_motion
+	settings_page.fast = fast
+	settings_page.back_text = "Back to the table (Esc)"
+	settings_page.z_index = 400
+	settings_page.switched.connect(_take_switches)
+	settings_page.back_requested.connect(close_overlay)
+	_cover(true)
+	add_child(settings_page)
+	_open_edge(Rect2(32, 0, 1216, 54))
+
+
+func _take_switches() -> void:
+	muted = settings_page.muted
+	reduced_motion = settings_page.reduced_motion
+	fast = settings_page.fast
+
+
+## Shows what the aids ask for now, in the middle of a turn too.
+func _apply_aids() -> void:
+	_board.dims_cards = aids.shows(TableAids.DIMMING)
+	_hud.reminders = aids.shows(TableAids.REMINDERS)
+	_hud.tools.follow(aids)
+
+
+## The list of keys, and the buttons with it where they fold into one.
+func toggle_keys() -> void:
+	_hud.keys.toggle()
+	_hud.tools.unfold(_hud.keys.visible)
+
+
 func _open_edge(box: Rect2) -> void:
 	_board.sound.click()
 	if not reduced_motion and not fast:
 		_edge.flash([box], 0.25)
 
 
-## True while the last trick or the rules page covers the table.
+## True while the last trick, the rules or the settings cover the table.
 func is_overlay_open() -> bool:
-	return _rules != null or _trick_panel.is_open()
+	return _rules != null or settings_page != null or _trick_panel.is_open()
 
 
 ## Takes down whatever covers the table and gives the input back.
 func close_overlay() -> void:
 	if _trick_panel.is_open():
 		_trick_panel.close()
-	if _rules == null:
+	var screen: Control = _rules
+	if screen == null:
+		screen = settings_page
+	if screen == null:
 		return
-	var screen: RulesScreen = _rules
 	_rules = null
+	settings_page = null
 	remove_child(screen)
 	screen.queue_free()
 	_on_overlay_closed()
@@ -381,7 +432,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.keycode in KEYS_KEYS or key.unicode == 63:
 		get_viewport().set_input_as_handled()
-		_hud.keys.toggle()
+		toggle_keys()
 		return
 	if not KEYS.has(key.keycode):
 		return
@@ -396,6 +447,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_previous_trick()
 		KEY_H:
 			open_rules()
+		KEY_O:
+			open_settings()
 		KEY_V:
 			reduced_motion = not reduced_motion
 		KEY_M:

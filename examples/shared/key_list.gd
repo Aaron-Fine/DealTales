@@ -15,6 +15,8 @@ func _init(at: Vector2) -> void:
 	custom_minimum_size = Vector2(300.0, 0.0)
 	z_index = 160
 	_words.add_theme_constant_override("line_spacing", 5)
+	# Without a stop a tab takes no room, and the key runs into its words.
+	_words.tab_stops = PackedFloat32Array([110.0])
 	add_child(_words)
 	hide()
 

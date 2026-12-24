@@ -229,11 +229,35 @@ func _take_turn() -> void:
 		await _shot("13-rules-over")
 		await _key(KEY_ESCAPE)
 		_check(_stage.rules_screen == null, "Esc closes them and stays at the table")
+		await _try_levels()
 	var move: DuelMove = _stage.session.advise().move
 	await _make(move)
 	_check(
 		not _stage.is_choosing(), "%s is accepted: %s" % [move.fingerprint(), _stage.story_text()]
 	)
+
+
+## The settings over the table, then the table with less and less help.
+func _try_levels() -> void:
+	await _key(KEY_O)
+	_check(_stage.settings_page != null, "O opens the settings over the table")
+	if _stage.settings_page == null:
+		return
+	await _pause(0.3)
+	await _shot("13a-settings")
+	for shown: String in ["13b-standard", "13c-clean"]:
+		if _stage.settings_page == null:
+			await _key(KEY_O)
+		await _key(KEY_RIGHT)
+		await _key(KEY_ESCAPE)
+		_check(_stage.settings_page == null, "Esc goes back to the table")
+		await _pause(0.4)
+		await _shot(shown)
+	_check(_stage.aids.level() == TableAids.Level.CLEAN, "two steps make a clean table")
+	await _key(KEY_O)
+	await _key(KEY_RIGHT)
+	await _key(KEY_ESCAPE)
+	_check(_stage.aids.level() == TableAids.Level.GUIDED, "a third step brings all back")
 
 
 func _make(move: DuelMove) -> void:

@@ -18,6 +18,8 @@ var path: String = PATH
 var muted: bool = false
 var reduced_motion: bool = false
 var fast: bool = false
+## What the tables show to help. The tables change this very object.
+var aids: TableAids = TableAids.new()
 ## The longest run of hands counted right in the practice.
 var best_streak: int = 0
 ## The longest run of good discards in the other one.
@@ -188,6 +190,7 @@ func to_data() -> Dictionary:
 		"muted": muted,
 		"reduced_motion": reduced_motion,
 		"fast": fast,
+		"aids_off": aids.to_data(),
 		"best_streak": best_streak,
 		"best_discards": best_discards,
 		"games": games,
@@ -207,6 +210,7 @@ func _read(data: Dictionary) -> void:
 	muted = data.get("muted") == true
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
+	aids.read(data.get("aids_off"))
 	best_streak = _count(data.get("best_streak"))
 	best_discards = _count(data.get("best_discards"))
 	var told: Variant = data.get("story")

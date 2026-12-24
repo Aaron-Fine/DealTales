@@ -59,6 +59,8 @@ var lessons: Array[StringName] = []
 var muted: bool = false
 var reduced_motion: bool = false
 var fast: bool = false
+## What the tables of the story show to help.
+var aids: TableAids = TableAids.new()
 
 var beat: Beat = Beat.INTRO
 ## The table in play, or null while the story talks.
@@ -262,6 +264,7 @@ func _open_table() -> void:
 	_sound.click()
 	stage = DuelTables.make(setup)
 	stage.hosted = true
+	stage.aids = aids
 	stage.muted = muted
 	stage.reduced_motion = reduced_motion
 	stage.fast = fast

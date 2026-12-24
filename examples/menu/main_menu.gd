@@ -47,6 +47,8 @@ var embedded: bool = false
 ## before the menu enters the tree and read back when it closes.
 var muted: bool = false
 var reduced_motion: bool = false
+## What every table opened from here shows to help.
+var aids: TableAids = TableAids.new()
 ## A match to go on with, or null. Whoever opens the menu keeps it between
 ## visits.
 var stored_match: HandBoundary
@@ -101,6 +103,7 @@ func open_play(visibility: Hearts.Visibility) -> void:
 	settings.visibility = visibility
 	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
 	stage.settings = settings
+	stage.aids = aids
 	stage.reduced_motion = reduced_motion
 	stage.autostart = false
 	stage.exit_requested.connect(close_current)
@@ -113,6 +116,7 @@ func open_stored_match() -> void:
 		return
 	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
 	stage.settings = settings
+	stage.aids = aids
 	stage.reduced_motion = reduced_motion
 	stage.autostart = false
 	stage.exit_requested.connect(close_current)
@@ -157,6 +161,7 @@ func open_host_hand() -> void:
 	var story: HostHandStory = HOST_HAND_SCENE.instantiate() as HostHandStory
 	story.reduced_motion = reduced_motion
 	story.muted = muted
+	story.aids = aids
 	_open(story)
 
 
@@ -379,7 +384,13 @@ func _build() -> void:
 	_add_button(column, &"host", "Story: one trick", open_host)
 	_add_button(column, &"host_hand", "Story: two hands", open_host_hand)
 	_add_button(column, &"rules", "How to play", open_rules)
-	_add_button(column, &"settings", "Settings", open_settings)
+	_add_button(
+		# The first screen has settings of its own for all the games.
+		column,
+		&"settings",
+		"Hearts settings" if embedded else "Settings",
+		open_settings
+	)
 	_add_button(column, &"quit", "All games" if embedded else "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
 	_summary.name = "Summary"

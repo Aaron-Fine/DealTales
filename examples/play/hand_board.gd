@@ -125,6 +125,13 @@ var skipping: bool = false
 var dealing: bool = false
 ## What the learner's hand is taking: nothing, a play or a pass.
 var input_mode: Mode = Mode.LOCKED
+## Whether a card that may not be played is grayed. A card refused says
+## why either way.
+var dims_cards: bool = true:
+	set(value):
+		dims_cards = value
+		for id: StringName in _options:
+			_face(_cards[id]).dimmed = value and not _options[id].allowed
 var reduced_motion: bool = false:
 	set(value):
 		reduced_motion = value
@@ -248,7 +255,7 @@ func enable_play_input(options: Array[RuleResult]) -> void:
 		card.accessibility_description = (
 			"%s. %s" % [HeartsRuleText.playability(option), HeartsRuleText.reason_text(option)]
 		)
-		_face(card).dimmed = not option.allowed
+		_face(card).dimmed = dims_cards and not option.allowed
 	_open(Mode.PLAY)
 
 

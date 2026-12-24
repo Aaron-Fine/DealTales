@@ -113,6 +113,16 @@ var keys: KeyList = KeyList.new(Vector2(960.0, 44.0))
 ## The totals of a longer match, on paper.
 var pad: ScorePad = ScorePad.new()
 
+## False hides the goal and the rules in play and leaves only what changes
+## during a hand.
+var reminders: bool = true:
+	set(value):
+		reminders = value
+		if is_node_ready():
+			_goal.visible = value
+			_rules.visible = value
+			_refresh_facts()
+
 var _goal: Label
 var _rules: Label
 var _facts: Label
@@ -268,6 +278,7 @@ func set_help(muted: bool, reduced: bool, fast: bool) -> void:
 				"Enter, Space\tplay it, or go on",
 				"P\tpass the chosen cards",
 				"R\tdeal this hand again",
+				"O\tsettings",
 				"F\t%s" % ("play at normal speed" if fast else "play faster"),
 				"M\t%s" % ("sound on" if muted else "sound off"),
 				"V\t%s" % ("all motion" if reduced else "less motion"),
@@ -459,7 +470,8 @@ func _refresh_facts() -> void:
 	if not _pass_text.is_empty():
 		lines.append(_pass_text)
 	lines.append("Hearts are broken" if _hearts_broken else "Hearts not broken yet")
-	lines.append(_setup_text)
+	if reminders:
+		lines.append(_setup_text)
 	_facts.text = "\n".join(lines)
 
 

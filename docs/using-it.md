@@ -91,6 +91,17 @@ For one two-player match alone, `DuelSetup.opponent_name` changes the name. A na
 
 Everything is written in English. The dialogue lines have keys and can be translated. The sentences the add-on puts together itself, such as reasons and rules, are English code and have no translation yet.
 
+## Decide how much the table helps
+
+A table reads a `TableAids` and follows every change to it at once. Pick a level before you add the table, for a lesson or for a scene that should stay quiet:
+
+```gdscript
+stage.aids = TableAids.of(TableAids.Level.CLEAN)
+stage.aids.switch(TableAids.MELDS, false)
+```
+
+`GUIDED` is what you get when you set nothing. `HandStage`, every `DuelStage` and the two stories that play whole hands or matches take one. Keep `to_data()` in your save and give it back to `read()`. The player can change it with O, and the page they see is `TableSettings`, which you can also open from a menu of your own. The aids say nothing about commentary: that is `commentary` in the setup of a match.
+
 ## Add to it
 
 **A rule option for a two-player game.**

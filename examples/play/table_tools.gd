@@ -1,18 +1,24 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name TableTools
 extends HBoxContainer
-## The six small buttons along the top of the full-hand table, each
-## with its key: advice, the last trick, the rules, how much the table says, skip
-## and the list of keys. They take clicks and never keyboard focus, which stays with the
-## cards. The stage decides what each press does.
+## The small buttons along the top of the full-hand table, each
+## with its key: advice, the last trick, the rules, the settings, how much
+## the table says, skip and the list of keys. Where the learner wants a clean
+## table they fold into the last one. They take clicks and never keyboard
+## focus, which stays with the cards. The stage decides what each press does.
 
 signal advice_pressed
 signal trick_pressed
 signal rules_pressed
+signal settings_pressed
 signal talk_pressed
 signal skip_pressed
 signal keys_pressed
 
+## The row is out, not folded into one button.
+var _row: bool = true
+var _advice: bool = true
+var _unfolded: bool = false
 var _buttons: Dictionary[StringName, Button] = {}
 
 
@@ -23,6 +29,7 @@ func _init() -> void:
 	_add(&"advice", "AdviceTool", "A  Advice", advice_pressed)
 	_add(&"trick", "TrickTool", "T  Last trick", trick_pressed)
 	_add(&"rules", "RulesTool", "H  Rules", rules_pressed)
+	_add(&"settings", "SettingsTool", "O  Settings", settings_pressed)
 	_add(&"talk", "TalkTool", "C  Commentary: off", talk_pressed)
 	_add(&"skip", "SkipTool", "S  Skip to my turn", skip_pressed)
 	_add(&"keys", "KeysTool", "?  Keys", keys_pressed)
@@ -38,6 +45,28 @@ func update(talk: String, tricks: int) -> void:
 	_buttons[&"trick"].disabled = tricks == 0
 
 
+## Which buttons are on the table: all, all but the advice, or one that
+## opens the rest.
+func follow(aids: TableAids) -> void:
+	_row = aids.shows(TableAids.BUTTONS)
+	_advice = aids.shows(TableAids.ADVICE)
+	_arrange()
+
+
+## Opens or folds a folded row. A row that is out stays.
+func unfold(out: bool) -> void:
+	_unfolded = out
+	_arrange()
+
+
+func _arrange() -> void:
+	for made: Button in _buttons.values():
+		made.visible = _row or _unfolded
+	_buttons[&"advice"].visible = _advice and (_row or _unfolded)
+	_buttons[&"keys"].visible = true
+	_buttons[&"keys"].text = "?  Keys" if _row else ("?  Close" if _unfolded else "?  Menu")
+
+
 ## Takes the buttons away for good: the session is closed and nothing
 ## they ask for can be given.
 func shut() -> void:
@@ -46,7 +75,7 @@ func shut() -> void:
 		made.disabled = true
 
 
-## One button: trick, rules, talk or skip.
+## One button: advice, trick, rules, settings, talk, skip or keys.
 func button(key: StringName) -> Button:
 	return _buttons[key]
 

@@ -58,6 +58,9 @@ var setup: DuelSetup
 var muted: bool = false
 var reduced_motion: bool = false
 var fast: bool = false
+## What the table shows to help. A host may set a level of its own, and the
+## table follows every change.
+var aids: TableAids = TableAids.new()
 ## True when a story opened this table. After a deal and after the match the
 ## one way on is the story's: see [signal continue_requested].
 var hosted: bool = false
@@ -72,6 +75,8 @@ var plates: Array[DuelPlate] = []
 var room: TableRoom
 ## The rules page while it is open.
 var rules_screen: RulesScreen
+## The settings all games share, while they are open.
+var settings_page: TableSettings
 var result_panel: DuelResultPanel
 ## What a host adds to the end of a match while it hears of it.
 var remark: String = ""
@@ -91,6 +96,8 @@ var _scores_wait: bool = false
 var _title: Label
 var _tools: HBoxContainer
 var _switches: Label
+## True while the buttons that fold into one are out.
+var _unfolded: bool = false
 var _tool_buttons: Dictionary[StringName, Button] = {}
 var _story: Label
 var _prompt: Label
@@ -155,6 +162,7 @@ func _ready() -> void:
 	sound.muted = muted
 	add_child(sound)
 	start()
+	aids.changed.connect(_apply_aids)
 
 
 ## Starts the match of [member setup], or starts it over.
@@ -204,7 +212,7 @@ func _pull() -> void:
 
 ## True while something over the table takes the input.
 func is_paused() -> bool:
-	return rules_screen != null
+	return rules_screen != null or settings_page != null
 
 
 ## True when the table waits for the learner: to move, to read on or to
@@ -388,7 +396,7 @@ func _react(line: DuelLine) -> void:
 
 ## What Emily would do here, with her reason, once.
 func advise() -> void:
-	if not is_choosing() or is_paused():
+	if not is_choosing() or is_paused() or not aids.shows(TableAids.ADVICE):
 		return
 	var choice: DuelChoice = session.advise()
 	if choice == null:
@@ -632,7 +640,7 @@ func action_texts() -> Array[String]:
 
 ## The rules of this match, over the table.
 func open_rules() -> void:
-	if rules_screen != null:
+	if is_paused():
 		return
 	rules_screen = RulesScreen.new()
 	rules_screen.name = "Rules"
@@ -652,6 +660,52 @@ func close_rules() -> void:
 	rules_screen = null
 	balloon.paused = false
 	_focus_something()
+
+
+## The settings all games share, over the table.
+func _open_settings() -> void:
+	if is_paused():
+		return
+	settings_page = TableSettings.new()
+	settings_page.aids = aids
+	settings_page.muted = muted
+	settings_page.reduced_motion = reduced_motion
+	settings_page.fast = fast
+	settings_page.back_text = "Back to the table (Esc)"
+	settings_page.z_index = 6
+	settings_page.switched.connect(_take_switches)
+	settings_page.back_requested.connect(_close_settings)
+	balloon.paused = true
+	add_child(settings_page)
+
+
+func _close_settings() -> void:
+	if settings_page == null:
+		return
+	remove_child(settings_page)
+	settings_page.queue_free()
+	settings_page = null
+	balloon.paused = false
+	_focus_something()
+
+
+func _take_switches() -> void:
+	set_muted(settings_page.muted)
+	set_reduced_motion(settings_page.reduced_motion)
+	set_fast(settings_page.fast)
+
+
+## Shows what the aids ask for now, in the middle of a turn too.
+func _apply_aids() -> void:
+	_refresh_tools()
+	_refresh_side()
+	_redraw()
+
+
+## Opens or folds the buttons along the top where they are folded into one.
+func _toggle_tools() -> void:
+	_unfolded = not _unfolded
+	_refresh_tools()
 
 
 func cycle_talk() -> void:
@@ -707,6 +761,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_refresh_tools()
 	elif is_paused():
 		handled = false
+	elif key.keycode == KEY_QUESTION or key.unicode == 63:
+		_toggle_tools()
 	else:
 		handled = _on_table_key(key.keycode)
 	if handled and is_inside_tree():
@@ -721,6 +777,8 @@ func _on_table_key(keycode: Key) -> bool:
 			deal_again()
 		KEY_H:
 			open_rules()
+		KEY_O:
+			_open_settings()
 		KEY_C:
 			cycle_talk()
 		KEY_F:
@@ -744,6 +802,13 @@ func _refresh_tools() -> void:
 		"C  Commentary: %s" % PlaySettings.COMMENTARY_TEXTS[session.commentary].to_lower()
 	)
 	_switches.text = ExampleStyle.controls(muted, reduced_motion)
+	var row: bool = aids.shows(TableAids.BUTTONS)
+	for key: StringName in _tool_buttons:
+		_tool_buttons[key].visible = row or _unfolded
+	_tool_buttons[&"advice"].visible = (row or _unfolded) and aids.shows(TableAids.ADVICE)
+	_tool_buttons[&"menu"].visible = not row
+	_tool_buttons[&"menu"].text = "?  Close" if _unfolded else "?  Menu"
+	_switches.visible = row or _unfolded
 	_tool_buttons[&"fast"].text = "F  Speed: %s" % ("fast" if fast else "normal")
 	_title.text = ("%s against %s" % [Duel.GAME_NAMES[setup.rules.game], session.opponent_name()])
 
@@ -865,15 +930,17 @@ func _build_tools() -> void:
 	_tools.name = "Tools"
 	_tools.alignment = BoxContainer.ALIGNMENT_END
 	_tools.add_theme_constant_override("separation", 8)
-	_tools.position = Vector2(480.0, 10.0)
-	_tools.custom_minimum_size = Vector2(780.0, 0.0)
+	_tools.position = Vector2(340.0, 10.0)
+	_tools.custom_minimum_size = Vector2(920.0, 0.0)
 	add_child(_tools)
 	_add_tool(&"advice", CastNames.put_in("A  What would Emily do?"), advise)
 	_add_tool(&"rules", "H  Rules", open_rules)
+	_add_tool(&"settings", "O  Settings", _open_settings)
 	_add_tool(&"talk", "", cycle_talk)
 	_add_tool(&"fast", "", _toggle_fast)
 	_add_tool(&"again", "R  Deal again", deal_again)
 	_add_tool(&"leave", "Esc  Leave", exit_requested.emit)
+	_add_tool(&"menu", "?  Menu", _toggle_tools)
 	_switches = ExampleStyle.label("", 15)
 	_switches.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_switches.position = Vector2(20.0, 688.0)

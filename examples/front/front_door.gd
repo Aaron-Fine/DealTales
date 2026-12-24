@@ -66,6 +66,8 @@ func open_hearts() -> void:
 	menu.muted = store.muted
 	menu.reduced_motion = store.reduced_motion
 	menu.settings = store.hearts
+	menu.settings.fast = store.fast
+	menu.aids = store.aids
 	menu.stored_match = store.hearts_match
 	menu.match_kept.connect(_keep_hearts.bind(menu))
 	menu.match_finished.connect(store.record_hearts)
@@ -73,10 +75,11 @@ func open_hearts() -> void:
 	_open(menu)
 
 
-## Sound and motion are one choice for every game.
+## Sound, motion and speed are one choice for every game.
 func _take_switches(menu: MainMenu) -> void:
 	store.muted = menu.muted
 	store.reduced_motion = menu.reduced_motion
+	store.fast = menu.settings.fast
 	_sound.muted = store.muted
 
 
@@ -95,8 +98,28 @@ func open_lobby(game: Duel.GameId) -> void:
 	lobby.rules_requested.connect(open_rules.bind(game))
 	lobby.practice_requested.connect(open_practice.bind(game))
 	lobby.story_requested.connect(open_story)
+	lobby.settings_requested.connect(open_settings.bind(open_lobby.bind(game)))
 	lobby.back_requested.connect(show_games)
 	_open(lobby)
+
+
+## The settings all games share. [param back] is where they lead back to.
+func open_settings(back: Callable = show_games) -> void:
+	var page: TableSettings = TableSettings.new()
+	page.aids = store.aids
+	page.muted = store.muted
+	page.reduced_motion = store.reduced_motion
+	page.fast = store.fast
+	page.switched.connect(_take_page.bind(page))
+	page.back_requested.connect(back)
+	_open(page)
+
+
+func _take_page(page: TableSettings) -> void:
+	store.muted = page.muted
+	store.reduced_motion = page.reduced_motion
+	store.fast = page.fast
+	_sound.muted = store.muted
 
 
 func open_rules(game: Duel.GameId) -> void:
@@ -137,6 +160,7 @@ func open_story() -> void:
 	story.muted = store.muted
 	story.reduced_motion = store.reduced_motion
 	story.fast = store.fast
+	story.aids = store.aids
 	story.stored_changed.connect(_keep_story.bind(story))
 	story.exit_requested.connect(_leave_story.bind(story))
 	_open(story)
@@ -163,6 +187,7 @@ func open_table(setup: DuelSetup) -> void:
 	stage.muted = store.muted
 	stage.reduced_motion = store.reduced_motion
 	stage.fast = store.fast
+	stage.aids = store.aids
 	stage.deal_started.connect(_keep.bind(stage))
 	stage.deal_counted.connect(_keep.bind(stage))
 	stage.match_finished.connect(_on_finished.bind(stage))
@@ -237,7 +262,7 @@ func _close() -> void:
 		return
 	if current is MainMenu:
 		_take_switches(current as MainMenu)
-	if current is Lobby or current is MainMenu:
+	if current is Lobby or current is MainMenu or current is TableSettings:
 		store.save()
 	remove_child(current)
 	current.queue_free()
@@ -321,6 +346,11 @@ func _build() -> void:
 	quit.name = "Quit"
 	quit.position = Vector2(60.0, 612.0)
 	quit.pressed.connect(_quit)
+	var settings: Button = ExampleStyle.button("Settings", 18)
+	settings.name = "Settings"
+	settings.position = Vector2(150.0, 612.0)
+	settings.pressed.connect(open_settings)
+	_games.add_child(settings)
 	_games.add_child(quit)
 	var keys: Label = ExampleStyle.label(
 		"Left and Right choose. Enter opens. Esc goes back. M mutes. V reduces motion.", 15

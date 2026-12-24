@@ -74,7 +74,7 @@ func _spots() -> Array[DuelSpot]:
 			gone.enabled = (seen.phase == GinGame.UPCARD or (drawing and not seen.stock_only))
 		spots.append(gone)
 	spots.append_array(_other_spots())
-	for held: DuelSpot in GinRow.spots(seen.hand, seen.just_taken, _chosen, marks):
+	for held: DuelSpot in GinRow.spots(seen.hand, seen.just_taken, _chosen, marks, aids):
 		held.enabled = is_choosing() and seen.phase == GinGame.DISCARD
 		spots.append(held)
 	return spots
@@ -155,6 +155,7 @@ func _refresh_side() -> void:
 	var seen: GinView = _seen()
 	var who: String = session.opponent_name()
 	sheet.show_view(seen, who)
+	sheet.show_parts(aids.shows(TableAids.DEADWOOD), aids.shows(TableAids.CARD_MAP))
 	_stock_label.text = "%d in the stock" % seen.stock_count if _ending == null else ""
 	for side: Duel.Seat in Duel.sides():
 		var name_of: String = "You" if side == Duel.Seat.LEARNER else who
@@ -190,6 +191,13 @@ func _begin_turn() -> void:
 			_offer_discard(seen)
 
 
+func _apply_aids() -> void:
+	super()
+	# The words about the chosen card may say its cost or not.
+	if is_choosing() and _seen().phase == GinGame.DISCARD:
+		_offer_discard(_seen())
+
+
 func _offer_discard(seen: GinView) -> void:
 	_clear_actions()
 	if _chosen == null:
@@ -197,7 +205,11 @@ func _offer_discard(seen: GinView) -> void:
 		_offer(&"discard", "Discard", false)
 		return
 	var after: GinHand = GinDiscard.after(seen.hand, _chosen)
-	_ask("Without %s your deadwood is %d." % [HeartsRuleText.card_phrase(_chosen), after.deadwood])
+	var card: String = HeartsRuleText.card_phrase(_chosen)
+	if aids.shows(TableAids.DEADWOOD):
+		_ask("Without %s your deadwood is %d." % [card, after.deadwood])
+	else:
+		_ask("Discard %s?" % card)
 	_offer(&"discard", "Discard")
 	if session.check(DuelMove.of(GinGame.KNOCK, _chosen)).allowed:
 		_offer(&"knock", "Go gin!" if after.deadwood == 0 else "Knock with %d" % after.deadwood)

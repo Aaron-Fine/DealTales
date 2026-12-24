@@ -15,7 +15,11 @@ const ROWS: Array[String] = [
 	"Sweeps (1 each)",
 ]
 
+const MAP_TOP: float = 194.0
+
 var map: CardMap = CardMap.new()
+var _tally_part: Control = Control.new()
+var _map_part: Control = Control.new()
 var _cells: Array[Array] = []
 var _heading: Label
 var _names: Array[Label] = []
@@ -25,6 +29,9 @@ func _init(other: String) -> void:
 	name = "Sheet"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", ExampleStyle.panel_box(1))
+	for part: Control in [_tally_part, _map_part]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(part)
 	_heading = _text("Taken so far", Vector2(16.0, 10.0), 17, true, 130.0)
 	for side: int in range(2):
 		var who: Label = _text(
@@ -41,17 +48,29 @@ func _init(other: String) -> void:
 			cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			cells.append(cell)
 		_cells.append(cells)
-	_text("Where the cards are", Vector2(16.0, 200.0), 17, true, 240.0)
-	map.position = Vector2(12.0, 228.0)
-	add_child(map)
+	_text("Where the cards are", Vector2(16.0, 200.0 - MAP_TOP), 17, true, 240.0, _map_part)
+	map.position = Vector2(12.0, 228.0 - MAP_TOP)
+	_map_part.add_child(map)
 	var legend: Label = _text(
 		"Gold: yours. Boxed: on the table. Struck out: taken.",
-		Vector2(16.0, 328.0),
+		Vector2(16.0, 328.0 - MAP_TOP),
 		14,
 		false,
-		248.0
+		248.0,
+		_map_part
 	)
 	legend.add_theme_color_override("font_color", TableSkin.worn().text_muted)
+
+
+## Shows the count, the map, both or neither. What is left closes up.
+func show_parts(tally: bool, cards: bool) -> void:
+	visible = tally or cards
+	_tally_part.visible = tally
+	_map_part.visible = cards
+	_map_part.position.y = MAP_TOP if tally else 4.0
+	size.y = DuelStage.SIDE.size.y - (0.0 if tally else MAP_TOP - 4.0)
+	if not cards:
+		size.y = MAP_TOP
 
 
 ## What both piles hold now, or what they earned once [param seen] has a
@@ -93,10 +112,17 @@ func row_text(row: int) -> String:
 	return "%s %s %s" % [ROWS[row], mine.text, other.text]
 
 
-func _text(words: String, at: Vector2, font_size: int, bold: bool, width: float) -> Label:
+func _text(
+	words: String,
+	at: Vector2,
+	font_size: int,
+	bold: bool,
+	width: float,
+	part: Control = _tally_part
+) -> Label:
 	var made: Label = ExampleStyle.label(words, font_size, bold)
 	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	made.position = at
 	made.size = Vector2(width, 22.0)
-	add_child(made)
+	part.add_child(made)
 	return made

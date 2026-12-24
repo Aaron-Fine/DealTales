@@ -8,7 +8,11 @@ const GAP: float = 20.0
 
 
 static func spots(
-	hand: Array[PlayingCard], just_taken: PlayingCard, chosen: PlayingCard, marks: MeldMarks
+	hand: Array[PlayingCard],
+	just_taken: PlayingCard,
+	chosen: PlayingCard,
+	marks: MeldMarks,
+	aids: TableAids = TableAids.new()
 ) -> Array[DuelSpot]:
 	var best: GinHand = GinHand.best(hand)
 	var groups: Array[Array] = best.melds.duplicate()
@@ -35,9 +39,12 @@ static func spots(
 		var is_meld: bool = index < best.melds.size()
 		var last: bool = index == groups.size() - 1
 		var right: float = x - GAP - (step if last else 0.0) + (DuelCard.SIZE.x if last else -4.0)
-		var words: String = "deadwood %d" % best.deadwood
+		var words: String = "loose"
+		if aids.shows(TableAids.DEADWOOD):
+			words = "deadwood %d" % best.deadwood
 		if is_meld:
 			words = "run" if GinHand.is_run(groups[index]) else "set"
 		var under: float = DuelStage.HAND_TOP + DuelCard.SIZE.y + 2.0
-		marks.add(left, right, under, words, is_meld)
+		if aids.shows(TableAids.MELDS):
+			marks.add(left, right, under, words, is_meld)
 	return made

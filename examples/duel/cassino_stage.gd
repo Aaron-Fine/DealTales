@@ -92,7 +92,7 @@ func _table_spots(seen: CassinoView) -> Array[DuelSpot]:
 			spot.enabled = is_choosing() and _chosen != null
 			spot.lit = picked
 			spot.note = "in a build of %d" % build.value
-			spot.dimmed = _chosen != null and not _fits_build(build.number)
+			spot.dimmed = _dims() and not _fits_build(build.number)
 			spots.append(spot)
 		var whose: String = (
 			"yours" if build.owner == Duel.Seat.LEARNER else ("%s’s" % session.opponent_name())
@@ -112,7 +112,7 @@ func _table_spots(seen: CassinoView) -> Array[DuelSpot]:
 		var spot: DuelSpot = DuelSpot.of(card, at, TABLE_SCALE)
 		spot.enabled = is_choosing() and _chosen != null
 		spot.lit = _picked.has(card)
-		spot.dimmed = _chosen != null and not _fits_card(card)
+		spot.dimmed = _dims() and not _fits_card(card)
 		spot.note = "on the table"
 		spots.append(spot)
 		at.x += step
@@ -133,6 +133,11 @@ func _center_rows(spots: Array[DuelSpot], row_starts: Array[int]) -> void:
 		for index: int in range(row_starts[row], end):
 			spots[index].at += shift
 		_build_marks.shift_row(top + DuelCard.SIZE.y * TABLE_SCALE + 1.0, shift)
+
+
+## Whether cards that fit nothing are grayed now.
+func _dims() -> bool:
+	return _chosen != null and aids.shows(TableAids.DIMMING)
 
 
 ## Whether some legal move with the chosen card touches this one.
@@ -222,6 +227,10 @@ func _keep_table() -> void:
 
 
 func _refresh_side() -> void:
+	# The points at the end of a deal are no aid and always shown.
+	sheet.show_parts(
+		aids.shows(TableAids.TALLY) or _seen().tally != null, aids.shows(TableAids.CARD_MAP)
+	)
 	if not _scores_wait:
 		sheet.show_view(_seen())
 

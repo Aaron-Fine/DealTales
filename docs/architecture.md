@@ -124,7 +124,7 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 
 **Kept from the earlier decisions.** One evaluation answers legality, feedback and the bots. A side decides from a view that cannot name a hidden card. The seed is the host's. The add-on names no plug-in.
 
-**The example's store.** `FrontStore` under `examples/front/` writes one JSON file, `user://dealtales.json`, schema 1: options, results, lessons given, the Hearts settings, a Hearts `HandBoundary` between two hands, and the two-player deal in play. The add-on still writes nothing. A field that cannot be read is dropped and the rest is kept. A stored Hearts match that `HandSetup.validate` refuses is dropped whole. Whole numbers are written as marked text by `WholeNumbers`, since a JSON number cannot hold the 64 bits of a random state.
+**The example's store.** `FrontStore` under `examples/front/` writes one JSON file, `user://dealtales.json`, schema 1: options, the helpers switched off, results, lessons given, the Hearts settings, a Hearts `HandBoundary` between two hands, and the two-player deal in play. The add-on still writes nothing. A field that cannot be read is dropped and the rest is kept. A stored Hearts match that `HandSetup.validate` refuses is dropped whole. Whole numbers are written as marked text by `WholeNumbers`, since a JSON number cannot hold the 64 bits of a random state.
 
 ## ADR 009 • Stay flat, and extend our own card layer
 

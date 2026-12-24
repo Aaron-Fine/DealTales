@@ -72,6 +72,8 @@ var biscuits: int = 0
 ## The result of the match, once its last hand is played.
 var result: MatchResult
 var reduced_motion: bool = false
+## What the tables of the story show to help.
+var aids: TableAids = TableAids.new()
 var muted: bool = false
 
 var balloon: LessonBalloon:
@@ -225,6 +227,7 @@ func _open_table(setup: HandSetup) -> void:
 	stage = PLAY_SCENE.instantiate() as HandStage
 	stage.autostart = false
 	stage.hosted = true
+	stage.aids = aids
 	stage.reduced_motion = reduced_motion
 	add_child(stage)
 	stage.muted = muted

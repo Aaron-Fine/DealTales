@@ -4,8 +4,12 @@ extends Panel
 ## The panel beside a hand of Gin Rummy: what the loose cards cost, where
 ## every card is as far as it was seen, and what the other side took.
 
+const MAP_TOP: float = 96.0
+
 var map: CardMap = CardMap.new()
 
+var _deadwood_part: Control = Control.new()
+var _map_part: Control = Control.new()
 var _deadwood: Label
 var _note: Label
 var _took: Label
@@ -17,19 +21,36 @@ func _init() -> void:
 	position = DuelStage.SIDE.position
 	size = DuelStage.SIDE.size
 	add_theme_stylebox_override("panel", ExampleStyle.panel_box(1))
+	for part: Control in [_deadwood_part, _map_part]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(part)
 	_put(ExampleStyle.label("Your deadwood", 17, true), Vector2(16.0, 12.0))
 	_deadwood = _put(ExampleStyle.label("", 46, true), Vector2(16.0, 32.0))
-	_note = _put(ExampleStyle.label("", 15), Vector2(100.0, 46.0), Vector2(164.0, 44.0))
+	_note = _put(
+		ExampleStyle.label("", 15), Vector2(100.0, 46.0), _deadwood_part, Vector2(164.0, 44.0)
+	)
 	_note.add_theme_color_override("font_color", TableSkin.worn().text_muted)
-	_put(ExampleStyle.label("Where the cards are", 17, true), Vector2(16.0, 104.0))
-	map.position = Vector2(12.0, 132.0)
-	add_child(map)
+	_map_part.position.y = MAP_TOP
+	_put(ExampleStyle.label("Where the cards are", 17, true), Vector2(16.0, 8.0), _map_part)
+	map.position = Vector2(12.0, 36.0)
+	_map_part.add_child(map)
 	var legend: Label = ExampleStyle.label(
 		"Gold: yours. Boxed: on the pile. Struck out: gone. Underlined: your opponent has it.", 13
 	)
 	legend.add_theme_color_override("font_color", TableSkin.worn().text_muted)
-	_put(legend, Vector2(16.0, 234.0), Vector2(248.0, 40.0))
-	_took = _put(ExampleStyle.label("", 15), Vector2(16.0, 292.0), Vector2(248.0, 70.0))
+	_put(legend, Vector2(16.0, 138.0), _map_part, Vector2(248.0, 40.0))
+	_took = _put(ExampleStyle.label("", 15), Vector2(16.0, 196.0), _map_part, Vector2(248.0, 70.0))
+
+
+## Shows the deadwood, the map, both or neither. What is left closes up.
+func show_parts(deadwood: bool, cards: bool) -> void:
+	visible = deadwood or cards
+	_deadwood_part.visible = deadwood
+	_map_part.visible = cards
+	_map_part.position.y = MAP_TOP if deadwood else 4.0
+	size.y = DuelStage.SIDE.size.y - (0.0 if deadwood else MAP_TOP - 4.0)
+	if not cards:
+		size.y = MAP_TOP
 
 
 ## Shows what [param seen] holds, with [param who] sitting opposite.
@@ -51,13 +72,15 @@ func show_view(seen: GinView, who: String) -> void:
 
 
 ## A label with a size of its own wraps its words.
-func _put(label: Label, where: Vector2, room: Vector2 = Vector2.ZERO) -> Label:
+func _put(
+	label: Label, where: Vector2, part: Control = _deadwood_part, room: Vector2 = Vector2.ZERO
+) -> Label:
 	if room != Vector2.ZERO:
 		# Before anything else, or the unwrapped words hold it open.
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size = room
 	label.position = where
-	add_child(label)
+	part.add_child(label)
 	return label
 
 

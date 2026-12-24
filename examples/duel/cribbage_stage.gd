@@ -73,6 +73,7 @@ func _spots() -> Array[DuelSpot]:
 	for spot: DuelSpot in hand:
 		var fits: bool = seen.count + DuelGame.pips(spot.card) <= CribbagePeg.LIMIT
 		spot.dimmed = is_choosing() and seen.phase == CribbageGame.PLAY and not fits
+		spot.dimmed = spot.dimmed and aids.shows(TableAids.DIMMING)
 		if _away.has(spot.card):
 			spot.tag = "CRIB"
 	spots.append_array(hand)

@@ -184,6 +184,28 @@ func _confirm_pass() -> void:
 		await _key(KEY_P)
 
 
+## The settings over the table, a clean table, and everything back.
+func _try_clean() -> void:
+	await _key(KEY_O)
+	_check(_stage.settings_page != null, "O opens the settings over the table")
+	if _stage.settings_page == null:
+		return
+	await _key(KEY_LEFT)
+	await _key(KEY_ESCAPE)
+	_check(_stage.aids.level() == TableAids.Level.CLEAN, "one step back is the clean table")
+	await _pause(0.3)
+	await _shot("07d-clean")
+	await _key(KEY_QUESTION)
+	await _pause(0.2)
+	await _shot("07e-clean-menu")
+	await _key(KEY_QUESTION)
+	await _key(KEY_O)
+	await _key(KEY_RIGHT)
+	await _key(KEY_ESCAPE)
+	_check(_stage.aids.level() == TableAids.Level.GUIDED, "everything is back")
+	await _pause(0.3)
+
+
 func _take_turn(turn: int) -> void:
 	var board: HandBoard = _stage.board
 	var observation: HandObservation = _stage.session.observe()
@@ -202,6 +224,8 @@ func _take_turn(turn: int) -> void:
 	if _once("turn"):
 		await _pause(0.3)
 		await _shot("07-learner-turn")
+		if board.focused_card_id() != &"":
+			await _try_clean()
 		await _inspect(observation)
 	if held == 7 and _once("seven"):
 		_check_hand_layout("seven cards")

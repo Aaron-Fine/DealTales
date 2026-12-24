@@ -10,6 +10,7 @@ signal play_requested
 signal continue_requested
 signal rules_requested
 signal practice_requested
+signal settings_requested
 signal story_requested
 signal back_requested
 
@@ -114,6 +115,7 @@ func _build_buttons() -> void:
 		_add(column, &"story", "Story: The last train", story_requested)
 	if game == Duel.GameId.GIN:
 		_add(column, &"practice", "Practice discarding", practice_requested)
+	_add(column, &"settings", "Settings", settings_requested)
 	_add(column, &"back", "All games", back_requested)
 
 

@@ -81,6 +81,7 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | T09 | The discard practice asks about real turns that differ on every visit, shows nothing the learner's side did not see, and gives a true reason for every card that can be chosen. A missed idea comes back. |
 | I04 | One resource changes the cards, the characters with their names, and the room. No usual name is left on a table in another skin. |
 | I05 | A host story plays a two-player match a deal at a time. It keeps the match as plain data, frees the table between deals and picks its words from the scores and cues. The interrupted match ends as the uninterrupted one does. Damaged data starts a new match and says so. |
+| S06 | One page of settings holds for all four games and opens from the first screen, a lobby and every table. Each helper can be switched off alone or by one of three levels, in the middle of a hand too. The scores, whose turn it is and what may be done now always show. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
 | S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
 | I03 | One Esc goes back one step, from a table to its lobby to the four games. |
