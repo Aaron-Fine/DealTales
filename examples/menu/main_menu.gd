@@ -40,7 +40,7 @@ const HINT_HEIGHT: float = 20.0
 const PLAY_KEYS: Array[StringName] = [&"play", &"play_open"]
 
 ## What the pause at a table says about leaving it.
-const KEPT_NOTE: String = "If you leave, the hands you have finished are kept. You go on from there."
+const KEPT_NOTE: String = "If you leave, your finished hands are kept. You go on from there."
 const LOST_NOTE: String = "If you leave, this hand is not kept."
 
 var settings: PlaySettings = PlaySettings.new()
