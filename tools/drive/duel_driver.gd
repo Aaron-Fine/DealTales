@@ -224,11 +224,12 @@ func _take_turn() -> void:
 		await _shot("12-advice")
 		await _read()
 		await _key(KEY_H)
-		_check(_stage.rules_screen != null, "H opens the rules over the table")
+		_check(_stage.covers.rules_screen != null, "H opens the rules over the table")
 		await _pause(0.3)
 		await _shot("13-rules-over")
 		await _key(KEY_ESCAPE)
-		_check(_stage.rules_screen == null, "Esc closes them and stays at the table")
+		_check(_stage.covers.rules_screen == null, "Esc closes them and stays at the table")
+		await _try_pause()
 		await _try_levels()
 	var move: DuelMove = _stage.session.advise().move
 	await _make(move)
@@ -237,20 +238,36 @@ func _take_turn() -> void:
 	)
 
 
+## Esc, a look at the rules from there, and back to the table by pointer.
+func _try_pause() -> void:
+	await _key(KEY_ESCAPE)
+	_check(_stage.covers.pause_menu != null, "Esc pauses and does not leave")
+	if _stage.covers.pause_menu == null:
+		return
+	await _pause(0.3)
+	await _shot("13d-paused")
+	await _key(KEY_H)
+	_check(_stage.covers.rules_screen != null, "H opens the rules from the pause")
+	await _key(KEY_ESCAPE)
+	_check(_stage.covers.pause_menu != null, "Esc leads back to the pause")
+	await _press(_stage.covers.pause_menu.button(PauseMenu.RESUME))
+	_check(not _stage.is_paused() and _stage.is_choosing(), "Resume goes back to the turn")
+
+
 ## The settings over the table, then the table with less and less help.
 func _try_levels() -> void:
 	await _key(KEY_O)
-	_check(_stage.settings_page != null, "O opens the settings over the table")
-	if _stage.settings_page == null:
+	_check(_stage.covers.settings_page != null, "O opens the settings over the table")
+	if _stage.covers.settings_page == null:
 		return
 	await _pause(0.3)
 	await _shot("13a-settings")
 	for shown: String in ["13b-standard", "13c-clean"]:
-		if _stage.settings_page == null:
+		if _stage.covers.settings_page == null:
 			await _key(KEY_O)
 		await _key(KEY_RIGHT)
 		await _key(KEY_ESCAPE)
-		_check(_stage.settings_page == null, "Esc goes back to the table")
+		_check(_stage.covers.settings_page == null, "Esc goes back to the table")
 		await _pause(0.4)
 		await _shot(shown)
 	_check(_stage.aids.level() == TableAids.Level.CLEAN, "two steps make a clean table")
@@ -453,7 +470,7 @@ func _drive_story() -> void:
 ## Esc in the middle of a deal, out to the lobby, and in again.
 func _put_away_and_back() -> void:
 	await _until(func() -> bool: return _stage.is_waiting())
-	await _key(KEY_ESCAPE)
+	await _leave_by_key()
 	_check(_tale.stage == null, "Esc puts the board away")
 	await _until(_tale.balloon.is_waiting)
 	await _pause(0.4)

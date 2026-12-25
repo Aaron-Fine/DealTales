@@ -118,7 +118,7 @@ func test_a_hand_played_again_earns_no_second_biscuit() -> void:
 	assert_bool(await _driver.play_to_score()).is_true()
 	assert_int(_story.biscuits).is_equal(1)
 	# R deals the same hand again. The cue comes again and is not fresh.
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	_driver.todo = StandoutScript.learner_actions(whole)
 	assert_bool(await _driver.play_to_score()).is_true()
 	assert_int(_story.biscuits).is_equal(1)
@@ -134,7 +134,7 @@ func test_leaving_at_the_table_or_at_the_choice_ends_the_story_cleanly() -> void
 	await _open(3)
 	var table: HandStage = _story.stage
 	assert_bool(await _driver.to_input()).is_true()
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	assert_object(_story.stage).is_null()
 	assert_int(_story.beat).is_equal(HostHandStory.Beat.ENDED)
 	await _driver.frames(3)
@@ -254,7 +254,7 @@ func test_a_hand_left_and_resumed_again_earns_no_second_biscuit() -> void:
 	assert_bool(await _driver.play_to_score()).is_true()
 	assert_int(_story.biscuits).is_equal(2)
 	# Esc at the score: hand two was never added to the match.
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	assert_object(_story.stage).is_null()
 	assert_int(HandBoundary.from_data(_story.stored).next_hand_number).is_equal(2)
 	_story.resume_match()
@@ -290,7 +290,7 @@ func test_a_redeal_in_which_a_bot_takes_the_queen_instead_earns_its_biscuit() ->
 	assert_int(queens.size()).is_equal(1)
 	assert_bool(Hearts.is_learner(queens[0].recipient)).is_true()
 	assert_int(_story.biscuits).is_equal(0)
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	_driver.todo = StandoutScript.learner_actions(whole)
 	assert_bool(await _driver.play_to_score()).is_true()
 	assert_int(queens.size()).is_equal(2)

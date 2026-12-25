@@ -283,5 +283,5 @@ func test_the_rules_open_over_the_table_and_stop_it() -> void:
 	assert_bool(_stage.is_paused()).is_true()
 	_stage.press_action(&"pass")
 	assert_bool(_stage.is_choosing()).is_true()
-	_stage.close_rules()
+	_stage.covers.close_page()
 	assert_bool(_stage.is_paused()).is_false()

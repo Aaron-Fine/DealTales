@@ -192,6 +192,7 @@ func open_table(setup: DuelSetup) -> void:
 	stage.deal_counted.connect(_keep.bind(stage))
 	stage.match_finished.connect(_on_finished.bind(stage))
 	stage.exit_requested.connect(_leave_table.bind(stage))
+	stage.leave_note = DuelTables.kept_note.bind(stage)
 	_open(stage)
 
 

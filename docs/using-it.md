@@ -58,7 +58,7 @@ func _on_move_chosen(move: DuelMove) -> void:
 2. Connect `continue_requested`. It comes after every deal and once more after the match. You may free the table at once.
 3. Read what happened: `session.scores()`, `session.cues` and, at the end, `session.result()`.
 4. Store `session.to_resume().to_data()`. For the next deal, or on another evening, make a new table from `DuelSetup.from_data()`. It returns null for damaged data, so have a line ready.
-5. Connect `exit_requested` too. That is Esc in the middle of a deal, and `to_resume()` then goes back to the start of that deal, with the same cards.
+5. Connect `exit_requested` too. That is Leave in the pause that Esc opens, and `to_resume()` then goes back to the start of that deal, with the same cards. When you keep the match, set `stage.leave_note = DuelTables.kept_note.bind(stage)`, and the pause says so. On a `HandStage`, `leave_note` is the text itself.
 
 The stored data holds the seed. Keep it in your save and off the screen.
 

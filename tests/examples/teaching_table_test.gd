@@ -441,7 +441,7 @@ func test_restart_and_close_are_clean_while_a_line_or_a_panel_is_up() -> void:
 	await _driver.act()
 	assert_bool(await _driver.to_phase(TEACHING_LINE)).is_true()
 	assert_bool(await _driver.until(_stage.talk.is_waiting)).is_true()
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	assert_bool(await _to(HandObservation.Phase.PASS_INPUT)).is_true()
 	assert_bool(_stage.talk.is_waiting()).is_false()
 	assert_str(_stage.lines.text_shown).is_empty()

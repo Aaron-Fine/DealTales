@@ -39,6 +39,10 @@ const OPEN_HINT: String = "Every hand is shown, so each play is explained."
 const HINT_HEIGHT: float = 20.0
 const PLAY_KEYS: Array[StringName] = [&"play", &"play_open"]
 
+## What the pause at a table says about leaving it.
+const KEPT_NOTE: String = "If you leave, the hands you have finished are kept. You go on from there."
+const LOST_NOTE: String = "If you leave, this hand is not kept."
+
 var settings: PlaySettings = PlaySettings.new()
 ## True when the front door opened this menu: the last entry and Esc go
 ## back there. On its own the last entry quits.
@@ -130,6 +134,8 @@ func _keep(mark: HandBoundary) -> void:
 		stored_match = mark
 	elif stored_match != null and stored_match.seed_value == mark.seed_value:
 		stored_match = null
+	if current is HandStage:
+		(current as HandStage).leave_note = LOST_NOTE if mark.match_over else KEPT_NOTE
 	match_kept.emit()
 
 
@@ -283,6 +289,7 @@ func _open(scene: Node, mark: HandBoundary = null) -> void:
 		var table: HandStage = scene as HandStage
 		table.muted = muted
 		table.session.hand_completed.connect(_keep)
+		table.leave_note = KEPT_NOTE if mark != null else LOST_NOTE
 		table.match_finished.connect(_on_match_finished.bind(table))
 		if mark != null:
 			table.resume(mark)

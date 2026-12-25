@@ -20,3 +20,13 @@ static func make(setup: DuelSetup) -> DuelStage:
 	stage.name = "Table"
 	stage.setup = setup
 	return stage
+
+
+## What the pause at a table says about leaving it, where the host keeps
+## the match as [method DuelSession.to_resume] gives it.
+static func kept_note(stage: DuelStage) -> String:
+	if stage.session.result() != null:
+		return ""
+	if stage.session.is_deal_over():
+		return "If you leave, the match is kept. You go on with the next deal."
+	return "If you leave, the match is kept. You go on from the start of this deal."

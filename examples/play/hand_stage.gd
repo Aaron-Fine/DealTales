@@ -17,10 +17,10 @@ extends Control
 ##
 ## Keys: R deals the current hand again, S skips the talk until the
 ## learner's turn, C changes how much the table says, T looks back at the
-## last trick, H opens the rules of this match, O the settings, F switches the pace, M
-## mutes, V reduces motion and Esc asks to leave. The four in the middle
-## are also small buttons along the top. A host or the menu listens to
-## [signal exit_requested].
+## last trick, H opens the rules of this match, O the settings,
+## F switches the pace, M mutes, V reduces motion and Esc pauses. The table
+## asks before it deals a hand again that was begun. A host or the menu
+## listens to [signal exit_requested], which the pause leads to.
 
 ## The match ended. Emitted once per run of its last hand.
 signal match_finished(result: MatchResult)
@@ -63,6 +63,11 @@ const BALLOON_BOX: Rect2 = Rect2(140.0, 478.0, 1000.0, 64.0)
 var aids: TableAids = TableAids.new()
 ## The settings all games share, while they are open.
 var settings_page: TableSettings
+## The pause, or the question before a hand is dealt again, while it is up.
+var pause_menu: PauseMenu
+## What the pause says becomes of the match when the learner leaves. Whoever
+## opened the table knows. Empty says nothing.
+var leave_note: String = ""
 
 ## The choices a new match is made from. The menu hands its own in.
 var settings: PlaySettings = PlaySettings.new()
@@ -154,6 +159,10 @@ var _setup: HandSetup
 var _host_setup: HandSetup
 var _result: MatchResult
 var _begins: int = 0
+## True once the learner passed or played in the hand on the table.
+var _begun: bool = false
+## True while a page was opened from the pause and leads back to it.
+var _from_pause: bool = false
 
 
 func _ready() -> void:
@@ -180,11 +189,14 @@ func _ready() -> void:
 	_trick_panel.closed.connect(_on_overlay_closed)
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
-	_hud.menu_pressed.connect(exit_requested.emit)
+	_hud.menu_pressed.connect(pause)
 	_session.finished.connect(_on_session_finished)
 	_session.cues_released.connect(_on_cues)
 	_session.hand_completed.connect(_on_hand_completed)
 	_board.table_rebuilt.connect(_chat.start_hand)
+	_board.table_rebuilt.connect(func() -> void: _begun = false)
+	_board.pass_finished.connect(func(_token: int) -> void: _begun = true)
+	_board.card_played.connect(_on_card_played)
 	fast = settings.fast
 	aids.changed.connect(_apply_aids)
 	_apply_aids()
@@ -253,6 +265,63 @@ func restart() -> void:
 	close_overlay()
 	_result = null
 	_session.restart()
+
+
+## Esc: the table stands still and asks what the learner wants. A match that
+## is over has nothing to lose and is left at once.
+func pause() -> void:
+	if is_overlay_open():
+		return
+	if _result != null or is_closed():
+		exit_requested.emit()
+	else:
+		_show_menu(PauseMenu.for_pause(leave_note))
+
+
+## R: deals the hand again at once while nothing of the learner's is lost
+## by it, and asks first when something is.
+func ask_restart() -> void:
+	if is_overlay_open():
+		return
+	if _begun and _result == null and not is_closed():
+		_show_menu(PauseMenu.for_restart())
+	else:
+		restart()
+
+
+func _show_menu(menu: PauseMenu) -> void:
+	pause_menu = menu
+	pause_menu.z_index = 400
+	pause_menu.chosen.connect(_on_pause_chosen)
+	_cover(true)
+	_freeze(true)
+	add_child(pause_menu)
+
+
+func _on_pause_chosen(choice: StringName) -> void:
+	close_overlay()
+	match choice:
+		PauseMenu.SETTINGS:
+			_from_pause = true
+			open_settings()
+		PauseMenu.RULES:
+			_from_pause = true
+			open_rules()
+		PauseMenu.AGAIN:
+			restart()
+		PauseMenu.LEAVE:
+			exit_requested.emit()
+
+
+## Stops every card, line and count where it is, or lets them go on. The
+## session waits for the table, so the whole hand stands still.
+func _freeze(on: bool) -> void:
+	for part: Node in [_board, _hud, _balloon, _chat]:
+		part.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
+
+
+func _on_card_played(_card_id: StringName, seat: Hearts.Seat) -> void:
+	_begun = _begun or Hearts.is_learner(seat)
 
 
 ## Hurries to the learner's turn: the bots' cards and the sweeps happen at
@@ -349,7 +418,7 @@ func open_rules() -> void:
 	_rules.entries = _session.rules_reference()
 	_rules.subtitle = "The rules of the match on the table. Up and Down choose a rule."
 	_rules.z_index = 400
-	_rules.back_requested.connect(close_overlay)
+	_rules.back_requested.connect(_close_page)
 	_cover(true)
 	add_child(_rules)
 	_open_edge(Rect2(32, 0, 1216, 54))
@@ -367,7 +436,7 @@ func open_settings() -> void:
 	settings_page.back_text = "Back to the table (Esc)"
 	settings_page.z_index = 400
 	settings_page.switched.connect(_take_switches)
-	settings_page.back_requested.connect(close_overlay)
+	settings_page.back_requested.connect(_close_page)
 	_cover(true)
 	add_child(settings_page)
 	_open_edge(Rect2(32, 0, 1216, 54))
@@ -393,6 +462,9 @@ func toggle_keys() -> void:
 
 
 func _open_edge(box: Rect2) -> void:
+	if _from_pause:
+		_freeze(true)
+		return
 	_board.sound.click()
 	if not reduced_motion and not fast:
 		_edge.flash([box], 0.25)
@@ -400,7 +472,15 @@ func _open_edge(box: Rect2) -> void:
 
 ## True while the last trick, the rules or the settings cover the table.
 func is_overlay_open() -> bool:
-	return _rules != null or settings_page != null or _trick_panel.is_open()
+	return _rules != null or settings_page != null or pause_menu != null or _trick_panel.is_open()
+
+
+## Closes the rules or the settings and goes back to where they were opened.
+func _close_page() -> void:
+	var paused: bool = _from_pause
+	close_overlay()
+	if paused:
+		pause()
 
 
 ## Takes down whatever covers the table and gives the input back.
@@ -411,9 +491,14 @@ func close_overlay() -> void:
 	if screen == null:
 		screen = settings_page
 	if screen == null:
+		screen = pause_menu
+	if screen == null:
 		return
 	_rules = null
 	settings_page = null
+	pause_menu = null
+	_from_pause = false
+	_freeze(false)
 	remove_child(screen)
 	screen.queue_free()
 	_on_overlay_closed()
@@ -423,12 +508,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if is_overlay_open():
+	if pause_menu != null and PauseMenu.LET_THROUGH.has(key.keycode):
+		pass
+	elif is_overlay_open():
 		# The panel over the table has the keyboard. Esc and its own key
 		# close it. No other key reaches the table under it.
 		get_viewport().set_input_as_handled()
 		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
-			close_overlay()
+			_close_page()
 		return
 	if key.keycode in KEYS_KEYS or key.unicode == 63:
 		get_viewport().set_input_as_handled()
@@ -458,9 +545,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_S:
 			skip_to_turn()
 		KEY_R:
-			restart()
+			ask_restart()
 		KEY_ESCAPE:
-			exit_requested.emit()
+			pause()
 
 
 ## A closed session leaves the table as it stood, with nothing running and

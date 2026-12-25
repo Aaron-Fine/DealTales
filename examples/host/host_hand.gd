@@ -237,6 +237,7 @@ func _open_table(setup: HandSetup) -> void:
 	stage.match_finished.connect(_on_match_finished)
 	stage.continue_requested.connect(_on_continue_requested)
 	stage.exit_requested.connect(_on_exit_requested)
+	stage.leave_note = "If you leave, the story goes on without the rest of this match."
 	hand_started.emit(stage)
 	if stage == null:
 		return

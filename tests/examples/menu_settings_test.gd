@@ -255,7 +255,7 @@ func test_the_menu_opens_each_scene_and_frees_it_on_the_way_back() -> void:
 	assert_int(stage.setup.visibility).is_equal(Hearts.Visibility.CONCEALED)
 	assert_object(stage.settings).is_same(_menu.settings)
 	await _driver.press(KEY_M)
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	await _driver.frames(4)
 	assert_object(_menu.current).is_null()
 	assert_array(_menu.find_children("*", "HandStage", true, false)).is_empty()
@@ -388,7 +388,7 @@ func test_the_other_entry_starts_cleanly_after_a_hand_in_either_mode() -> void:
 			plays.append(str(result.totals))
 			if normal:
 				assert_array(table.leaks()).is_empty()
-		await _driver.press(KEY_ESCAPE)
+		await _driver.leave()
 		await _driver.frames(4)
 		assert_object(_menu.current).is_null()
 		assert_array(_menu.find_children("*", "HandStage", true, false)).is_empty()

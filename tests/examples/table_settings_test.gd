@@ -122,7 +122,7 @@ func test_the_table_opens_the_page_and_waits_under_it() -> void:
 	assert_bool(stage.fast).is_true()
 	await _driver.press(KEY_ESCAPE)
 	# One Esc closes the page and leaves the table where it is.
-	assert_object(stage.settings_page).is_null()
+	assert_object(stage.covers.settings_page).is_null()
 	assert_bool(stage.is_paused()).is_false()
 	assert_bool(stage.is_choosing()).is_true()
 	assert_bool(stage.tool_button(&"rules").visible).is_false()

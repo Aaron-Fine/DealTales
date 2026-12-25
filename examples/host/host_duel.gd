@@ -272,6 +272,7 @@ func _open_table() -> void:
 	stage.deal_counted.connect(_keep)
 	stage.continue_requested.connect(_on_continue_requested)
 	stage.exit_requested.connect(_on_exit_requested)
+	stage.leave_note = DuelTables.kept_note.bind(stage)
 	_show_room(false)
 	add_child(stage)
 	_let_it_snow_at_the_table()

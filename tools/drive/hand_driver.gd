@@ -184,6 +184,20 @@ func _confirm_pass() -> void:
 		await _key(KEY_P)
 
 
+## The pause with a card in the air: nothing moves until it is over.
+func _hold_still(node: Control) -> void:
+	await _key(KEY_ESCAPE)
+	_check(_stage.pause_menu != null, "Esc pauses the hand")
+	var at: Vector2 = node.global_position
+	await _pause(0.3)
+	_check(node.global_position == at, "the card in the air stands still")
+	await _shot("12b-paused")
+	await _key(KEY_ESCAPE)
+	_check(_stage.pause_menu == null, "Esc again goes on")
+	await _pause(0.05)
+	_check(node.global_position != at, "and so does the card")
+
+
 ## The settings over the table, a clean table, and everything back.
 func _try_clean() -> void:
 	await _key(KEY_O)
@@ -395,6 +409,10 @@ func _restart_in_flight() -> void:
 		"the card is far from its place in the trick"
 	)
 	await _shot("12a-bot-card-in-flight")
+	await _hold_still(node)
+	await _key(KEY_R)
+	_check(_stage.pause_menu != null, "a hand that was begun is not dealt again unasked")
+	await _shot("12c-deal-again")
 	await _key(KEY_R)
 	board.move_seconds = pace
 	_check(

@@ -84,7 +84,8 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 | S06 | One page of settings holds for all four games and opens from the first screen, a lobby and every table. Each helper can be switched off alone or by one of three levels, in the middle of a hand too. The scores, whose turn it is and what may be done now always show. |
 | S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
 | S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
-| I03 | One Esc goes back one step, from a table to its lobby to the four games. |
+| I03 | Esc goes back one step at a time. At a table it pauses, and only a second choice leaves for the lobby. A finished match is left at once. |
+| I06 | The pause stops the game, says what becomes of the match and leads to the settings and the rules and back. Dealing again asks first once the learner has passed or played. |
 
 **Status 2026-12-23.** Every row has an automated check. No person has reviewed the tables or learned a game from them.
 

@@ -64,6 +64,9 @@ var aids: TableAids = TableAids.new()
 ## True when a story opened this table. After a deal and after the match the
 ## one way on is the story's: see [signal continue_requested].
 var hosted: bool = false
+## What the pause says becomes of the match when the learner leaves. The
+## host of the table knows. Empty says nothing.
+var leave_note: Callable
 
 var session: DuelSession
 var field: DuelField = DuelField.new()
@@ -73,11 +76,11 @@ var balloon: LessonBalloon = LessonBalloon.new()
 var bubble: LessonBalloon = LessonBalloon.new()
 var plates: Array[DuelPlate] = []
 var room: TableRoom
-## The rules page while it is open.
-var rules_screen: RulesScreen
-## The settings all games share, while they are open.
-var settings_page: TableSettings
+## The rules, the settings and the pause, whichever is over the table.
+var covers: DuelCovers = DuelCovers.new(self)
 var result_panel: DuelResultPanel
+## True once the learner has made a move in the deal on the table.
+var is_begun: bool = false
 ## What a host adds to the end of a match while it hears of it.
 var remark: String = ""
 
@@ -212,7 +215,7 @@ func _pull() -> void:
 
 ## True while something over the table takes the input.
 func is_paused() -> bool:
-	return rules_screen != null or settings_page != null
+	return covers.is_up()
 
 
 ## True when the table waits for the learner: to move, to read on or to
@@ -267,7 +270,7 @@ func _settle() -> void:
 	else:
 		_begin_turn()
 	_redraw()
-	_focus_something()
+	focus_something()
 
 
 ## Whether the end of the match was reported.
@@ -337,6 +340,7 @@ func _reset() -> void:
 		result_panel = null
 	_steps.clear()
 	_scores_wait = false
+	is_begun = false
 	_hold = 0.0
 	_acting = false
 	_chosen = null
@@ -451,6 +455,7 @@ func press_action(key: StringName) -> void:
 	if key == &"next":
 		_acting = false
 		_clear_actions()
+		is_begun = false
 		session.deal_next()
 		return
 	_on_action(key)
@@ -475,6 +480,7 @@ func _play(move: DuelMove) -> bool:
 	if not answer.allowed:
 		_refuse(answer, move.card)
 		return false
+	is_begun = true
 	_acting = false
 	_chosen = null
 	_marked = []
@@ -640,59 +646,7 @@ func action_texts() -> Array[String]:
 
 ## The rules of this match, over the table.
 func open_rules() -> void:
-	if is_paused():
-		return
-	rules_screen = RulesScreen.new()
-	rules_screen.name = "Rules"
-	rules_screen.z_index = 6
-	rules_screen.entries = DuelRulesReference.entries(session.rules())
-	rules_screen.subtitle = "%s as it is played here." % Duel.GAME_NAMES[setup.rules.game]
-	rules_screen.back_requested.connect(close_rules)
-	balloon.paused = true
-	add_child(rules_screen)
-
-
-func close_rules() -> void:
-	if rules_screen == null:
-		return
-	remove_child(rules_screen)
-	rules_screen.queue_free()
-	rules_screen = null
-	balloon.paused = false
-	_focus_something()
-
-
-## The settings all games share, over the table.
-func _open_settings() -> void:
-	if is_paused():
-		return
-	settings_page = TableSettings.new()
-	settings_page.aids = aids
-	settings_page.muted = muted
-	settings_page.reduced_motion = reduced_motion
-	settings_page.fast = fast
-	settings_page.back_text = "Back to the table (Esc)"
-	settings_page.z_index = 6
-	settings_page.switched.connect(_take_switches)
-	settings_page.back_requested.connect(_close_settings)
-	balloon.paused = true
-	add_child(settings_page)
-
-
-func _close_settings() -> void:
-	if settings_page == null:
-		return
-	remove_child(settings_page)
-	settings_page.queue_free()
-	settings_page = null
-	balloon.paused = false
-	_focus_something()
-
-
-func _take_switches() -> void:
-	set_muted(settings_page.muted)
-	set_reduced_motion(settings_page.reduced_motion)
-	set_fast(settings_page.fast)
+	covers.open_rules()
 
 
 ## Shows what the aids ask for now, in the middle of a turn too.
@@ -748,10 +702,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# Marked before the signal: it may free this table, and then the same
 		# press would reach the screen behind it.
 		get_viewport().set_input_as_handled()
-		if rules_screen != null:
-			close_rules()
+		if covers.is_up():
+			covers.close_page()
 		else:
-			exit_requested.emit()
+			covers.pause()
 		return
 	if key.keycode == KEY_M:
 		set_muted(not muted)
@@ -774,11 +728,11 @@ func _on_table_key(keycode: Key) -> bool:
 		KEY_A:
 			advise()
 		KEY_R:
-			deal_again()
+			covers.ask_deal_again()
 		KEY_H:
 			open_rules()
 		KEY_O:
-			_open_settings()
+			covers.open_settings()
 		KEY_C:
 			cycle_talk()
 		KEY_F:
@@ -815,7 +769,7 @@ func _refresh_tools() -> void:
 
 ## Keeps keyboard focus somewhere useful: on the card or button it was on,
 ## else on the first card that can be chosen, else on the first button.
-func _focus_something() -> void:
+func focus_something() -> void:
 	if not _acting or not is_inside_tree() or is_paused():
 		return
 	var owner_now: Control = get_viewport().gui_get_focus_owner()
@@ -839,7 +793,7 @@ func _on_card_pressed(card: PlayingCard) -> void:
 
 func _on_line_read() -> void:
 	balloon.clear()
-	_focus_something()
+	focus_something()
 
 
 func _update_plates() -> void:
@@ -935,11 +889,11 @@ func _build_tools() -> void:
 	add_child(_tools)
 	_add_tool(&"advice", CastNames.put_in("A  What would Emily do?"), advise)
 	_add_tool(&"rules", "H  Rules", open_rules)
-	_add_tool(&"settings", "O  Settings", _open_settings)
+	_add_tool(&"settings", "O  Settings", covers.open_settings)
 	_add_tool(&"talk", "", cycle_talk)
 	_add_tool(&"fast", "", _toggle_fast)
-	_add_tool(&"again", "R  Deal again", deal_again)
-	_add_tool(&"leave", "Esc  Leave", exit_requested.emit)
+	_add_tool(&"again", "R  Deal again", covers.ask_deal_again)
+	_add_tool(&"pause", "Esc  Pause", covers.pause)
 	_add_tool(&"menu", "?  Menu", _toggle_tools)
 	_switches = ExampleStyle.label("", 15)
 	_switches.add_theme_color_override("font_color", TableSkin.worn().text_muted)

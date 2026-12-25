@@ -62,7 +62,7 @@ func test_one_esc_goes_back_one_step() -> void:
 		(_door.current as Lobby).button(&"play").pressed.emit()
 		await _driver.frames()
 		assert_bool(_door.current is DuelStage).is_true()
-		await _driver.press(KEY_ESCAPE)
+		await _driver.leave()
 		assert_bool(_door.current is Lobby).is_true()
 		await _driver.press(KEY_ESCAPE)
 		assert_object(_door.current).is_null()

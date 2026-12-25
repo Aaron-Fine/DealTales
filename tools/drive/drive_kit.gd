@@ -117,6 +117,14 @@ func _key(keycode: Key) -> void:
 	await _pause(0.12)
 
 
+## Esc and then Leave, by the keys a person is shown.
+func _leave_by_key() -> void:
+	await _key(KEY_ESCAPE)
+	var menus: Array[Node] = get_tree().root.find_children("*", "PauseMenu", true, false)
+	_check(menus.size() == 1, "Esc pauses and does not leave")
+	await _key(KEY_L)
+
+
 func _move(point: Vector2) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
 	motion.position = point

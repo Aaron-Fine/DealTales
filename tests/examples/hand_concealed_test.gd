@@ -137,7 +137,7 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	assert_array(_driver.leaks()).is_empty()
 	assert_int(_driver.seen.size()).is_equal(13)
 	board.deal_stagger = 0.0
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	# The exchange, with the learner's cards and the card backs in flight.
 	await _driver.to_input()
 	assert_array(_driver.leaks()).is_empty()
@@ -153,14 +153,14 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	planted.free()
 	# A restart in the middle of it, with the new deal arriving slowly.
 	board.deal_stagger = ExampleDriver.LONG_FLIGHT
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	assert_bool(board.dealing).is_true()
 	assert_bool(board.fx.is_idle()).is_true()
 	assert_array(_driver.leaks()).is_empty()
 	assert_int(_driver.seen.size()).is_equal(13)
 	board.deal_stagger = 0.0
 	board.sweep_seconds = 0.0
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	# The sweep of a finished trick to its taker.
 	await _driver.to_input()
 	await _driver.act()
@@ -173,7 +173,7 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	assert_array(_driver.leaks()).is_empty()
 	# And a restart in the middle of that. The swept cards are unknown again.
 	board.deal_stagger = ExampleDriver.LONG_FLIGHT
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	assert_bool(board.dealing).is_true()
 	assert_bool(board.fx.is_idle()).is_true()
 	assert_array(_driver.leaks()).is_empty()

@@ -282,7 +282,7 @@ func set_help(muted: bool, reduced: bool, fast: bool) -> void:
 				"F\t%s" % ("play at normal speed" if fast else "play faster"),
 				"M\t%s" % ("sound on" if muted else "sound off"),
 				"V\t%s" % ("all motion" if reduced else "less motion"),
-				"Esc\t%s" % ("leave the table" if hosted else "menu"),
+				"Esc\tpause, or leave",
 			]
 		)
 	)

@@ -86,6 +86,24 @@ func press(keycode: Key) -> void:
 	await key_up(keycode)
 
 
+## Esc, then the entry of the pause that leaves, when a pause came up.
+func leave() -> void:
+	await press(KEY_ESCAPE)
+	if has_pause():
+		await press(KEY_L)
+
+
+## R, and R once more when the table asks whether that is meant.
+func deal_again() -> void:
+	await press(KEY_R)
+	if has_pause():
+		await press(KEY_R)
+
+
+func has_pause() -> bool:
+	return not tree.root.find_children("*", "PauseMenu", true, false).is_empty()
+
+
 ## Waits until the condition holds. Gives up, and returns false, only
 ## after [param timeout] seconds and [constant MINIMUM_FRAMES] frames.
 func until(condition: Callable, timeout: float = 10.0) -> bool:
