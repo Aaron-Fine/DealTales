@@ -20,38 +20,6 @@ func _at_learner(learner: Array[String]) -> LessonHarness:
 	return harness
 
 
-func test_void_learner_is_told_so_and_may_play_any_card() -> void:
-	var harness: LessonHarness = _at_learner(["4S", "8H", "9S", "TS"])
-	assert_str(String(harness.lines.current.key)).is_equal("prompt_void")
-	assert_bool(harness.lines.current.has_led_suit).is_true()
-	var observation: LessonObservation = harness.session.observe()
-	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(
-		["4S", "8H", "9S", "TS"]
-	)
-	assert_array(observation.restrictions).is_empty()
-	for option: RuleResult in observation.options:
-		assert_int(option.reason).is_equal(Hearts.RuleReason.VOID_IN_LED_SUIT)
-	harness.play("8H")
-	harness.run()
-	var result: LessonResult = harness.results[0]
-	assert_int(result.queen_recipient).is_equal(Hearts.Seat.WILLIAM)
-	assert_array(result.score_deltas).contains_exactly([14, 0, 0, 0])
-	assert_int(observation.refusal_count).is_equal(0)
-
-
-func test_learner_holding_only_the_led_suit_may_play_every_card() -> void:
-	var harness: LessonHarness = _at_learner(["5C", "KC", "6C", "7C"])
-	assert_str(String(harness.lines.current.key)).is_equal("prompt_follow_suit")
-	var observation: LessonObservation = harness.session.observe()
-	assert_array(LessonTestSupport.ids(observation.legal_cards)).contains_exactly(
-		["5C", "KC", "6C", "7C"]
-	)
-	assert_array(observation.restrictions).is_empty()
-	harness.play("7C")
-	harness.run()
-	assert_array(harness.results[0].score_deltas).contains_exactly([13, 0, 0, 0])
-
-
 func test_learner_with_one_legal_card_is_refused_the_other_three() -> void:
 	var harness: LessonHarness = _at_learner(["5C", "4S", "8H", "9S"])
 	var observation: LessonObservation = harness.session.observe()

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bbmj6cimth1qh"
+path="res://.godot/imported/table_talk.dialogue-54fd5d9b86f1d0ec4b686eaa4f8aa3fc.tres"
+
+[deps]
+
+source_file="res://examples/play/table_talk.dialogue"
+dest_files=["res://.godot/imported/table_talk.dialogue-54fd5d9b86f1d0ec4b686eaa4f8aa3fc.tres"]
+
+[params]
+
+defaults=true

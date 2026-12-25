@@ -137,7 +137,39 @@ static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 				)
 				% [_does(seat, "leads"), card, one]
 			)
+		Hearts.StrategyReason.SPEND_HIGH:
+			text = (
+				(
+					"%s last and every %s here beats %s, so the trick is won either way."
+					+ " Spending %s keeps the lower cards for later."
+				)
+				% [_does(seat, "plays"), one, HeartsRuleText.card_phrase(support[0]), card]
+			)
+		Hearts.StrategyReason.FREE_FIRST_TRICK:
+			text = (
+				(
+					"%s nothing here: no heart and no queen of spades can come to the first trick,"
+					+ " so it is the time to be rid of %s."
+				)
+				% [_does(decision.seat, "risks"), card]
+			)
+		Hearts.StrategyReason.STOP_MOON:
+			text = _stop_moon_text(decision, seen)
 	return text
+
+
+static func _stop_moon_text(decision: PlayDecision, seen: SeatObservation) -> String:
+	var card: String = HeartsRuleText.card_phrase(decision.card)
+	var danger: String = "%s every point so far" % _does(decision.subject_seat, "has")
+	if seen.is_void_in_led_suit():
+		return (
+			"%s, and more hearts would only help toward the moon. %s %s instead."
+			% [danger, _does(decision.seat, "discards"), card]
+		)
+	return (
+		"%s. One heart in another pile stops the moon, so %s this trick with %s."
+		% [danger, _mid_does(decision.seat, "takes"), card]
+	)
 
 
 ## Why a seat chose its pass. [param target] is the seat that receives it.
@@ -173,18 +205,28 @@ static func pass_text(decision: PassDecision, target: Hearts.Seat) -> String:
 static func passing_text(
 	direction: Hearts.PassDirection, count: int, later: Array[Hearts.PassDirection]
 ) -> String:
-	var chooses: String = "Every seat chooses before any passed card arrives."
-	if later.is_empty():
-		return (
-			"Before every hand, each seat passes %d cards %s. %s"
-			% [count, HandText.DIRECTION_TEXTS[direction], chooses]
+	var taker: Hearts.Seat = Hearts.pass_target(Hearts.Seat.LEARNER, direction)
+	var text: String = (
+		(
+			"First, give %s to %s. High cards take tricks, so most people give those away."
+			+ " You choose before you see what you get."
 		)
+		% [DuelText.count_of(count, "card"), HandText.seat_name(taker)]
+	)
+	if not later.is_empty():
+		text += " The direction changes from hand to hand: %s." % _coming_hands(later)
+	return text
+
+
+## What a trick is and why to stay out of it, before the first card.
+static func objective_text(heart_points: int, queen_points: int) -> String:
 	return (
 		(
-			"Before play, each seat passes %d cards. This hand they go %s."
-			+ " The direction changes each hand: %s. Then the round starts again. %s"
+			"Everyone plays one card, and the highest card of the suit led takes all four:"
+			+ " that is a trick. Each heart in it costs %s and the queen of spades %s."
+			+ " Lowest score wins, so try not to take them."
 		)
-		% [count, HandText.DIRECTION_TEXTS[direction], _coming_hands(later), chooses]
+		% [HeartsRuleText.points_text(heart_points), HeartsRuleText.points_text(queen_points)]
 	)
 
 

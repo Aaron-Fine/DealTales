@@ -45,7 +45,7 @@ static func hand_start(
 			LessonLine.INTRO_OBJECTIVE, Hearts.Speaker.TABLE, true, view.penalty_cards(rules)
 		)
 		objective.with_points(rules.heart_points, rules.queen_of_spades_points)
-		objective.rule_text = HeartsRuleText.objective_text(
+		objective.rule_text = HeartsReasonText.objective_text(
 			rules.heart_points, rules.queen_of_spades_points
 		)
 		requests.append(_concept(objective, TeachingConcept.OBJECTIVE))

@@ -30,6 +30,7 @@ static func make_stage(move_seconds: float = 0.0, read_seconds: float = 0.0) -> 
 	var packed: PackedScene = load(LESSON_PATH)
 	var stage: LessonStage = packed.instantiate()
 	stage.autostart = false
+	stage.trick = load(HeartsFixture.LAST_CLUB_PATH)
 	stage.ready.connect(tune_stage.bind(stage, move_seconds, read_seconds), CONNECT_ONE_SHOT)
 	return stage
 
@@ -83,6 +84,24 @@ func key_up(keycode: Key) -> void:
 func press(keycode: Key) -> void:
 	await key_down(keycode)
 	await key_up(keycode)
+
+
+## Esc, then the entry of the pause that leaves, when a pause came up.
+func leave() -> void:
+	await press(KEY_ESCAPE)
+	if has_pause():
+		await press(KEY_L)
+
+
+## R, and R once more when the table asks whether that is meant.
+func deal_again() -> void:
+	await press(KEY_R)
+	if has_pause():
+		await press(KEY_R)
+
+
+func has_pause() -> bool:
+	return not tree.root.find_children("*", "PauseMenu", true, false).is_empty()
 
 
 ## Waits until the condition holds. Gives up, and returns false, only

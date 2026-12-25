@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: MPL-2.0
+# What William, Emily and James say in passing at the Hearts table. One cue
+# per line, named <what happened>_<character>_<number>. Each is about
+# something everybody has just seen and names no card that is still held.
+
+~ queen_taken_self_james_1
+James: Oh no. Not her. Not again.
+=> END
+
+~ queen_taken_self_james_2
+James: Thirteen! I knew that trick smelled funny.
+=> END
+
+~ queen_taken_self_william_1
+William: There she is. Thirteen, and all mine.
+=> END
+
+~ queen_taken_self_william_2
+William: Well, somebody had to look after her.
+=> END
+
+~ queen_taken_self_emily_1
+Emily: I saw that coming one card too late.
+=> END
+
+~ queen_taken_self_emily_2
+Emily: Thirteen. Noted.
+=> END
+
+~ queen_taken_learner_james_1
+James: Better you than me! Sorry. Mostly.
+=> END
+
+~ queen_taken_learner_james_2
+James: The queen likes you. That’s not good.
+=> END
+
+~ queen_taken_learner_william_1
+William: That one stings. It happens to all of us.
+=> END
+
+~ queen_taken_learner_william_2
+William: She finds everyone in the end. There is still a hand to play.
+=> END
+
+~ queen_taken_learner_emily_1
+Emily: Thirteen. Watch who still holds high spades next time.
+=> END
+
+~ queen_taken_learner_emily_2
+Emily: The queen is out. Spades are safe now, for what it is worth.
+=> END
+
+~ hearts_broken_james_1
+James: Hearts are out! Here we go.
+=> END
+
+~ hearts_broken_james_2
+James: And now it gets messy.
+=> END
+
+~ hearts_broken_william_1
+William: Hearts are broken. Mind your high ones.
+=> END
+
+~ hearts_broken_william_2
+William: Now a heart may be led. Careful, everyone.
+=> END
+
+~ hearts_broken_emily_1
+Emily: Hearts are open. I start counting.
+=> END
+
+~ hearts_broken_emily_2
+Emily: That changes what may be led.
+=> END
+
+~ moon_shot_self_james_1
+James: I took everything? I took everything!
+=> END
+
+~ moon_shot_self_james_2
+James: Ha! That was on purpose from the third trick. Fine, the ninth.
+=> END
+
+~ moon_shot_self_william_1
+William: All of them. I have waited years for that hand.
+=> END
+
+~ moon_shot_self_william_2
+William: The whole sky. Forgive me.
+=> END
+
+~ moon_shot_self_emily_1
+Emily: All twenty-six. Someone should have taken one.
+=> END
+
+~ moon_shot_self_emily_2
+Emily: Every heart and the queen. As planned.
+=> END
+
+~ moon_shot_learner_james_1
+James: Wait. All of them? You took all of them?
+=> END
+
+~ moon_shot_learner_james_2
+James: Nobody told me we were allowed to do that!
+=> END
+
+~ moon_shot_learner_william_1
+William: The moon! I have not seen it shot so well in a long time.
+=> END
+
+~ moon_shot_learner_william_2
+William: Every last heart. Bravo.
+=> END
+
+~ moon_shot_learner_emily_1
+Emily: You shot the moon. I should have kept a high heart.
+=> END
+
+~ moon_shot_learner_emily_2
+Emily: All of it. I did not stop you, and that was my mistake.
+=> END

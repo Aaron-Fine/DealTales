@@ -162,6 +162,25 @@ func test_k05_leader_with_hearts_and_the_queen_must_lead_the_queen() -> void:
 	assert_str(HandTestSupport.reason_key(results, "5H")).is_equal("hearts_not_broken")
 
 
+## The other household's reading: the queen need not be led.
+func test_k05_a_leader_with_hearts_and_the_queen_may_be_spared_her() -> void:
+	var rules: HeartsRules = HandTestSupport.rules(
+		HandTestSupport.ruleset_with(&"hearts_breaking", HeartsPolicies.HeartsBreaking.QUEEN_SPARED)
+	)
+	var state: HeartsState = HandTestSupport.state(
+		["5H KH QS", "3C 4H 6C", "8C TC 9C", "AC 2D 3D"], WILLIAM, false, false
+	)
+	var results: Array[RuleResult] = rules.evaluate(state, WILLIAM)
+	assert_str(HandTestSupport.allowed(results)).is_equal("5H KH QS")
+	assert_str(HandTestSupport.reason_key(results, "5H")).is_equal("only_hearts_or_queen_to_lead")
+	assert_str(HandTestSupport.reason_key(results, "QS")).is_equal("queen_may_lead")
+	# One card of another suit, a spade included, and the hearts wait.
+	var other: HeartsState = HandTestSupport.state(
+		["5H KH QS 2S", "3C 4H 6C 7C", "8C TC 9C JC", "AC 2D 3D 4D"], WILLIAM, false, false
+	)
+	assert_str(HandTestSupport.allowed(rules.evaluate(other, WILLIAM))).is_equal("QS 2S")
+
+
 func test_k05_discarding_the_queen_does_not_break_hearts() -> void:
 	var rules: HeartsRules = HandTestSupport.rules()
 	var state: HeartsState = HandTestSupport.state(BREAK_DEAL, WILLIAM, false, false)
@@ -282,6 +301,7 @@ func test_h1_an_allowed_reason_follows_from_the_card_and_public_facts_alone() ->
 		for breaking: HeartsPolicies.HeartsBreaking in [
 			HeartsPolicies.HeartsBreaking.HEART_PLAYED,
 			HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED,
+			HeartsPolicies.HeartsBreaking.QUEEN_SPARED,
 			HeartsPolicies.HeartsBreaking.ANY_TIME
 		]:
 			var ruleset: HeartsRuleset = HandTestSupport.standard_ruleset()

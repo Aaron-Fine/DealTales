@@ -12,6 +12,8 @@ const RULES: Commentary.Level = Commentary.Level.RULES
 const FULL: Commentary.Level = Commentary.Level.FULL
 const LEARNER: Hearts.Seat = Hearts.Seat.LEARNER
 const STANDOUT: StringName = NarrativeCue.STANDOUT_PLAY
+## In the match of TWO_HANDS.
+const FIRST_OF_TWO: String = "hearts.match/hand1/trick5/standout_play"
 const QUEEN_CUE: String = "hearts.match/hand1/trick9/standout_play"
 
 
@@ -166,7 +168,7 @@ func test_zero_switches_the_cue_off_and_a_higher_threshold_drops_the_small_one()
 		. is_equal(
 			[
 				"hearts.match/hand1/trick5/standout_play 3",
-				"hearts.match/hand1/trick8/standout_play 13",
+				"hearts.match/hand1/trick7/standout_play 13",
 			]
 		)
 	)
@@ -284,7 +286,7 @@ func test_a_hand_hears_one_praise_unless_the_host_allows_more() -> void:
 	assert_array(_speakers(StandoutScript.praise_lines(usual))).is_equal(
 		["william praise_standout_1"]
 	)
-	assert_str(String(StandoutScript.praise_lines(usual)[0].card.id)).is_equal("4H")
+	assert_str(String(StandoutScript.praise_lines(usual)[0].card.id)).is_equal("3H")
 	var script: Array[HandAction] = StandoutScript.learner_actions(usual.results[0])
 	var generous_setup: HandSetup = StandoutScript.setup(seed_value, OPEN)
 	generous_setup.praise_voices = PraiseVoices.of([3, 3, 3], 2)
@@ -354,17 +356,17 @@ func test_s03_a_resume_tells_the_cue_again_and_the_turns_go_on() -> void:
 	assert_array(mark.problems).is_empty()
 	assert_int(mark.praise_count).is_equal(1)
 	assert_array(mark.praise_last).is_equal([1, 0, 0])
-	assert_array(mark.consumed_cue_ids).contains([StringName(QUEEN_CUE)])
+	assert_array(mark.consumed_cue_ids).contains([StringName(FIRST_OF_TWO)])
 	var resumed: HandHarness = HandHarness.started(HandSetup.resuming(mark))
 	assert_bool(resumed.setup.is_ok()).is_true()
 	var result: MatchResult = StandoutScript.follow(resumed, script.duplicate())
 	assert_object(result).is_not_null()
 	# Hand 1 is dealt again: its standout is told, not fresh, not praised.
-	var again: CueBeat = _beat_with(resumed, QUEEN_CUE)
+	var again: CueBeat = _beat_with(resumed, FIRST_OF_TWO)
 	assert_object(again).is_not_null()
 	assert_array(again.fresh).is_empty()
 	# Hand 2's is new, and it is Emily's turn.
-	var second: CueBeat = _beat_with(resumed, "hearts.match/hand2/trick7/standout_play")
+	var second: CueBeat = _beat_with(resumed, "hearts.match/hand2/trick10/standout_play")
 	assert_int(second.fresh.size()).is_equal(2)
 	assert_array(_speakers(StandoutScript.praise_lines(resumed))).is_equal(
 		["emily praise_standout_1"]
@@ -378,9 +380,9 @@ func test_a_skipped_praise_is_not_counted_and_the_same_bot_is_asked_next() -> vo
 	var script: Array[HandAction] = StandoutScript.learner_actions(_result(seed_value, OPEN, 3))
 	var harness: HandHarness = HandHarness.started(StandoutScript.setup(seed_value, OPEN, FULL, 3))
 	var todo: Array[HandAction] = script.duplicate()
-	# The learner hurries through the ninth trick of hand 1.
+	# The learner hurries through the fifth trick of hand 1.
 	var guard: int = 0
-	while harness.table.collected.size() < 8 and guard < 2000:
+	while harness.table.collected.size() < 4 and guard < 2000:
 		guard += 1
 		StandoutScript.step(harness, todo)
 	while harness.phase() != HandObservation.Phase.LEARNER_INPUT and guard < 4000:

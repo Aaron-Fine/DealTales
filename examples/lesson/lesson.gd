@@ -8,7 +8,8 @@ extends Control
 ## only wires things up and shows the result. The session owns the rules,
 ## the turn order and the score.
 ##
-## Alone, the result panel offers "Play again" and R restarts at any time. A
+## Every run is another trick, dealt at random by [LessonDeals]. Alone, the
+## result panel offers a new trick and R plays the same one again. A
 ## host sets [member hosted] before adding the scene, calls [method begin]
 ## and waits for [signal completed], which carries the one typed result.
 
@@ -29,6 +30,10 @@ const GOAL_WIDTH: float = 420.0
 @export var hosted: bool = false
 ## When false the stage waits for [method begin] even if it is not hosted.
 @export var autostart: bool = true
+
+## A trick to play instead of a random one. A test, a scripted run or a host
+## with a story to tell sets it.
+@export var trick: HeartsFixture
 
 @export var reduced_motion: bool = false:
 	set(value):
@@ -57,6 +62,10 @@ var session: LessonSession:
 	get:
 		return _session
 
+var lines: BalloonLinePresenter:
+	get:
+		return _lines
+
 var _help: Label
 var _board: TableBoard
 var _balloon: LessonBalloon
@@ -64,6 +73,7 @@ var _table: SimpleCardsTable
 var _lines: BalloonLinePresenter
 var _session: LessonSession
 var _result: LessonResult
+var _is_dealt: bool = false
 var _start_scores: Array[int] = []
 var _goal: Label
 var _result_panel: PanelContainer
@@ -96,7 +106,7 @@ func _on_dismissed() -> void:
 
 func _update_help() -> void:
 	_help.text = (
-		("" if hosted else "R  Restart     ·     ") + ExampleStyle.controls(muted, reduced_motion)
+		("" if hosted else "R  Repeat     ·     ") + ExampleStyle.controls(muted, reduced_motion)
 	)
 
 
@@ -105,12 +115,16 @@ func _exit_tree() -> void:
 		_session.close()
 
 
-## Starts the lesson from a fixture. The default is the scenario resource
-## the headless tests load, [constant HeartsFixture.LAST_CLUB_PATH].
+## Starts the lesson from a fixture: the one given, else [member trick],
+## else a new one dealt at random.
 func begin(fixture: HeartsFixture = null) -> SetupReport:
-	var chosen: HeartsFixture = fixture
-	if chosen == null:
-		chosen = load(HeartsFixture.LAST_CLUB_PATH) as HeartsFixture
+	var chosen: HeartsFixture = fixture if fixture != null else trick
+	_is_dealt = chosen == null
+	if _is_dealt:
+		chosen = LessonDeals.of_seed(randi_range(1, PlaySettings.MAX_SEED))
+	_lines.any_trick = chosen.fixture_id != BalloonLinePresenter.WRITTEN_FOR
+	if not hosted:
+		_result_button.text = "Another trick (Enter)" if _is_dealt else "Play again (R or Enter)"
 	_hide_result()
 	var report: SetupReport = _session.start(chosen)
 	if report.is_ok():
@@ -172,7 +186,10 @@ func _on_session_finished(result: LessonResult) -> void:
 
 func _on_result_button_pressed() -> void:
 	if not hosted:
-		restart()
+		if _is_dealt:
+			begin()
+		else:
+			restart()
 		return
 	var result: LessonResult = _result
 	_hide_result()
@@ -180,18 +197,18 @@ func _on_result_button_pressed() -> void:
 
 
 func _show_result(result: LessonResult) -> void:
-	var trick: TrickResult = result.trick
-	var taker: String = TableBoard.SEAT_NAMES[trick.winner]
-	var verb: String = "take" if Hearts.is_learner(trick.winner) else "takes"
+	var settled: TrickResult = result.trick
+	var taker: String = HandText.seat_name(settled.winner)
+	var verb: String = "take" if Hearts.is_learner(settled.winner) else "takes"
 	_result_title.text = "%s %s the trick" % [taker, verb]
 	if result.queen_taken:
 		_result_title.text += " and the queen of spades"
-	_result_body.text = HeartsRuleText.trick_summary(trick)
+	_result_body.text = HeartsRuleText.trick_summary(settled)
 	var parts: PackedStringArray = PackedStringArray()
 	var totals: Array[int] = []
 	for seat: Hearts.Seat in Hearts.seats():
 		var delta: int = result.score_delta(seat)
-		parts.append("%s %s" % [TableBoard.SEAT_NAMES[seat], "+%d" % delta if delta > 0 else "0"])
+		parts.append("%s %s" % [HandText.seat_name(seat), "+%d" % delta if delta > 0 else "0"])
 		totals.append((_start_scores[seat] if seat < _start_scores.size() else 0) + delta)
 	_result_scores.text = "This trick:  %s" % "   ".join(parts)
 	_board.show_scores(totals)
@@ -207,22 +224,24 @@ func _hide_result() -> void:
 
 
 func _build() -> void:
-	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(felt)
-	add_child(felt)
-	var title: Label = ExampleStyle.label("Hearts: one trick, every hand face up", 22, true)
-	title.position = Vector2(24.0, 16.0)
+	# Every hand is face up, so the cloth fills the view and nobody but the
+	# portraits sits behind it.
+	var room: TableRoom = TableRoom.new(&"hearts")
+	room.middle = Vector2(640.0, 760.0)
+	room.reach = Vector2(1700.0, 900.0)
+	room.lamp = Vector2(640.0, 300.0)
+	room.window_at = Rect2(0.0, -200.0, 10.0, 10.0)
+	add_child(room)
+	var title: Label = ExampleStyle.title("Hearts: one trick", 28)
+	title.position = Vector2(24.0, 6.0)
 	add_child(title)
 	_help = ExampleStyle.label("", 16)
-	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_help.position = Vector2(24.0, 46.0)
 	add_child(_help)
 	_goal = ExampleStyle.label("", 18, true)
 	_goal.name = "GoalReminder"
-	_goal.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_goal.add_theme_color_override("font_color", TableSkin.worn().accent)
 	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_goal.position = Vector2(GOAL_LEFT, 14.0)
@@ -255,8 +274,7 @@ func _build_result_panel() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)
 	row.add_child(column)
-	_result_title = ExampleStyle.label("", 24, true)
-	_result_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_result_title = ExampleStyle.title("", 28)
 	column.add_child(_result_title)
 	_result_body = ExampleStyle.label("", 19)
 	_result_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

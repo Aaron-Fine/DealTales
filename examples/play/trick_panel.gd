@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 class_name TrickPanel
 extends Control
-## The last finished trick, to look back at: the four cards where their
+## A finished trick, to look back at, or every trick of a scored hand with
+## Left and Right to step through them: the four cards where their
 ## seats played them, the order they came in, who took the trick and what
 ## it cost. Read-only. It is drawn from a [TrickView] and nothing else, so
 ## it shows four cards everyone saw played and no card of any hand.
@@ -30,6 +31,10 @@ var _area: Control
 var _close: Button
 var _faces: Array[LessonCardFace] = []
 var _tags: Array[Label] = []
+var _views: Array[TrickView] = []
+var _index: int = 0
+var _before: Button
+var _after: Button
 
 
 func _ready() -> void:
@@ -57,7 +62,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 6)
 	_panel.add_child(column)
 	_title = ExampleStyle.label("", 24, true)
-	_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_title.add_theme_color_override("font_color", TableSkin.worn().accent)
 	column.add_child(_title)
 	_area = Control.new()
 	_area.name = "TrickCards"
@@ -71,6 +76,10 @@ func _ready() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(row)
+	_before = _step_button("< Previous", -1)
+	_after = _step_button("Next >", 1)
+	row.add_child(_before)
+	row.add_child(_after)
 	_close = ExampleStyle.button("Back to the hand (Esc)", 17)
 	_close.name = "CloseTrick"
 	_close.pressed.connect(close)
@@ -88,11 +97,43 @@ func _ready() -> void:
 ## Shows the trick and takes the input. Whoever opens it decides where
 ## keyboard focus goes on [signal closed].
 func open(view: TrickView) -> void:
-	if view == null or not is_inside_tree():
+	if view != null:
+		open_all([view])
+
+
+## Shows the last of these tricks, with the way to the others.
+func open_all(views: Array[TrickView]) -> void:
+	if views.is_empty() or not is_inside_tree():
 		return
-	_fill(view)
+	_views = views.duplicate()
+	_index = _views.size() - 1
+	_show_step()
 	show()
 	_close.grab_focus()
+
+
+## Goes to an earlier or a later trick, and stays at either end.
+func step(amount: int) -> void:
+	var next: int = clampi(_index + amount, 0, _views.size() - 1)
+	if not visible or next == _index:
+		return
+	_index = next
+	_show_step()
+
+
+func _show_step() -> void:
+	_fill(_views[_index])
+	for button: Button in [_before, _after]:
+		button.visible = _views.size() > 1
+	_before.disabled = _index == 0
+	_after.disabled = _index == _views.size() - 1
+
+
+func _step_button(words: String, amount: int) -> Button:
+	var made: Button = ExampleStyle.button(words, 17)
+	made.focus_mode = Control.FOCUS_NONE
+	made.pressed.connect(step.bind(amount))
+	return made
 
 
 func close() -> void:
@@ -143,6 +184,16 @@ func box() -> Rect2:
 #endregion
 
 
+## Left and Right step through the tricks before the buttons can take them.
+func _input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if not visible or _views.size() < 2 or key == null or not key.pressed:
+		return
+	if key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT:
+		step(-1 if key.keycode == KEY_LEFT else 1)
+		get_viewport().set_input_as_handled()
+
+
 func _gui_input(event: InputEvent) -> void:
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
@@ -164,7 +215,16 @@ func _fill(view: TrickView) -> void:
 	var winner: String = HandText.seat_name(view.winner)
 	var took: String = "You took it" if Hearts.is_learner(view.winner) else "%s took it" % winner
 	_title.text = (
-		"Trick %d  ·  %s  ·  %s" % [view.number, took, HeartsRuleText.points_text(view.points)]
+		"%s  ·  %s  ·  %s"
+		% [
+			(
+				"Trick %d of %d" % [view.number, _views.size()]
+				if _views.size() > 1
+				else "Trick %d" % view.number
+			),
+			took,
+			HeartsRuleText.points_text(view.points)
+		]
 	)
 	_summary.text = view.summary
 	var size_of: Vector2 = CardPicture.FULL_SIZE * CARD_SCALE

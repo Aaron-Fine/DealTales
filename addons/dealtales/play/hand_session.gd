@@ -112,6 +112,7 @@ var _score_beat: CueBeat
 var _score_board: ScoreBoard
 var _trick_beat: CueBeat
 var _voices: PraiseVoices = PraiseVoices.new()
+var _settled: Array[TrickView] = []
 
 
 func _init(table: HandTableView, lines: LinePresenter) -> void:
@@ -236,6 +237,36 @@ func boundary() -> HandBoundary:
 ## concealed it holds the four cards everyone saw and no bot's reason.
 func previous_trick() -> TrickView:
 	return _game.previous_trick() if _game != null else null
+
+
+## What may be looked back at now, oldest first. While the hand is played
+## that is the last trick alone, as at a real table. Once it is scored it is
+## every trick of the hand.
+func tricks_to_review() -> Array[TrickView]:
+	if _game == null or _settled.is_empty():
+		return []
+	if _game.scored != null:
+		return _settled.duplicate()
+	return [_settled[-1]]
+
+
+## What the card tracker would pass or play with the learner's cards, or
+## null when it is not the learner's turn to act. It rests on what the
+## learner may know in an ordinary game, also when every hand is face up.
+## The learner stays free to do something else. A play that follows it is
+## not praised.
+func advise() -> HandAdvice:
+	if _game == null:
+		return null
+	var seen: SeatObservation = _game.current_round.observation(Hearts.Seat.LEARNER)
+	if _phase == HandObservation.Phase.LEARNER_INPUT:
+		var advice: HandAdvice = HandAdvice.for_play(seen)
+		_game.advised = advice.cards[0]
+		return advice
+	if _phase == HandObservation.Phase.PASS_INPUT:
+		var count: int = _game.rules.snapshot.policies.pass_count
+		return HandAdvice.for_pass(seen, _game.current_round.pass_direction, count)
+	return null
 
 
 ## The effective rules of this match with a worked example each, for a
@@ -429,6 +460,7 @@ func _begin_hand(release_first: bool) -> void:
 		return
 	_options.clear()
 	_table_trick.clear()
+	_settled.clear()
 	_refusal_count = 0
 	_result = null
 	_current_line = null
@@ -659,7 +691,7 @@ func _begin_turn() -> void:
 		if option.allowed:
 			legal.append(option.card)
 	var prompt: LessonLine = LessonLine.new(
-		_prompt_key(_options), Hearts.Speaker.TABLE, false, legal
+		HandText.prompt_key(_options), Hearts.Speaker.TABLE, false, legal
 	)
 	_prompt_concept = PROMPT_CONCEPTS.get(prompt.key, &"")
 	prompt.about_seat(seat)
@@ -675,21 +707,6 @@ func _begin_turn() -> void:
 	_quiet = false
 	# The table gets its own array. The results in it cannot be changed.
 	_table.enable_input(step_id, _options.duplicate())
-
-
-## The prompt follows the reasons the evaluation gave, never a count.
-func _prompt_key(options: Array[RuleResult]) -> StringName:
-	for option: RuleResult in options:
-		match option.reason:
-			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
-				return LessonLine.PROMPT_OPENING_LEAD
-			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
-				return LessonLine.PROMPT_LEAD
-			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS:
-				return LessonLine.PROMPT_LEAD
-			Hearts.RuleReason.VOID_IN_LED_SUIT, Hearts.RuleReason.ONLY_PENALTY_CARDS:
-				return LessonLine.PROMPT_VOID
-	return LessonLine.PROMPT_FOLLOW_SUIT
 
 
 func _choose_card(card_id: StringName) -> void:
@@ -781,6 +798,7 @@ func _after_play_said() -> void:
 		_begin_turn()
 		return
 	var trick: TrickResult = _game.settle_trick()
+	_settled.append(_game.previous_trick())
 	var evidence: Array[PlayingCard] = [trick.winning_card]
 	for card: PlayingCard in trick.penalty_cards:
 		if not evidence.has(card):
@@ -874,6 +892,8 @@ func _present_score() -> void:
 	line.rule_text = HandText.hand_score(board)
 	if over:
 		line.rule_text += " " + HandText.match_result(board)
+	elif _game.plays_on_level():
+		line.rule_text += " " + HandText.PLAYS_ON
 	var step_id: int = _take_step(HandObservation.Phase.BUSY)
 	if not _is_current(step_id):
 		return

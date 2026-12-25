@@ -10,6 +10,7 @@ subcommands. Python is a development dependency only.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -20,12 +21,18 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
 import zipfile
 import zlib
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TypeVar
+
+T = TypeVar("T")
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "dependencies.toml"
@@ -533,6 +540,7 @@ DRIVE_SCRIPTS = (
     "menu_driver.gd",
     "shown_faces.gd",
     "concealed_scan.gd",
+    "duel_driver.gd",
     "teach_driver.gd",
 )
 # One rendered run per entry: scene, the learner's first club, input method.
@@ -552,6 +560,10 @@ DRIVES = [
     ("teach", "concealed", "keyboard"),
     ("story", "resume", "keyboard"),
     ("story", "concealed", "keyboard"),
+    ("duel", "cassino", "pointer"),
+    ("duel", "cribbage", "keyboard"),
+    ("duel", "gin", "pointer"),
+    ("duel", "story", "keyboard"),
 ]
 # Every full-hand route prints one of these. The open and the concealed run
 # play the same seed and must print the same plays, totals and cues.
@@ -577,9 +589,12 @@ EXPORT_FORBIDDEN_WORDS = (
     "driver.gd",
     "drive_kit.gd",
     "isolation_smoke",
-    "check.gd",
+    "/check.gd",
 )
 EXPORT_REQUIRED = (
+    "examples/front/front_door.tscn",
+    "examples/duel/duel_lines.dialogue.import",
+    "examples/host/host_duel_story.dialogue.import",
     "examples/menu/menu.tscn",
     "examples/play/play.tscn",
     "examples/play/hand_lines.dialogue.import",
@@ -597,36 +612,73 @@ EXPORT_REQUIRED = (
 )
 
 
+# The engines started and not yet ended, so Ctrl-C can take them all down.
+# Each has a process group of its own, which a terminal's Ctrl-C misses.
+RUNNING: dict[int, subprocess.Popen[str]] = {}
+STOPPED = threading.Event()
+
+
+def stop_running() -> None:
+    """Stop every engine this program started and has not seen end."""
+    for pid, process in list(RUNNING.items()):
+        if process.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(pid, signal.SIGTERM)
+
+
+def on_interrupt(_number: int, _frame: object) -> None:
+    """Take the engines down on Ctrl-C or a request to end, then leave."""
+    STOPPED.set()
+    stop_running()
+    raise KeyboardInterrupt
+
+
+def run_alone(command: list[str], label: str, timeout: int) -> tuple[int, list[str]]:
+    """Run an engine with a user folder of its own. Return its exit code and output.
+
+    Engines that start together race to create one folder, and a test must
+    neither read nor change the matches somebody has stored. The whole
+    process group is stopped on a timeout, so nothing is left behind.
+    """
+    environment = dict(os.environ)
+    environment.pop("WAYLAND_DISPLAY", None)
+    with tempfile.TemporaryDirectory(prefix="dealtales-user-") as folder:
+        environment["XDG_DATA_HOME"] = folder
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=environment,
+            start_new_session=True,
+        )
+        RUNNING[process.pid] = process
+        if STOPPED.is_set():
+            stop_running()
+        try:
+            output, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired as error:
+            os.killpg(process.pid, signal.SIGTERM)
+            output, _ = process.communicate()
+            for line in output.splitlines()[-60:]:
+                print(f"  {ANSI.sub('', line)}")
+            raise DevError(f"{label} timed out: {' '.join(command)}") from error
+        finally:
+            RUNNING.pop(process.pid, None)
+    return process.returncode, [ANSI.sub("", line) for line in output.splitlines()]
+
+
 def run_on_display(command: list[str], label: str, timeout: int) -> tuple[int, list[str]]:
     """Run a program on a private virtual display. Return its exit code and output.
 
     Xvfb gives the run its own X server, so nothing opens on the desktop of
-    whoever is using the machine. The whole process group is stopped on a
-    timeout, so no engine or Xvfb is left behind.
+    whoever is using the machine.
     """
     if shutil.which("xvfb-run") is None:
         raise DevError("xvfb-run is not installed. Rendered runs need Xvfb.")
-    environment = dict(os.environ)
-    environment.pop("WAYLAND_DISPLAY", None)
     wrapped = ["xvfb-run", "-a", "-s", f"-screen 0 {DISPLAY_SIZE}x24", *command]
-    process = subprocess.Popen(
-        wrapped,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        env=environment,
-        start_new_session=True,
-    )
-    try:
-        output, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired as error:
-        os.killpg(process.pid, signal.SIGTERM)
-        output, _ = process.communicate()
-        for line in output.splitlines()[:60]:
-            print(f"  {ANSI.sub('', line)}")
-        raise DevError(f"{label} timed out: {' '.join(command)}") from error
-    lines = [ANSI.sub("", line) for line in output.splitlines()]
-    return process.returncode, [line for line in lines if not RENDER_NOISE.search(line)]
+    returncode, lines = run_alone(wrapped, label, timeout)
+    return returncode, [line for line in lines if not RENDER_NOISE.search(line)]
 
 
 # The virtual display every rendered run gets, and the one record of it a
@@ -801,15 +853,33 @@ def chosen_drives(only: str) -> list[tuple[str, str, str]]:
     return chosen
 
 
+def add_jobs(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=max(1, min(4, (os.cpu_count() or 2) - 1)),
+        help="how many engines run at once",
+    )
+
+
+def play_all(
+    drives: list[tuple[str, str, str]], play: Callable[[tuple[str, str, str]], T], jobs: int
+) -> Iterator[tuple[tuple[str, str, str], T]]:
+    """Play scripted runs, several at once, and yield the answers in order."""
+    with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+        yield from zip(drives, pool.map(play, drives))
+
+
 def cmd_screenshot(args: argparse.Namespace) -> None:
     """Drive both examples on a virtual display and save named checkpoints."""
     engine, _version = check_engine()
     import_project(engine)
     shots = prepare_output(Path(args.directory))
     seen: list[str] = []
-    for scene, route, method in chosen_drives(args.only):
-        print(f"{scene} {route} {method}")
-        seen += run_rendered(
+
+    def play(drive: tuple[str, str, str]) -> list[str]:
+        scene, route, method = drive
+        return run_rendered(
             [
                 engine,
                 "--path",
@@ -824,6 +894,12 @@ def cmd_screenshot(args: argparse.Namespace) -> None:
             ],
             f"rendered run {scene} {route} {method}",
         ).splitlines()
+
+    # Each run has its own engine and its own display, and names its images
+    # after itself, so several may play at once.
+    for (scene, route, method), lines in play_all(chosen_drives(args.only), play, args.jobs):
+        print(f"{scene} {route} {method}: ok")
+        seen += lines
     if args.only:
         print(f"screenshot: only {args.only}, so the outcomes are not compared")
     else:
@@ -1095,6 +1171,19 @@ SCENE_TEST_NOISE = (
 SCENE_TEST_LOG = "engine.log"
 
 
+def orphan_suites(lines: list[str]) -> list[str]:
+    """The suites that left nodes behind, which fail a run without a failed test."""
+    found: list[str] = []
+    suite = "a suite"
+    for line in lines:
+        if "Run Test Suite:" in line:
+            suite = line.split("Run Test Suite:", 1)[1].strip()
+        count = re.search(r"\b([1-9]\d*) orphans", line)
+        if count and "Statistics:" in line:
+            found.append(f"{suite} left {count[1]} orphan nodes")
+    return found
+
+
 def scene_test_problems(returncode: int, lines: list[str]) -> list[str]:
     """What is wrong with a scene-test run on a display. Empty when clean.
 
@@ -1103,7 +1192,7 @@ def scene_test_problems(returncode: int, lines: list[str]) -> list[str]:
     code and the test report say.
     """
     kept = [line for line in lines if not any(p.fullmatch(line) for p in SCENE_TEST_NOISE)]
-    problems = [line.strip() for line in diagnostics(kept)]
+    problems = orphan_suites(kept) + [line.strip() for line in diagnostics(kept)]
     if returncode != 0:
         problems.insert(0, f"the engine exited with code {returncode}")
     return problems
@@ -1123,52 +1212,149 @@ def check_scene_tests(returncode: int, lines: list[str], reports: Path) -> None:
         )
 
 
-# The scene suites take about five and a half minutes on a desktop and
-# more than twice that on a two-core CI runner with a software renderer.
-# The limit is there to stop a hung engine, not to time the suites.
+# The limits stop a hung engine. They do not time the suites. A two-core CI
+# runner with a software renderer takes more than twice as long as a desktop.
+HEADLESS_TESTS_SECONDS = 900
 SCENE_TESTS_SECONDS = 1500
+TEST_ROOT = ROOT / "tests"
+
+
+def deal_suites(suites: list[Path], shards: int) -> list[list[Path]]:
+    """Deal the suites out, the largest first, so no shard gets all the long ones."""
+    ordered = sorted(suites, key=lambda path: (-path.stat().st_size, str(path)))
+    count = max(1, min(shards, len(ordered)))
+    return [ordered[index::count] for index in range(count)]
+
+
+def suite_arguments(suites: list[Path], reports: Path) -> list[str]:
+    """The arguments that run these suites and write one report under a folder."""
+    chosen: list[str] = []
+    for suite in suites:
+        chosen += ["-a", f"res://{suite.relative_to(ROOT).as_posix()}"]
+    relative = reports.relative_to(Path(os.path.realpath(ROOT)))
+    return [
+        "-s",
+        "-d",
+        "--remote-debug",
+        "tcp://127.0.0.1:0",
+        "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",
+        "-c",
+        *chosen,
+        "-rd",
+        f"res://{relative.as_posix()}",
+    ]
+
+
+def find_suites(folder: Path) -> list[Path]:
+    suites = sorted(folder.glob("**/*_test.gd"))
+    if not suites:
+        raise DevError(f"no test suite under {folder}.")
+    return suites
+
+
+def check_every_suite_ran(suites: list[Path], totals: dict[str, int]) -> None:
+    """A suite that does not load is skipped by the runner without a failure."""
+    if totals["suites"] != len(suites):
+        raise DevError(
+            f"{len(suites)} suites were started and {totals['suites']} reported. "
+            "Look for a suite that failed to load."
+        )
+
+
+def cmd_test(args: argparse.Namespace) -> None:
+    """Run every suite headless, dealt out over several engines."""
+    engine, _version = check_engine()
+    reports = prepare_output(Path(args.directory))
+    suites = find_suites(TEST_ROOT)
+
+    def play(shard: tuple[int, list[Path]]) -> tuple[int, list[str]]:
+        number, chosen = shard
+        folder = reports / f"shard{number}"
+        folder.mkdir()
+        command = [engine, "--headless", "--path", str(ROOT)]
+        command += suite_arguments(chosen, folder)
+        command.insert(command.index("-c"), "--ignoreHeadlessMode")
+        returncode, lines = run_alone(command, f"headless tests, shard {number}", HEADLESS_TESTS_SECONDS)
+        (folder / SCENE_TEST_LOG).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return returncode, lines
+
+    shards = list(enumerate(deal_suites(suites, args.jobs), start=1))
+    failed = 0
+    with ThreadPoolExecutor(max_workers=len(shards)) as pool:
+        for (number, chosen), (returncode, lines) in zip(shards, pool.map(play, shards)):
+            print(f"shard {number}: {len(chosen)} suites, exit code {returncode}")
+            if returncode != 0:
+                failed += 1
+                for line in failure_lines(lines)[:60]:
+                    print(f"  {line}")
+    if failed:
+        raise DevError(f"{failed} of {len(shards)} shards failed. Full logs under {reports}")
+    totals = summarize_reports(reports)
+    check_every_suite_ran(suites, totals)
+    print_totals(totals, args.directory)
+
+
+def failure_lines(lines: list[str]) -> list[str]:
+    """The lines of a test log that name a failure and what follows each."""
+    kept: list[str] = []
+    left = 0
+    for line in lines:
+        if "FAILED" in line or line.startswith("SCRIPT ERROR"):
+            left = 6
+        if left > 0 and line.strip():
+            kept.append(line.rstrip())
+            left -= 1
+    return kept + orphan_suites(lines)
+
+
+def print_totals(totals: dict[str, int], directory: str) -> None:
+    print(
+        f"tests: {totals['tests']}  failures: 0  errors: 0  "
+        f"skipped: {totals['skipped']}  ran: {totals['ran']}  "
+        f"suites: {totals['suites']}  report: {directory}"
+    )
 
 
 def cmd_test_scenes(args: argparse.Namespace) -> None:
-    """Run the example scene tests on a virtual display, with a renderer."""
+    """Run the example scene tests on virtual displays, with a renderer."""
     engine, _version = check_engine()
     import_project(engine)
     reports = prepare_output(Path(args.directory))
-    relative = reports.relative_to(Path(os.path.realpath(ROOT)))
-    returncode, lines = run_on_display(
-        [
-            engine,
-            "--path",
-            str(ROOT),
-            "--display-driver",
-            "x11",
-            "--audio-driver",
-            "Dummy",
-            "-s",
-            "-d",
-            "--remote-debug",
-            "tcp://127.0.0.1:0",
-            "res://addons/gdUnit4/bin/GdUnitCmdTool.gd",
-            "-c",
-            "-a",
-            "res://tests/examples",
-            "-rd",
-            f"res://{relative}",
-        ],
-        "scene tests on a display",
-        SCENE_TESTS_SECONDS,
-    )
-    renderer = next((line.strip() for line in lines if DISPLAY_LINE.match(line.strip())), "")
-    check_scene_tests(returncode, lines, reports)
-    if not renderer:
-        raise DevError("the scene tests did not report a renderer. Did they run headless?")
+    suites = find_suites(TEST_ROOT / "examples")
+
+    def play(shard: tuple[int, list[Path]]) -> tuple[int, list[str], Path]:
+        number, chosen = shard
+        folder = reports / f"shard{number}"
+        folder.mkdir()
+        command = [engine, "--path", str(ROOT), "--display-driver", "x11", "--audio-driver", "Dummy"]
+        returncode, lines = run_on_display(
+            command + suite_arguments(chosen, folder),
+            f"scene tests on a display, shard {number}",
+            SCENE_TESTS_SECONDS,
+        )
+        return returncode, lines, folder
+
+    # One engine a suite, so many at a time. The suites take from two seconds to
+    # two minutes, and dealt out beforehand one engine got most of the long ones.
+    shards = list(enumerate(deal_suites(suites, len(suites)), start=1))
+    problems: list[str] = []
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        for (number, chosen), (returncode, lines, folder) in zip(shards, pool.map(play, shards)):
+            renderer = next((n.strip() for n in lines if DISPLAY_LINE.match(n.strip())), "")
+            print(f"{chosen[0].stem}: exit code {returncode}")
+            print(f"display  {DISPLAY_SIZE} under Xvfb, {renderer or 'no renderer reported'}")
+            try:
+                check_scene_tests(returncode, lines, folder)
+            except DevError as error:
+                problems.append(str(error))
+            if not renderer:
+                problems.append(f"shard {number} did not report a renderer. Did it run headless?")
+    if problems:
+        raise DevError("\n".join(problems))
     totals = summarize_reports(reports)
-    print(f"display  {DISPLAY_SIZE} under Xvfb, {renderer}")
-    print(
-        f"test-scenes: {totals['tests']} tests on a display, failures: 0, errors: 0, "
-        f"skipped: {totals['skipped']}, no engine error, warning or leak, "
-        f"report: {relative}, log: {relative / SCENE_TEST_LOG}"
-    )
+    check_every_suite_ran(suites, totals)
+    print("test-scenes: no engine error, warning or leak")
+    print_totals(totals, args.directory)
 
 
 def templates_directory() -> Path:
@@ -1364,10 +1550,10 @@ def cmd_export_play(args: argparse.Namespace) -> None:
     stage = stage_export_drive(output)
     shots = prepare_output(output / "shots")
     log: list[str] = []
-    for scene, route, method in DRIVES:
-        print(f"{scene} {route} {method}")
-        log.append(f"## {scene} {route} {method}")
-        result = run_rendered(
+
+    def play(drive: tuple[str, str, str]) -> str:
+        scene, route, method = drive
+        return run_rendered(
             [
                 str(stage / "DealTales.x86_64"),
                 "--display-driver",
@@ -1378,6 +1564,10 @@ def cmd_export_play(args: argparse.Namespace) -> None:
             ],
             f"exported build {scene} {route} {method}",
         )
+
+    for (scene, route, method), result in play_all(list(DRIVES), play, args.jobs):
+        print(f"{scene} {route} {method}: ok")
+        log.append(f"## {scene} {route} {method}")
         if "template=true" not in result:
             raise DevError("the run did not report an export template build.")
         log.append(result)
@@ -1398,12 +1588,14 @@ def summarize_reports(directory: Path) -> dict[str, int]:
     if not reports:
         raise DevError(f"no results.xml under {directory}. A missing report is a failure.")
     totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    suite_count = 0
     for report in reports:
         try:
             root = ElementTree.parse(report).getroot()
         except ElementTree.ParseError as error:
             raise DevError(f"{report} cannot be read: {error}") from error
         suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+        suite_count += len(suites)
         for suite in suites:
             try:
                 counts = {name: int(suite.get(name, "0") or "0") for name in totals}
@@ -1426,6 +1618,7 @@ def summarize_reports(directory: Path) -> dict[str, int]:
             raise DevError(f"{report} is inconsistent: the total {declared} is not the sum.")
     totals["ran"] = totals["tests"] - totals["skipped"]
     totals["report_count"] = len(reports)
+    totals["suites"] = suite_count
     if totals["ran"] <= 0:
         raise DevError(
             f"no test ran ({totals['tests']} listed, {totals['skipped']} skipped). "
@@ -1442,10 +1635,7 @@ def summarize_reports(directory: Path) -> dict[str, int]:
 def cmd_test_report(args: argparse.Namespace) -> None:
     """Fail unless a JUnit report exists, ran tests and has no failures."""
     totals = summarize_reports(Path(args.directory))
-    print(
-        f"tests: {totals['tests']}  failures: 0  errors: 0  "
-        f"skipped: {totals['skipped']}  ran: {totals['ran']}  report: {args.directory}"
-    )
+    print_totals(totals, args.directory)
 
 
 def main() -> int:
@@ -1471,10 +1661,16 @@ def main() -> int:
     fetch.set_defaults(handler=cmd_fetch_godot)
     scenes = commands.add_parser("test-scenes", help="example scene tests on a display")
     scenes.add_argument("directory")
+    add_jobs(scenes)
     scenes.set_defaults(handler=cmd_test_scenes)
+    tests = commands.add_parser("test", help="every suite, headless")
+    tests.add_argument("directory")
+    add_jobs(tests)
+    tests.set_defaults(handler=cmd_test)
     shots = commands.add_parser("screenshot", help="rendered run of both examples under Xvfb")
     shots.add_argument("directory")
     shots.add_argument("--only", default="", help="one SCENE or SCENE:ROUTE, for example play:open")
+    add_jobs(shots)
     shots.set_defaults(handler=cmd_screenshot)
     baselines = commands.add_parser("baselines", help="compare checkpoints with tests/baselines")
     baselines.add_argument("directory")
@@ -1488,13 +1684,19 @@ def main() -> int:
     export.set_defaults(handler=cmd_export_linux)
     export_play = commands.add_parser("export-play", help="drive the exported build under Xvfb")
     export_play.add_argument("directory")
+    add_jobs(export_play)
     export_play.set_defaults(handler=cmd_export_play)
     report = commands.add_parser("test-report", help="check the GdUnit4 JUnit report")
     report.add_argument("directory")
     report.set_defaults(handler=cmd_test_report)
     args = parser.parse_args()
+    signal.signal(signal.SIGINT, on_interrupt)
+    signal.signal(signal.SIGTERM, on_interrupt)
     try:
         args.handler(args)
+    except KeyboardInterrupt:
+        print("stopped", file=sys.stderr)
+        return 130
     except DevError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

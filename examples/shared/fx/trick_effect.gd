@@ -67,9 +67,9 @@ func _draw() -> void:
 	if _age < COUNT_SECONDS:
 		_sparks(_age / COUNT_SECONDS)
 	var point: Vector2 = _recipient + Vector2(-389, 18.0 - 25.0 * _age)
-	var ink: Color = Color(ExampleStyle.ACCENT, 1.0 - smoothstep(0.87, 1.2, _age))
+	var ink: Color = Color(TableSkin.worn().accent, 1.0 - smoothstep(0.87, 1.2, _age))
 	draw_string(
-		ExampleStyle.INTERFACE_BOLD_FONT,
+		TableSkin.worn().interface_bold_font,
 		point,
 		count_text(),
 		HORIZONTAL_ALIGNMENT_CENTER,
@@ -86,7 +86,7 @@ func _sparks(t: float) -> void:
 		var point: Vector2 = _queen + ray * radius + Vector2.DOWN * t * t * 60.0
 		if point.y < 224 or (point.x < 847 and point.y < 383):
 			continue
-		var color: Color = Color(ExampleStyle.ACCENT if index % 3 else Color.WHITE, 1.0 - t * t)
+		var color: Color = Color(TableSkin.worn().accent if index % 3 else Color.WHITE, 1.0 - t * t)
 		draw_line(point, point + ray * 11.0 * (1.0 - t), color, 3.0, true)
 		if index % 4 == 0:
 			SuitArt.draw(self, PlayingCard.Suit.DIAMONDS, point, 7.0 - 4.0 * t, color)

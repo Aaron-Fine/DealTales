@@ -67,4 +67,26 @@ V02, V04 and V05 from [verification](verification.md#toolchain-checks) become re
 
 **Status 2026-12-21.** Every row but F02 has an automated check, in the headless suites, the scene suites or the scripted runs of the editor build and the export. See [verification](verification.md#the-talking-table--v03). F02 is open: no learner has been watched.
 
-Mid-hand save and resume, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.
+## Four games • v0.4.0
+
+| ID | Pass condition |
+|---|---|
+| G04 | A whole match of Cassino, Cribbage and Gin Rummy can be played against each character under every option. Generated matches keep 52 cards and accept no illegal move. |
+| G05 | A played table and a bare session agree on scores and turns for the same seed and moves. |
+| G06 | Every way into a game starts with the other hands face down: the menus, `just play-hand`, the whole-hand host story and a setup nobody touched. Face up is a choice. The one-trick lesson is the exception, since it teaches by showing every hand. |
+| T05 | Advice rests only on what the learner may know, changes nothing, and earns no praise when followed. This holds in all four games. |
+| T06 | Every rule of the three games has a page, and every page with an example works it out by the game's own code. |
+| T07 | Each character of the three games plays by layered techniques. Taking one away changes its play, a reason names a technique that decided, and a host can add its own. |
+| T08 | The one-trick lesson deals another trick every time. In each the learner must follow suit and the choice decides who pays. Every line fits the cards. |
+| T09 | The discard practice asks about real turns that differ on every visit, shows nothing the learner's side did not see, and gives a true reason for every card that can be chosen. A missed idea comes back. |
+| I04 | One resource changes the cards, the characters with their names, and the room. No usual name is left on a table in another skin. |
+| I05 | A host story plays a two-player match a deal at a time. It keeps the match as plain data, frees the table between deals and picks its words from the scores and cues. The interrupted match ends as the uninterrupted one does. Damaged data starts a new match and says so. |
+| S06 | One page of settings holds for all four games and opens from the first screen, a lobby and every table. Each helper can be switched off alone or by one of three levels, in the middle of a hand too. The scores, whose turn it is and what may be done now always show. |
+| S04 | The front door keeps results, options, lessons given and a match in play between visits. A damaged file loses only what cannot be read. |
+| S05 | A scored Hearts hand can be looked through trick by trick. During play only the last trick can. |
+| I03 | Esc goes back one step at a time. At a table it pauses, and only a second choice leaves for the lobby. A finished match is left at once. |
+| I06 | The pause stops the game, says what becomes of the match and leads to the settings and the rules and back. Dealing again asks first once the learner has passed or played. |
+
+**Status 2026-12-23.** Every row has an automated check. No person has reviewed the tables or learned a game from them.
+
+Mid-hand save and resume of Hearts, former S01, is deferred along with multi-deck test G02 and hypothetical branch T04. The [plan](plan.md) defines the intermediate milestones.

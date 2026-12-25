@@ -74,14 +74,14 @@ static func check_run(run_index: int) -> String:
 	return run.report()
 
 
-## The ruleset of a run. 108 combinations, then they repeat.
+## The ruleset of a run. 192 combinations, then they repeat.
 static func ruleset_for(run_index: int) -> HeartsRuleset:
 	var rules: HeartsRuleset = HeartsSettings.default_ruleset()
 	rules.first_trick = (1 + run_index % 2) as HeartsPolicies.FirstTrick
-	rules.hearts_breaking = (1 + slot(run_index, 2, 3)) as HeartsPolicies.HeartsBreaking
-	rules.moon = (1 + slot(run_index, 6, 2)) as HeartsPolicies.Moon
-	rules.pass_cycle = (1 + slot(run_index, 12, 3)) as HeartsPolicies.PassCycle
-	var points: Vector2i = POINT_SETS[slot(run_index, 36, POINT_SETS.size())]
+	rules.hearts_breaking = (1 + slot(run_index, 2, 4)) as HeartsPolicies.HeartsBreaking
+	rules.moon = (1 + slot(run_index, 8, 2)) as HeartsPolicies.Moon
+	rules.pass_cycle = (1 + slot(run_index, 16, 4)) as HeartsPolicies.PassCycle
+	var points: Vector2i = POINT_SETS[slot(run_index, 64, POINT_SETS.size())]
 	rules.heart_points = points.x
 	rules.queen_of_spades_points = points.y
 	return rules
@@ -94,7 +94,7 @@ static func slot(run_index: int, step: int, count: int) -> int:
 
 
 static func plays_as_bots(run_index: int) -> bool:
-	return slot(run_index, 108, 2) == 1
+	return slot(run_index, 192, 2) == 1
 
 
 ## The profile of each seat in a run: 81 assignments, then they repeat.
@@ -226,6 +226,8 @@ func _pass_step() -> int:
 	match ruleset.pass_cycle:
 		HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS_HOLD:
 			return CYCLE_STEPS[(_hand_number - 1) % CYCLE_STEPS.size()]
+		HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS:
+			return CYCLE_STEPS[(_hand_number - 1) % 3]
 		HeartsPolicies.PassCycle.ALWAYS_LEFT:
 			return 1
 	return 0
@@ -347,6 +349,8 @@ func _expected_legal(held: Array[PlayingCard]) -> Array[PlayingCard]:
 		for card: PlayingCard in held:
 			if not shut or card.suit != PlayingCard.Suit.HEARTS:
 				kept.append(card)
+		if _spares_queen() and kept.size() == 1 and _is_queen(kept[0]):
+			return held
 		return kept if not kept.is_empty() else held
 	var led: PlayingCard.Suit = _trick_cards[0].suit
 	for card: PlayingCard in held:
@@ -379,6 +383,10 @@ func _expected_reason(held: Array[PlayingCard], card: PlayingCard) -> Hearts.Rul
 			why = Hearts.RuleReason.LEADS_TWO_OF_CLUBS
 		elif _hearts_open or ruleset.hearts_breaking == HeartsPolicies.HeartsBreaking.ANY_TIME:
 			why = Hearts.RuleReason.OPEN_LEAD
+		elif _spares_queen() and _is_queen(card):
+			why = Hearts.RuleReason.QUEEN_MAY_LEAD
+		elif _spares_queen() and card.suit == PlayingCard.Suit.HEARTS and only_costly:
+			why = Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD
 		elif only_hearts:
 			why = Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
 	elif card.suit == _trick_cards[0].suit:
@@ -387,6 +395,10 @@ func _expected_reason(held: Array[PlayingCard], card: PlayingCard) -> Hearts.Rul
 		if only_costly:
 			why = Hearts.RuleReason.ONLY_PENALTY_CARDS
 	return why
+
+
+func _spares_queen() -> bool:
+	return ruleset.hearts_breaking == HeartsPolicies.HeartsBreaking.QUEEN_SPARED
 
 
 func _account_play(seat: int, card: PlayingCard) -> void:

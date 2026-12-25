@@ -19,20 +19,43 @@ extends Control
 signal opened(scene: Node)
 ## The open scene was freed and the menu is back.
 signal returned
+## The learner wants to go back to where the menu was opened from. Only
+## when it is [member embedded].
+signal leave_requested
+## [member stored_match] changed: a hand of a longer match was completed or
+## its last one was played.
+signal match_kept
+signal match_finished(result: MatchResult)
 
 const PLAY_SCENE: PackedScene = preload("res://examples/play/play.tscn")
 const LESSON_SCENE: PackedScene = preload("res://examples/lesson/lesson.tscn")
 const HOST_SCENE: PackedScene = preload("res://examples/host/host.tscn")
 const HOST_HAND_SCENE: PackedScene = preload("res://examples/host/host_hand.tscn")
 const FAN: Array[String] = ["TH", "JH", "QS", "KH", "AH"]
-const NORMAL_HINT: String = "Hands face down, as at a real table. You see only your own cards."
-const OPEN_HINT: String = "Every hand is shown, so the table can explain each play."
+const NORMAL_HINT: String = "The other hands are face down, as at a real table."
+const OPEN_HINT: String = "Every hand is shown, so each play is explained."
 ## The entries that start a hand. Both are refused while the rules cannot
 ## be played.
 const HINT_HEIGHT: float = 20.0
 const PLAY_KEYS: Array[StringName] = [&"play", &"play_open"]
 
+## What the pause at a table says about leaving it.
+const KEPT_NOTE: String = "If you leave, your finished hands are kept. You go on from there."
+const LOST_NOTE: String = "If you leave, this hand is not kept."
+
 var settings: PlaySettings = PlaySettings.new()
+## True when the front door opened this menu: the last entry and Esc go
+## back there. On its own the last entry quits.
+var embedded: bool = false
+## The sound and motion switches, taken along to whatever is opened. Set
+## before the menu enters the tree and read back when it closes.
+var muted: bool = false
+var reduced_motion: bool = false
+## What every table opened from here shows to help.
+var aids: TableAids = TableAids.new()
+## A match to go on with, or null. Whoever opens the menu keeps it between
+## visits.
+var stored_match: HandBoundary
 ## The scene that is open, or null while the menu itself is up.
 var current: Node
 
@@ -40,9 +63,12 @@ var _panel: Control
 var _buttons: Dictionary[StringName, Button] = {}
 var _hints: Dictionary[StringName, Label] = {}
 var _summary: Label
+var _column: VBoxContainer
 var _hint: Label
-var _muted: bool = false
-var _reduced: bool = false
+## Behind the entries, so they read on any part of the room.
+var _shade: Panel
+## The match of the open table whose end was reported.
+var _counted: int = 0
 var _edge: EdgeLight = EdgeLight.new()
 var _sound: TableSound = TableSound.new()
 
@@ -50,12 +76,13 @@ var _sound: TableSound = TableSound.new()
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+	_sound.muted = muted
 	add_child(_sound)
 	_edge.z_index = 10
 	add_child(_edge)
 	get_viewport().gui_focus_changed.connect(_on_focus)
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_focus_first()
 
 
 #region Opening and closing
@@ -80,31 +107,67 @@ func open_play(visibility: Hearts.Visibility) -> void:
 	settings.visibility = visibility
 	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
 	stage.settings = settings
-	stage.reduced_motion = _reduced
+	stage.aids = aids
+	stage.reduced_motion = reduced_motion
 	stage.autostart = false
 	stage.exit_requested.connect(close_current)
 	_open(stage)
 
 
+## Goes on with the stored match at its next hand, with its own rules.
+func open_stored_match() -> void:
+	if current != null or stored_match == null:
+		return
+	var stage: HandStage = PLAY_SCENE.instantiate() as HandStage
+	stage.settings = settings
+	stage.aids = aids
+	stage.reduced_motion = reduced_motion
+	stage.autostart = false
+	stage.exit_requested.connect(close_current)
+	_open(stage, stored_match)
+
+
+## A completed hand of a match that goes on is kept. The last hand of the
+## kept match takes it away, and a single hand beside it does not.
+func _keep(mark: HandBoundary) -> void:
+	if not mark.match_over:
+		stored_match = mark
+	elif stored_match != null and stored_match.seed_value == mark.seed_value:
+		stored_match = null
+	if current is HandStage:
+		(current as HandStage).leave_note = LOST_NOTE if mark.match_over else KEPT_NOTE
+	match_kept.emit()
+
+
+## Dealing the last hand again ends the match a second time. It is one match
+## all the same, so it is reported once.
+func _on_match_finished(result: MatchResult, table: HandStage) -> void:
+	if table.match_number == _counted:
+		return
+	_counted = table.match_number
+	match_finished.emit(result)
+
+
 func open_lesson() -> void:
 	var stage: LessonStage = LESSON_SCENE.instantiate() as LessonStage
-	stage.reduced_motion = _reduced
+	stage.reduced_motion = reduced_motion
 	stage.autostart = false
 	_open(stage)
 
 
 func open_host() -> void:
 	var story: HostStory = HOST_SCENE.instantiate() as HostStory
-	story.reduced_motion = _reduced
-	story.muted = _muted
+	story.reduced_motion = reduced_motion
+	story.muted = muted
 	_open(story)
 
 
 ## The second host story: a whole hand between two story beats.
 func open_host_hand() -> void:
 	var story: HostHandStory = HOST_HAND_SCENE.instantiate() as HostHandStory
-	story.reduced_motion = _reduced
-	story.muted = _muted
+	story.reduced_motion = reduced_motion
+	story.muted = muted
+	story.aids = aids
 	_open(story)
 
 
@@ -134,28 +197,29 @@ func close_current() -> void:
 	var stage: HandStage = current as HandStage
 	var lesson: LessonStage = current as LessonStage
 	if stage != null:
-		_muted = stage.muted
-		_reduced = stage.reduced_motion
+		muted = stage.muted
+		reduced_motion = stage.reduced_motion
 	elif lesson != null:
-		_muted = lesson.muted
-		_reduced = lesson.reduced_motion
+		muted = lesson.muted
+		reduced_motion = lesson.reduced_motion
 	elif current is HostStory:
 		var host: HostStory = current as HostStory
-		_muted = host.stage.muted if host.stage != null else host.muted
-		_reduced = host.stage.reduced_motion if host.stage != null else host.reduced_motion
+		muted = host.stage.muted if host.stage != null else host.muted
+		reduced_motion = host.stage.reduced_motion if host.stage != null else host.reduced_motion
 	elif current is HostHandStory:
 		var story: HostHandStory = current as HostHandStory
-		_muted = story.stage.muted if story.stage != null else story.muted
-		_reduced = story.stage.reduced_motion if story.stage != null else story.reduced_motion
-	_sound.muted = _muted
+		muted = story.stage.muted if story.stage != null else story.muted
+		reduced_motion = story.stage.reduced_motion if story.stage != null else story.reduced_motion
+	_sound.muted = muted
 	_edge.clear()
 	remove_child(current)
 	current.queue_free()
 	current = null
+	_counted = 0
 	_hint.hide()
 	_panel.show()
 	_refresh()
-	_buttons[&"play"].grab_focus()
+	_focus_first()
 	returned.emit()
 
 
@@ -183,10 +247,10 @@ func summary_text() -> String:
 func _on_focus(control: Control) -> void:
 	if current != null and not (current is RulesScreen or current is SettingsScreen):
 		return
-	if _reduced or settings.fast or not is_ancestor_of(control):
+	if reduced_motion or settings.fast or not is_ancestor_of(control):
 		return
 	var box: Rect2 = control.get_global_rect().grow(-4.0)
-	_edge.flash([box], 0.21, ExampleStyle.FOCUS)
+	_edge.flash([box], 0.21, TableSkin.worn().focus)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -195,19 +259,22 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if current == null or current is RulesScreen or current is SettingsScreen:
 		if key.keycode == KEY_M:
-			_muted = not _muted
-			_sound.muted = _muted
+			muted = not muted
+			_sound.muted = muted
 			get_viewport().set_input_as_handled()
 		elif key.keycode == KEY_V:
-			_reduced = not _reduced
+			reduced_motion = not reduced_motion
 			_edge.clear()
 			get_viewport().set_input_as_handled()
 	if current != null and key.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		close_current()
+	elif embedded and key.keycode == KEY_ESCAPE:
+		get_viewport().set_input_as_handled()
+		leave_requested.emit()
 
 
-func _open(scene: Node) -> void:
+func _open(scene: Node, mark: HandBoundary = null) -> void:
 	if current != null:
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
@@ -220,15 +287,21 @@ func _open(scene: Node) -> void:
 	# Apply mute before the first deal and have the hand ready for opened.
 	if scene is HandStage:
 		var table: HandStage = scene as HandStage
-		table.muted = _muted
-		table.begin()
+		table.muted = muted
+		table.session.hand_completed.connect(_keep)
+		table.leave_note = KEPT_NOTE if mark != null else LOST_NOTE
+		table.match_finished.connect(_on_match_finished.bind(table))
+		if mark != null:
+			table.resume(mark)
+		else:
+			table.begin()
 	elif scene is LessonStage:
 		var lesson: LessonStage = scene as LessonStage
-		lesson.muted = _muted
+		lesson.muted = muted
 		lesson.begin()
 	if scene is RulesScreen or scene is SettingsScreen:
 		_sound.click()
-		if not _reduced and not settings.fast:
+		if not reduced_motion and not settings.fast:
 			_edge.flash([Rect2(32, 0, 1216, 54)], 0.25)
 	else:
 		_sound.stop()
@@ -244,7 +317,25 @@ func _on_start_requested(visibility: Hearts.Visibility) -> void:
 	open_play(visibility)
 
 
+func _focus_first() -> void:
+	_buttons[&"continue" if stored_match != null else &"play"].grab_focus()
+
+
 func _refresh() -> void:
+	var waiting: Button = _buttons[&"continue"]
+	waiting.visible = stored_match != null
+	# The extra entry takes the room of the line under the title.
+	_column.position.y = 120.0 if stored_match != null else 158.0
+	_shade.position = Vector2(100.0, _column.position.y - 12.0)
+	_shade.size = Vector2(420.0, 600.0 - _shade.position.y)
+	if stored_match != null:
+		waiting.text = (
+			"Continue with hand %d, on %s"
+			% [
+				stored_match.next_hand_number,
+				HeartsRuleText.points_text(stored_match.totals[Hearts.Seat.LEARNER])
+			]
+		)
 	var problems: PackedStringArray = settings.issue_texts()
 	for key: StringName in PLAY_KEYS:
 		_buttons[key].disabled = not problems.is_empty()
@@ -259,34 +350,55 @@ func _build() -> void:
 	_panel.name = "MenuPanel"
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_panel)
-	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT
-	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ExampleStyle.dress(felt)
-	_panel.add_child(felt)
-	var title: Label = ExampleStyle.label("DealTales", 56, true)
-	title.position = Vector2(120.0, 44.0)
+	var room: TableRoom = TableRoom.new(&"hearts")
+	room.middle = Vector2(700.0, 760.0)
+	room.reach = Vector2(980.0, 540.0)
+	room.lamp = Vector2(890.0, 380.0)
+	room.window_at = Rect2(560.0, 40.0, 132.0, 118.0)
+	room.seat(CastNames.of(&"james"), Vector2(790.0, 164.0), 2.0)
+	room.seat(CastNames.of(&"william"), Vector2(950.0, 176.0), 2.0)
+	room.seat(CastNames.of(&"emily"), Vector2(1110.0, 200.0), 2.0)
+	room.set_still(true)
+	_panel.add_child(room)
+	var title: Label = ExampleStyle.title("Hearts" if embedded else "DealTales", 60)
+	title.position = Vector2(118.0, 36.0)
 	_panel.add_child(title)
 	var about: Label = ExampleStyle.label("Hearts, taught at the table. An example project.", 20)
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	about.position = Vector2(124.0, 116.0)
+	about.visible = not embedded
+	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
+	about.position = Vector2(122.0, 110.0)
 	_panel.add_child(about)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.position = Vector2(120.0, 158.0)
 	column.custom_minimum_size = Vector2(380.0, 0.0)
 	column.add_theme_constant_override("separation", 6)
+	_shade = Panel.new()
+	var shade: Panel = _shade
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ink: StyleBoxFlat = StyleBoxFlat.new()
+	ink.bg_color = Color(TableSkin.worn().ink_panel, 0.72)
+	ink.set_corner_radius_all(18)
+	shade.add_theme_stylebox_override("panel", ink)
+	_panel.add_child(shade)
 	_panel.add_child(column)
+	_column = column
+	_add_button(column, &"continue", "", open_stored_match)
 	_add_button(column, &"play", "Play a normal hand", open_normal_hand)
 	_add_hint(column, &"play", NORMAL_HINT)
 	_add_button(column, &"play_open", "Play with hands face up", open_face_up_hand)
 	_add_hint(column, &"play_open", OPEN_HINT)
-	_add_button(column, &"lesson", "Teaching trick", open_lesson)
-	_add_button(column, &"host", "Host story: one trick", open_host)
-	_add_button(column, &"host_hand", "Host story: a whole hand", open_host_hand)
-	_add_button(column, &"rules", "Rules reference", open_rules)
-	_add_button(column, &"settings", "Settings", open_settings)
-	_add_button(column, &"quit", "Quit", _quit)
+	_add_button(column, &"lesson", "Learn with one trick (two minutes)", open_lesson)
+	_add_button(column, &"host", "Story: one trick", open_host)
+	_add_button(column, &"host_hand", "Story: two hands", open_host_hand)
+	_add_button(column, &"rules", "How to play", open_rules)
+	_add_button(
+		# The first screen has settings of its own for all the games.
+		column,
+		&"settings",
+		"Hearts settings" if embedded else "Settings",
+		open_settings
+	)
+	_add_button(column, &"quit", "All games" if embedded else "Quit", _quit)
 	_summary = ExampleStyle.label("", 17)
 	_summary.name = "Summary"
 	_summary.position = Vector2(120.0, 596.0)
@@ -294,14 +406,14 @@ func _build() -> void:
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_panel.add_child(_summary)
 	var keys: Label = ExampleStyle.label(
-		"Up and Down choose. Enter opens. Esc comes back here.", 15
+		"Up and Down choose. Enter opens. Esc returns to this menu.", 15
 	)
-	keys.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	keys.position = Vector2(120.0, 686.0)
 	_panel.add_child(keys)
 	_build_fan()
-	_hint = ExampleStyle.label("Esc  Menu", 14)
-	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_hint = ExampleStyle.label("Esc  Menu", 15)
+	_hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	_hint.position = Vector2(14.0, 694.0)
 	_hint.hide()
 	add_child(_hint)
@@ -327,9 +439,9 @@ func _add_hint(column: VBoxContainer, key: StringName, text: String) -> void:
 	var holder: Control = Control.new()
 	holder.custom_minimum_size = Vector2(0.0, HINT_HEIGHT)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hint: Label = ExampleStyle.label(text, 14)
+	var hint: Label = ExampleStyle.label(text, 15)
 	hint.name = "Hint_%s" % key
-	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(6.0, -3.0)
 	holder.add_child(hint)
 	column.add_child(holder)
@@ -348,11 +460,14 @@ func _build_fan() -> void:
 		face.still = true
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		face.pivot_offset = Vector2(48.0, 300.0)
-		face.scale = Vector2.ONE * 1.5
-		face.position = Vector2(820.0, 250.0)
+		face.scale = Vector2.ONE * 1.25
+		face.position = Vector2(866.0, 330.0)
 		face.rotation = deg_to_rad(-28.0 + 14.0 * index)
 		_panel.add_child(face)
 
 
 func _quit() -> void:
-	get_tree().quit()
+	if embedded:
+		leave_requested.emit()
+	else:
+		get_tree().quit()

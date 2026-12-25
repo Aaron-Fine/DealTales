@@ -104,12 +104,16 @@ func test_a_hand_starts_with_the_objective_and_the_pass_once_each() -> void:
 	assert_bool(objective.awaits_advance).is_true()
 	assert_int(objective.queen_points).is_equal(13)
 	assert_str(objective.rule_text).is_equal(
-		"Lowest score wins. Each heart costs 1 point. The queen of spades costs 13 points."
+		(
+			"Everyone plays one card, and the highest card of the suit led takes all four:"
+			+ " that is a trick. Each heart in it costs 1 point and the queen of spades 13 points."
+			+ " Lowest score wins, so try not to take them."
+		)
 	)
 	# Concealed: only the learner's own penalty card is raised.
 	assert_str(HandTestSupport.ids(objective.cards)).is_equal("8H")
 	assert_array(requests[0].concepts).is_equal([TeachingConcept.OBJECTIVE])
-	assert_str(requests[1].line.rule_text).contains("This hand they go to the left.")
+	assert_str(requests[1].line.rule_text).contains("give three cards to James.")
 	# Planning records nothing. Only delivery does.
 	assert_array(_memory.introduced()).is_empty()
 	_memory.note(requests[0])
@@ -140,7 +144,7 @@ func test_r03_the_objective_reads_the_values_in_play() -> void:
 		_context(RULES, OPEN, seven), _view(OPEN), Hearts.PassDirection.HOLD
 	)
 	assert_int(requests[0].line.queen_points).is_equal(7)
-	assert_str(requests[0].line.rule_text).contains("The queen of spades costs 7 points.")
+	assert_str(requests[0].line.rule_text).contains("the queen of spades 7 points.")
 	assert_str(HandTestSupport.ids(requests[0].line.cards)).is_equal("QS KH 5H 8H 2H")
 
 

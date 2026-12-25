@@ -9,8 +9,8 @@ const LEARNER_CLOSING: String = (
 	+ "Now you know why nobody wants her."
 )
 const WILLIAM_CLOSING: String = (
-	"You slipped under William’s jack and he took the queen himself. That is 13 points on his "
-	+ "side of the sheet. He will sulk until supper."
+	"You kept out of that one, and William has the queen. That is 13 points on that side of the "
+	+ "sheet, and there will be sulking until supper."
 )
 
 var _driver: ExampleDriver
@@ -29,6 +29,7 @@ func before_test() -> void:
 	_sessions.clear()
 	var packed: PackedScene = load(ExampleDriver.HOST_PATH)
 	_host = packed.instantiate()
+	_host.trick = load(HeartsFixture.LAST_CLUB_PATH)
 	_host.line_shown.connect(_on_host_line)
 	_host.lesson_started.connect(_on_lesson_started)
 	_host.lesson_returned.connect(_on_lesson_returned)

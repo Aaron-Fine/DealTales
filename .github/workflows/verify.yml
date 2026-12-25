@@ -63,6 +63,9 @@ jobs:
       - name: Verify
         run: just verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
 
+      - name: Generated matches of Cassino, Cribbage and Gin
+        run: just test-duels 200 2>&1 | tee "$RUNNER_TEMP/test-duels.log"
+
       - name: Record versions
         if: always()
         run: just doctor > "$RUNNER_TEMP/versions.txt" 2>&1 || true
@@ -78,8 +81,9 @@ jobs:
         with:
           name: verify-report
           path: |
-            reports/
+            build/reports/
             ${{ runner.temp }}/verify.log
+            ${{ runner.temp }}/test-duels.log
             ${{ runner.temp }}/versions.txt
           if-no-files-found: error
 

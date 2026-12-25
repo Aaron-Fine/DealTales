@@ -7,19 +7,9 @@ extends RefCounted
 
 enum Shape { NONE = 0, SQUARE = 1, CIRCLE = 2, DIAMOND = 3, TRIANGLE = 4 }
 
-const SHAPES: Dictionary[String, Shape] = {
-	"Table": Shape.SQUARE,
-	"William": Shape.CIRCLE,
-	"Emily": Shape.DIAMOND,
-	"James": Shape.TRIANGLE,
-}
-## Each reads at 4.5 to 1 or better on the panel colour.
-const COLORS: Dictionary[String, Color] = {
-	"Table": Color("e8e2cf"),
-	"William": Color("f6b26b"),
-	"Emily": Color("7fd6e8"),
-	"James": Color("c5e06a"),
-}
+## The table speaks too, in a colour of its own.
+const TABLE: String = "Table"
+const TABLE_COLOR: Color = Color("e8e2cf")
 const SHAPE_NAMES: Dictionary[Shape, String] = {
 	Shape.NONE: "",
 	Shape.SQUARE: "square",
@@ -32,8 +22,14 @@ const SHAPE_NAMES: Dictionary[Shape, String] = {
 ## The mark of a speaker, or none for a speaker with no mark of its own,
 ## such as a host story's narrator.
 static func shape(speaker: String) -> Shape:
-	return SHAPES.get(speaker, Shape.NONE)
+	if speaker == TABLE:
+		return Shape.SQUARE
+	var look: CharacterSkin = TableSkin.character(speaker)
+	return look.mark if look != null else Shape.NONE
 
 
 static func color(speaker: String) -> Color:
-	return COLORS.get(speaker, ExampleStyle.ACCENT)
+	if speaker == TABLE:
+		return TABLE_COLOR
+	var look: CharacterSkin = TableSkin.character(speaker)
+	return look.color if look != null else TableSkin.worn().accent

@@ -90,7 +90,7 @@ func _ready() -> void:
 		box.content_margin_right = 14
 	add_theme_stylebox_override("panel", box)
 	_speaker = ExampleStyle.label("", 18 if compact else 21, true)
-	_speaker.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_speaker.add_theme_color_override("font_color", TableSkin.worn().accent)
 	var plate: HBoxContainer = HBoxContainer.new()
 	plate.name = "NamePlate"
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,13 +104,13 @@ func _ready() -> void:
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_text.focus_mode = Control.FOCUS_NONE
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_text.add_theme_font_override("normal_font", ExampleStyle.DIALOGUE_FONT)
+	_text.add_theme_font_override("normal_font", TableSkin.worn().dialogue_font)
 	_text.add_theme_font_size_override("normal_font_size", COMPACT_SIZE if compact else 25)
-	_text.add_theme_color_override("default_color", ExampleStyle.TEXT)
+	_text.add_theme_color_override("default_color", TableSkin.worn().text)
 	_footer = ExampleStyle.label("", 18)
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint = ExampleStyle.label("", 13 if compact else 16)
-	_hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_hint = ExampleStyle.label("", 15 if compact else 16)
+	_hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	if compact:
 		_build_compact(plate)
 		_link = EdgeLight.new()
@@ -180,14 +180,14 @@ func show_text(speaker: String, text: String, footer: String, hint: String, wait
 func _enter(speaker: String) -> void:
 	var from: Vector2 = Vector2.ZERO
 	var anchor: float = 0.5
-	match speaker:
-		"William":
+	match CastNames.key_of(speaker):
+		&"william":
 			from = Vector2.UP
 			anchor = 0.34
-		"Emily":
+		&"emily":
 			from = Vector2.RIGHT
 			anchor = 0.92
-		"James":
+		&"james":
 			from = Vector2.LEFT
 			anchor = 0.08
 	_link.flash([Rect2(size.x * anchor - 64, 1, 128, 0)], 0.29, SpeakerStyle.color(speaker))

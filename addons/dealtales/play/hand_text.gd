@@ -5,13 +5,6 @@ extends RefCounted
 ## the match. Like [HeartsRuleText] it is shared by adapters and tests and
 ## holds no character dialogue.
 
-const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
-	Hearts.Seat.WILLIAM: "William",
-	Hearts.Seat.EMILY: "Emily",
-	Hearts.Seat.LEARNER: "You",
-	Hearts.Seat.JAMES: "James",
-}
-
 const DIRECTION_TEXTS: Dictionary[Hearts.PassDirection, String] = {
 	Hearts.PassDirection.LEFT: "to the left",
 	Hearts.PassDirection.RIGHT: "to the right",
@@ -26,9 +19,12 @@ const PASS_REFUSALS: Dictionary[Hearts.RuleReason, String] = {
 	Hearts.RuleReason.PASS_NOT_OPEN: "No pass is due now.",
 }
 
+## A seat has reached the target and the lowest seats are level.
+const PLAYS_ON: String = "The lowest scores are tied, so another hand is played."
+
 
 static func seat_name(seat: Hearts.Seat) -> String:
-	return SEAT_NAMES[seat]
+	return "You" if Hearts.is_learner(seat) else CastNames.of(Hearts.seat_key(seat))
 
 
 ## "Choose 3 cards to pass to the left, to James."
@@ -82,3 +78,20 @@ static func _by_seat(values: Array[int]) -> String:
 
 static func _object_name(seat: Hearts.Seat) -> String:
 	return "yourself" if seat == Hearts.Seat.LEARNER else seat_name(seat)
+
+
+## The prompt follows the reasons the evaluation gave, never a count.
+static func prompt_key(options: Array[RuleResult]) -> StringName:
+	for option: RuleResult in options:
+		match option.reason:
+			Hearts.RuleReason.LEADS_TWO_OF_CLUBS:
+				return LessonLine.PROMPT_OPENING_LEAD
+			Hearts.RuleReason.OPEN_LEAD, Hearts.RuleReason.ONLY_HEARTS_TO_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD, Hearts.RuleReason.QUEEN_MAY_LEAD:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS:
+				return LessonLine.PROMPT_LEAD
+			Hearts.RuleReason.VOID_IN_LED_SUIT, Hearts.RuleReason.ONLY_PENALTY_CARDS:
+				return LessonLine.PROMPT_VOID
+	return LessonLine.PROMPT_FOLLOW_SUIT

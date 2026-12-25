@@ -174,7 +174,7 @@ func test_the_level_chosen_at_the_table_is_kept_for_the_next_match() -> void:
 	await _driver.press(KEY_C)
 	assert_int(stage.commentary()).is_equal(Commentary.Level.OFF)
 	assert_int(_menu.settings.commentary).is_equal(Commentary.Level.OFF)
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	await _driver.frames(4)
 	assert_str(_menu.summary_text()).contains("commentary off")
 
@@ -192,7 +192,7 @@ func test_the_second_host_story_opens_from_the_menu_and_leaves_nothing() -> void
 	await _driver.press(KEY_ENTER)
 	assert_bool(await _driver.until(func() -> bool: return story.stage != null)).is_true()
 	# Esc at the table ends the story. Esc again is the menu's.
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	assert_object(story.stage).is_null()
 	assert_int(story.beat).is_equal(HostHandStory.Beat.ENDED)
 	await _driver.press(KEY_ESCAPE)

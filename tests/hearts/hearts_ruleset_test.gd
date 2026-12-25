@@ -76,7 +76,7 @@ func test_k02_the_pass_size_follows_from_the_cycle_and_is_no_setting() -> void:
 	)
 	assert_array(_errors(none)).is_empty()
 	assert_int(HeartsSetup.snapshot_of(none).policies.pass_count).is_equal(0)
-	for cycle: int in [1, 2]:
+	for cycle: int in [1, 2, 4]:
 		var passing: HeartsRuleset = HandTestSupport.ruleset_with(&"pass_cycle", cycle)
 		assert_array(_errors(passing)).is_empty()
 		assert_int(HeartsSetup.snapshot_of(passing).policies.pass_count).is_equal(3)
@@ -93,7 +93,7 @@ func test_k11_every_combination_a_chooser_can_build_from_the_catalog_is_valid() 
 		if setting.is_choice():
 			choices.append(setting)
 			combinations *= setting.option_values().size()
-	assert_int(combinations).is_equal(36)
+	assert_int(combinations).is_equal(128)
 	for index: int in range(combinations):
 		var ruleset: HeartsRuleset = HeartsSettings.default_ruleset()
 		var rest: int = index
@@ -107,7 +107,7 @@ func test_k11_every_combination_a_chooser_can_build_from_the_catalog_is_valid() 
 				setting.apply(ruleset, setting.minimum if index % 2 == 0 else setting.maximum)
 		assert_array(HandTestSupport.issue_texts(_report(ruleset))).is_empty()
 		built += 1
-	assert_int(built).is_equal(36)
+	assert_int(built).is_equal(128)
 
 
 func test_l2_every_enum_value_is_offered_under_a_written_out_id() -> void:
@@ -125,7 +125,7 @@ func test_l2_every_enum_value_is_offered_under_a_written_out_id() -> void:
 		for value: int in enums[setting_id]:
 			if value != 0:
 				expected.append(value)
-		assert_array(setting.option_values()).contains_exactly(expected)
+		assert_array(setting.option_values()).contains_exactly_in_any_order(expected)
 		assert_int(setting.default_value).is_equal(1)
 	var cycle: HeartsSetting = HeartsSettings.find(HeartsSettings.PASS_CYCLE)
 	assert_str(String(cycle.option_id(HeartsPolicies.PassCycle.NONE))).is_equal("none")
@@ -247,7 +247,7 @@ func test_catalog_describes_every_setting_for_a_chooser() -> void:
 		)
 	)
 	var breaking: HeartsSetting = HeartsSettings.find(HeartsSettings.HEARTS_BREAKING)
-	assert_array(breaking.option_values()).contains_exactly([1, 2, 3])
+	assert_array(breaking.option_values()).contains_exactly([1, 2, 4, 3])
 	assert_str(String(breaking.option_id(2))).is_equal("heart_or_queen_played")
 	assert_bool(breaking.accepts(0)).is_false()
 	var target: HeartsSetting = HeartsSettings.find(HeartsSettings.TARGET_SCORE)
@@ -277,13 +277,13 @@ func test_summary_states_the_active_rules_from_the_snapshot() -> void:
 			[
 				"Passing: Left, right, across, then no pass",
 				"Opening lead: The two of clubs leads",
-				"First trick: No hearts or queen of spades, unless nothing else is held",
+				"First trick: No penalty cards, unless nothing else is held",
 				"Leading hearts: After a heart has been played",
 				"Points for a heart: 1",
 				"Points for the queen of spades: 7",
 				"Shooting the moon: The shooter's score drops by the hand's total",
 				"Target score: 100",
-				"Ties: Seats level on the lowest score share the result",
+				"Ties: Seats tied on the lowest score share the win",
 			]
 		)
 	)

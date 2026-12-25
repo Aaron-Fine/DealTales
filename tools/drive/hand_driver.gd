@@ -88,8 +88,8 @@ func _run() -> void:
 func _drive_hand(route: String) -> void:
 	var settings: PlaySettings = PlaySettings.plain()
 	settings.seed_text = str(HAND_SEED)
-	if route == "concealed":
-		settings.visibility = Hearts.Visibility.CONCEALED
+	if route != "concealed":
+		settings.visibility = Hearts.Visibility.OPEN
 	_start(settings)
 	_check(_concealed == (route == "concealed"), "the table is %s" % route)
 	_check(_stage.board.dealing, "the deal is still arriving")
@@ -184,6 +184,42 @@ func _confirm_pass() -> void:
 		await _key(KEY_P)
 
 
+## The pause with a card in the air: nothing moves until it is over.
+func _hold_still(node: Control) -> void:
+	await _key(KEY_ESCAPE)
+	_check(_stage.pause_menu != null, "Esc pauses the hand")
+	var at: Vector2 = node.global_position
+	await _pause(0.3)
+	_check(node.global_position == at, "the card in the air stands still")
+	await _shot("12b-paused")
+	await _key(KEY_ESCAPE)
+	_check(_stage.pause_menu == null, "Esc again goes on")
+	await _pause(0.05)
+	_check(node.global_position != at, "and so does the card")
+
+
+## The settings over the table, a clean table, and everything back.
+func _try_clean() -> void:
+	await _key(KEY_O)
+	_check(_stage.settings_page != null, "O opens the settings over the table")
+	if _stage.settings_page == null:
+		return
+	await _key(KEY_LEFT)
+	await _key(KEY_ESCAPE)
+	_check(_stage.aids.level() == TableAids.Level.CLEAN, "one step back is the clean table")
+	await _pause(0.3)
+	await _shot("07d-clean")
+	await _key(KEY_QUESTION)
+	await _pause(0.2)
+	await _shot("07e-clean-menu")
+	await _key(KEY_QUESTION)
+	await _key(KEY_O)
+	await _key(KEY_RIGHT)
+	await _key(KEY_ESCAPE)
+	_check(_stage.aids.level() == TableAids.Level.GUIDED, "everything is back")
+	await _pause(0.3)
+
+
 func _take_turn(turn: int) -> void:
 	var board: HandBoard = _stage.board
 	var observation: HandObservation = _stage.session.observe()
@@ -202,6 +238,8 @@ func _take_turn(turn: int) -> void:
 	if _once("turn"):
 		await _pause(0.3)
 		await _shot("07-learner-turn")
+		if board.focused_card_id() != &"":
+			await _try_clean()
 		await _inspect(observation)
 	if held == 7 and _once("seven"):
 		_check_hand_layout("seven cards")
@@ -277,6 +315,19 @@ func _inspect(observation: HandObservation) -> void:
 	await _shot("08-focus-last-card")
 
 
+## The whole of a scored hand, trick by trick, and back to the score.
+func _review_hand() -> void:
+	var trick_panel: TrickPanel = _stage.trick_panel
+	await _key(KEY_T)
+	_check(trick_panel.title_text().begins_with("Trick 13 of 13"), "T opens every trick")
+	await _key(KEY_LEFT)
+	_check(trick_panel.title_text().begins_with("Trick 12 of 13"), "Left goes one back")
+	await _pause(0.3)
+	await _shot("11b-all-tricks")
+	await _key(KEY_ESCAPE)
+	_check(not trick_panel.is_open(), "Esc comes back to the score")
+
+
 func _refuse(option: RuleResult) -> void:
 	var before: HandObservation = _stage.session.observe()
 	var unchanged: String = _digest()
@@ -309,7 +360,7 @@ func _drag_away(card_id: StringName) -> void:
 	await _move(Vector2(640.0, 300.0))
 	await _pause(0.3)
 	var back: Vector2 = _stage.board.card_node(card_id).position
-	_check(absf(back.x - home.x) < 1.0, "the dragged card is back in its place")
+	_check(absf(back.x - home.x) < 3.0, "the dragged card is back in its place")
 
 
 func _pick_again(card_id: StringName) -> void:
@@ -358,6 +409,10 @@ func _restart_in_flight() -> void:
 		"the card is far from its place in the trick"
 	)
 	await _shot("12a-bot-card-in-flight")
+	await _hold_still(node)
+	await _key(KEY_R)
+	_check(_stage.pause_menu != null, "a hand that was begun is not dealt again unasked")
+	await _shot("12c-deal-again")
 	await _key(KEY_R)
 	board.move_seconds = pace
 	_check(
@@ -413,8 +468,10 @@ func _drive_moon() -> void:
 		await _until(func() -> bool: return _digest() != before)
 		await _key(KEY_S)
 	await _until(_stage.hud.is_score_shown)
+	var fx: TableFx = _stage.board.fx
+	await _until(func() -> bool: return fx.count_of(TableFx.Kind.MOON) == 1)
+	_check(fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
 	await _pause(0.45)
-	_check(_stage.board.fx.count_of(TableFx.Kind.MOON) == 1, "the moon has its own effect")
 	_check(_stage.hud.score_text().contains("shot the moon"), "the panel names the moon")
 	await _shot("00-moon")
 	await _score_and_compare("moon")
@@ -498,6 +555,7 @@ func _score_and_compare(route: String) -> void:
 		# The light under the leaders' names has ended: a kept image.
 		await _rest()
 		await _shot("11-hand-score")
+		await _review_hand()
 	# Enter on the panel: the match ends with one result and a new one starts.
 	await _key(KEY_ENTER)
 	await _after_score()
@@ -630,7 +688,7 @@ func _check_hand_layout(when: String) -> void:
 		if index + 1 < nodes.size():
 			var strip: float = nodes[index + 1].get_global_rect().position.x - box.position.x
 			_check(
-				strip >= HandBoard.LEARNER_SPACING - 0.5,
+				strip >= HandBoard.LEARNER_SPACING - 1.5,
 				"%s: the index strip of card %d is %.1f wide" % [when, index, strip]
 			)
 

@@ -22,6 +22,7 @@ const TARGET_SCORE: StringName = &"target_score"
 ## a saved or logged setting.
 const PASS_CYCLES: Dictionary[StringName, int] = {
 	&"left_right_across_hold": HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS_HOLD,
+	&"left_right_across": HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS,
 	&"always_left": HeartsPolicies.PassCycle.ALWAYS_LEFT,
 	&"none": HeartsPolicies.PassCycle.NONE,
 }
@@ -35,6 +36,7 @@ const FIRST_TRICKS: Dictionary[StringName, int] = {
 const HEARTS_BREAKINGS: Dictionary[StringName, int] = {
 	&"heart_played": HeartsPolicies.HeartsBreaking.HEART_PLAYED,
 	&"heart_or_queen_played": HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED,
+	&"queen_spared": HeartsPolicies.HeartsBreaking.QUEEN_SPARED,
 	&"any_time": HeartsPolicies.HeartsBreaking.ANY_TIME,
 }
 const MOONS: Dictionary[StringName, int] = {
@@ -43,6 +45,7 @@ const MOONS: Dictionary[StringName, int] = {
 }
 const TIE_RULES: Dictionary[StringName, int] = {
 	&"shared": HeartsPolicies.Ties.SHARED,
+	&"play_on": HeartsPolicies.Ties.PLAY_ON,
 }
 
 

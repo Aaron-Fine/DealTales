@@ -8,9 +8,12 @@ the repository. Nothing here deletes inside the real checkout.
 from __future__ import annotations
 
 import os
+import signal
 import struct
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zlib
 from pathlib import Path
@@ -478,6 +481,18 @@ class SceneTestDiagnosticsTest(unittest.TestCase):
         with self.assertRaises(dev.DevError):
             self.check(0, ["WARNING: 3 orphan nodes were detected in the test suite."])
 
+    def test_a_suite_that_leaves_nodes_behind_is_named(self) -> None:
+        run = [
+            "Run Test Suite: res://tests/a_test.gd",
+            "  Statistics: 3 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 0 orphans |",
+            "Run Test Suite: res://tests/b_test.gd",
+            "  Statistics: 2 test cases | 0 errors | 0 failures | 0 flaky | 0 skipped | 14 orphans |",
+            "Overall Summary: 5 test cases | 0 errors | 0 failures | 0 flaky | 14 orphans |",
+        ]
+        named = "res://tests/b_test.gd left 14 orphan nodes"
+        self.assertEqual(dev.failure_lines(run), [named])
+        self.assertEqual(dev.scene_test_problems(0, run), [named])
+
     def test_a_failed_test_and_a_nonzero_exit_fail(self) -> None:
         failed = "  res://tests/examples/hand_scene_test.gd > test_a_full_hand FAILED 2s"
         self.assertEqual(dev.scene_test_problems(0, SCENE_RUN + [failed]), [failed.strip()])
@@ -497,6 +512,65 @@ class SceneTestDiagnosticsTest(unittest.TestCase):
         self.assertEqual(dev.scene_test_problems(0, [near]), [near])
         prefixed = "x " + SCENE_RUN[0]
         self.assertEqual(dev.scene_test_problems(0, [prefixed]), [prefixed])
+
+
+class ShardTest(unittest.TestCase):
+    """Suites dealt out over several engines: each once, none lost."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        for index in range(7):
+            (self.folder / f"s{index}_test.gd").write_text("x" * (index + 1), encoding="utf-8")
+
+    def test_every_suite_is_dealt_once_with_the_largest_apart(self) -> None:
+        suites = dev.find_suites(self.folder)
+        shards = dev.deal_suites(suites, 3)
+        self.assertEqual([len(shard) for shard in shards], [3, 2, 2])
+        self.assertEqual(sorted(sum(shards, [])), suites)
+        self.assertEqual([shard[0].name[:2] for shard in shards], ["s6", "s5", "s4"])
+
+    def test_no_shard_is_empty(self) -> None:
+        suites = dev.find_suites(self.folder)
+        self.assertEqual(len(dev.deal_suites(suites, 50)), 7)
+        self.assertEqual(len(dev.deal_suites(suites, 0)), 1)
+
+    def test_a_folder_without_suites_fails(self) -> None:
+        with self.assertRaisesRegex(dev.DevError, "no test suite"):
+            dev.find_suites(self.folder / "nothing")
+
+    def test_a_suite_that_never_reported_fails(self) -> None:
+        suites = dev.find_suites(self.folder)
+        dev.check_every_suite_ran(suites, {"suites": 7})
+        with self.assertRaisesRegex(dev.DevError, "7 suites were started and 6 reported"):
+            dev.check_every_suite_ran(suites, {"suites": 6})
+
+    def test_every_run_gets_a_user_folder_of_its_own(self) -> None:
+        command = [sys.executable, "-c", "import os; print(os.environ['XDG_DATA_HOME'])"]
+        seen = {dev.run_alone(command, "probe", 30)[1][0] for _ in range(2)}
+        self.assertEqual(len(seen), 2)
+        self.assertNotIn(os.environ.get("XDG_DATA_HOME", ""), seen)
+
+    def test_an_interrupt_leaves_no_engine_behind(self) -> None:
+        note = self.folder / "pid"
+        engine = f"import os, time; open({str(note)!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+        runner = (
+            f"import signal, sys; sys.path.insert(0, {str(Path(dev.__file__).parent)!r})\n"
+            "import dev\n"
+            "signal.signal(signal.SIGINT, dev.on_interrupt)\n"
+            f"dev.run_alone([sys.executable, '-c', {engine!r}], 'probe', 60)"
+        )
+        started = subprocess.Popen([sys.executable, "-c", runner], stderr=subprocess.DEVNULL)
+        until = time.monotonic() + 20
+        while time.monotonic() < until and not (note.exists() and note.read_text()):
+            time.sleep(0.05)
+        pid = int(note.read_text())
+        started.send_signal(signal.SIGINT)
+        self.assertNotEqual(started.wait(20), 0)
+        while time.monotonic() < until and Path(f"/proc/{pid}/cmdline").exists():
+            time.sleep(0.05)
+        self.assertFalse(Path(f"/proc/{pid}/cmdline").exists())
 
 
 def display(size: str = "1280x720") -> str:

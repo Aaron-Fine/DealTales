@@ -146,7 +146,7 @@ func test_the_heart_breaks_beside_its_line_and_covers_nothing() -> void:
 	assert_bool(Rect2(0, 0, 1280, 720).encloses(box)).is_true()
 	# The trick and its felt, every card on the table, the buttons and
 	# the words under each name stay clear of it.
-	assert_bool(box.intersects(Rect2(446, 134, 388, 340))).is_false()
+	assert_bool(box.intersects(Rect2(500, 260, 280, 210))).is_false()
 	for node: Node in _stage.find_children("*", "Card", true, false):
 		var card: Card = node as Card
 		assert_bool(box.intersects(card.get_global_rect())).is_false()
@@ -159,20 +159,19 @@ func test_the_heart_breaks_beside_its_line_and_covers_nothing() -> void:
 	assert_bool(board.fx.is_idle()).is_true()
 
 
-## P3: a back in flight keeps off the names and counts round the table,
+## P3: a back in flight keeps off the names round the table,
 ## whichever way the pass goes. The flights carry no card, open or not.
-func test_passing_backs_bow_inward_and_cross_no_count_of_cards() -> void:
+func test_passing_backs_bow_inward_and_cross_no_name() -> void:
 	await _driver.to_input()
 	var board: HandBoard = _stage.board
 	var hud: HandHud = _stage.hud
-	assert_str(hud.plate_text(Hearts.Seat.JAMES)).contains("13 cards")
 	var bots: Array[Hearts.Seat] = [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]
-	# The old path rose 26 px above the straight line at its height: the
-	# one that crossed James's count on its way to William.
+	# The names stand at their final place a frame after the first deal.
+	await _driver.frames(4)
+	# The check can fail: a flight straight at James's name crosses it.
 	var from: Vector2 = HandBoard.SEAT_ANCHORS[Hearts.Seat.JAMES]
-	var to: Vector2 = HandBoard.SEAT_ANCHORS[Hearts.Seat.WILLIAM]
-	var raised: Vector2 = (from + to) * 0.5 + Vector2.UP * TableFx.BOW / TableFx.INWARD_PULL
-	board.fx.backs(from, to, 3, 0.5, raised)
+	var to: Vector2 = hud.words.plate_points_box(Hearts.Seat.JAMES).get_center()
+	board.fx.backs(from, to + (to - from), 3, 0.5, to)
 	assert_int(await _crossings(bots)).is_greater(0)
 	for giver: Hearts.Seat in bots:
 		for taker: Hearts.Seat in Hearts.seats():

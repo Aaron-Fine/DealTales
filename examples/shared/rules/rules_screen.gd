@@ -40,6 +40,9 @@ var subtitle: String = ""
 var _buttons: Array[Button] = []
 var _title: Label
 var _text: Label
+var _page: PanelContainer
+var _rule: ColorRect
+var _worked: Label
 var _caption: Label
 var _outcome: Label
 var _area: Control
@@ -53,17 +56,17 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var felt: ColorRect = ColorRect.new()
-	felt.color = ExampleStyle.FELT_DARK
+	felt.color = TableSkin.worn().felt_dark
 	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ExampleStyle.dress(felt)
 	add_child(felt)
-	var heading: Label = ExampleStyle.label("Rules in play", 26, true)
+	var heading: Label = ExampleStyle.title("Rules in play", 28)
 	heading.position = Vector2(LIST_LEFT, 12.0)
 	add_child(heading)
 	var hint: Label = ExampleStyle.label(subtitle, 15)
 	hint.name = "RulesSubtitle"
-	hint.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	hint.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	hint.position = Vector2(PAGE_LEFT, 22.0)
 	add_child(hint)
 	_build_list()
@@ -103,10 +106,23 @@ func select(index: int) -> void:
 	_text.text = entry.text
 	_clear_example()
 	var example: RuleExample = entry.example
+	_worked.visible = example != null
+	_rule.visible = example != null
+	_area.visible = example != null
 	_caption.text = example.caption if example != null else ""
+	_caption.visible = not _caption.text.is_empty()
 	_outcome.text = example.outcome if example != null else ""
+	_outcome.visible = example != null
 	if example != null:
 		_draw_example(example)
+	# The page keeps the height of the last rule until it is told otherwise.
+	_shrink.call_deferred()
+
+
+func _shrink() -> void:
+	if is_inside_tree():
+		await get_tree().process_frame
+	_page.reset_size()
 
 
 #region What tests and the scripted run read
@@ -164,6 +180,9 @@ static func cards_of(example: RuleExample) -> Array[String]:
 	for card: PlayingCard in example.hand:
 		var barred: bool = not example.illegal.is_empty() and not example.legal.has(card)
 		cards.append(String(card.id) + (" dimmed" if barred else ""))
+	for row: RuleExample.Row in example.rows:
+		for card: PlayingCard in row.cards:
+			cards.append(String(card.id))
 	return cards
 
 
@@ -260,6 +279,7 @@ func _build_list() -> void:
 
 func _build_page() -> void:
 	var panel: PanelContainer = PanelContainer.new()
+	_page = panel
 	panel.name = "RulePage"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box: StyleBoxFlat = ExampleStyle.panel_box(1)
@@ -275,19 +295,19 @@ func _build_page() -> void:
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 	_title = ExampleStyle.label("", 26, true)
-	_title.add_theme_color_override("font_color", ExampleStyle.ACCENT)
+	_title.add_theme_color_override("font_color", TableSkin.worn().accent)
 	column.add_child(_title)
 	_text = ExampleStyle.label("", 19)
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_text)
-	var rule: ColorRect = ColorRect.new()
-	rule.color = Color(ExampleStyle.PANEL_BORDER, 0.35)
-	rule.custom_minimum_size = Vector2(0.0, 1.0)
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(rule)
-	var worked: Label = ExampleStyle.label("An example", 17, true)
-	worked.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
-	column.add_child(worked)
+	_rule = ColorRect.new()
+	_rule.color = Color(TableSkin.worn().panel_border, 0.35)
+	_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_rule)
+	_worked = ExampleStyle.label("An example", 17, true)
+	_worked.add_theme_color_override("font_color", TableSkin.worn().text_muted)
+	column.add_child(_worked)
 	_caption = ExampleStyle.label("", 18)
 	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_caption)
@@ -319,6 +339,8 @@ func _draw_example(example: RuleExample) -> void:
 		y = _draw_trick(example, y)
 	if not example.hand.is_empty():
 		y = _draw_hand(example, y)
+	for row: RuleExample.Row in example.rows:
+		y = _draw_row(row, y)
 	if not example.directions.is_empty():
 		var parts: Array[String] = []
 		for index: int in range(example.directions.size()):
@@ -396,6 +418,22 @@ func _draw_hand(example: RuleExample, top: float) -> float:
 	return top + 26.0 + size_of.y + (30.0 if marked else 10.0)
 
 
+## A row of cards of a two-player game with what it comes to beside it.
+func _draw_row(row: RuleExample.Row, top: float) -> float:
+	_row_heading(row.heading, top)
+	var size_of: Vector2 = CardPicture.FULL_SIZE * CARD_SCALE
+	for index: int in range(row.cards.size()):
+		_face(row.cards[index], Vector2(index * CARD_STEP, top + 24.0))
+	var left: float = row.cards.size() * CARD_STEP + 16.0
+	var room: float = _area.custom_minimum_size.x - left
+	var note: Label = _note(row.result, Vector2(left, top + 24.0), 18, true, room)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size = Vector2(room, size_of.y)
+	return top + 24.0 + size_of.y + 12.0
+
+
 ## Short blocks of words side by side, for what an example has no cards
 ## for.
 func _draw_columns(parts: Array[String], top: float) -> float:
@@ -433,4 +471,4 @@ func _note(text: String, at: Vector2, font_size: int, bold: bool, width: float) 
 func _row_heading(text: String, top: float) -> void:
 	var note: Label = _note(text, Vector2(0.0, top), 15, false, 300.0)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.add_theme_color_override("font_color", TableSkin.worn().text_muted)

@@ -3,7 +3,8 @@ class_name PlaySettings
 extends RefCounted
 ## What the example project lets a person choose before a hand: a value for
 ## every setting of a catalog, and the options of the sitting that are not
-## rules. Held in memory for the run. Nothing is written to disk.
+## rules. Held in memory for the run. [PlaySettingsData]
+## turns it into plain data for a host that keeps it.
 ##
 ## The rules come from [method HeartsSettings.catalog] and nothing here
 ## names one of them. Whether a combination may be played is asked of
@@ -38,7 +39,7 @@ var catalog: Array[HeartsSetting] = HeartsSettings.catalog()
 var values: Dictionary[StringName, int] = {}
 ## What the other hands show. The menu's entry sets it: face down for a
 ## normal hand, face up for the other. The chooser has no row for it.
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var length_kind: MatchLength.Kind = MatchLength.Kind.ONE_HAND
 ## How many hands a fixed-length match runs.
 var hand_count: int = 4
@@ -50,6 +51,9 @@ var commentary: Commentary.Level = Commentary.Level.FULL
 var bots: Bots = Bots.TEACHING
 ## The fewest points a play must certainly avoid or shed to be praised.
 var standout_points: int = CueThresholds.DEFAULT_STANDOUT_POINTS
+## The ideas the table has explained to this learner. A new match does not
+## explain them again. A match that is resumed carries its own list.
+var introduced: Array[StringName] = []
 ## The seed of the last setup made, so the table can show it.
 var last_seed: int = 0
 
@@ -155,6 +159,7 @@ func standout_in_force() -> int:
 func _teach(setup: HandSetup) -> HandSetup:
 	setup.profiles = profiles()
 	setup.commentary = commentary
+	setup.introduced_concepts = introduced.duplicate()
 	setup.cue_thresholds.standout_points = standout_in_force()
 	return setup
 

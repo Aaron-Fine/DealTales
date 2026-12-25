@@ -15,8 +15,8 @@ signal changed
 
 const BIG_STEP: int = 10
 ## Space between the row's border and its words, so no text touches it.
-const PAD_TOP: int = 6
-const PAD_BOTTOM: int = 8
+const PAD_TOP: int = 5
+const PAD_BOTTOM: int = 7
 const PAD_LEFT: int = 12
 const PAD_RIGHT: int = 8
 const ARROW_SIZE: Vector2 = Vector2(30.0, 28.0)
@@ -51,11 +51,11 @@ func _ready() -> void:
 	_normal.content_margin_bottom = PAD_BOTTOM
 	_normal.content_margin_left = PAD_LEFT
 	_normal.content_margin_right = PAD_RIGHT
-	_normal.border_color = Color(ExampleStyle.PANEL_BORDER, 0.35)
+	_normal.border_color = Color(TableSkin.worn().panel_border, 0.35)
 	# The margins are measured from the outer edge, so the thicker border
 	# of the focused row grows inward and the words stay where they are.
 	_focused = _normal.duplicate()
-	_focused.border_color = ExampleStyle.FOCUS
+	_focused.border_color = TableSkin.worn().focus
 	_focused.set_border_width_all(3)
 	add_theme_stylebox_override("panel", _normal)
 	focus_entered.connect(add_theme_stylebox_override.bind("panel", _focused))
@@ -73,7 +73,7 @@ func _ready() -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(heading)
 	row.add_child(_arrow("<", -1))
-	_value = ExampleStyle.label("", 14, true)
+	_value = ExampleStyle.label("", 15, true)
 	_value.custom_minimum_size = Vector2(value_width, ARROW_SIZE.y)
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -81,13 +81,13 @@ func _ready() -> void:
 	_value.add_theme_constant_override("line_spacing", -3)
 	row.add_child(_value)
 	row.add_child(_arrow(">", 1))
-	_note = ExampleStyle.label("", 13)
+	_note = ExampleStyle.label("", 15)
 	_note.custom_minimum_size = Vector2(56.0, 0.0)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note.visible = show_note
 	row.add_child(_note)
-	var about: Label = ExampleStyle.label(description, 13)
-	about.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	var about: Label = ExampleStyle.label(description, 15)
+	about.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	about.clip_text = true
 	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	column.add_child(about)
@@ -102,7 +102,7 @@ func refresh() -> void:
 	var standard: bool = is_default.call()
 	_note.text = "only one" if fixed else ("default" if standard else "changed")
 	_note.add_theme_color_override(
-		"font_color", ExampleStyle.TEXT_MUTED if standard or fixed else ExampleStyle.ACCENT
+		"font_color", TableSkin.worn().text_muted if standard or fixed else TableSkin.worn().accent
 	)
 	accessibility_description = "%s. %s. %s" % [_value.text, _note.text, description]
 

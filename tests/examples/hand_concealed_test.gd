@@ -30,7 +30,7 @@ func test_a_concealed_table_never_holds_or_names_a_hidden_card() -> void:
 		await get_tree().process_frame
 
 
-func test_hidden_seats_hold_card_backs_and_a_count() -> void:
+func test_hidden_seats_hold_card_backs() -> void:
 	_begin(11, Hearts.Visibility.CONCEALED)
 	await _driver.to_input()
 	for seat: Hearts.Seat in [Hearts.Seat.WILLIAM, Hearts.Seat.EMILY, Hearts.Seat.JAMES]:
@@ -43,7 +43,7 @@ func test_hidden_seats_hold_card_backs_and_a_count() -> void:
 			assert_int(node.get_focus_mode_with_override()).is_equal(Control.FOCUS_NONE)
 			assert_int(node.get_mouse_filter_with_override()).is_equal(Control.MOUSE_FILTER_IGNORE)
 		assert_array(_stage.board.hand_card_ids(seat)).is_empty()
-		assert_str(_stage.hud.plate_text(seat)).contains("13 cards")
+		assert_str(_stage.hud.plate_text(seat)).contains("0 pts")
 	assert_int(_stage.board.hand_card_ids(Hearts.Seat.LEARNER).size()).is_equal(13)
 	assert_str(_stage.hud.facts_text()).contains("Hands face down")
 	assert_str(_stage.hud.facts_text()).not_contains("Seed")
@@ -137,7 +137,7 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	assert_array(_driver.leaks()).is_empty()
 	assert_int(_driver.seen.size()).is_equal(13)
 	board.deal_stagger = 0.0
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	# The exchange, with the learner's cards and the card backs in flight.
 	await _driver.to_input()
 	assert_array(_driver.leaks()).is_empty()
@@ -153,14 +153,14 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	planted.free()
 	# A restart in the middle of it, with the new deal arriving slowly.
 	board.deal_stagger = ExampleDriver.LONG_FLIGHT
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	assert_bool(board.dealing).is_true()
 	assert_bool(board.fx.is_idle()).is_true()
 	assert_array(_driver.leaks()).is_empty()
 	assert_int(_driver.seen.size()).is_equal(13)
 	board.deal_stagger = 0.0
 	board.sweep_seconds = 0.0
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	# The sweep of a finished trick to its taker.
 	await _driver.to_input()
 	await _driver.act()
@@ -173,7 +173,7 @@ func test_the_scan_holds_while_cards_are_in_the_air() -> void:
 	assert_array(_driver.leaks()).is_empty()
 	# And a restart in the middle of that. The swept cards are unknown again.
 	board.deal_stagger = ExampleDriver.LONG_FLIGHT
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	assert_bool(board.dealing).is_true()
 	assert_bool(board.fx.is_idle()).is_true()
 	assert_array(_driver.leaks()).is_empty()

@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: MPL-2.0
+# What William, Emily and James say at a trick dealt at random for the first
+# lesson. The slots are those of examples/play/character_lines.dialogue,
+# whose lines are used for every reason that is not here. about is the seat
+# a remark points at and taker the seat that took the trick.
+#
+# A line claims only what its key's evidence carries, and none of them says
+# that a play was good.
+
+~ reason_forced_play_william
+William: It’s {{card}} or nothing. When only one card is allowed, there’s nothing to think about.
+=> END
+
+~ reason_forced_play_emily
+Emily: Only {{card}} is allowed. No decision to make.
+=> END
+
+~ reason_forced_play_james
+James: One card I’m allowed, so {{card}} it is. My favorite kind of decision.
+=> END
+
+~ reason_duck_under_william
+William: {{Winning}} is ahead, and {{card}} stays below it. A card that can’t win can’t cost me anything.
+=> END
+
+~ reason_duck_under_emily
+Emily: {{Card}} loses to {{winning}}. That is what I want.
+=> END
+
+~ reason_discard_heart_william
+William: I have no {{led}}, so I may discard. A heart costs a point to whoever takes this trick, and that won’t be me.
+=> END
+
+~ reason_discard_heart_emily
+Emily: No {{led}}. A heart goes. Its point goes with it.
+=> END
+
+~ reason_discard_heart_james
+James: No {{led}} here. Would somebody like {{card}}? It’s free. Well, free for me.
+=> END
+
+~ reason_discard_high_emily
+Emily: No {{led}}, no hearts, no queen. My highest card goes: {{card}}.
+=> END
+
+~ reason_discard_high_james
+James: No {{led}} and nothing nasty to give away, so out goes {{card}} before it wins me something.
+=> END
+
+~ reason_keep_queen_william
+William: I’m holding the queen of spades, and I’d rather not play her to a trick I might win. {{Card}} instead.
+=> END
+
+~ reason_keep_queen_emily
+Emily: The queen of spades stays in my hand. If I play her here I may keep her. {{Card}} instead.
+=> END
+
+~ reason_lowest_legal_william
+William: Nothing I hold changes much here, so I’ll play {{card}}, the lowest I’m allowed.
+=> END
+
+~ reason_lowest_legal_emily
+Emily: {{Card}} is my lowest allowed card. The less it can win, the better.
+=> END
+
+~ reason_lowest_legal_james
+James: I’ve got no big plan, so here’s a small card. {{Card}}.
+=> END
+
+~ reason_preserve_low_james
+James: {{Winning}} is winning. I can get rid of {{card}} under it and keep the little one for later.
+=> END
+
+~ reason_create_void_james
+James: {{Card}} is my only {{a_suit}}. Out it goes, and next time {{suit}} come around I can throw whatever I like.
+=> END
+
+~ remark_void_holds_queen_william
+William: But look at {{about}}. There are no {{led}} in that hand, and the queen of spades is waiting in it. Let’s see who takes her.
+=> END
+
+~ result_queen_taken_william_to_self
+William: I led it and I took it, queen of spades and all.
+=> END
+
+~ result_queen_taken_william_to_learner
+William: That one is yours, and the queen of spades came with it. Look at the card that won.
+=> END
+
+~ result_queen_taken_william_to_other
+William: {{taker}} takes the queen. Notice which card won the trick.
+=> END
+
+~ remark_void_holds_queen_emily
+Emily: {{about}} has no {{led}} and holds the queen of spades. She will land on this trick.
+=> END
+
+~ result_queen_taken_emily_to_self
+Emily: I led. I won. The queen of spades is mine. Expected, sometimes.
+=> END
+
+~ result_queen_taken_emily_to_learner
+Emily: Your card was the highest. The queen of spades goes with the trick.
+=> END
+
+~ result_queen_taken_emily_to_other
+Emily: {{taker}} played the highest card. The queen goes there.
+=> END
+
+~ remark_void_holds_queen_james
+James: Uh-oh. {{about}} has no {{led}}, and guess who is sitting in that hand? The queen of spades.
+=> END
+
+~ result_queen_taken_james_to_self
+James: Oh, lovely. My own lead, and I win the queen of spades with it.
+=> END
+
+~ result_queen_taken_james_to_learner
+James: Sorry! You won that one, and the queen of spades tagged along.
+=> END
+
+~ result_queen_taken_james_to_other
+James: Ha, {{taker}} got her! Better there than here.
+=> END

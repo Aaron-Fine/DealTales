@@ -20,6 +20,7 @@ var hud: HandHud:
 
 var _board: HandBoard
 var _hud: HandHud
+var _room: TableRoom
 var _play_step_id: int = -1
 var _pass_step_id: int = -1
 var _pass_seen: bool = false
@@ -27,8 +28,9 @@ var _collecting: TableSnapshot
 var _passing: PassView
 
 
-func _init(hand_board: HandBoard, hand_hud: HandHud) -> void:
+func _init(hand_board: HandBoard, hand_hud: HandHud, table_room: TableRoom) -> void:
 	_board = hand_board
+	_room = table_room
 	_hud = hand_hud
 	_board.card_picked.connect(_on_card_picked)
 	_board.pass_offered.connect(_on_pass_offered)
@@ -50,6 +52,8 @@ func show_table(view: TableSnapshot) -> void:
 	_pass_seen = false
 	_collecting = null
 	_passing = null
+	_room.calm_down()
+	_room.watch(HandBoard.TRICK_CENTER)
 	_hud.hide_scores()
 	_hud.set_pass_text("")
 	_hud.show_turn(-1)
@@ -72,7 +76,7 @@ func clear_highlights() -> void:
 func enable_input(step_id: int, options: Array[RuleResult]) -> void:
 	_play_step_id = step_id
 	_note_no_pass()
-	_hud.show_turn(Hearts.Seat.LEARNER)
+	_turn_to(Hearts.Seat.LEARNER)
 	_board.enable_play_input(options)
 
 
@@ -84,7 +88,8 @@ func lock_input() -> void:
 
 func animate_play(step_id: int, play: TrickPlay) -> void:
 	_note_no_pass()
-	_hud.show_turn(play.seat)
+	_room.calm_down()
+	_turn_to(play.seat)
 	_board.play_card(step_id, play.seat, play.card)
 
 
@@ -117,6 +122,11 @@ func animate_pass(step_id: int, view: PassView) -> void:
 func collect_trick(step_id: int, trick: TrickResult, view: TableSnapshot) -> void:
 	_collecting = view
 	_hud.show_turn(-1)
+	_room.watch(HandBoard.SEAT_ANCHORS[trick.winner])
+	_room.set_mood(
+		HandText.seat_name(trick.winner),
+		CharacterArt.Mood.RUEFUL if trick.points > 0 else CharacterArt.Mood.CALM
+	)
 	_board.collect(step_id, trick)
 
 
@@ -124,11 +134,20 @@ func show_scores(board_view: ScoreBoard) -> void:
 	_board.skipping = false
 	_hud.show_turn(-1)
 	_hud.show_scores(board_view)
+	_room.calm_down()
+	for seat: Hearts.Seat in board_view.leaders:
+		_room.set_mood(HandText.seat_name(seat), CharacterArt.Mood.PLEASED)
 	if board_view.has_shooter:
-		_board.celebrate_moon(board_view.shooter)
+		_board.celebrate_moon()
 	elif board_view.match_over:
 		_board.sound.play(TableSound.FAN, -14.0, 0.84)
 		_board.sound.play(TableSound.TICK, -14.0, 1.18)
+
+
+## Everybody looks at whoever plays.
+func _turn_to(seat: Hearts.Seat) -> void:
+	_hud.show_turn(seat)
+	_room.watch(HandBoard.SEAT_ANCHORS[seat], HandText.seat_name(seat))
 
 
 ## The first play of a hand that asked for no pass says so.
