@@ -47,6 +47,12 @@ Eight separate reviews by agents looked at the four games on 2026-12-23: softwar
 - A deal of the day and harder opponents for the three new games. Practice at gin discards was on this list and has since been built.
 - Texts under 15 pixels. Settings rows, hints and plates now have at least 15. The map of the 52 cards, its legend, the column heads of the Cassino sheet and the marks under melds stay at 12 to 14, where there is no room for more.
 
+### Desktop host checks
+
+Run `python3 tools/verify_host.py --games` after setup with the pinned engine. Native Linux, macOS and Windows jobs mount and release all four games three times in one process, check weak references after each exit and inspect engine diagnostics at shutdown. Separate keyboard runs play concealed Hearts, Cassino, Cribbage and Gin Rummy and compare outcomes with the rules runner. The Windows and macOS jobs use headless editor binaries.
+
+On Linux, `python3 tools/verify_host.py --rendered` uses Xvfb. In a 960×600 panel offset from the top left, mouse events must open the notebook and return to each game. The main rendered and Linux export jobs also exercise full games with keyboard and mouse. The real-time wait at the end of accelerated drives lets the audio mixer release the final clip.
+
 ### The baselines • v0.3
 
 `tests/baselines/` holds fourteen checkpoints of surfaces that do not move: the menu, the settings, the rules page, the last-trick panel, lines in the balloon and the host's beat. `tests/baselines/MANIFEST.toml` lists them. `just baselines` compares each listed image with the last `just screenshot` and fails when more than 0.2% of an image's pixels differ by more than 24 of 255 in a channel, when a listed image is missing on either side, when the folder holds an image the manifest does not list, or when there is no manifest. An emptied folder therefore fails instead of matching nothing. `--update` checks every capture before it changes anything, clears the review first, refuses a baselines folder or file that is a symbolic link, and replaces each image by a rename, so a run that stops half-way leaves no signed mixture.
@@ -55,7 +61,7 @@ The host's beat is the choice between two hands of the host story, drawn over fa
 
 CI runs the comparison in the rendered lane as a report that does not fail the lane. It can become a gate, by removing `continue-on-error` from that step of the workflow, once two things are true: a person has looked at the fourteen images and signed `REVIEW.toml`, and one CI run after this change shows all fourteen within the limit, the choice frame near zero. Nothing else stands in the way. The step is left as a report here because signing is a person's step.
 
-The images were replaced on 2026-12-23, last when the tables got their room and the settings a row for lessons. They were first captured on 2026-12-21 with Mesa llvmpipe at 1280 by 720 and looked at by the implementing agent. On that machine the checkpoints of the exported build match the same fourteen images, the largest difference being 0.001%. **No person has reviewed them.** `tests/baselines/REVIEW.toml` has an empty `reviewed_by`, and the recipe says so on every run. A reviewer looks at each image, then writes a name there. `--update` clears the name again.
+Seven Hearts images were refreshed from [the Linux export](https://github.com/Aaron-Fine/DealTales/actions/runs/52062916379) after adding Hint, Notes and Pause. All changes above the channel threshold were in the toolbar. The other seven images were unchanged. They were first captured on 2026-12-21 with Mesa llvmpipe at 1280 by 720 and looked at by the implementing agent. On that machine the checkpoints of the exported build match the same fourteen images, the largest difference being 0.001%. **No person has reviewed them.** `tests/baselines/REVIEW.toml` has an empty `reviewed_by`, and the recipe says so on every run. A reviewer looks at each image, then writes a name there. `--update` clears the name again.
 
 For failures, retain the smallest reproducible fixture, exact actions, tool versions, logs and relevant audience-safe captures. At MVP, run seeded full deals and compare fixed-resolution visual checkpoints with reviewed baselines. Investigate changed images before updating baselines.
 

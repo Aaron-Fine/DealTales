@@ -34,7 +34,7 @@ env:
 
 jobs:
   desktop:
-    name: Host lifecycle (${{ matrix.os }})
+    name: Host and keyboard play (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -71,10 +71,10 @@ jobs:
           else
             unzip -q godot.zip -d engine
           fi
-      - name: Import, mount all four games three times and check shutdown
+      - name: Check host shutdown and play all four games
         env:
           GODOT: ${{ runner.temp }}/engine/${{ matrix.engine }}
-        run: ${{ matrix.python }} tools/verify_host.py --setup
+        run: ${{ matrix.python }} tools/verify_host.py --setup --games
 
   fast:
     name: just verify (headless)
@@ -104,7 +104,7 @@ jobs:
         run: just setup
 
       - name: Check host lifecycle and shutdown on Linux
-        run: python3 tools/verify_host.py
+        run: python3 tools/verify_host.py --games
 
       - name: Verify
         run: just verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
