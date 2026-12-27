@@ -56,8 +56,13 @@ func _announce(scene_name: String, route: String, method: String) -> void:
 ## Prints the verdict and quits. A run that stopped early has few checks,
 ## and that is a failure too.
 func _finish(minimum_checks: int) -> void:
-	# Let the last sound finish and the mixer release its playback.
+	# Audio mixes in real time even when --fixed-fps advances hundreds of
+	# frames per second. Let the last clip finish and release its playback.
+	var deadline: int = Time.get_ticks_msec() + 650
 	await _pause(0.65)
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(5)
+		await get_tree().process_frame
 	for failure: String in _failures:
 		printerr("DRIVE CHECK FAILED: %s" % failure)
 	var passed: bool = _failures.is_empty() and _checks >= minimum_checks

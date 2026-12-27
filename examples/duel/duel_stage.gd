@@ -74,7 +74,7 @@ var session: DuelSession
 var field: DuelField = DuelField.new()
 var fx: TableFx = TableFx.new()
 var sound: TableSound = TableSound.new()
-var journal: TableJournal
+var journal: DuelJournal
 var balloon: LessonBalloon = LessonBalloon.new()
 var bubble: LessonBalloon = LessonBalloon.new()
 var plates: Array[DuelPlate] = []
@@ -173,7 +173,7 @@ func _ready() -> void:
 
 ## Starts the match of [member setup], or starts it over.
 func start() -> void:
-	journal = TableJournal.new(Duel.GAME_KEYS[setup.rules.game])
+	journal = DuelJournal.new(Duel.GAME_KEYS[setup.rules.game])
 	session = DuelSession.new(setup)
 	_reported = false
 	_reset()
@@ -238,7 +238,7 @@ func _show_event(event: DuelEvent) -> void:
 	_marked = []
 	_chosen = null
 	if event.kind == &"deal":
-		journal = TableJournal.new(Duel.GAME_KEYS[setup.rules.game])
+		journal = DuelJournal.new(Duel.GAME_KEYS[setup.rules.game])
 		field.clear()
 		room.calm_down()
 		deal_started.emit()
