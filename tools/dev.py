@@ -1395,6 +1395,10 @@ def cmd_test_scenes(args: argparse.Namespace) -> None:
 
 def templates_directory() -> Path:
     folder = manifest()["godot"]["export_templates"]["folder"]
+    if sys.platform == "darwin":
+        return Path.home() / "Library/Application Support/Godot/export_templates" / folder
+    if sys.platform == "win32":
+        return Path(os.environ["APPDATA"]) / "Godot/export_templates" / folder
     return Path.home() / ".local/share/godot/export_templates" / folder
 
 
@@ -1418,8 +1422,12 @@ def templates_state(target: Path, spec: dict) -> str:
 
 
 def cmd_fetch_templates(_args: argparse.Namespace) -> None:
-    """Download, verify and install the pinned Linux x86_64 export templates."""
+    """Download and verify the pinned archive and install the local platform templates."""
     spec = manifest()["godot"]["export_templates"]
+    if sys.platform == "darwin":
+        spec["files"] = ["version.txt", "macos.zip"]
+    elif sys.platform == "win32":
+        spec["files"] = ["version.txt", "windows_release_x86_64.exe", "windows_debug_x86_64.exe"]
     target = templates_directory()
     marker = target / PIN_MARKER
     state = templates_state(target, spec)
@@ -1517,6 +1525,15 @@ def cmd_export_linux(args: argparse.Namespace) -> None:
         raise DevError(f"the export did not write {binary} and {pack}.")
     names = inspect_pack(pack)
     (output / "pack-contents.txt").write_text("\n".join(names) + "\n", encoding="utf-8")
+    write_licenses(output, engine)
+    print(f"engine   {version}")
+    print(f"binary   {binary}  {binary.stat().st_size} bytes")
+    print(f"pack     {pack}  {pack.stat().st_size} bytes, {len(names)} files")
+    print(f"listing  {output / 'pack-contents.txt'}")
+    print("export-linux: ok, no test, tool or GdUnit4 file in the pack")
+
+
+def write_licenses(output: Path, engine: str) -> None:
     # License texts beside the binary, where a person can read them.
     licenses = output / "licenses"
     licenses.mkdir()
@@ -1534,11 +1551,6 @@ def cmd_export_linux(args: argparse.Namespace) -> None:
         "engine license text",
         quiet=True,
     )
-    print(f"engine   {version}")
-    print(f"binary   {binary}  {binary.stat().st_size} bytes")
-    print(f"pack     {pack}  {pack.stat().st_size} bytes, {len(names)} files")
-    print(f"listing  {output / 'pack-contents.txt'}")
-    print("export-linux: ok, no test, tool or GdUnit4 file in the pack")
 
 
 DRIVE_OVERRIDE = """[application]
@@ -1569,11 +1581,15 @@ def stage_export_drive(output: Path) -> Path:
             os.link(output / name, stage / name)
         except OSError:
             shutil.copy2(output / name, stage / name)
+    write_drive_files(stage)
+    return stage
+
+
+def write_drive_files(stage: Path) -> None:
     for name in DRIVE_SCRIPTS:
         shutil.copy(DRIVE_FOLDER / name, stage / name)
     (stage / "override.cfg").write_text(DRIVE_OVERRIDE, encoding="utf-8")
     (stage / "drive_main.tscn").write_text(DRIVE_SCENE, encoding="utf-8")
-    return stage
 
 
 def cmd_export_play(args: argparse.Namespace) -> None:
