@@ -106,7 +106,7 @@ python tools/native_desktop.py release
 
 The build verifies the template archive, inspects the exported pack for runtime assets and excluded tools, and saves the application with its notices in `build/native/DealTales.zip`. This is a test build. It has no publisher identity or Apple notarization. The Windows and macOS jobs publish the ZIP and a separate evidence artifact with logs, pack contents and screenshots.
 
-The editor run opens and closes the notebook by mouse on all four scaled tables. Both windowed runs play Hearts, Cassino, Cribbage and Gin Rummy by pointer with keyboard shortcuts for some actions. Each game must report the same result as its rules runner, name a renderer and adapter, and capture a nonblank 1280×720 turn. The release run launches the normal front door first, then stages the driver in a copy. The release archive contains no driver. Linux retains the wider Xvfb suite and pixel comparisons.
+The editor run opens and closes the notebook by mouse on all four scaled tables. Both windowed runs play Hearts, Cassino, Cribbage and Gin Rummy by pointer with keyboard shortcuts for some actions. Each game must report the same result as its rules runner, name a renderer and adapter, and capture a nonblank 960×540 turn at a 1280×720 logical resolution. The release run extracts that ZIP, launches the normal front door first and then stages the driver in the extracted copy. The release archive contains no driver. Linux retains the wider Xvfb suite and pixel comparisons.
 
 ## Observing the lesson
 

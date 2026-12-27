@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tomllib
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -148,7 +149,16 @@ def install_addon(key: str, spec: dict) -> str:
     try:
         run(["git", "cat-file", "-e", commit + "^{commit}"], cwd=repo)
     except DevError:
-        run(["git", "fetch", "--quiet", "--depth", "1", "origin", commit], cwd=repo)
+        # Shared CI runners occasionally receive a transient 403 fetching public add-ons.
+        for delay in (5, 15, 0):
+            try:
+                run(["git", "fetch", "--quiet", "--depth", "1", "origin", commit], cwd=repo)
+                break
+            except DevError as error:
+                if not delay or os.environ.get("GITHUB_ACTIONS") != "true":
+                    raise
+                print(f"{error}Retrying {key} in {delay}s.", flush=True)
+                time.sleep(delay)
     run(["git", "-c", "advice.detachedHead=false", "checkout", "--quiet", "--force", commit], cwd=repo)
     run(["git", "clean", "-fdxq"], cwd=repo)
 
@@ -307,6 +317,14 @@ def run_engine(
 
 
 def import_project(engine: str) -> None:
+    # The pinned editor plug-in checks GitHub asynchronously, even during export.
+    # Only seed fresh CI profiles. Never replace a developer's preferences.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        data = templates_directory().parent.parent
+        config = data / "app_userdata/DealTales/dialogue_manager_user_config.json"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        if not config.exists():
+            config.write_text('{"check_for_updates":false}', encoding="utf-8")
     run_engine(engine, ["--import"], "project import", quiet=True)
 
 

@@ -22,7 +22,6 @@ func _play() -> void:
 	beat.fixed_seed = 23
 	var pointer: bool = DisplayServer.get_name() != "headless"
 	if pointer:
-		get_viewport().warp_mouse(Vector2(400, 300))
 		await get_tree().create_timer(0.5).timeout
 		print(
 			"host: window=",
@@ -73,7 +72,11 @@ func _notebook(stage: Control) -> bool:
 
 
 func _click(button: Button) -> void:
-	var point: Vector2 = button.get_global_transform_with_canvas() * (button.size * 0.5)
+	var point: Vector2 = (
+		get_viewport().get_final_transform()
+		* button.get_global_transform_with_canvas()
+		* (button.size * 0.5)
+	)
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
 	motion.position = point
 	motion.global_position = point

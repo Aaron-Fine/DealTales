@@ -12,6 +12,7 @@ WINDOWS = sys.platform == "win32"
 PRESET = "Windows Desktop" if WINDOWS else "macOS"
 OUT = dev.ROOT / "build/native"
 PACKAGE = OUT / "package"
+ARCHIVE = OUT / "DealTales.zip"
 EVIDENCE = OUT / "evidence"
 ROUTES = (("duel", "cassino"), ("duel", "cribbage"), ("duel", "gin"), ("play", "open"))
 
@@ -22,7 +23,8 @@ def executable(folder: Path) -> Path:
 
 def build(engine: str) -> None:
     dev.cmd_fetch_templates(argparse.Namespace())
-    PACKAGE.mkdir(parents=True, exist_ok=True)
+    dev.prepare_output(PACKAGE)
+    ARCHIVE.unlink(missing_ok=True)
     target = PACKAGE / ("DealTales.exe" if WINDOWS else "DealTales.app")
     dev.run_engine(engine, ["--export-release", PRESET, str(target)], "native release")
     packs = list(PACKAGE.rglob("*.pck"))
@@ -35,14 +37,14 @@ def build(engine: str) -> None:
         shutil.make_archive(str(OUT / "DealTales"), "zip", PACKAGE)
     else:
         subprocess.run(["ditto", "-c", "-k", "--sequesterRsrc", str(PACKAGE),
-                        str(OUT / "DealTales.zip")], check=True)
+                        str(ARCHIVE)], check=True)
     print(f"{PRESET}: packaged {len(names)} resources", flush=True)
 
 
 def window(binary: Path, cwd: Path, label: str, args: list[str]) -> list[str]:
     log = EVIDENCE / f"{label}.log"
     log.unlink(missing_ok=True)
-    command = [str(binary), "--audio-driver", "Dummy", "--resolution", "1280x720",
+    command = [str(binary), "--audio-driver", "Dummy", "--resolution", "960x540",
                "--position", "0,0", "--borderless", "--rendering-driver", "opengl3_angle",
                "--log-file", str(log), *args]
     print("Opening", label, binary, flush=True)
@@ -80,8 +82,8 @@ def play(binary: Path, cwd: Path, exported: bool) -> None:
         turn = "07-learner-turn" if scene == "play" else "11-turn"
         frame = shots / f"{scene}-{route}-{turn}.png"
         width, height, channels, pixels = dev.read_png(frame)
-        if (width, height) != (1280, 720) or len(set(pixels[::channels])) < 32:
-            raise dev.DevError(f"Blank or wrong-sized frame: {frame}")
+        if (width, height) != (960, 540) or len(set(pixels[::channels])) < 32:
+            raise dev.DevError(f"Blank or wrong-sized frame: {frame} ({width}x{height})")
         print(f"{label}: pointer play and rendered frame verified", flush=True)
 
 
@@ -98,11 +100,17 @@ def main() -> None:
     elif args.step == "editor":
         play(Path(engine), dev.ROOT, False)
     else:
-        # Launch the unmodified release first. Stage drivers outside the shipping archive.
-        window(executable(PACKAGE), PACKAGE, "launch", ["--quit-after", "90"])
+        # Test the actual archive, including app permissions and bundled licenses.
         stage = dev.prepare_output(OUT / "drive")
-        shutil.copytree(PACKAGE, stage, dirs_exist_ok=True, symlinks=True)
+        if WINDOWS:
+            shutil.unpack_archive(ARCHIVE, stage)
+        else:
+            subprocess.run(["ditto", "-x", "-k", str(ARCHIVE), str(stage)], check=True)
         binary = executable(stage)
+        if not (stage / "licenses/Godot-Engine.txt").stat().st_size:
+            raise dev.DevError("Missing engine notices in release")
+        window(binary, stage, "launch", ["--quit-after", "90"])
+        # Only add the driver to the unpacked copy after the real entry point exits.
         dev.write_drive_files(binary.parent)
         if not WINDOWS:
             dev.write_drive_files(binary.parent.parent / "Resources")

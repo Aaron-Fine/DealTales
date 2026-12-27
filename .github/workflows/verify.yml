@@ -1,4 +1,5 @@
 # Verification on the engine and add-ons pinned in dependencies.toml.
+#   desktop   Windows and macOS native windows, mouse input and release archives
 #   fast      the same `just verify` a developer runs, headless
 #   rendered  scene tests and scripted runs on a virtual display, with
 #             named screenshots kept as an artifact

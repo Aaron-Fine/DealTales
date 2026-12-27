@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Run the host lifecycle in a separate process, including shutdown diagnostics."""
 import argparse
-import os
 import sys
-from pathlib import Path
 
 import dev
 
@@ -31,16 +29,6 @@ def main() -> None:
     engine, version = dev.check_engine()
     print(f"host: {sys.platform} Godot {version}", flush=True)
     if args.setup:
-        # The pinned editor plug-in checks GitHub asynchronously, even during export.
-        # Only seed fresh CI profiles. Never replace a developer's preferences.
-        if os.environ.get("GITHUB_ACTIONS") == "true":
-            data = {"darwin": Path.home() / "Library/Application Support",
-                    "win32": Path(os.environ.get("APPDATA", ".")),
-                    "linux": Path.home() / ".local/share"}[sys.platform]
-            config = data / "Godot/app_userdata/DealTales/dialogue_manager_user_config.json"
-            config.parent.mkdir(parents=True, exist_ok=True)
-            if not config.exists():
-                config.write_text('{"check_for_updates":false}', encoding="utf-8")
         for key, spec in dev.manifest()["addons"].items():
             print(key, dev.install_addon(key, spec))
         dev.import_project(engine)

@@ -132,10 +132,9 @@ func _leave_by_key() -> void:
 
 func _move(point: Vector2) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	if OS.get_name() in ["Windows", "macOS"]:
-		get_viewport().warp_mouse(point)
-	motion.position = point
-	motion.global_position = point
+	# Input.parse_input_event takes window pixels, even on a scaled desktop.
+	motion.position = get_viewport().get_final_transform() * point
+	motion.global_position = motion.position
 	Input.parse_input_event(motion)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -146,8 +145,8 @@ func _click(point: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.global_position = point
+		event.position = get_viewport().get_final_transform() * point
+		event.global_position = event.position
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await get_tree().process_frame
@@ -161,7 +160,7 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = from if pressed else to
+		event.position = get_viewport().get_final_transform() * (from if pressed else to)
 		event.global_position = event.position
 		event.pressed = pressed
 		Input.parse_input_event(event)
