@@ -13,6 +13,7 @@ extends Control
 
 ## The panel was closed by the learner.
 signal closed
+signal review_requested
 
 const PANEL_SIZE: Vector2 = Vector2(620.0, 452.0)
 const CARD_SCALE: float = 0.8
@@ -33,6 +34,7 @@ var _faces: Array[LessonCardFace] = []
 var _tags: Array[Label] = []
 var _views: Array[TrickView] = []
 var _index: int = 0
+var _review: Button
 var _before: Button
 var _after: Button
 
@@ -78,6 +80,10 @@ func _ready() -> void:
 	column.add_child(row)
 	_before = _step_button("< Previous", -1)
 	_after = _step_button("Next >", 1)
+	_review = ExampleStyle.button("Review", 17)
+	_review.focus_mode = Control.FOCUS_NONE
+	_review.pressed.connect(_review_hand)
+	row.add_child(_review)
 	row.add_child(_before)
 	row.add_child(_after)
 	_close = ExampleStyle.button("Back to the hand (Esc)", 17)
@@ -121,7 +127,13 @@ func step(amount: int) -> void:
 	_show_step()
 
 
+func _review_hand() -> void:
+	close()
+	review_requested.emit()
+
+
 func _show_step() -> void:
+	_review.visible = _views.size() > 1
 	_fill(_views[_index])
 	for button: Button in [_before, _after]:
 		button.visible = _views.size() > 1

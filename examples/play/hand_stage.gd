@@ -30,7 +30,7 @@ signal exit_requested
 signal continue_requested
 
 const KEYS: Array[Key] = [
-	KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A, KEY_O
+	KEY_V, KEY_M, KEY_F, KEY_S, KEY_R, KEY_ESCAPE, KEY_C, KEY_T, KEY_H, KEY_A, KEY_O, KEY_N, KEY_G
 ]
 const KEYS_KEYS: Array[Key] = [KEY_QUESTION, KEY_F1]
 const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson_balloon.tscn")
@@ -187,6 +187,7 @@ func _ready() -> void:
 	_hud.tools.skip_pressed.connect(skip_to_turn)
 	_hud.tools.keys_pressed.connect(toggle_keys)
 	_trick_panel.closed.connect(_on_overlay_closed)
+	_trick_panel.review_requested.connect(open_rules.bind(true))
 	_hud.advance_pressed.connect(_board.sound.click)
 	_hud.advance_pressed.connect(_on_advance_pressed)
 	_hud.menu_pressed.connect(pause)
@@ -275,7 +276,18 @@ func pause() -> void:
 	if _result != null or is_closed():
 		exit_requested.emit()
 	else:
-		_show_menu(PauseMenu.for_pause(leave_note))
+		_show_menu(
+			PauseMenu.for_pause(
+				leave_note,
+				(
+					aids.shows(TableAids.ADVICE)
+					and (
+						session.observe().phase
+						in [HandObservation.Phase.PASS_INPUT, HandObservation.Phase.LEARNER_INPUT]
+					)
+				)
+			)
+		)
 
 
 ## R: deals the hand again at once while nothing of the learner's is lost
@@ -304,9 +316,11 @@ func _on_pause_chosen(choice: StringName) -> void:
 		PauseMenu.SETTINGS:
 			_from_pause = true
 			open_settings()
-		PauseMenu.RULES:
+		PauseMenu.HINT:
+			_hint()
+		PauseMenu.RULES, PauseMenu.NOTES:
 			_from_pause = true
-			open_rules()
+			open_rules(choice == PauseMenu.NOTES)
 		PauseMenu.AGAIN:
 			restart()
 		PauseMenu.LEAVE:
@@ -375,6 +389,7 @@ func show_advice() -> void:
 	var advice: HandAdvice = _session.advise()
 	if advice == null:
 		return
+	session.journal.assisted = true
 	var ids: Array[StringName] = []
 	for card: PlayingCard in advice.cards:
 		ids.append(card.id)
@@ -383,6 +398,36 @@ func show_advice() -> void:
 	# In the strip and not in a balloon over it: the reason a card is refused
 	# is shown there too and must stay readable.
 	_hud.set_line("%s’s advice: %s" % [CastNames.of(&"emily"), _as_advice(advice.text)])
+
+
+func _hint() -> void:
+	if is_closed() or not aids.shows(TableAids.ADVICE):
+		return
+	var seen: HandObservation = session.observe()
+	var passing: bool = seen.phase == HandObservation.Phase.PASS_INPUT
+	if not passing and seen.phase != HandObservation.Phase.LEARNER_INPUT:
+		return
+	var book: TableJournal = session.journal
+	if book.hint_level >= 2:
+		show_advice()
+		return
+	var hints: Array[String] = [
+		"Who is taking this trick?",
+		"If points threaten, duck when you can. Otherwise spend a dangerous high card safely."
+	]
+	if passing:
+		hints = [
+			"Count your spades.",
+			"Guard high spades with low ones. Passing a short suit can give you a void."
+		]
+	elif seen.trick.is_empty():
+		hints = [
+			"Which suit is safe to lead?",
+			"A low lead can hand control to another seat. Check for known voids."
+		]
+	book.assisted = true
+	_hud.set_line(hints[book.hint_level] + "   G · More")
+	book.hint_level += 1
 
 
 ## A reason says what the learner does. Advice asks for it: "You play the
@@ -410,13 +455,17 @@ func show_previous_trick() -> void:
 
 
 ## Opens the rules of the match in play over the table.
-func open_rules() -> void:
+func open_rules(notes: bool = false) -> void:
 	if is_overlay_open() or is_closed() or _setup == null:
 		return
 	_rules = RulesScreen.new()
 	_rules.name = "RulesScreen"
 	_rules.entries = _session.rules_reference()
 	_rules.subtitle = "The rules of the match on the table. Up and Down choose a rule."
+	if notes:
+		_rules.heading_text = "Notebook"
+		_rules.entries = session.journal.pages(session.journal.history.size() == 13)
+		_rules.subtitle = "Public tricks and voids. Review the turning point after the hand."
 	_rules.z_index = 400
 	_rules.back_requested.connect(_close_page)
 	_cover(true)
@@ -514,7 +563,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# The panel over the table has the keyboard. Esc and its own key
 		# close it. No other key reaches the table under it.
 		get_viewport().set_input_as_handled()
-		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H]:
+		if key.keycode in [KEY_ESCAPE, KEY_T, KEY_H, KEY_N]:
 			_close_page()
 		return
 	if key.keycode in KEYS_KEYS or key.unicode == 63:
@@ -530,6 +579,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			cycle_commentary()
 		KEY_A:
 			show_advice()
+		KEY_N:
+			open_rules(true)
+		KEY_G:
+			_hint()
 		KEY_T:
 			show_previous_trick()
 		KEY_H:

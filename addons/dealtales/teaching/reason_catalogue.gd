@@ -191,6 +191,7 @@ static func _build() -> void:
 		routine,
 		[seen, ruled]
 	)
+	_add(reasons, Hearts.StrategyReason.CHASE_MOON, TeachingConcept.MOON, notable, [seen, wanted])
 	_add(reasons, Hearts.StrategyReason.STOP_MOON, TeachingConcept.MOON, notable, [seen, wanted])
 	for reason: Hearts.StrategyReason in Hearts.STRATEGY_REASON_KEYS:
 		if reasons.has(reason):

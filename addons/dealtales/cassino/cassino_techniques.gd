@@ -10,7 +10,7 @@ static func profile(character: Duel.Character) -> DuelProfile:
 	var made: DuelProfile = DuelProfile.new(Duel.GameId.CASSINO)
 	match character:
 		Duel.Character.JAMES:
-			return made.with_technique(MostCards.new())
+			return made.with_technique(MostCards.new()).with_technique(Build.new(), 2.0)
 		Duel.Character.WILLIAM:
 			return (
 				made
@@ -86,7 +86,7 @@ class MostCards:
 			CassinoGame.TAKE:
 				return outlook.cards_of(move).size()
 			CassinoGame.BUILD:
-				return -100.0
+				return 0.0
 		return -DuelGame.order(move.card) * 0.01 - CassinoWorth.points(move.card)
 
 	func explain(outlook: DuelOutlook, move: DuelMove, _instead: DuelMove) -> DuelChoice:

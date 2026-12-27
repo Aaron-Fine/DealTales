@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: MPL-2.0
+class_name StudyRoom
+extends Control
+
+signal back_requested
+var store: FrontStore
+var deal: int = 1
+var topic: CardExercise.Topic
+var exercise: CardExercise
+var _column: VBoxContainer
+var _response: Label
+var _hint: Button
+var _choices: Array[Button] = []
+var _home: bool = false
+var _level: int = 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var felt: ColorRect = ColorRect.new()
+	felt.color = TableSkin.worn().felt_dark
+	felt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(felt)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.position = Vector2(120, 45)
+	panel.custom_minimum_size = Vector2(1040, 628)
+	var box: StyleBoxFlat = ExampleStyle.panel_box(2)
+	box.set_content_margin_all(25)
+	panel.add_theme_stylebox_override("panel", box)
+	add_child(panel)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", 12)
+	panel.add_child(_column)
+	home()
+
+
+func _clear(title: String) -> void:
+	_home = false
+	for old: Node in _column.get_children():
+		_column.remove_child(old)
+		old.queue_free()
+	_choices.clear()
+	_column.add_child(ExampleStyle.title(title, 32))
+
+
+func _words(text: String) -> Label:
+	var made: Label = ExampleStyle.label(text, 19)
+	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	made.custom_minimum_size.x = 970
+	_column.add_child(made)
+	return made
+
+
+func _button(caption: String, action: Callable) -> Button:
+	var button: Button = ExampleStyle.button(caption, 19)
+	button.pressed.connect(action)
+	_column.add_child(button)
+	return button
+
+
+func home() -> void:
+	exercise = null
+	_clear("Practice & progress")
+	_home = true
+	_words("At a table, press G for a hint, A for advice or N for notes and review.")
+	for kind: CardExercise.Topic in CardExercise.Topic.values():
+		var button: Button = _button(CardExercise.TITLES[kind], start.bind(kind))
+		if kind == topic:
+			button.grab_focus()
+	_button("Your progress", _progress)
+	_button("Back to games (Esc)", back_requested.emit)
+
+
+func _progress() -> void:
+	_clear("Your progress")
+	_words(
+		"Completed hands and deals in regular play. Help includes face-up play, hints and advice."
+	)
+	for game: String in ["hearts", "cassino", "cribbage", "gin"]:
+		_words(
+			(
+				game.capitalize()
+				+ "\n"
+				+ store.progress_text(game, false)
+				+ "\n"
+				+ store.progress_text(game, true)
+			)
+		)
+	_button("Back (Esc)", home).grab_focus()
+
+
+func start(kind: CardExercise.Topic) -> void:
+	topic = kind
+	exercise = CardExercise.make(kind, deal)
+	deal += 1
+	_level = 0
+	_clear(CardExercise.TITLES[kind])
+	_words("C · clubs      D · diamonds      H · hearts      S · spades      T · ten")
+	_words(exercise.goal + "\n" + exercise.question)
+	for i: int in range(exercise.options.size()):
+		_choices.append(_button(exercise.options[i], answer.bind(i)))
+	_response = _words("Choose a play or ask for a hint.")
+	_hint = _button("Hint", hint)
+	_button("Back (Esc)", home)
+	_choices[0].grab_focus()
+
+
+func hint() -> void:
+	if _level == exercise.hints.size():
+		answer(exercise.best())
+		return
+	_response.text = exercise.hints[_level]
+	_level += 1
+	_hint.text = "Explain" if _level == 1 else "Show recommendation"
+
+
+func answer(index: int) -> void:
+	for button: Button in _choices:
+		button.disabled = true
+	_response.text = exercise.options[index] + "   ·   " + exercise.feedback(index)
+	_hint.pressed.disconnect(hint)
+	_hint.text = "Next hand"
+	_hint.pressed.connect(start.bind(topic))
+	_hint.grab_focus()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _home:
+			back_requested.emit()
+		else:
+			home()

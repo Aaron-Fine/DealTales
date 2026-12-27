@@ -24,6 +24,12 @@ just play-story   # a snowed-in evening around a match of Cribbage
 
 **The first screen** shows the four games with your results. Left and Right choose, Enter opens, and Esc goes back one step. At a table it pauses first. Results, settings, the lessons you have had and a match you left are kept in one file in Godot's user folder.
 
+**Practice & progress** on the first screen offers Hearts passing, Cassino captures, Cribbage discards and pegging, and Gin knock decisions. The existing counting and Gin discard exercises remain in their lobbies. Practice has no effect on match statistics.
+
+**At a table** press G for a hint. Ask again for the idea, then for the recommendation. A still gives the answer immediately. N opens a notebook of public plays. After scoring, open it for a turning point with the information available at the time and the subsequent outcome. These are teaching suggestions, not proof of an optimal play. The pause menu also offers the notebook and, on eligible turns, hints.
+
+**Writing a visual novel?** Duplicate the [encounter resource](examples/host/station_game.tres) and follow the [chapter integration guide](docs/visual-novel.md). The same host works with all four games.
+
 **Pause.** Esc at any table stops the game and offers Resume, Settings, Rules and Leave. It also says whether the match is kept when you leave. After the last deal of a match, and in the one-trick lesson, Esc leaves at once. R asks before it deals again once you have played or passed a card.
 
 **Settings for every game.** Open them from the first screen, from the page of a two-player game or with O at any table. “How much help” sets the whole table: Guided shows everything, Standard leaves out the map of the cards and the rules in the corners, and Clean leaves the cards, the scores and whose turn it is, with the buttons folded into one (press ?). Each helper also has a row of its own. Sound, motion and speed are beside them. A change shows at once.

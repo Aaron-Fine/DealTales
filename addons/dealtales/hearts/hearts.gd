@@ -74,6 +74,7 @@ enum StrategyReason {
 	SPEND_HIGH = 19,
 	FREE_FIRST_TRICK = 20,
 	STOP_MOON = 21,
+	CHASE_MOON = 22,
 }
 
 enum SetupError {
@@ -239,6 +240,7 @@ const STRATEGY_REASON_KEYS: Dictionary[StrategyReason, StringName] = {
 	StrategyReason.SPEND_HIGH: &"spend_high",
 	StrategyReason.FREE_FIRST_TRICK: &"free_first_trick",
 	StrategyReason.STOP_MOON: &"stop_moon",
+	StrategyReason.CHASE_MOON: &"chase_moon",
 }
 
 

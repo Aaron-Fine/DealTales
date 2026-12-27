@@ -4,6 +4,8 @@ Added 2026-12-23 · v0.4
 
 The add-on is rules, opponents and teaching with no picture of its own. You bring the table. The tables in `examples/` are yours to copy or to replace.
 
+For all four games in a visual novel, start with [a reusable encounter](visual-novel.md). It connects the existing tables to your chapter controller and save slots. The examples below show the lower-level APIs.
+
 ## What to copy
 
 | You want | Copy |

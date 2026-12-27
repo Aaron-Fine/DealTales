@@ -15,7 +15,7 @@ static func profile(character: Duel.Character) -> DuelProfile:
 	)
 	match character:
 		Duel.Character.JAMES:
-			return made.with_technique(KnockAtOnce.new())
+			return made.with_technique(KnockAtOnce.new()).with_technique(ChaseGin.new())
 		Duel.Character.WILLIAM:
 			return made.with_technique(KeepPartners.new()).with_technique(KnockWhenCheap.new())
 	return (
@@ -400,6 +400,29 @@ class KnockAtOnce:
 
 	func enough(here: GinOutlook) -> int:
 		return here.seen.limit
+
+
+class ChaseGin:
+	extends DuelTechnique
+
+	func _init() -> void:
+		key = &"chase_gin"
+		title = "Gamble on gin"
+		idea = "With at least two ways to finish and stock to spare, risk an extra turn for gin."
+
+	func value(outlook: DuelOutlook, move: DuelMove) -> float:
+		var here: GinOutlook = outlook as GinOutlook
+		if move.kind != GinGame.KNOCK or here.seen.stock_count < 8:
+			return 0.0
+		var after: GinDiscard = here.discard(move)
+		if after.deadwood > 0 and here.finishers(here.discards[0]) >= 2:
+			return -Knock.SURE * 2.0
+		return 0.0
+
+	func explain(_outlook: DuelOutlook, move: DuelMove, instead: DuelMove) -> DuelChoice:
+		if instead == null or instead.kind != GinGame.KNOCK or move.kind != GinGame.DISCARD:
+			return null
+		return because(move, "I would risk another draw for a chance at gin.", &"wait")
 
 
 class KnockWhenCheap:

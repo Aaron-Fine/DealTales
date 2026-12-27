@@ -153,6 +153,11 @@ func _claims_hold(hand: HeartsRound, decision: PlayDecision) -> bool:
 				holds = holds and (held.rank <= card.rank or held.is_queen_of_spades())
 		Hearts.StrategyReason.FREE_FIRST_TRICK:
 			holds = follows and hand.tricks().is_empty() and card.rank == _top(same_suit)
+		Hearts.StrategyReason.CHASE_MOON:
+			var scores: Array[int] = hand.position().scores()
+			holds = scores[seat] > 0 and card.rank == _top(_legal(hand, seat))
+			for other: Hearts.Seat in Hearts.seats():
+				holds = holds and (other == seat or scores[other] == 0)
 		Hearts.StrategyReason.STOP_MOON:
 			var taken: Array[int] = hand.position().scores()
 			var alone: bool = taken[decision.subject_seat] >= StopMoonRule.SUSPICIOUS

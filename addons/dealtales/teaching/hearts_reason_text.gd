@@ -153,6 +153,11 @@ static func play_text(decision: PlayDecision, seen: SeatObservation) -> String:
 				)
 				% [_does(decision.seat, "risks"), card]
 			)
+		Hearts.StrategyReason.CHASE_MOON:
+			text = (
+				"%s every point so far and plays %s to try for the moon."
+				% [_does(decision.seat, "has"), card]
+			)
 		Hearts.StrategyReason.STOP_MOON:
 			text = _stop_moon_text(decision, seen)
 	return text

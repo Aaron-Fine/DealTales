@@ -14,6 +14,22 @@ extends RefCounted
 const PATH: String = "user://dealtales.json"
 const SCHEMA: int = 1
 
+const METRICS: Array[String] = [
+	"Hands",
+	"Penalty points taken",
+	"Queens taken",
+	"Sweeps",
+	"Majorities by count",
+	"Cards captured",
+	"Counts attempted",
+	"Correct counts",
+	"Pegging points",
+	"Knocks",
+	"Deadwood at knock",
+	"Gins",
+	"Undercuts against you"
+]
+
 var path: String = PATH
 var muted: bool = false
 var reduced_motion: bool = false
@@ -32,6 +48,7 @@ var hearts_match: HandBoundary
 var story: Dictionary = {}
 var hearts_played: int = 0
 var hearts_won: int = 0
+var _progress: Dictionary = {}
 var _tables: Dictionary[Duel.GameId, DuelSetup] = {}
 var _matches: Dictionary[Duel.GameId, Dictionary] = {}
 var _played: Dictionary[Duel.GameId, int] = {}
@@ -187,6 +204,7 @@ func to_data() -> Dictionary:
 		games[String(Duel.GAME_KEYS[game])] = part
 	return {
 		"schema": SCHEMA,
+		"progress": _progress.duplicate(true),
 		"muted": muted,
 		"reduced_motion": reduced_motion,
 		"fast": fast,
@@ -207,6 +225,20 @@ func to_data() -> Dictionary:
 
 
 func _read(data: Dictionary) -> void:
+	var saved: Variant = data.get("progress")
+	if saved is Dictionary:
+		var rows: Dictionary = saved
+		for game: String in ["hearts", "gin", "cribbage", "cassino"]:
+			for suffix: String in ["_help", "_solo"]:
+				var key: String = game + suffix
+				var raw: Variant = rows.get(key)
+				if raw is Dictionary:
+					var row: Dictionary = raw
+					var clean: Dictionary = {}
+					for metric: String in METRICS:
+						if row.has(metric):
+							clean[metric] = _count(row[metric])
+					_progress[key] = clean
 	muted = data.get("muted") == true
 	reduced_motion = data.get("reduced_motion") == true
 	fast = data.get("fast") == true
@@ -285,3 +317,24 @@ static func _count(value: Variant) -> int:
 	if value is float or value is int:
 		return clampi(int(str(value)), 0, 1000000)
 	return 0
+
+
+func track(journal: TableJournal, open: bool) -> void:
+	var key: String = String(journal.game) + ("_help" if open or journal.assisted else "_solo")
+	var row: Dictionary = _progress.get(key, {})
+	row["Hands"] = _count(row.get("Hands")) + 1
+	for metric: String in journal.measures:
+		row[metric] = _count(row.get(metric)) + journal.measures[metric]
+	_progress[key] = row
+	save()
+
+
+func progress_text(game: String, help: bool) -> String:
+	var row: Dictionary = _progress.get(game + ("_help" if help else "_solo"), {})
+	var parts: Array[String] = ["With help" if help else "Solo"]
+	for metric: String in METRICS:
+		if row.has(metric):
+			parts.append("%s %d" % [metric, _count(row[metric])])
+	if row.is_empty():
+		parts.append("No completed hands yet")
+	return "   ·   ".join(parts)

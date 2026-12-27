@@ -14,6 +14,8 @@ extends Control
 ## ([method _spots]), what the learner can do ([method _begin_turn]) and
 ## what an event looks like beyond the cards ([method _show]).
 
+## A public reaction key for the host, released with its event.
+signal public_moment(key: StringName)
 ## The learner wants to leave the table.
 signal exit_requested
 ## The match is over and counted. Sent once.
@@ -72,6 +74,7 @@ var session: DuelSession
 var field: DuelField = DuelField.new()
 var fx: TableFx = TableFx.new()
 var sound: TableSound = TableSound.new()
+var journal: TableJournal
 var balloon: LessonBalloon = LessonBalloon.new()
 var bubble: LessonBalloon = LessonBalloon.new()
 var plates: Array[DuelPlate] = []
@@ -170,6 +173,7 @@ func _ready() -> void:
 
 ## Starts the match of [member setup], or starts it over.
 func start() -> void:
+	journal = TableJournal.new(Duel.GAME_KEYS[setup.rules.game])
 	session = DuelSession.new(setup)
 	_reported = false
 	_reset()
@@ -234,9 +238,14 @@ func _show_event(event: DuelEvent) -> void:
 	_marked = []
 	_chosen = null
 	if event.kind == &"deal":
+		journal = TableJournal.new(Duel.GAME_KEYS[setup.rules.game])
 		field.clear()
 		room.calm_down()
 		deal_started.emit()
+	journal.record(event)
+	var cue: StringName = DuelReactions.key_for(event)
+	if cue != &"":
+		public_moment.emit(cue)
 	_tell(event.text)
 	_dealing = event.kind == &"deal" or event.kind == &"new_cards"
 	_hold = _show(event)
@@ -279,6 +288,7 @@ func is_reported() -> bool:
 
 
 func _offer_next_deal() -> void:
+	journal.finish(_view)
 	deal_counted.emit()
 	_ask("")
 	_offer(&"next", "Continue" if hosted else "Next deal")
@@ -294,6 +304,7 @@ func _finish() -> void:
 	var result: DuelResult = session.result()
 	if not _reported:
 		_reported = true
+		journal.finish(_view)
 		remark = ""
 		match_finished.emit(result)
 	result_panel = DuelResultPanel.new()
@@ -301,6 +312,7 @@ func _finish() -> void:
 	result_panel.remark = remark
 	result_panel.closing = _closing(result)
 	result_panel.hosted = hosted
+	result_panel.review_requested.connect(covers.open_rules.bind(true))
 	result_panel.again_pressed.connect(play_again)
 	result_panel.leave_pressed.connect(exit_requested.emit)
 	result_panel.continue_pressed.connect(continue_requested.emit)
@@ -399,12 +411,16 @@ func _react(line: DuelLine) -> void:
 
 
 ## What Emily would do here, with her reason, once.
-func advise() -> void:
+func advise(progressive: bool = false) -> void:
+	if progressive:
+		_hint()
+		return
 	if not is_choosing() or is_paused() or not aids.shows(TableAids.ADVICE):
 		return
 	var choice: DuelChoice = session.advise()
 	if choice == null:
 		return
+	journal.assisted = true
 	_marked = choice.move.cards.duplicate()
 	if choice.move.card != null:
 		_marked.append(choice.move.card)
@@ -476,10 +492,13 @@ func _clear_actions() -> void:
 
 ## Makes the learner's move, or says why it may not be made.
 func _play(move: DuelMove) -> bool:
+	var before: DuelView = session.view_for_stand_in()
 	var answer: DuelCheck = session.offer(move)
 	if not answer.allowed:
 		_refuse(answer, move.card)
 		return false
+	var coach: DuelStrategy = DuelKit.strategy(setup.rules.game, Duel.Character.EMILY)
+	journal.decision(before, move, coach.choose(before))
 	is_begun = true
 	_acting = false
 	_chosen = null
@@ -723,8 +742,42 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _hint() -> void:
+	if not is_choosing() or balloon.is_waiting() or not aids.shows(TableAids.ADVICE):
+		return
+	if journal.hint_level >= 2:
+		advise()
+		return
+	var hints: Array[String] = [
+		"Look for matching ranks and sums.",
+		"Check whether one card can take more than one group. Consider what that leaves."
+	]
+	if _view is CribbageView:
+		hints = [
+			"Look for fifteens and pairs.",
+			"Check consecutive ranks too. Runs can arrive out of order in the play."
+		]
+		if _view.phase == CribbageGame.LAY_AWAY:
+			hints = [
+				"Whose crib is it?",
+				"Keep scoring combinations together. Connected discards help the dealer."
+			]
+	elif _view is GinView:
+		hints = [
+			"Which cards are still loose?",
+			"Protect your melds. Compare deadwood with how many draws could complete a new meld."
+		]
+	journal.assisted = true
+	balloon.show_text("Table", hints[journal.hint_level] + "   G · More", "", "", true)
+	journal.hint_level += 1
+
+
 func _on_table_key(keycode: Key) -> bool:
 	match keycode:
+		KEY_N:
+			covers.open_rules(true)
+		KEY_G:
+			_hint()
 		KEY_A:
 			advise()
 		KEY_R:

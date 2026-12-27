@@ -166,7 +166,13 @@ func offer(move: DuelMove) -> DuelCheck:
 		return answer
 	var verdict: DuelVerdict = DuelVerdict.none()
 	if commentary == Commentary.Level.FULL:
-		verdict = _judge.judge(_game.view(Duel.Seat.LEARNER), move)
+		var seen: DuelView = _game.view(Duel.Seat.LEARNER)
+		verdict = _judge.judge(seen, move)
+		# A local scoring opportunity may be a deliberate sacrifice.
+		if verdict.kind == DuelVerdict.Kind.REMARK:
+			var preferred: DuelChoice = _coach.choose(seen)
+			if preferred.move.fingerprint() == move.fingerprint():
+				verdict = DuelVerdict.none()
 	# A move somebody else suggested earns its maker no praise.
 	if _advised and verdict.kind == DuelVerdict.Kind.PRAISE:
 		verdict = DuelVerdict.none()

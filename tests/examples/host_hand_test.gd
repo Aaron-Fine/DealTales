@@ -199,10 +199,13 @@ func _headless(seed_value: int) -> MatchResult:
 
 
 ## The first seed whose first hand ends with the queen of spades in a
-## bot's tricks when the learner plays the stand-in's cards.
+## bot's tricks without triggering the separate moon dialogue.
 func _seed_where_a_bot_takes_the_queen() -> int:
 	for seed_value: int in range(1, 60):
-		var cues: Array[NarrativeCue] = _headless(seed_value).cues_of(NarrativeCue.QUEEN_TAKEN)
+		var played: MatchResult = _headless(seed_value)
+		if played.has_cue(NarrativeCue.MOON_SHOT):
+			continue
+		var cues: Array[NarrativeCue] = played.cues_of(NarrativeCue.QUEEN_TAKEN)
 		if cues.size() == 2 and not Hearts.is_learner(cues[0].recipient):
 			return seed_value
 	fail("no seed under 60 gives a bot the queen in the first hand")

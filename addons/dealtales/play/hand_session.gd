@@ -83,6 +83,7 @@ const AWAITED_IN: Dictionary[PortEvent.Kind, HandObservation.Phase] = {
 	PortEvent.Kind.ADVANCED: HandObservation.Phase.HAND_RESULT_LINE,
 }
 
+var journal: TableJournal = TableJournal.new(&"hearts")
 var _table: HandTableView
 var _lines: LinePresenter
 var _game: HeartsGame
@@ -461,6 +462,7 @@ func _begin_hand(release_first: bool) -> void:
 	_options.clear()
 	_table_trick.clear()
 	_settled.clear()
+	journal = TableJournal.new(&"hearts")
 	_refusal_count = 0
 	_result = null
 	_current_line = null
@@ -653,6 +655,7 @@ func _choose_pass(card_ids: Array[StringName]) -> void:
 	# animation is what shows it.
 	if not _leave_input(step_id):
 		return
+	journal.hint_level = 0
 	var exchange: PassExchange = hand.exchange()
 	_phase = HandObservation.Phase.PASS_ANIMATING
 	_table.animate_pass(step_id, PassView.new(exchange, _game.visibility, _audience_view()))
@@ -715,6 +718,7 @@ func _choose_card(card_id: StringName) -> void:
 	var card: PlayingCard = PlayingCard.from_id(card_id)
 	var verdict: RuleResult = hand.validate_play(seat, card)
 	if verdict.allowed:
+		journal.hearts_pick(card, hand.observation(seat))
 		_commit(seat, card)
 	elif LessonLine.refusal_key(verdict.reason) != &"":
 		_refuse(verdict)
@@ -799,6 +803,7 @@ func _after_play_said() -> void:
 		return
 	var trick: TrickResult = _game.settle_trick()
 	_settled.append(_game.previous_trick())
+	journal.trick(_settled[-1])
 	var evidence: Array[PlayingCard] = [trick.winning_card]
 	for card: PlayingCard in trick.penalty_cards:
 		if not evidence.has(card):

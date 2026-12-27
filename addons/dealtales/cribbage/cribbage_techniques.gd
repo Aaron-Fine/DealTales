@@ -15,6 +15,7 @@ static func profile(character: Duel.Character) -> DuelProfile:
 				. with_technique(PointsAsTheyLie.new())
 				. with_technique(TakePoints.new())
 				. with_technique(KeepSmall.new())
+				. with_technique(PairTrap.new(), 2.0)
 			)
 		Duel.Character.WILLIAM:
 			return (

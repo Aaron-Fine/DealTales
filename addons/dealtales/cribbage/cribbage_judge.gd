@@ -77,11 +77,15 @@ func _judge_play(seen: CribbageView, move: DuelMove) -> DuelVerdict:
 			better = card
 	if better == null or best.points - chosen < 2:
 		return DuelVerdict.none()
-	return DuelVerdict.of(
-		DuelVerdict.Kind.REMARK,
-		&"missed_peg",
-		(
-			"%s would have made %s."
-			% [DuelText.capital(HeartsRuleText.card_phrase(better)), best.text()]
-		)
+	var words: String = (
+		"%s would have made %s."
+		% [DuelText.capital(HeartsRuleText.card_phrase(better)), best.text()]
 	)
+	if (
+		not open.is_empty()
+		and open.back().rank == better.rank
+		and seen.other_count > 0
+		and seen.count + 2 * DuelGame.pips(better) <= CribbagePeg.LIMIT
+	):
+		words += " Another card of that rank could score even more in reply."
+	return DuelVerdict.of(DuelVerdict.Kind.REMARK, &"missed_peg", words)

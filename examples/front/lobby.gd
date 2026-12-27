@@ -19,7 +19,7 @@ const ROW_LEFT: float = 560.0
 const ROW_WIDTH: float = 690.0
 const ROW_STEP: float = 74.0
 const HABITS: Dictionary[Duel.Character, String] = {
-	Duel.Character.JAMES: "James plays by feel. A relaxed table to learn at.",
+	Duel.Character.JAMES: "James takes chances and plays for a big turn.",
 	Duel.Character.WILLIAM: "William thinks a move ahead and says why.",
 	Duel.Character.EMILY: "Emily remembers every card and weighs what is left.",
 }

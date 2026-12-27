@@ -14,12 +14,16 @@ const RESUME: StringName = &"resume"
 const SETTINGS: StringName = &"settings"
 const RULES: StringName = &"rules"
 const LEAVE: StringName = &"leave"
+const NOTES: StringName = &"notes"
+const HINT: StringName = &"hint"
 const AGAIN: StringName = &"again"
 
 const KEYS: Dictionary[Key, StringName] = {
 	KEY_ESCAPE: RESUME,
 	KEY_O: SETTINGS,
 	KEY_H: RULES,
+	KEY_N: NOTES,
+	KEY_G: HINT,
 	KEY_L: LEAVE,
 	KEY_R: AGAIN,
 }
@@ -34,7 +38,7 @@ var _buttons: Dictionary[StringName, Button] = {}
 
 ## The pause itself. [param note] says what becomes of the match when the
 ## learner leaves.
-static func for_pause(note: String = "") -> PauseMenu:
+static func for_pause(note: String = "", can_hint: bool = false) -> PauseMenu:
 	var made: PauseMenu = PauseMenu.new()
 	made._title = "Paused"
 	made._note = note
@@ -42,8 +46,11 @@ static func for_pause(note: String = "") -> PauseMenu:
 		RESUME: "Esc   Resume",
 		SETTINGS: "O   Settings",
 		RULES: "H   Rules",
-		LEAVE: "L   Leave the table",
+		NOTES: "N   Notebook",
 	}
+	if can_hint:
+		made._texts[HINT] = "G   Give me a hint"
+	made._texts[LEAVE] = "L   Leave the table"
 	return made
 
 

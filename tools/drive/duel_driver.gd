@@ -162,7 +162,10 @@ func _practice_discards(lobby: Lobby) -> void:
 
 func _let_go(practice: DiscardPractice, card: PlayingCard) -> void:
 	await _pause(0.4)
-	await _click(practice.card_node(card).get_global_transform() * Vector2(10.0, 60.0))
+	if _pointer:
+		await _click(practice.card_node(card).get_global_transform() * Vector2(10.0, 60.0))
+	else:
+		await _press(practice.card_node(card))
 	await _press(practice.go_button())
 	_check(practice.answered == card, "%s goes" % card.id)
 

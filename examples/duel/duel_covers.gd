@@ -33,7 +33,16 @@ func pause() -> void:
 		_table.exit_requested.emit()
 		return
 	var note: String = str(_table.leave_note.call()) if _table.leave_note.is_valid() else ""
-	_show_menu(PauseMenu.for_pause(note))
+	_show_menu(
+		PauseMenu.for_pause(
+			note,
+			(
+				_table.is_choosing()
+				and not _table.balloon.is_waiting()
+				and _table.aids.shows(TableAids.ADVICE)
+			)
+		)
+	)
 
 
 ## R: deals again at once while nothing of the learner's is lost by it, and
@@ -47,7 +56,7 @@ func ask_deal_again() -> void:
 		_table.deal_again()
 
 
-func open_rules() -> void:
+func open_rules(notes: bool = false) -> void:
 	if is_up():
 		return
 	var rules: DuelRules = _table.session.rules()
@@ -55,6 +64,12 @@ func open_rules() -> void:
 	rules_screen.name = "Rules"
 	rules_screen.entries = DuelRulesReference.entries(rules)
 	rules_screen.subtitle = "%s as it is played here." % Duel.GAME_NAMES[rules.game]
+	if notes:
+		rules_screen.heading_text = "Notebook"
+		rules_screen.subtitle = "Public moves in this deal. Review the turning point after scoring."
+		rules_screen.entries = _table.journal.pages(
+			_table.result_panel != null or _table.action_button(&"next") != null
+		)
 	rules_screen.back_requested.connect(close_page)
 	_cover(rules_screen)
 
@@ -104,8 +119,10 @@ func _on_chosen(choice: StringName) -> void:
 		PauseMenu.SETTINGS:
 			open_settings()
 			_from_pause = true
-		PauseMenu.RULES:
-			open_rules()
+		PauseMenu.HINT:
+			_table.advise(true)
+		PauseMenu.RULES, PauseMenu.NOTES:
+			open_rules(choice == PauseMenu.NOTES)
 			_from_pause = true
 		PauseMenu.AGAIN:
 			_table.deal_again()

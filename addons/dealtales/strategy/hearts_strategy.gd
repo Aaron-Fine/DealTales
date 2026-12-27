@@ -36,6 +36,7 @@ static func for_lesson() -> HeartsStrategy:
 static func for_full_hand() -> HeartsStrategy:
 	var ordered: Array[StrategyRule] = [
 		ForcedPlayRule.new(),
+		ChaseMoonRule.new(),
 		DiscardQueenRule.new(),
 		DiscardHeartRule.new(),
 		DiscardHighRule.new(),

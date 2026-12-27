@@ -16,9 +16,12 @@ func judge(view: DuelView, move: DuelMove) -> DuelVerdict:
 	if best.size() > got.size():
 		return _more(move.card, got, best)
 	var points: int = CassinoWorth.points_in(got)
+	if move.kind == CassinoGame.TAKE:
+		points += CassinoWorth.points(move.card)
 	for card: PlayingCard in seen.hand:
 		var other: Array[PlayingCard] = _best(seen, card)
-		if CassinoWorth.points_in(other) > points:
+		var total: int = CassinoWorth.points_in(other) + CassinoWorth.points(card)
+		if not other.is_empty() and total > points:
 			return DuelVerdict.of(
 				DuelVerdict.Kind.REMARK,
 				&"left_points",
@@ -27,7 +30,7 @@ func judge(view: DuelView, move: DuelMove) -> DuelVerdict:
 					% [
 						DuelText.capital(HeartsRuleText.card_phrase(card)),
 						DuelText.list(other),
-						DuelText.points(CassinoWorth.points_in(other))
+						DuelText.points(total)
 					]
 				)
 			)

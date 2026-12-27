@@ -4,6 +4,7 @@ extends PanelContainer
 ## How a match ended, with another one a press away: who won, by how much
 ## and what was worth remembering about it.
 
+signal review_requested
 signal again_pressed
 signal leave_pressed
 ## The one way on at a table a story opened.
@@ -66,6 +67,7 @@ func _ready() -> void:
 	else:
 		_first = _add_button(row, "Play again", again_pressed)
 		_leave = _add_button(row, "Leave the table", leave_pressed)
+	_add_button(row, "Review", review_requested)
 	reset_size()
 	# Under the table, so that the last hands stay in sight.
 	position = Vector2(maxf(232.0, 491.0 - size.x * 0.5), 702.0 - size.y)

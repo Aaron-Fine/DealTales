@@ -35,6 +35,7 @@ const DIRECTION_WORDS: Dictionary[Hearts.PassDirection, String] = {
 ## The rules to show. Set before the screen enters the tree.
 var entries: Array[RuleReferenceEntry] = []
 ## Written under the heading: which match or which choices these are.
+var heading_text: String = "Rules in play"
 var subtitle: String = ""
 
 var _buttons: Array[Button] = []
@@ -61,7 +62,7 @@ func _ready() -> void:
 	felt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ExampleStyle.dress(felt)
 	add_child(felt)
-	var heading: Label = ExampleStyle.title("Rules in play", 28)
+	var heading: Label = ExampleStyle.title(heading_text, 28)
 	heading.position = Vector2(LIST_LEFT, 12.0)
 	add_child(heading)
 	var hint: Label = ExampleStyle.label(subtitle, 15)
@@ -264,7 +265,16 @@ func _build_list() -> void:
 	column.position = Vector2(LIST_LEFT, TOP)
 	column.custom_minimum_size = Vector2(LIST_WIDTH, 0.0)
 	column.add_theme_constant_override("separation", 6)
-	add_child(column)
+	if entries.size() > 12 and heading_text == "Notebook":
+		var scroll: ScrollContainer = ScrollContainer.new()
+		scroll.position = column.position
+		scroll.size = Vector2(LIST_WIDTH + 18, 580)
+		scroll.follow_focus = true
+		column.position = Vector2.ZERO
+		add_child(scroll)
+		scroll.add_child(column)
+	else:
+		add_child(column)
 	for index: int in range(entries.size()):
 		var made: Button = ExampleStyle.button(entries[index].title, 17)
 		made.name = "Rule_%s" % entries[index].key

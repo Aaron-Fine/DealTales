@@ -62,15 +62,15 @@ Everybody decides from a `DuelOutlook`, made from their own `DuelView`. It has n
 
 | Game | James | William adds or has instead | Emily adds or has instead |
 |---|---|---|---|
-| Cassino | Takes the most cards | Takes what scores, builds, leaves a card whose twin he holds, leaves no sweep | Leaves little for the likely reply, follows the race for cards and spades, and counts the last hand down to the end |
-| Cribbage | Keeps the points as they lie, takes points in the play and keeps small cards | Averages over every starter and keeps the count safe | Averages, minds whose crib it is, weighs the likely reply, sets a trap with a pair, keeps cards for the play, and changes with the place on the board |
-| Gin Rummy | Takes only for a meld, throws the costliest card, knocks at once | Keeps cards that go together and knocks while it is cheap | Counts the cards that still help, for less with every draw, and gets lighter instead. Minds what was picked up, echoes a rank that was discarded, throws cards whose neighbours are gone, and weighs a knock against the cards that would make gin |
+| Cassino | Takes cards and gambles on builds | Takes what scores, builds, leaves a card whose twin he holds, leaves no sweep | Leaves little for the likely reply, follows the race for cards and spades, and counts the last hand down to the end |
+| Cribbage | Keeps the points as they lie, takes points in the play, keeps small cards and sets pair traps | Averages over every starter and keeps the count safe | Averages, minds whose crib it is, weighs the likely reply, sets a trap with a pair, keeps cards for the play, and changes with the place on the board |
+| Gin Rummy | Takes only for a meld, throws the costliest card, usually knocks immediately but chases gin with multiple finishers and stock to spare | Keeps cards that go together and knocks while it is cheap | Counts the cards that still help, for less with every draw, and gets lighter instead. Minds what was picked up, echoes a rank that was discarded, throws cards whose neighbours are gone, and weighs a knock against the cards that would make gin |
 
 The rules page of each game lists the techniques in words, first habits before further ones.
 
 **Adaptive** techniques change with the match: the place on the cribbage board, the stage of a gin deal and how near the other player is to winning, the piles at Cassino. Others can be added without touching these, see [adding one](using-it.md#add-to-it).
 
-**What they are worth.** `just bench-techniques` plays the full set against the same set with one technique less, the same cards twice with the seats changed. On 2026-12-23:
+**What they are worth.** `just bench-techniques` plays the full set against the same set with one technique less, the same cards twice with the seats changed. These measurements from 2026-12-23 predate the new James strategies. They are historical results only.
 
 | Game | Emily wins against James | Emily wins against William | Clearly worth having | Within the noise |
 |---|---|---|---|---|

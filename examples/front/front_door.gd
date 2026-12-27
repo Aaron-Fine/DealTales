@@ -69,6 +69,7 @@ func open_hearts() -> void:
 	menu.settings.fast = store.fast
 	menu.aids = store.aids
 	menu.stored_match = store.hearts_match
+	menu.opened.connect(_track_hearts)
 	menu.match_kept.connect(_keep_hearts.bind(menu))
 	menu.match_finished.connect(store.record_hearts)
 	menu.leave_requested.connect(show_games)
@@ -86,6 +87,24 @@ func _take_switches(menu: MainMenu) -> void:
 func _keep_hearts(menu: MainMenu) -> void:
 	store.hearts_match = menu.stored_match
 	store.save()
+
+
+func _track_hearts(scene: Node) -> void:
+	if scene is HandStage:
+		var stage: HandStage = scene as HandStage
+		stage.session.hand_completed.connect(_heart_score.bind(stage))
+
+
+func _heart_score(mark: HandBoundary, stage: HandStage) -> void:
+	store.track(stage.session.journal, mark.visibility == Hearts.Visibility.OPEN)
+
+
+func open_study() -> void:
+	var page: StudyRoom = StudyRoom.new()
+	page.store = store
+	page.deal = next_seed if next_seed > 0 else randi_range(1, 99999999)
+	page.back_requested.connect(show_games)
+	_open(page)
 
 
 func open_lobby(game: Duel.GameId) -> void:
@@ -189,6 +208,7 @@ func open_table(setup: DuelSetup) -> void:
 	stage.fast = store.fast
 	stage.aids = store.aids
 	stage.deal_started.connect(_keep.bind(stage))
+	stage.deal_counted.connect(_track.bind(stage))
 	stage.deal_counted.connect(_keep.bind(stage))
 	stage.match_finished.connect(_on_finished.bind(stage))
 	stage.exit_requested.connect(_leave_table.bind(stage))
@@ -219,7 +239,12 @@ func _keep(stage: DuelStage) -> void:
 	store.save()
 
 
+func _track(stage: DuelStage) -> void:
+	store.track(stage.journal, stage.setup.face_up)
+
+
 func _on_finished(result: DuelResult, stage: DuelStage) -> void:
+	_track(stage)
 	stage.remark = store.record(result)
 	store.keep_lessons(result.game, stage.session.introduced)
 	store.save()
@@ -343,6 +368,10 @@ func _build() -> void:
 		["7H", "8H", "9H"],
 		open_lobby.bind(Duel.GameId.GIN)
 	)
+	var study: Button = ExampleStyle.button("Practice & progress", 18)
+	study.position = Vector2(290, 612)
+	study.pressed.connect(open_study)
+	_games.add_child(study)
 	var quit: Button = ExampleStyle.button("Quit", 18)
 	quit.name = "Quit"
 	quit.position = Vector2(60.0, 612.0)
