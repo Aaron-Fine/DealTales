@@ -78,3 +78,18 @@ func test_replay_goal_changes_after_a_sweep_and_after_a_shutout() -> void:
 	assert_str(panel.challenge()).contains("Clear")
 	panel.figures["Sweeps"] = 1
 	assert_str(panel.challenge()).contains("27")
+
+
+func test_an_empty_cribbage_show_is_no_cause_for_celebration() -> void:
+	var stage: DuelStage = DuelTables.make(DuelSetup.of(Duel.GameId.CRIBBAGE, 7))
+	stage.muted = true
+	auto_free(stage)
+	add_child(stage)
+	var event: DuelEvent = DuelEvent.new()
+	event.kind = &"show"
+	event.side = Duel.Seat.OPPONENT
+	stage._feel(event, DuelReactions.key_for(event))
+	assert_int(stage.room.mood_of(stage.setup.name_of_opponent())).is_equal(
+		CharacterArt.Mood.RUEFUL
+	)
+	assert_object(stage.plates[event.side]._shine).is_null()

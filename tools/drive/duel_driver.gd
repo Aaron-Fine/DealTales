@@ -384,6 +384,34 @@ func _leave(game: Duel.GameId) -> void:
 	_check(_door.current == null, "Esc comes back to the four games")
 	await _pause(0.3)
 	await _shot("31-front-door-after")
+	if game == Duel.GameId.CASSINO and _pointer:
+		await _review_deal()
+
+
+## Follow the finished match into its own progress tab and practice drill.
+func _review_deal() -> void:
+	await _press(_door.get_node("Games/Study") as Button)
+	var page: StudyRoom = _door.current as StudyRoom
+	_check(page != null, "the study opens")
+	if page == null:
+		return
+	await _press(page._column.get_node("Progress") as Button)
+	await _press(page._column.get_node("Tabs/cassino") as Button)
+	await _pause(0.2)
+	await _shot("32-progress")
+	var drill: Button = page._column.get_node("Drill%d" % CardExercise.Topic.CAPTURE) as Button
+	_check(_on_screen(drill), "the matching drill fits")
+	await _press(drill)
+	_check(page.topic == CardExercise.Topic.CAPTURE, "the Cassino tab leads to capture practice")
+	await _key(KEY_A)
+	await _pause(0.2)
+	await _shot("33-explanation")
+	_check(_on_screen(page._hint), "the next hand is reachable")
+	await _key(KEY_ESCAPE)
+	_check(page._return_game == "cassino" and page.exercise == null, "back to Cassino progress")
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
+	_check(_door.current == null, "back to all games")
 
 
 func _finish_twin(twin: DuelSession) -> void:

@@ -141,7 +141,10 @@ def install_addon(key: str, spec: dict) -> str:
         return "already installed"
     restored = target.exists()
 
-    repo = CACHE / key
+    # The dialogue importer can discover the upstream test project in a hidden
+    # directory on Windows. Keep CI source checkouts outside res:// entirely.
+    scratch = os.environ.get("RUNNER_TEMP") if os.environ.get("GITHUB_ACTIONS") == "true" else None
+    repo = (Path(scratch) / "dealtales-deps" if scratch else CACHE) / key
     if not (repo / ".git").is_dir():
         repo.mkdir(parents=True, exist_ok=True)
         run(["git", "init", "--quiet", "."], cwd=repo)

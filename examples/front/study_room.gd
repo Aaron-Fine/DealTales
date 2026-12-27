@@ -69,7 +69,7 @@ func home() -> void:
 		var button: Button = _button(CardExercise.TITLES[kind], start.bind(kind))
 		if kind == topic:
 			button.grab_focus()
-	_button("Your progress", _progress)
+	_button("Your progress", _progress).name = "Progress"
 	_button("Back to games (Esc)", back_requested.emit)
 
 
@@ -78,19 +78,23 @@ func _progress(game: String = "hearts") -> void:
 	_return_game = game
 	_clear("Your progress")
 	var tabs: HBoxContainer = HBoxContainer.new()
+	tabs.name = "Tabs"
 	tabs.add_theme_constant_override("separation", 14)
 	_column.add_child(tabs)
 	for key: String in ["hearts", "cassino", "cribbage", "gin"]:
 		var title: String = "Gin Rummy" if key == "gin" else key.capitalize()
 		var tab: Button = ExampleStyle.button(title, 19)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.name = key
+		if key == game:
+			tab.text = "•  " + title
 		tab.toggle_mode = true
 		tab.button_pressed = key == game
 		tab.pressed.connect(_progress.bind(key))
 		tabs.add_child(tab)
 		if key == game:
 			tab.grab_focus()
-	_words("Completed deals and hands. Face-up play, hints and advice count as help.")
+	_words("Completed deals and hands. Face-up play or asking for a hint or advice counts as help.")
 	_words(store.progress_text(game, false))
 	_words(store.progress_text(game, true))
 	var tip: Label = _words(_next_goal(game))
@@ -107,7 +111,8 @@ func _progress(game: String = "hearts") -> void:
 		"gin":
 			drills.append(CardExercise.Topic.KNOCK)
 	for kind: CardExercise.Topic in drills:
-		_button("Practice   ·   " + CardExercise.TITLES[kind], start.bind(kind))
+		var drill: Button = _button("Practice   ·   " + CardExercise.TITLES[kind], start.bind(kind))
+		drill.name = "Drill%d" % kind
 	_button("Back (Esc)", home)
 
 

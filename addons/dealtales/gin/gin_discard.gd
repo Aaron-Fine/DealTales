@@ -107,15 +107,11 @@ func _is_free(order: int, gone: Array[PlayingCard]) -> bool:
 ## is gone, a meld already made included: that frees a loose card to go.
 func helpers(seen: GinView) -> Array[PlayingCard]:
 	var held: PackedInt32Array = GinHand.bits_of(_without(seen.hand, card))
-	var known: PackedInt32Array = GinHand.bits_of(seen.hand + seen.discards + seen.other_took)
 	var melded: int = GinHand.melded_in(held)
 	var found: Array[PlayingCard] = []
-	for each: PlayingCard in PlayingCard.deck():
-		var order: int = DuelGame.order(each)
-		if known[each.suit] & (1 << order) or not _could_join(held, each.suit, order):
-			continue
+	for each: PlayingCard in _candidates(seen, held):
 		var with_it: PackedInt32Array = held.duplicate()
-		with_it[each.suit] |= 1 << order
+		with_it[each.suit] |= 1 << DuelGame.order(each)
 		if GinHand.melded_in(with_it) > melded:
 			found.append(each)
 	return found
@@ -126,9 +122,21 @@ func helpers(seen: GinView) -> Array[PlayingCard]:
 func finishers(seen: GinView) -> Array[PlayingCard]:
 	var rest: Array[PlayingCard] = _without(seen.hand, card)
 	var found: Array[PlayingCard] = []
-	for each: PlayingCard in helpers(seen):
-		# One card goes after the draw, so one may be loose.
-		if GinHand.best(DuelGame.with_card(rest, each)).loose.size() <= 1:
+	var held: PackedInt32Array = GinHand.bits_of(rest)
+	for each: PlayingCard in _candidates(seen, held):
+		if GinHand.can_discard_for_gin(DuelGame.with_card(rest, each)):
+			found.append(each)
+	return found
+
+
+## A finisher must join a meld, but the best eleven-card arrangement need
+## not use that meld. Filter only by public knowledge and possible partners.
+static func _candidates(seen: GinView, held: PackedInt32Array) -> Array[PlayingCard]:
+	var known: PackedInt32Array = GinHand.bits_of(seen.hand + seen.discards + seen.other_took)
+	var found: Array[PlayingCard] = []
+	for each: PlayingCard in PlayingCard.deck():
+		var order: int = DuelGame.order(each)
+		if not (known[each.suit] & (1 << order)) and _could_join(held, each.suit, order):
 			found.append(each)
 	return found
 

@@ -440,6 +440,7 @@ func _build() -> void:
 	_invitation.add_theme_color_override("font_color", TableSkin.worn().title)
 	_games.add_child(_invitation)
 	var study: Button = ExampleStyle.button("Practice & progress", 18)
+	study.name = "Study"
 	study.position = Vector2(290, 612)
 	study.pressed.connect(open_study)
 	_games.add_child(study)

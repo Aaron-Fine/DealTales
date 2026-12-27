@@ -110,6 +110,12 @@ func test_the_quick_cost_is_that_of_the_best_arrangement() -> void:
 			)
 		var hand: Array[PlayingCard] = deck.slice(0, 11)
 		assert_int(GinHand.cost_of(hand)).is_equal(GinHand.best(hand).deadwood)
+		var can_finish: bool = false
+		for discard: PlayingCard in hand:
+			if GinDiscard.after(hand, discard).deadwood == 0:
+				can_finish = true
+				break
+		assert_bool(GinHand.can_discard_for_gin(hand)).is_equal(can_finish)
 
 
 func test_the_quick_look_misses_no_card_that_helps() -> void:
@@ -129,3 +135,17 @@ func test_the_quick_look_misses_no_card_that_helps() -> void:
 				if next < each.deadwood + DuelGame.pips(card):
 					slow.append(card)
 			assert_array(each.helpers(seen)).is_equal(slow)
+
+
+func test_gin_finisher_can_require_a_costlier_single_discard_than_two_loose_aces() -> void:
+	var seen: GinView = _discarding("AC AD AH 2C 2D 2H 2S 3C KS KH 8D", "9D")
+	var here: GinOutlook = GinOutlook.new(seen)
+	var option: GinDiscard = here.discard(_of(here, "8D"))
+	# With KD the cheapest arrangement leaves AD and AH. Discarding 3C
+	# instead keeps three aces, four twos and three kings for gin.
+	var drawn: Array[PlayingCard] = DuelTestSupport.cards("AC AD AH 2C 2D 2H 2S 3C KS KH KD")
+	assert_int(GinHand.best(drawn).loose.size()).is_equal(2)
+	assert_int(GinDiscard.after(drawn, DuelTestSupport.card("3C")).deadwood).is_equal(0)
+	assert_bool(option.finishers(seen).has(DuelTestSupport.card("KD"))).is_true()
+	seen.other_took = DuelTestSupport.cards("KD")
+	assert_bool(option.finishers(seen).has(DuelTestSupport.card("KD"))).is_false()

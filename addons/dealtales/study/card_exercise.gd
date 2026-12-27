@@ -231,7 +231,7 @@ func _knock(rng: DealRandom) -> void:
 		]
 	)
 	var take: String = "End the deal at %d deadwood and risk an undercut." % pick.deadwood
-	var wait: String = "Draw again if your opponent doesn't knock first."
+	var wait: String = "Give the other player another turn."
 	if seen.stock_count <= GinTechniques.KnockWhenCheap.LAST_TURNS:
 		take += (
 			" The coach knocks before the stock drops to %d and cancels the deal."

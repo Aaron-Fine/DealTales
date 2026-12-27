@@ -22,9 +22,11 @@ just play-host    # a short host story that starts the lesson and reacts to its 
 just play-story   # a snowed-in evening around a match of Cribbage
 ```
 
-**The first screen** shows the four games with your results. Left and Right choose, Enter opens, and Esc goes back one step. At a table it pauses first. Results, settings, the lessons you have had and a match you left are kept in one file in Godot's user folder.
+**The first screen** shows the four games with your results. Left and Right choose, Enter opens, and Esc goes back one step. Press L or click the highlighted shortcut to learn one Hearts trick. When a match is waiting, that shortcut resumes a saved game from the start of the deal or the next Hearts hand. The lesson is always available in the Hearts menu. At a table it pauses first. Results, settings, the lessons you have had and a match you left are kept in one file in Godot's user folder.
 
-**Practice & progress** on the first screen offers Hearts passing, Cassino captures, Cribbage discards and pegging, and Gin knock decisions. The existing counting and Gin discard exercises remain in their lobbies. Practice has no effect on match statistics.
+**Practice & progress** on the first screen offers Hearts passing, Cassino captures, Cribbage discards and pegging, and Gin knock decisions. The existing counting and Gin discard exercises remain in their lobbies. Practice has no effect on match statistics. Choose Your progress for a per-game view of solo and assisted play, a suggested next goal and a direct link to the relevant drill.
+
+**Before you commit**, the table can preview which suits you would empty in Hearts, points in a Cassino capture, the estimated hand and crib value of your Cribbage discard, and unseen cards that could complete gin. The estimates use only information available to you. Clean mode hides the previews.
 
 **At a table** press G for a hint. Ask again for the idea, then for the recommendation. A still gives the answer immediately. N opens a notebook of public plays. After scoring, open it for a turning point with the information available at the time and the subsequent outcome. These are teaching suggestions, not proof of an optimal play. The pause menu also offers the notebook and, on eligible turns, hints.
 

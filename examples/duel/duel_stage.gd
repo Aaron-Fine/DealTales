@@ -258,6 +258,9 @@ func _show_event(event: DuelEvent) -> void:
 ## The other side shows how it takes a good or a bad moment. Everything it
 ## answers to lies open on the table.
 func _feel(event: DuelEvent, cue: StringName) -> void:
+	if cue == &"empty_hand_self":
+		room.set_mood(setup.name_of_opponent(), CharacterArt.Mood.RUEFUL)
+		return
 	var peg: CribbageView = event.view as CribbageView
 	var full: bool = event.kind == &"peg" and peg != null and peg.count == CribbagePeg.LIMIT
 	var milestone: bool = full or (cue != &"" and event.kind != &"match_over")

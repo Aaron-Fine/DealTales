@@ -37,6 +37,23 @@ static func best(cards: Array[PlayingCard]) -> GinHand:
 	return hand
 
 
+## Whether some arrangement leaves exactly one discard. Minimizing deadwood
+## instead can prefer several loose cards over a single more expensive one.
+static func can_discard_for_gin(eleven: Array[PlayingCard]) -> bool:
+	return _one_loose(_meld_masks(eleven), 0, (1 << eleven.size()) - 1)
+
+
+static func _one_loose(masks: PackedInt32Array, start: int, left: int) -> bool:
+	# A nonzero mask with one set bit represents a single loose card.
+	if left != 0 and (left & (left - 1)) == 0:
+		return true
+	for index: int in range(start, masks.size()):
+		var meld: int = masks[index]
+		if (left & meld) == meld and _one_loose(masks, index + 1, left ^ meld):
+			return true
+	return false
+
+
 ## What [method best] would leave loose, in pips, without saying which cards.
 ## Several times quicker, for a player who asks it of every card to come.
 static func cost_of(cards: Array[PlayingCard]) -> int:
