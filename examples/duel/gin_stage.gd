@@ -206,12 +206,22 @@ func _offer_discard(seen: GinView) -> void:
 		return
 	var after: GinHand = GinDiscard.after(seen.hand, _chosen)
 	var card: String = HeartsRuleText.card_phrase(_chosen)
+	var can_knock: bool = session.check(DuelMove.of(GinGame.KNOCK, _chosen)).allowed
 	if aids.shows(TableAids.DEADWOOD):
-		_ask("Without %s your deadwood is %d." % [card, after.deadwood])
+		var preview: String = "Without %s your deadwood is %d." % [card, after.deadwood]
+		if can_knock and after.deadwood > 0 and aids.shows(TableAids.ADVICE):
+			var option: GinDiscard = GinDiscard.new()
+			option.card = _chosen
+			preview = "%d deadwood   ·   Knock risks an undercut." % after.deadwood
+			if seen.stock_count > GinGame.STOCK_FLOOR:
+				preview += " Unseen gin cards: %d." % option.finishers(seen).size()
+			else:
+				preview += " Discarding ends the deal."
+		_ask(preview)
 	else:
 		_ask("Discard %s?" % card)
 	_offer(&"discard", "Discard")
-	if session.check(DuelMove.of(GinGame.KNOCK, _chosen)).allowed:
+	if can_knock:
 		_offer(&"knock", "Go gin!" if after.deadwood == 0 else "Knock with %d" % after.deadwood)
 
 

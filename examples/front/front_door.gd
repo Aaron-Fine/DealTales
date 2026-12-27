@@ -23,11 +23,14 @@ var current: Node
 ## The seed of the next match. 0 picks one at random.
 var next_seed: int = 0
 
+var _invite: Callable
+var _invitation: Button
 var _games: Control
 var _tiles: Dictionary[StringName, GameTile] = {}
 var _sound: TableSound = TableSound.new()
 var _last: StringName = &"hearts"
 var _room: TableRoom
+var _save_warning: Label
 
 
 func _ready() -> void:
@@ -35,7 +38,13 @@ func _ready() -> void:
 	if store == null:
 		store = FrontStore.new()
 	_build()
-	_sound.muted = store.muted
+	_save_warning = ExampleStyle.label("Progress not saved. Check disk space.", 18, true)
+	_save_warning.name = "SaveWarning"
+	_save_warning.position = Vector2(805, 679)
+	_save_warning.add_theme_color_override("font_color", TableSkin.worn().accent)
+	_save_warning.hide()
+	_games.add_child(_save_warning)
+	store.save_finished.connect(_save_finished)
 	add_child(_sound)
 	show_games()
 
@@ -47,16 +56,27 @@ func show_games() -> void:
 	for game: Duel.GameId in Duel.games():
 		var text: String = store.record_text(game)
 		if store.stored_match(game) != null:
-			text += "   ·   a match is waiting"
+			text = "A match is waiting"
 		_tiles[Duel.GAME_KEYS[game]].set_record(text)
 	var hearts: String = store.hearts_text()
 	if store.hearts_match != null:
 		# One line is all a tile has room for.
 		hearts = "A match is waiting"
 	_tiles[&"hearts"].set_record(hearts)
+	_apply_switches()
+	_refresh_invitation()
+	_tiles[_last].grab_focus()
+
+
+func _save_finished(success: bool) -> void:
+	_save_warning.visible = not success
+
+
+func _apply_switches() -> void:
+	_sound.muted = store.muted
+	_room.set_still(store.reduced_motion)
 	for each: GameTile in _tiles.values():
 		each.set_still(store.reduced_motion)
-	_tiles[_last].grab_focus()
 
 
 func open_hearts() -> void:
@@ -85,6 +105,7 @@ func _take_switches(menu: MainMenu) -> void:
 
 
 func _keep_hearts(menu: MainMenu) -> void:
+	store.recent = &"hearts"
 	store.hearts_match = menu.stored_match
 	store.save()
 
@@ -138,7 +159,8 @@ func _take_page(page: TableSettings) -> void:
 	store.muted = page.muted
 	store.reduced_motion = page.reduced_motion
 	store.fast = page.fast
-	_sound.muted = store.muted
+	_apply_switches()
+	store.save()
 
 
 func open_rules(game: Duel.GameId) -> void:
@@ -234,6 +256,7 @@ func _go_on(game: Duel.GameId) -> void:
 func _keep(stage: DuelStage) -> void:
 	var later: DuelSetup = stage.session.to_resume()
 	if later != null:
+		store.recent = Duel.GAME_KEYS[stage.setup.rules.game]
 		store.keep_match(stage.setup.rules.game, later)
 	store.keep_lessons(stage.setup.rules.game, stage.session.introduced)
 	store.save()
@@ -300,7 +323,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	var screen: RulesScreen = current as RulesScreen
-	if key.keycode == KEY_ESCAPE and current != null:
+	if key.keycode == KEY_L and current == null:
+		get_viewport().set_input_as_handled()
+		_invitation.pressed.emit()
+	elif key.keycode == KEY_ESCAPE and current != null:
 		get_viewport().set_input_as_handled()
 		if screen != null:
 			screen.back_requested.emit()
@@ -308,23 +334,62 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_games()
 	elif key.keycode == KEY_M and (current == null or current is Lobby):
 		store.muted = not store.muted
-		_sound.muted = store.muted
+		_apply_switches()
+		store.save()
 		get_viewport().set_input_as_handled()
 	elif key.keycode == KEY_V and (current == null or current is Lobby):
 		store.reduced_motion = not store.reduced_motion
-		_room.set_still(store.reduced_motion)
+		_apply_switches()
+		store.save()
 		get_viewport().set_input_as_handled()
+
+
+## Prefer the last table visited when several games are waiting. The original
+## tiles still lead to all options, including starting another match.
+func _refresh_invitation() -> void:
+	if _invite.is_valid():
+		_invitation.pressed.disconnect(_invite)
+	for key: StringName in [store.recent, &"hearts", &"cassino", &"cribbage", &"gin"]:
+		if key == &"hearts" and store.hearts_match != null:
+			_invitation.text = "L   Continue Hearts  ·  next hand"
+			_invite = _quick_hearts.bind(true)
+			_invitation.pressed.connect(_invite)
+			return
+		for game: Duel.GameId in Duel.games():
+			if Duel.GAME_KEYS[game] == key and store.stored_match(game) != null:
+				_invitation.text = "L   Continue %s  ·  from deal start" % Duel.GAME_NAMES[game]
+				_invite = _quick_duel.bind(game)
+				_invitation.pressed.connect(_invite)
+				return
+	_invitation.text = "L   Learn one Hearts trick  ·  2 min"
+	_invite = _quick_hearts.bind(false)
+	_invitation.pressed.connect(_invite)
+
+
+func _quick_hearts(resume: bool) -> void:
+	open_hearts()
+	var menu: MainMenu = current as MainMenu
+	if resume:
+		menu.open_stored_match()
+	else:
+		menu.open_lesson()
+
+
+func _quick_duel(game: Duel.GameId) -> void:
+	_last = Duel.GAME_KEYS[game]
+	_go_on(game)
 
 
 func _build() -> void:
 	_room = TableRoom.new(&"hearts")
+	_room.welcome = true
 	_room.middle = Vector2(640.0, 640.0)
 	_room.reach = Vector2(1000.0, 486.0)
 	_room.lamp = Vector2(900.0, 300.0)
-	_room.window_at = Rect2(680.0, 28.0, 104.0, 92.0)
-	_room.seat(CastNames.of(&"william"), Vector2(880.0, 112.0), 1.25)
-	_room.seat(CastNames.of(&"emily"), Vector2(1020.0, 116.0), 1.25)
-	_room.seat(CastNames.of(&"james"), Vector2(1160.0, 112.0), 1.25)
+	_room.window_at = Rect2(670.0, 18.0, 134.0, 119.0)
+	_room.seat(CastNames.of(&"william"), Vector2(881.0, 84.0), 2.0)
+	_room.seat(CastNames.of(&"emily"), Vector2(1020.0, 88.0), 2.0)
+	_room.seat(CastNames.of(&"james"), Vector2(1159.0, 84.0), 2.0)
 	_room.set_still(true)
 	add_child(_room)
 	_games = Control.new()
@@ -336,7 +401,7 @@ func _build() -> void:
 	title.position = Vector2(58.0, 28.0)
 	_games.add_child(title)
 	var about: Label = ExampleStyle.label(
-		"Four card games, taught at the table by the people you play with.", 19
+		"Choose a game, or learn your first trick with the people at the table.", 19
 	)
 	about.position = Vector2(62.0, 112.0)
 	_games.add_child(about)
@@ -368,6 +433,12 @@ func _build() -> void:
 		["7H", "8H", "9H"],
 		open_lobby.bind(Duel.GameId.GIN)
 	)
+	_invitation = ExampleStyle.button("", 20)
+	_invitation.name = "Invitation"
+	_invitation.position = Vector2(785, 610)
+	_invitation.custom_minimum_size = Vector2(435, 48)
+	_invitation.add_theme_color_override("font_color", TableSkin.worn().title)
+	_games.add_child(_invitation)
 	var study: Button = ExampleStyle.button("Practice & progress", 18)
 	study.position = Vector2(290, 612)
 	study.pressed.connect(open_study)
@@ -382,8 +453,12 @@ func _build() -> void:
 	settings.pressed.connect(open_settings)
 	_games.add_child(settings)
 	_games.add_child(quit)
-	var keys: Label = ExampleStyle.label(
-		"Left and Right choose. Enter opens. Esc goes back. M mutes. V reduces motion.", 15
+	var keys: Label = (
+		ExampleStyle
+		. label(
+			"Arrows choose. Enter opens. Tab reaches shortcuts. Esc goes back. M mutes. V reduces motion.",
+			15
+		)
 	)
 	keys.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	keys.position = Vector2(62.0, 684.0)
@@ -395,12 +470,25 @@ func _add_tile(
 ) -> void:
 	var made: GameTile = GameTile.new(title, about, cards)
 	made.name = "Tile_%s" % key
+	made.cloth = TableSkin.worn().cloths.get(key, TableSkin.worn().felt)
 	made.position = Vector2(60.0 + (GameTile.SIZE.x + TILE_GAP) * _tiles.size(), 190.0)
+	var look: Callable = _room.watch.bind(made.position + Vector2(136, 100))
+	made.focus_entered.connect(look)
+	made.mouse_entered.connect(look)
 	made.pressed.connect(action)
 	_games.add_child(made)
 	_tiles[key] = made
 
 
 func _quit() -> void:
-	store.save()
-	get_tree().quit()
+	if store.save():
+		get_tree().quit()
+		return
+	var confirm: ConfirmationDialog = ConfirmationDialog.new()
+	confirm.title = "Progress not saved"
+	confirm.dialog_text = "Check disk space and write permissions, then try again."
+	confirm.ok_button_text = "Quit without saving"
+	confirm.confirmed.connect(get_tree().quit)
+	confirm.canceled.connect(confirm.queue_free)
+	add_child(confirm)
+	confirm.popup_centered()

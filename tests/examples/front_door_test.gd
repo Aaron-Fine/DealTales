@@ -258,6 +258,38 @@ func test_a_finished_match_is_counted_and_no_longer_waits() -> void:
 	assert_object(store.stored_match(Duel.GameId.CASSINO)).is_null()
 
 
+func test_save_failure_preserves_file_and_warns_until_retry() -> void:
+	await _open(FrontStore.new(FILE))
+	var warning: Label = _door.get_node("Games/SaveWarning") as Label
+	assert_bool(_door.store.save()).is_true()
+	var saved: String = FileAccess.get_file_as_string(FILE)
+	# Block the temporary file without changing real permissions or filling the disk.
+	assert_int(DirAccess.make_dir_absolute(FILE + ".new")).is_equal(OK)
+	_door.store.fast = true
+	assert_bool(_door.store.save()).is_false()
+	assert_bool(warning.is_visible_in_tree()).is_true()
+	assert_str(FileAccess.get_file_as_string(FILE)).is_equal(saved)
+	assert_int(DirAccess.remove_absolute(FILE + ".new")).is_equal(OK)
+	assert_bool(_door.store.save()).is_true()
+	assert_bool(warning.visible).is_false()
+	assert_bool(FrontStore.new(FILE).fast).is_true()
+
+
+func test_motion_and_sound_apply_and_persist_before_leaving_the_door() -> void:
+	await _open(FrontStore.new(FILE))
+	await _driver.press(KEY_V)
+	await _driver.press(KEY_M)
+	var saved: FrontStore = FrontStore.new(FILE)
+	assert_bool(saved.muted and saved.reduced_motion).is_true()
+	for key: StringName in [&"hearts", &"cassino", &"cribbage", &"gin"]:
+		assert_bool(_door.tile(key)._still).is_true()
+	_door.open_settings()
+	var page: TableSettings = _door.current as TableSettings
+	page.row(&"motion").nudge(1)
+	assert_bool(FrontStore.new(FILE).reduced_motion).is_false()
+	assert_bool(_door.tile(&"hearts")._still).is_false()
+
+
 func test_a_damaged_file_costs_only_its_damaged_part() -> void:
 	for text: String in ["", "not json", "[]", '{"schema": 99, "muted": true}', "null"]:
 		_write(text)

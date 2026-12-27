@@ -203,31 +203,49 @@ func chance_of(points: int) -> float:
 	return float(enough) / maxi(1, counts.size())
 
 
+## The same estimate for one selection on the table or every choice in the planner.
+static func estimate(
+	six: Array[PlayingCard], two: Array[PlayingCard], is_dealer: bool
+) -> CribbageKeep:
+	return _estimate(six, two, is_dealer, _unseen(six))
+
+
+static func _unseen(six: Array[PlayingCard]) -> Array[PlayingCard]:
+	var unseen: Array[PlayingCard] = []
+	for card: PlayingCard in PlayingCard.deck():
+		if not six.has(card):
+			unseen.append(card)
+	return unseen
+
+
+static func _estimate(
+	six: Array[PlayingCard], two: Array[PlayingCard], is_dealer: bool, unseen: Array[PlayingCard]
+) -> CribbageKeep:
+	var keep: CribbageKeep = CribbageKeep.new()
+	keep.away = two.duplicate()
+	for card: PlayingCard in six:
+		if not keep.away.has(card):
+			keep.kept.append(card)
+	var sum: int = 0
+	for starter: PlayingCard in unseen:
+		keep.counts.append(CribbageCount.points_of(keep.kept, starter, false))
+		sum += keep.counts[-1]
+	keep.hand_mean = float(sum) / unseen.size()
+	keep.crib_mean = crib_mean_of(keep.away)
+	keep.worth = keep.hand_mean + (keep.crib_mean if is_dealer else -keep.crib_mean)
+	return keep
+
+
 ## Every keep of six cards, the best first. [param by_worth] sorts by
 ## [member worth], else by [member hand_mean].
 static func all_of(
 	six: Array[PlayingCard], is_dealer: bool, by_worth: bool = true
 ) -> Array[CribbageKeep]:
-	var unseen: Array[PlayingCard] = []
-	for card: PlayingCard in PlayingCard.deck():
-		if not six.has(card):
-			unseen.append(card)
+	var unseen: Array[PlayingCard] = _unseen(six)
 	var keeps: Array[CribbageKeep] = []
 	for first: int in range(six.size()):
 		for second: int in range(first + 1, six.size()):
-			var keep: CribbageKeep = CribbageKeep.new()
-			keep.away = [six[first], six[second]]
-			for card: PlayingCard in six:
-				if not keep.away.has(card):
-					keep.kept.append(card)
-			var sum: int = 0
-			for starter: PlayingCard in unseen:
-				keep.counts.append(CribbageCount.points_of(keep.kept, starter, false))
-				sum += keep.counts[-1]
-			keep.hand_mean = float(sum) / unseen.size()
-			keep.crib_mean = crib_mean_of(keep.away)
-			keep.worth = keep.hand_mean + (keep.crib_mean if is_dealer else -keep.crib_mean)
-			keeps.append(keep)
+			keeps.append(_estimate(six, [six[first], six[second]], is_dealer, unseen))
 	if by_worth:
 		keeps.sort_custom(_worth_more)
 	else:

@@ -10,6 +10,7 @@ var review: String = ""
 var measures: Dictionary[String,int] = {}
 var _weight: int = -1
 var _decision: String = ""
+var _had_choice: bool = false
 
 
 func _init(key: StringName) -> void:
@@ -38,8 +39,14 @@ func _consider(weight: int, words: String) -> void:
 
 func hearts_pick(card: PlayingCard, seen: SeatObservation) -> void:
 	_decision = "You played %s." % card.id
-	if seen.allowed_cards().size() > 1:
-		_decision += " Coach at the time — %s" % HandAdvice.for_play(seen).text
+	var options: int = seen.allowed_cards().size()
+	_had_choice = options > 1
+	if _had_choice:
+		var advice: HandAdvice = HandAdvice.for_play(seen)
+		var label: String = "Coach agrees" if advice.cards.has(card) else "Alternative"
+		_decision += " %d legal choices.\n%s — %s" % [options, label, advice.text]
+	else:
+		_decision += " It was the only legal card."
 
 
 func trick(view: TrickView) -> void:
@@ -60,7 +67,9 @@ func trick(view: TrickView) -> void:
 		for card: PlayingCard in view.penalty_cards:
 			if card.is_queen_of_spades():
 				add("Queens taken")
-	_consider(view.points, "%s\n%s" % [_decision, line])
+	# A costly forced play is no more instructive than a genuine decision.
+	# Reserve weight zero for the rare hand in which no choice existed.
+	_consider(1 + view.points if _had_choice else 0, "%s\n%s" % [_decision, line])
 
 
 func pages(done: bool) -> Array[RuleReferenceEntry]:

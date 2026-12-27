@@ -10,11 +10,15 @@ var _ply: int = 0
 func decision(seen: DuelView, move: DuelMove, preferred: DuelChoice) -> void:
 	hint_level = 0
 	_ply += 1
+	_decision = ""
+	_reply = ""
 	var different: bool = move.fingerprint() != preferred.move.fingerprint()
 	var weight: int = 3 if different else 0
 	if move.kind == CribbageGame.COUNT:
 		add("Counts attempted")
 		add("Correct counts", int(not different))
+		return
+	if preferred.reason == &"forced":
 		return
 	if seen is GinView and move.kind == GinGame.KNOCK:
 		weight += 4
@@ -24,16 +28,19 @@ func decision(seen: DuelView, move: DuelMove, preferred: DuelChoice) -> void:
 		var open: Array[PlayingCard] = (seen as CribbageView).open_cards()
 		if not open.is_empty() and open[-1].rank == move.card.rank:
 			weight += 4
-	_decision = (
-		"Decision %d   ·   Your choice — %s\nCoach — %s %s"
-		% [
-			_ply,
-			DuelKit.advice_text(DuelChoice.of(move, &"played")),
-			DuelKit.advice_text(preferred),
-			preferred.why
-		]
-	)
-	_reply = ""
+	var chosen: String = DuelKit.advice_text(DuelChoice.of(move, &"played"))
+	_decision = "Decision %d   ·   Your choice — %s" % [_ply, chosen]
+	if seen is CribbageView and move.kind == CribbageGame.PLAY:
+		_decision += " Count before play: %d." % (seen as CribbageView).count
+	elif seen is GinView:
+		_decision += " Stock: %d." % (seen as GinView).stock_count
+	elif seen is CassinoView and move.kind == CassinoGame.TAKE:
+		var pile: Array[PlayingCard] = CassinoWorth.taken_by(seen as CassinoView, move)
+		_decision += " %d cards including yours." % pile.size()
+	if different:
+		_decision += "\nAlternative — %s %s" % [DuelKit.advice_text(preferred), preferred.why]
+	else:
+		_decision += "\nCoach agrees. " + preferred.why
 	_consider(weight, _decision)
 
 

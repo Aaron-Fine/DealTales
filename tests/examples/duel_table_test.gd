@@ -285,3 +285,55 @@ func test_the_rules_open_over_the_table_and_stop_it() -> void:
 	assert_bool(_stage.is_choosing()).is_true()
 	_stage.covers.close_page()
 	assert_bool(_stage.is_paused()).is_false()
+
+
+func test_capture_preview_counts_the_played_ten_and_obeys_the_sweep_rule() -> void:
+	_open(Duel.GameId.CASSINO, 21, Commentary.Level.OFF)
+	_player.to_turn()
+	var stage: CassinoStage = _stage as CassinoStage
+	stage.session._game = DuelTestSupport.cassino("TD 4C 3C 2C", "KH QS 6D JD", "4D 6C TS")
+	stage._view = stage.session.view()
+	stage._begin_turn()
+	stage._chosen = DuelTestSupport.card("TD")
+	stage._picked = DuelTestSupport.cards("4D 6C TS")
+	stage._seen().counts_sweeps = true
+	assert_str(stage._sum_text(false)).contains("4 cards with yours")
+	assert_str(stage._sum_text(false)).contains("2 in card points + 1 sweep")
+	stage._seen().counts_sweeps = false
+	assert_bool(stage._sum_text(false).contains("sweep")).is_false()
+	stage.aids.use(TableAids.Level.CLEAN)
+	assert_bool(stage.prompt_text().contains("card points")).is_false()
+
+
+func test_crib_preview_is_the_same_keep_as_the_planner_and_can_be_hidden() -> void:
+	_open(Duel.GameId.CRIBBAGE, 22, Commentary.Level.OFF)
+	_player.to_turn()
+	var view: DuelView = _stage.session.view()
+	var keep: CribbageKeep = CribbageKeep.all_of(view.hand, view.dealer == view.side)[0]
+	for card: PlayingCard in keep.away:
+		_player.press_card(card)
+	assert_str(_stage.prompt_text()).contains("Hand average %.1f" % keep.hand_mean)
+	assert_str(_stage.prompt_text()).contains("Net %.1f" % keep.worth)
+	_stage.aids.use(TableAids.Level.CLEAN)
+	assert_bool(_stage.prompt_text().contains("Net")).is_false()
+	assert_str(_stage.session.view().fingerprint()).is_equal(view.fingerprint())
+
+
+func test_gin_knock_preview_uses_unseen_cards_and_can_be_hidden() -> void:
+	_open(Duel.GameId.GIN, 23, Commentary.Level.OFF)
+	_player.to_turn()
+	var stage: GinStage = _stage as GinStage
+	var game: GinGame = DuelTestSupport.gin(
+		"3H 4H 5H 8C 8D 8S KC KD KS AC", "2C 3C 4C 5C 6C 7C 9C TC JC QC", "QS"
+	)
+	game.phase = GinGame.DISCARD
+	game._hands[0].append(DuelTestSupport.card("QS"))
+	game._discards.clear()
+	stage.session._game = game
+	stage._view = stage.session.view()
+	stage._chosen = DuelTestSupport.card("QS")
+	stage._offer_discard(stage._seen())
+	assert_str(stage.prompt_text()).contains("1 deadwood")
+	assert_str(stage.prompt_text()).contains("Unseen gin cards")
+	stage.aids.use(TableAids.Level.CLEAN)
+	assert_bool(stage.prompt_text().contains("Unseen")).is_false()

@@ -244,10 +244,29 @@ func _begin_turn() -> void:
 			_offer_count()
 
 
-func _offer_away() -> void:
+func _apply_aids() -> void:
+	super()
+	if is_choosing() and _view.phase == CribbageGame.LAY_AWAY:
+		_preview_away()
+
+
+func _preview_away() -> void:
 	var yours: bool = _view.dealer == Duel.Seat.LEARNER
 	var whose: String = "your own crib" if yours else "%s’s crib" % session.opponent_name()
-	_ask("Choose two cards to lay away to %s." % whose)
+	if _away.size() == 2 and aids.shows(TableAids.ADVICE):
+		var keep: CribbageKeep = CribbageKeep.estimate(_view.hand, _away, yours)
+		_ask(
+			(
+				"Hand average %.1f   ·   %s estimated %.1f   ·   Net %.1f"
+				% [keep.hand_mean, DuelText.capital(whose), keep.crib_mean, keep.worth]
+			)
+		)
+	else:
+		_ask("Choose two cards to lay away to %s." % whose)
+
+
+func _offer_away() -> void:
+	_preview_away()
 	_clear_actions()
 	_offer(&"away", "Lay away" if _away.size() == 2 else "Lay two cards away", _away.size() == 2)
 

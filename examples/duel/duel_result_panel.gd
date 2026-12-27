@@ -17,6 +17,7 @@ const BEST_TEXTS: Dictionary[Duel.GameId, String] = {
 }
 
 var result: DuelResult
+var figures: Dictionary[String, int] = {}
 ## Something the host adds, such as a first win against somebody.
 var remark: String = ""
 ## What the game says about the end, such as a skunk.
@@ -55,6 +56,8 @@ func _ready() -> void:
 		facts.append(remark)
 	if result.best[Duel.Seat.LEARNER] > 0:
 		facts.append(BEST_TEXTS[result.game] % DuelText.points(result.best[Duel.Seat.LEARNER]))
+	if not hosted:
+		column.add_child(ExampleStyle.label("Next challenge   ·   " + challenge(), 16))
 	if not facts.is_empty():
 		var more: Label = ExampleStyle.label("   ·   ".join(facts), 17)
 		more.add_theme_color_override("font_color", TableSkin.worn().gold)
@@ -109,3 +112,29 @@ func _score_line() -> String:
 			DuelText.count_of(result.deals, "deal")
 		]
 	)
+
+
+## Set a small goal informed by the last deal, including a scoreless loss.
+func challenge() -> String:
+	if result.scores[Duel.Seat.LEARNER] == 0:
+		var starters: Dictionary[Duel.GameId, String] = {
+			Duel.GameId.CASSINO: "Capture an ace for your first point.",
+			Duel.GameId.CRIBBAGE: "Find a pair or a fifteen in your hand.",
+			Duel.GameId.GIN: "Form two melds and shed your highest deadwood.",
+		}
+		return starters[result.game]
+	match result.game:
+		Duel.GameId.CASSINO:
+			if figures.get("Sweeps", 0) > 0:
+				return "Take more than half the deck, at least 27 cards."
+			return "Clear the table in a single capture."
+		Duel.GameId.CRIBBAGE:
+			if figures.get("Pegging points", 0) >= 4:
+				return "Peg a run of three or more."
+			return "Peg exactly 31 before the count resets."
+		_:
+			return (
+				"Win a deal without taking a face-up card."
+				if figures.get("Gins", 0) > 0
+				else "Go gin with no deadwood."
+			)

@@ -89,3 +89,13 @@ func test_one_trick_can_be_reviewed_in_play_and_thirteen_after_it() -> void:
 	assert_int(points).is_equal(26)
 	harness.session.restart()
 	assert_array(harness.session.tricks_to_review()).is_empty()
+
+
+func test_review_prefers_a_real_decision_to_the_last_forced_card() -> void:
+	var harness: HandHarness = _started(41, CONCEALED)
+	harness.to_learner()
+	while harness.results.is_empty() and harness.act():
+		harness.run()
+	assert_int(harness.session.journal.history.size()).is_equal(13)
+	assert_str(harness.session.journal.review).contains("legal choices")
+	assert_bool(harness.session.journal.review.contains("only legal card")).is_false()

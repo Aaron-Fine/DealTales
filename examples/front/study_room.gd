@@ -13,6 +13,7 @@ var _hint: Button
 var _choices: Array[Button] = []
 var _home: bool = false
 var _level: int = 0
+var _return_game: String = ""
 
 
 func _ready() -> void:
@@ -59,6 +60,7 @@ func _button(caption: String, action: Callable) -> Button:
 
 
 func home() -> void:
+	_return_game = ""
 	exercise = null
 	_clear("Practice & progress")
 	_home = true
@@ -71,22 +73,92 @@ func home() -> void:
 	_button("Back to games (Esc)", back_requested.emit)
 
 
-func _progress() -> void:
+func _progress(game: String = "hearts") -> void:
+	exercise = null
+	_return_game = game
 	_clear("Your progress")
-	_words(
-		"Completed hands and deals in regular play. Help includes face-up play, hints and advice."
-	)
-	for game: String in ["hearts", "cassino", "cribbage", "gin"]:
-		_words(
-			(
-				("Gin Rummy" if game == "gin" else game.capitalize())
-				+ "\n"
-				+ store.progress_text(game, false)
-				+ "\n"
-				+ store.progress_text(game, true)
+	var tabs: HBoxContainer = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 14)
+	_column.add_child(tabs)
+	for key: String in ["hearts", "cassino", "cribbage", "gin"]:
+		var title: String = "Gin Rummy" if key == "gin" else key.capitalize()
+		var tab: Button = ExampleStyle.button(title, 19)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.toggle_mode = true
+		tab.button_pressed = key == game
+		tab.pressed.connect(_progress.bind(key))
+		tabs.add_child(tab)
+		if key == game:
+			tab.grab_focus()
+	_words("Completed deals and hands. Face-up play, hints and advice count as help.")
+	_words(store.progress_text(game, false))
+	_words(store.progress_text(game, true))
+	var tip: Label = _words(_next_goal(game))
+	tip.add_theme_color_override("font_color", TableSkin.worn().gold)
+	var drills: Array[CardExercise.Topic] = []
+	match game:
+		"hearts":
+			drills.append(CardExercise.Topic.PASS)
+		"cassino":
+			drills.append(CardExercise.Topic.CAPTURE)
+		"cribbage":
+			drills.append(CardExercise.Topic.KEEP)
+			drills.append(CardExercise.Topic.PEG)
+		"gin":
+			drills.append(CardExercise.Topic.KNOCK)
+	for kind: CardExercise.Topic in drills:
+		_button("Practice   ·   " + CardExercise.TITLES[kind], start.bind(kind))
+	_button("Back (Esc)", home)
+
+
+## Prefer unassisted play and name the sample. Never pool the two records.
+func _next_goal(game: String) -> String:
+	var help: bool = store.progress_count(game, false, "Hands") == 0
+	var hands: int = store.progress_count(game, help, "Hands")
+	var lead: String = "Try this next. "
+	if hands > 0:
+		lead = "With help   ·   " if help else "Solo   ·   "
+	match game:
+		"hearts":
+			if store.progress_count(game, help, "Queens taken") > 0:
+				return (
+					lead
+					+ "Before passing, count the low spades that can protect you from the queen."
+				)
+			return lead + "Try passing every card of a short suit so you can discard on that lead."
+		"cassino":
+			if hands > 0:
+				lead += (
+					"%.1f cards captured per deal. "
+					% (float(store.progress_count(game, help, "Cards captured")) / hands)
+				)
+			return lead + "Look for a matching card and a separate sum you can take together."
+		"cribbage":
+			var tries: int = store.progress_count(game, help, "Counts attempted")
+			if tries > 0:
+				lead += (
+					"%d of %d counts right. "
+					% [store.progress_count(game, help, "Correct counts"), tries]
+				)
+			return (
+				lead + "Compare the same discard in your crib and theirs. Who scores those points?"
 			)
-		)
-	_button("Back (Esc)", home).grab_focus()
+		"gin":
+			var knocks: int = store.progress_count(game, help, "Knocks")
+			if knocks > 0:
+				lead += (
+					"%.1f deadwood per knock. "
+					% (float(store.progress_count(game, help, "Deadwood at knock")) / knocks)
+				)
+			return lead + "Weigh a knock against the unseen cards that could give you gin."
+	return ""
+
+
+func _back() -> void:
+	if _return_game.is_empty() or exercise == null:
+		home()
+	else:
+		_progress(_return_game)
 
 
 func start(kind: CardExercise.Topic) -> void:
@@ -101,7 +173,7 @@ func start(kind: CardExercise.Topic) -> void:
 		_choices.append(_button(exercise.options[i], answer.bind(i)))
 	_response = _words("Choose a play, press G for a hint or A for advice.")
 	_hint = _button("G  Hint", hint)
-	_button("Back (Esc)", home)
+	_button("Back (Esc)", _back)
 	_choices[0].grab_focus()
 
 
@@ -145,4 +217,4 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if _home:
 			back_requested.emit()
 		else:
-			home()
+			_back()

@@ -11,6 +11,8 @@ extends RefCounted
 ## cannot be read at all is copied beside itself as [code].old[/code] first. An empty
 ## [member path] keeps everything in memory, for tests and scripted runs.
 
+signal save_finished(success: bool)
+
 const PATH: String = "user://dealtales.json"
 const SCHEMA: int = 1
 
@@ -48,6 +50,8 @@ var hearts_match: HandBoundary
 var story: Dictionary = {}
 var hearts_played: int = 0
 var hearts_won: int = 0
+var recent: StringName = &"hearts"
+var _needs_backup: bool = false
 var _progress: Dictionary = {}
 var _tables: Dictionary[Duel.GameId, DuelSetup] = {}
 var _matches: Dictionary[Duel.GameId, Dictionary] = {}
@@ -77,7 +81,7 @@ func _init(file: String = PATH) -> void:
 			_read(data)
 		else:
 			# Not ours to read, so not ours to write over either.
-			DirAccess.copy_absolute(path, path + ".old")
+			_needs_backup = DirAccess.copy_absolute(path, path + ".old") != OK
 
 
 ## The table last chosen for a game, to change in place.
@@ -177,15 +181,31 @@ func record_hearts(result: MatchResult) -> void:
 ## Writes the file whole beside the old one and then puts it in its place,
 ## so a crash in between leaves the old one.
 func save() -> bool:
-	if path.is_empty():
-		return true
+	var success: bool = path.is_empty() or _write_file()
+	save_finished.emit(success)
+	return success
+
+
+func _write_file() -> bool:
+	if _needs_backup:
+		_needs_backup = DirAccess.copy_absolute(path, path + ".old") != OK
+		if _needs_backup:
+			return false
 	var fresh: String = path + ".new"
 	var file: FileAccess = FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null:
 		return false
-	file.store_string(JSON.stringify(to_data(), "\t"))
+	var bytes: PackedByteArray = JSON.stringify(to_data(), "\t").to_utf8_buffer()
+	file.store_buffer(bytes)
 	file.close()
-	return DirAccess.rename_absolute(fresh, path) == OK
+	# Read back this small file to catch short writes, including a failed final flush.
+	if (
+		FileAccess.get_file_as_bytes(fresh) == bytes
+		and DirAccess.rename_absolute(fresh, path) == OK
+	):
+		return true
+	DirAccess.remove_absolute(fresh)
+	return false
 
 
 func to_data() -> Dictionary:
@@ -204,6 +224,7 @@ func to_data() -> Dictionary:
 		games[String(Duel.GAME_KEYS[game])] = part
 	return {
 		"schema": SCHEMA,
+		"recent": String(recent),
 		"progress": _progress.duplicate(true),
 		"muted": muted,
 		"reduced_motion": reduced_motion,
@@ -225,6 +246,9 @@ func to_data() -> Dictionary:
 
 
 func _read(data: Dictionary) -> void:
+	var last: Variant = data.get("recent")
+	if last is String and last in ["hearts", "cassino", "cribbage", "gin"]:
+		recent = StringName(str(last))
 	var saved: Variant = data.get("progress")
 	if saved is Dictionary:
 		var rows: Dictionary = saved
@@ -338,3 +362,9 @@ func progress_text(game: String, help: bool) -> String:
 	if row.is_empty():
 		parts.append("No completed hands yet")
 	return "   ·   ".join(parts)
+
+
+## Read one recorded figure without exposing the saved dictionary to the UI.
+func progress_count(game: String, help: bool, metric: String) -> int:
+	var row: Dictionary = _progress.get(game + ("_help" if help else "_solo"), {})
+	return _count(row.get(metric))

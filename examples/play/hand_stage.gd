@@ -504,6 +504,7 @@ func _take_switches() -> void:
 ## Shows what the aids ask for now, in the middle of a turn too.
 func _apply_aids() -> void:
 	_board.dims_cards = aids.shows(TableAids.DIMMING)
+	_board.preview_pass = aids.shows(TableAids.REMINDERS)
 	_hud.reminders = aids.shows(TableAids.REMINDERS)
 	_hud.tools.follow(aids)
 

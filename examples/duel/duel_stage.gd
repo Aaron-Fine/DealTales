@@ -250,16 +250,21 @@ func _show_event(event: DuelEvent) -> void:
 	_dealing = event.kind == &"deal" or event.kind == &"new_cards"
 	_hold = _show(event)
 	_dealing = false
-	_feel(event)
+	_feel(event, cue)
 	_update_plates()
 	_refresh_side()
 
 
 ## The other side shows how it takes a good or a bad moment. Everything it
 ## answers to lies open on the table.
-func _feel(event: DuelEvent) -> void:
-	if event.points < 5:
+func _feel(event: DuelEvent, cue: StringName) -> void:
+	var peg: CribbageView = event.view as CribbageView
+	var full: bool = event.kind == &"peg" and peg != null and peg.count == CribbagePeg.LIMIT
+	var milestone: bool = full or (cue != &"" and event.kind != &"match_over")
+	if not milestone and event.points < 5:
 		return
+	if milestone and not reduced_motion:
+		plates[event.side].shine(0.42 if fast else 0.85)
 	room.set_mood(
 		setup.name_of_opponent(),
 		CharacterArt.Mood.PLEASED if event.side == Duel.Seat.OPPONENT else CharacterArt.Mood.RUEFUL
@@ -312,6 +317,7 @@ func _finish() -> void:
 	result_panel.remark = remark
 	result_panel.closing = _closing(result)
 	result_panel.hosted = hosted
+	result_panel.figures = journal.measures
 	result_panel.review_requested.connect(covers.open_rules.bind(true))
 	result_panel.again_pressed.connect(play_again)
 	result_panel.leave_pressed.connect(exit_requested.emit)
@@ -346,6 +352,8 @@ func deal_again() -> void:
 
 
 func _reset() -> void:
+	for plate: DuelPlate in plates:
+		plate.shine(0.0)
 	if result_panel != null:
 		remove_child(result_panel)
 		result_panel.queue_free()
@@ -708,6 +716,8 @@ func set_reduced_motion(value: bool) -> void:
 	if room != null:
 		room.set_still(value)
 	if value:
+		for plate: DuelPlate in plates:
+			plate.shine(0.0)
 		field.land()
 		fx.clear()
 
@@ -968,6 +978,8 @@ func _toggle_fast() -> void:
 func _add_tool(key: StringName, words: String, action: Callable) -> void:
 	var made: Button = ExampleStyle.small_button(words)
 	made.name = "Tool_%s" % key
+	made.tooltip_text = TableTools.HELP[key]
+	made.accessibility_description = TableTools.HELP[key]
 	made.focus_mode = Control.FOCUS_NONE
 	made.pressed.connect(action)
 	_tools.add_child(made)

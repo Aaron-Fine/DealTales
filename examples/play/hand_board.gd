@@ -125,6 +125,17 @@ var skipping: bool = false
 var dealing: bool = false
 ## What the learner's hand is taking: nothing, a play or a pass.
 var input_mode: Mode = Mode.LOCKED
+## The public reminders switch also controls the pass preview.
+var preview_pass: bool = true:
+	set(value):
+		if preview_pass == value:
+			return
+		preview_pass = value
+		if input_mode == Mode.PASS:
+			if _focus_id != &"":
+				_on_card_focus_entered(_focus_id)
+			else:
+				caption_changed.emit(_idle_caption())
 ## Whether a card that may not be played is grayed. A card refused says
 ## why either way.
 var dims_cards: bool = true:
@@ -634,7 +645,30 @@ func _open(mode: Mode) -> void:
 
 
 func _idle_caption() -> String:
-	return CAPTION_PASS if input_mode == Mode.PASS else CAPTION_PLAY
+	if input_mode == Mode.PASS:
+		var preview: String = _pass_preview()
+		return CAPTION_PASS if preview.is_empty() else "P passes." + preview
+	return CAPTION_PLAY
+
+
+func _pass_preview() -> String:
+	if not preview_pass or _selected.is_empty() or input_mode != Mode.PASS:
+		return ""
+	var left: Array[int] = [0, 0, 0, 0]
+	var given: Array[int] = [0, 0, 0, 0]
+	for id: StringName in hand_card_ids(Hearts.Seat.LEARNER):
+		var suit: PlayingCard.Suit = PlayingCard.from_id(id).suit
+		if _selected.has(id):
+			given[suit] += 1
+		else:
+			left[suit] += 1
+	var emptied: PackedStringArray = []
+	for suit: PlayingCard.Suit in PlayingCard.all_suits():
+		if given[suit] > 0 and left[suit] == 0:
+			emptied.append(HeartsRuleText.suit_name(suit))
+	if not emptied.is_empty():
+		return "   ·   Before receiving, no " + " or ".join(emptied) + "."
+	return "   ·   Spades before receiving: %d." % left[PlayingCard.Suit.SPADES]
 
 
 func _on_card_clicked(card: Card) -> void:
@@ -785,7 +819,9 @@ func _on_card_focus_entered(card_id: StringName) -> void:
 	if _options.has(card_id):
 		caption_changed.emit(HeartsRuleText.card_description(_options[card_id]))
 	elif card != null:
-		caption_changed.emit("%s. %s" % [card.accessibility_name, card.accessibility_description])
+		caption_changed.emit(
+			"%s. %s%s" % [card.accessibility_name, card.accessibility_description, _pass_preview()]
+		)
 
 
 func _on_card_focus_exited(card_id: StringName) -> void:

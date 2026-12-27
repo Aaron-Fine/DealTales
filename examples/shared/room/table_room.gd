@@ -11,6 +11,9 @@ var reach: Vector2 = Vector2(760.0, 341.0)
 var lamp: Vector2 = Vector2(640.0, 400.0)
 var window_at: Rect2 = Rect2(396.0, 62.0, 132.0, 118.0)
 
+## Brass portrait arches on the game selection screen.
+var welcome: bool = false
+
 var _sitters: Dictionary[String, Sitter] = {}
 var _top: ColorRect
 var _fittings: Node2D = Node2D.new()
@@ -101,6 +104,9 @@ func _picture(backdrop: Texture2D) -> TextureRect:
 
 func _draw_fittings() -> void:
 	var skin: TableSkin = TableSkin.worn()
+	if welcome:
+		for person: Sitter in _sitters.values():
+			_arch(person.position, skin)
 	var glass: Rect2 = window_at.grow(-9.0)
 	_fittings.draw_rect(window_at, skin.window_frame)
 	_fittings.draw_rect(glass, skin.night)
@@ -126,3 +132,20 @@ func _draw_fittings() -> void:
 	_fittings.draw_rect(
 		Rect2(glass.position.x, center.y - 2.5, glass.size.x, 5.0), skin.window_frame
 	)
+
+
+func _arch(at: Vector2, skin: TableSkin) -> void:
+	var top: Vector2 = at + Vector2.DOWN * 10.0
+	var brass: Color = Color(skin.gold, 0.75)
+	var shade: Color = skin.wall.lerp(skin.night, 0.68)
+	_fittings.draw_circle(top, 60.0, shade, true, -1, true)
+	_fittings.draw_rect(Rect2(top + Vector2(-60, 0), Vector2(120, 104)), shade)
+	for radius: float in [55.0, 60.0]:
+		_fittings.draw_arc(top, radius, PI, TAU, 48, brass, 1.6, true)
+		for side: float in [-1.0, 1.0]:
+			var end: Vector2 = top + Vector2(side * radius, 0)
+			_fittings.draw_line(end, end + Vector2.DOWN * 104, brass, 1.6, true)
+	for index: int in range(-3, 4):
+		var ray: Vector2 = Vector2.UP.rotated(index * 0.38)
+		var length: float = 7.0 if index == 0 else 3.0
+		SuitArt.draw(_fittings, PlayingCard.Suit.DIAMONDS, top + ray * 60, length, skin.title)

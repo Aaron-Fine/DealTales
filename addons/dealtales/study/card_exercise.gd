@@ -63,7 +63,7 @@ func _add(label: String, why: String, value: float) -> void:
 
 
 func _passing(cards: Array[PlayingCard]) -> void:
-	goal = "Find the tracking player's pass."
+	goal = "Which pass would the coach prefer? Other passes can be legal too."
 	cards.sort_custom(PlayingCard.hand_order)
 	question = "Pass three to the left.   Your hand   %s" % DuelView.ids(cards)
 	hints = [
@@ -85,11 +85,26 @@ func _passing(cards: Array[PlayingCard]) -> void:
 			PlayingCard.Suit.SPADES, PlayingCard.Suit.DIAMONDS, PlayingCard.Suit.CLUBS
 		]:
 			counts.append(after.count_in_suit(suit))
-		_add(
-			DuelView.ids(group),
-			"Before receiving cards you keep %d spades, %d diamonds and %d clubs." % counts,
-			1.0 if group == preferred.cards else 0.0
+		var why: String = (
+			"Before receiving cards you keep %d spades, %d diamonds and %d clubs." % counts
 		)
+		if group == preferred.cards:
+			why += " " + _pass_reason(preferred, seen)
+		_add(DuelView.ids(group), why, 1.0 if group == preferred.cards else 0.0)
+
+
+static func _pass_reason(choice: PassDecision, seen: SeatObservation) -> String:
+	if choice.has_subject_suit:
+		return (
+			"The coach empties %s. If none come back, you can discard when that suit is led."
+			% HeartsRuleText.suit_name(choice.subject_suit)
+		)
+	for card: PlayingCard in choice.cards:
+		if card.suit == PlayingCard.Suit.SPADES and card.rank >= PlayingCard.Rank.QUEEN:
+			return "The coach sheds high spades because too few lower ones can protect you."
+	if seen.count_in_suit(PlayingCard.Suit.SPADES) >= PositionalPass.GUARDED_LENGTH:
+		return "With long spades for cover, the coach sheds danger in the other suits first."
+	return "The coach sheds hearts and high cards that could win costly tricks."
 
 
 func _capture(deck: Array[PlayingCard]) -> void:
@@ -181,7 +196,7 @@ func _peg(deck: Array[PlayingCard]) -> void:
 
 
 func _knock(rng: DealRandom) -> void:
-	goal = "Would the tracking player knock or wait?"
+	goal = "Would the coach knock or wait? Both choices are legal."
 	hints = [
 		"Compare deadwood with the time left.",
 		"Knocking risks an undercut. More unseen ways to finish make waiting attractive."
@@ -215,15 +230,30 @@ func _knock(rng: DealRandom) -> void:
 			outlook.finishers(pick)
 		]
 	)
-	_add("Knock", "End the deal now and risk an undercut at %d." % pick.deadwood, float(knock))
-	_add(
-		"Wait",
-		(
-			"Keep playing with %d unseen ways to finish, risking an opponent knock."
+	var take: String = "End the deal at %d deadwood and risk an undercut." % pick.deadwood
+	var wait: String = "Draw again if your opponent doesn't knock first."
+	if seen.stock_count <= GinTechniques.KnockWhenCheap.LAST_TURNS:
+		take += (
+			" The coach knocks before the stock drops to %d and cancels the deal."
+			% GinGame.STOCK_FLOOR
+		)
+	elif knock:
+		take += (
+			" The coach stops the next draw instead of chasing gin. Unseen gin cards — %d."
 			% outlook.finishers(pick)
-		),
-		float(not knock)
-	)
+		)
+	elif outlook.finishers(pick) == 0:
+		wait += (
+			" The coach would rather cut %d deadwood than risk an undercut this late."
+			% pick.deadwood
+		)
+	else:
+		wait += (
+			" The coach thinks the chance of gin is worth risking another turn. Unseen gin cards — %d."
+			% outlook.finishers(pick)
+		)
+	_add("Knock", take, float(knock))
+	_add("Wait", wait, float(not knock))
 
 
 static func _cards(ids: String) -> Array[PlayingCard]:

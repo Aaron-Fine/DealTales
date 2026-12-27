@@ -77,7 +77,7 @@ func start_hearts(story: StringName, setup: HandSetup) -> bool:
 	table = _hearts
 	_mount()
 	_hearts.muted = muted
-	_hearts.settings.fast = fast
+	_hearts.fast = fast
 	_hearts.session.hand_completed.connect(_hand)
 	_hearts.session.cues_released.connect(_cues)
 	if not _hearts.begin(setup).is_ok():

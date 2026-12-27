@@ -77,6 +77,20 @@ func test_the_page_steps_through_the_levels_and_switches_one_aid() -> void:
 	assert_bool(page.muted and page.reduced_motion and page.fast).is_true()
 
 
+func test_both_toolbars_explain_the_difference_between_hints_and_advice() -> void:
+	var stage: DuelStage = _open(Duel.GameId.GIN, TableAids.new())
+	var tools: TableTools = TableTools.new()
+	for key: StringName in [&"hint", &"advice", &"notes", &"pause", &"settings", &"rules", &"talk"]:
+		var words: String = stage.tool_button(key).tooltip_text
+		assert_str(words).is_not_empty()
+		assert_str(tools.button(key).tooltip_text).is_equal(words)
+		assert_str(tools.button(key).accessibility_description).is_equal(words)
+		assert_str(stage.tool_button(key).accessibility_description).is_equal(words)
+	assert_str(tools.button(&"hint").tooltip_text).contains("clue")
+	assert_str(tools.button(&"advice").tooltip_text).contains("suggested move")
+	tools.free()
+
+
 func test_a_clean_gin_table_shows_no_count_and_no_map() -> void:
 	var aids: TableAids = TableAids.of(CLEAN)
 	var stage: GinStage = _open(Duel.GameId.GIN, aids) as GinStage

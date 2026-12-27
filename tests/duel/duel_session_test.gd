@@ -300,3 +300,26 @@ func test_every_reaction_has_a_key_the_host_can_write_for() -> void:
 		_story(session, 400)
 		for cue: StringName in session.cues:
 			assert_bool(DuelReactions.KEYS.has(cue)).is_true()
+
+
+func test_review_distinguishes_alternatives_and_never_links_a_reply_across_a_count() -> void:
+	var journal: DuelJournal = DuelJournal.new(&"cribbage")
+	var view: CribbageView = CribbageView.new()
+	view.count = 8
+	var play: DuelMove = DuelTestSupport.move(CribbageGame.PLAY, "7D")
+	var coach: DuelChoice = DuelChoice.of(play, &"fifteen", "Make fifteen.")
+	journal.decision(view, play, coach)
+	assert_str(journal.review).contains("Coach agrees")
+	assert_str(journal.review).contains("Count before play: 8")
+	journal.decision(view, DuelTestSupport.move(CribbageGame.PLAY, "3H"), coach)
+	assert_str(journal.review).contains("Alternative")
+	var choice: String = journal.review
+	var count: DuelMove = DuelMove.of(CribbageGame.COUNT)
+	journal.decision(view, count, DuelChoice.of(count, &"count"))
+	var reply: DuelEvent = DuelEvent.new()
+	reply.side = Duel.Seat.OPPONENT
+	reply.text = "The next hand scores twelve."
+	reply.points = 12
+	journal.record(reply)
+	assert_str(journal.review).is_equal(choice)
+	assert_array(journal.history).contains([reply.text])

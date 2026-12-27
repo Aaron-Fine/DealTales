@@ -69,6 +69,21 @@ func test_story_can_branch_between_deals_and_finish_once() -> void:
 	assert_int(_endings.size()).is_equal(1)
 
 
+func test_hearts_honors_the_host_switches_and_returns_them_on_exit() -> void:
+	_host.fast = true
+	_host.muted = true
+	_host.reduced_motion = true
+	var setup: HandSetup = HostHandStory.make_setup(15, Hearts.Visibility.CONCEALED)
+	assert_bool(_host.start_hearts(&"pier", setup)).is_true()
+	var table: HandStage = _host.table as HandStage
+	assert_bool(table.fast and table.muted and table.reduced_motion).is_true()
+	assert_bool(table.hud.quick).is_true()
+	table.fast = false
+	table.exit_requested.emit()
+	assert_bool(_host.fast).is_false()
+	assert_bool(_host.muted and _host.reduced_motion).is_true()
+
+
 func test_hearts_returns_between_hands_and_round_trips_random_state() -> void:
 	var driver: HandSceneDriver = HandSceneDriver.new(get_tree())
 	var setup: HandSetup = HostHandStory.make_setup(15, Hearts.Visibility.CONCEALED)
@@ -246,3 +261,30 @@ func test_tools_fit_both_skins_and_hidden_tables_ignore_input() -> void:
 			assert_bool(_host.table.can_process()).is_true()
 			_host.table.emit_signal("exit_requested")
 	TableSkin.wear(previous)
+
+
+func test_progress_separates_coaching_figures_and_links_to_the_drill() -> void:
+	var page: StudyRoom = StudyRoom.new()
+	page.store = FrontStore.new("")
+	add_child(page)
+	var book: TableJournal = TableJournal.new(&"gin")
+	book.add("Knocks")
+	book.add("Deadwood at knock", 7)
+	page.store.track(book, true)
+	assert_str(page._next_goal("gin")).contains("With help")
+	assert_str(page._next_goal("gin")).contains("7.0 deadwood")
+	book = TableJournal.new(&"gin")
+	book.add("Knocks")
+	book.add("Deadwood at knock", 2)
+	page.store.track(book, false)
+	page._progress("gin")
+	assert_str(page._next_goal("gin")).contains("Solo")
+	assert_str(page._next_goal("gin")).contains("2.0 deadwood")
+	var practice: Button = page._column.get_child(-2) as Button
+	practice.pressed.emit()
+	assert_int(page.topic).is_equal(CardExercise.Topic.KNOCK)
+	page._back()
+	assert_object(page.exercise).is_null()
+	assert_str(page._return_game).is_equal("gin")
+	assert_int(page.store.progress_count("gin", true, "Hands")).is_equal(1)
+	page.free()

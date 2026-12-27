@@ -40,3 +40,11 @@ func test_exercises_are_repeatable_and_have_real_alternatives() -> void:
 			if topic == CardExercise.Topic.KNOCK:
 				choices[item.options[item.best()]] = true
 	assert_int(choices.size()).is_equal(2)
+
+
+func test_exercises_explain_the_coach_preference_even_after_a_different_choice() -> void:
+	for kind: CardExercise.Topic in [CardExercise.Topic.PASS, CardExercise.Topic.KNOCK]:
+		for number: int in range(1, 21):
+			var item: CardExercise = CardExercise.make(kind, number)
+			for index: int in range(item.options.size()):
+				assert_str(item.feedback(index)).contains("The coach")

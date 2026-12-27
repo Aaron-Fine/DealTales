@@ -314,6 +314,12 @@ func _move_of(kind: StringName) -> DuelMove:
 	return move
 
 
+func _apply_aids() -> void:
+	super()
+	if is_choosing() and _chosen != null:
+		_ask(_sum_text(_picked.is_empty() and _picked_builds.is_empty()))
+
+
 func _offer_moves() -> void:
 	_clear_actions()
 	if _chosen == null:
@@ -336,8 +342,40 @@ func _sum_text(nothing_picked: bool) -> String:
 	var name_of: String = HeartsRuleText.card_phrase(_chosen)
 	if nothing_picked:
 		return "%s: choose what it takes or joins, or leave it." % DuelText.capital(name_of)
+	var takes: Array[DuelMove] = _matching(CassinoGame.TAKE)
+	if not takes.is_empty():
+		if not aids.shows(TableAids.TALLY):
+			return (
+				"Your %s takes %s." % [_own_name(), _taken_text()]
+				if CassinoSums.has_number(_chosen)
+				else "A picture card takes its own rank."
+			)
+		var pile: Array[PlayingCard] = CassinoWorth.taken_by(_seen(), takes[0])
+		var points: int = CassinoWorth.points_in(pile)
+		var sweep: bool = (
+			_seen().counts_sweeps
+			and _picked.size() == _seen().loose.size()
+			and _picked_builds.size() == _seen().builds.size()
+		)
+		var groups: String = (
+			_taken_text() if CassinoSums.has_number(_chosen) else "matching pictures"
+		)
+		return (
+			"%s takes %s.   %d cards with yours   ·   %d in card points%s"
+			% [
+				DuelText.capital(name_of),
+				groups,
+				pile.size(),
+				points,
+				" + 1 sweep" if sweep else ""
+			]
+		)
 	if not CassinoSums.has_number(_chosen):
 		return "A picture card takes its own rank."
+	return _build_text()
+
+
+func _build_text() -> String:
 	var parts: Array[String] = []
 	var sum: int = 0
 	for card: PlayingCard in _picked:
@@ -352,8 +390,6 @@ func _sum_text(nothing_picked: bool) -> String:
 	var words: String = " + ".join(parts)
 	if parts.size() > 1:
 		words += " = %d" % sum
-	if not _matching(CassinoGame.TAKE).is_empty():
-		return "Your %s takes %s." % [_own_name(), _taken_text()]
 	var own: int = DuelGame.order(_chosen)
 	var yours: String = _own_name()
 	if parts.size() == 1:

@@ -18,6 +18,23 @@ signal talk_pressed
 signal skip_pressed
 signal keys_pressed
 
+## Shared wording keeps hints distinct from advice in all four games.
+const HELP: Dictionary[StringName, String] = {
+	&"advice": "See a suggested move and why it helps.",
+	&"hint": "Get a clue. Press G again for a second clue, then for advice.",
+	&"notes": "Open the notebook to review your decisions.",
+	&"trick": "Review the last trick, or all tricks after scoring.",
+	&"rules": "Read the rules in use at this table.",
+	&"settings": "Change sound, motion, speed and table helpers.",
+	&"talk": "Cycle through commentary levels.",
+	&"skip": "Speed through play until your next decision.",
+	&"pause": "Pause play to change settings or leave the table.",
+	&"keys": "Show or hide the table controls and shortcuts.",
+	&"menu": "Show or hide the table controls.",
+	&"again": "Start this deal over.",
+	&"fast": "Switch between normal and fast play.",
+}
+
 ## The row is out, not folded into one button.
 var _row: bool = true
 var _advice: bool = true
@@ -105,6 +122,8 @@ func _add(key: StringName, node_name: String, words: String, pressed: Signal) ->
 	var made: Button = ExampleStyle.small_button(words)
 	made.name = node_name
 	made.focus_mode = Control.FOCUS_NONE
+	made.tooltip_text = HELP[key]
+	made.accessibility_description = HELP[key]
 	made.pressed.connect(pressed.emit)
 	add_child(made)
 	_buttons[key] = made

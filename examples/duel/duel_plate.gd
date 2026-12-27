@@ -15,6 +15,8 @@ var active: bool = false:
 var _name: Label
 var _score: Label
 var _role: Label
+var _shine: Tween
+var _glint: float = 0.0
 var _shown: float = 0.0
 var _score_goal: int = 0
 var _count_up: Tween
@@ -85,9 +87,36 @@ func _show(value: float) -> void:
 	_score.text = str(roundi(value))
 
 
+## A short sweep of lamplight on the scorer's brass frame. Independent of
+## the scoring clock and restricted to the plate, clear of selectable cards.
+func shine(seconds: float) -> void:
+	if _shine != null:
+		_shine.kill()
+		_shine = null
+	_light(0.0)
+	if seconds > 0:
+		_shine = create_tween()
+		_shine.tween_method(_light, 0.0, 1.0, seconds)
+
+
+func _light(progress: float) -> void:
+	_glint = progress
+	queue_redraw()
+
+
 func _draw() -> void:
 	_box.border_color = TableSkin.worn().accent if active else Color(TableSkin.worn().gold, 0.6)
 	_box.set_border_width_all(3 if active else 1)
+	var glow: float = sin(PI * _glint) if _glint < 1.0 else 0.0
+	var skin: TableSkin = TableSkin.worn()
+	_box.shadow_color = Color(skin.gold, glow * 0.64)
+	_box.shadow_size = roundi(glow * 12)
 	draw_style_box(_box, Rect2(Vector2.ZERO, size))
+	if glow > 0.0:
+		for y: float in [1.0, SIZE.y - 1.0]:
+			var point: Vector2 = Vector2(18 + (SIZE.x - 36) * _glint, y)
+			var tail: Vector2 = Vector2.LEFT * 36 * glow
+			draw_line(point + tail, point, Color(skin.gold, glow), 3.5, true)
+			SuitArt.draw(self, PlayingCard.Suit.DIAMONDS, point, 8.0 * glow, skin.title)
 	if active:
 		draw_rect(Rect2(14.0, size.y - 9.0, size.x - 28.0, 3.0), TableSkin.worn().accent)
