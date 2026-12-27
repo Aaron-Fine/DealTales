@@ -135,9 +135,11 @@ func test_a_paused_hearts_hand_stands_still_and_goes_on() -> void:
 	var stage: HandStage = _open_hand()
 	assert_bool(await _driver.to_phase(HandObservation.Phase.PASS_INPUT)).is_true()
 	stage.board.sweep_seconds = 0.4
-	await _driver.pass_cards(HandSceneDriver.highest(_driver.learner_cards(), 3))
+	for card_id: StringName in HandSceneDriver.highest(_driver.learner_cards(), 3):
+		await _driver.pick(card_id)
+	# Pause before a slow display can finish the half-second exchange.
+	await _driver.press_in_frame([KEY_P, KEY_ESCAPE])
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_ANIMATING)
-	await _driver.press(KEY_ESCAPE)
 	assert_object(stage.pause_menu).is_not_null()
 	await get_tree().create_timer(0.9).timeout
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_ANIMATING)

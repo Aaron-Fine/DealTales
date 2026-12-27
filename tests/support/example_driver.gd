@@ -86,6 +86,14 @@ func press(keycode: Key) -> void:
 	await key_up(keycode)
 
 
+## Queue successive key presses without letting an animation tick between them.
+func press_in_frame(keys: Array[Key]) -> void:
+	for key: Key in keys:
+		_send(key, true)
+		_send(key, false)
+	await frames()
+
+
 ## Esc, then the entry of the pause that leaves, when a pause came up.
 func leave() -> void:
 	await press(KEY_ESCAPE)
