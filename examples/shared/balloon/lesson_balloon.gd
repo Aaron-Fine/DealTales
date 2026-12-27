@@ -362,7 +362,9 @@ func _is_on_exempt(event: InputEvent) -> bool:
 		return false
 	for control: Control in exempt:
 		if is_instance_valid(control) and control.is_visible_in_tree():
-			if control.get_global_rect().has_point(click.position):
+			if Rect2(Vector2.ZERO, control.size).has_point(
+				control.make_canvas_position_local(click.position)
+			):
 				return true
 	return false
 

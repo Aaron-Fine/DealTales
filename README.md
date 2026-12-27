@@ -28,7 +28,7 @@ just play-story   # a snowed-in evening around a match of Cribbage
 
 **At a table** press G for a hint. Ask again for the idea, then for the recommendation. A still gives the answer immediately. N opens a notebook of public plays. After scoring, open it for a turning point with the information available at the time and the subsequent outcome. These are teaching suggestions, not proof of an optimal play. The pause menu also offers the notebook and, on eligible turns, hints.
 
-**Writing a visual novel?** Duplicate the [encounter resource](examples/host/station_game.tres) and follow the [chapter integration guide](docs/visual-novel.md). The same host works with all four games.
+**Writing a visual novel?** Run `python3 tools/dev.py host-kit ../dealtales.zip` to prepare the rules, tables and assets for another Godot project. Duplicate the [encounter resource](examples/host/station_game.tres) and follow the [chapter integration guide](docs/visual-novel.md). The same host works with all four games.
 
 **Pause.** Esc at any table stops the game and offers Resume, Settings, Rules and Leave. It also says whether the match is kept when you leave. After the last deal of a match, and in the one-trick lesson, Esc leaves at once. R asks before it deals again once you have played or passed a card.
 

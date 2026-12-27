@@ -385,7 +385,7 @@ func celebrate_moon() -> void:
 func break_hearts(at: Vector2) -> void:
 	sound.play(TableSound.REFUSE, -10.0, 1.3)
 	if not reduced_motion and not skipping:
-		fx.heart(at - global_position, HEART_REACH)
+		fx.heart(fx.to_local(at), HEART_REACH)
 
 
 ## Public commentary alone triggers the reward or refusal.

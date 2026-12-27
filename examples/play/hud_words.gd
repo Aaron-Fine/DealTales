@@ -35,7 +35,10 @@ func hearts_fact_box() -> Rect2:
 ## of the facts, level with the line that says so, clear of every word.
 func hearts_fact_point(reach: float) -> Vector2:
 	var room: Rect2 = TableFx.heart_box(Vector2.ZERO, reach)
-	var x: float = facts_box().position.x - FACT_MARK_GAP - room.end.x
+	var x: float = (
+		facts_box().position.x
+		- (FACT_MARK_GAP + room.end.x) * _facts.get_global_transform().x.length()
+	)
 	return Vector2(x, hearts_fact_box().get_center().y)
 
 
@@ -63,5 +66,7 @@ static func box(label: Label, first: int, count: int) -> Rect2:
 		left = label.size.x - width
 	elif label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
 		left = (label.size.x - width) * 0.5
-	var origin: Vector2 = label.global_position + Vector2(left, first * pitch)
-	return Rect2(origin, Vector2(width, count * pitch))
+	return (
+		label.get_global_transform()
+		* Rect2(Vector2(left, first * pitch), Vector2(width, count * pitch))
+	)

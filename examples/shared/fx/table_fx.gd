@@ -127,7 +127,7 @@ func sweep(cards: Array[Card], to: Vector2, seconds: float) -> void:
 		var copy: LessonCardFace = LessonCardFace.new()
 		copy.card_resource = card.card_data
 		copy.card_size = Vector2i(card.size)
-		var center: Vector2 = card.get_global_transform() * card.pivot_offset - global_position
+		var center: Vector2 = to_local(card.get_global_transform() * card.pivot_offset)
 		copy.scale = card.scale
 		copy.rotation = card.rotation
 		_fly(copy, center - card.size * 0.5, to, seconds, 0.5)

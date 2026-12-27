@@ -732,6 +732,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.keycode == KEY_V:
 		set_reduced_motion(not reduced_motion)
 		_refresh_tools()
+	elif covers.rules_screen != null and key.keycode in [KEY_H, KEY_N]:
+		covers.close_page()
 	elif is_paused():
 		handled = false
 	elif key.keycode == KEY_QUESTION or key.unicode == 63:
@@ -743,7 +745,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _hint() -> void:
-	if not is_choosing() or balloon.is_waiting() or not aids.shows(TableAids.ADVICE):
+	if not is_choosing() or is_paused() or not aids.shows(TableAids.ADVICE):
 		return
 	if journal.hint_level >= 2:
 		advise()
@@ -768,7 +770,8 @@ func _hint() -> void:
 			"Protect your melds. Compare deadwood with how many draws could complete a new meld."
 		]
 	journal.assisted = true
-	balloon.show_text("Table", hints[journal.hint_level] + "   G · More", "", "", true)
+	var next: String = "G · More" if journal.hint_level == 0 else "G · Advice"
+	balloon.show_text("Table", hints[journal.hint_level] + "   " + next, "", "", true)
 	journal.hint_level += 1
 
 
@@ -813,6 +816,7 @@ func _refresh_tools() -> void:
 	for key: StringName in _tool_buttons:
 		_tool_buttons[key].visible = row or _unfolded
 	_tool_buttons[&"advice"].visible = (row or _unfolded) and aids.shows(TableAids.ADVICE)
+	_tool_buttons[&"hint"].visible = _tool_buttons[&"advice"].visible
 	_tool_buttons[&"menu"].visible = not row
 	_tool_buttons[&"menu"].text = "?  Close" if _unfolded else "?  Menu"
 	_switches.visible = row or _unfolded
@@ -936,11 +940,13 @@ func _build_tools() -> void:
 	_tools = HBoxContainer.new()
 	_tools.name = "Tools"
 	_tools.alignment = BoxContainer.ALIGNMENT_END
-	_tools.add_theme_constant_override("separation", 8)
+	_tools.add_theme_constant_override("separation", 5)
 	_tools.position = Vector2(340.0, 10.0)
 	_tools.custom_minimum_size = Vector2(920.0, 0.0)
 	add_child(_tools)
-	_add_tool(&"advice", CastNames.put_in("A  What would Emily do?"), advise)
+	_add_tool(&"advice", "A  Advice", advise)
+	_add_tool(&"hint", "G  Hint", _hint)
+	_add_tool(&"notes", "N  Notes", covers.open_rules.bind(true))
 	_add_tool(&"rules", "H  Rules", open_rules)
 	_add_tool(&"settings", "O  Settings", covers.open_settings)
 	_add_tool(&"talk", "", cycle_talk)

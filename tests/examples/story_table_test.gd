@@ -165,3 +165,84 @@ func test_author_can_duplicate_a_resource_without_changing_the_front_door() -> v
 	other.game = CardEncounter.Game.GIN
 	assert_bool(other.play(_host, _save)).is_false()
 	assert_bool(chapter.play(_host, _save)).is_true()
+
+
+func test_story_fits_a_resized_panel_and_restores_focus() -> void:
+	var prior: Button = Button.new()
+	add_child(prior)
+	prior.grab_focus()
+	_host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_host.size = Vector2(800, 600)
+	var chapter: CardEncounter = CardEncounter.new()
+	chapter.encounter_id = &"resize"
+	for game: CardEncounter.Game in CardEncounter.Game.values():
+		chapter.game = game
+		assert_bool(chapter.play(_host)).is_true()
+		await get_tree().process_frame
+		assert_vector(_host.table.size).is_equal(Vector2(1280, 720))
+		assert_vector(_host.table.get_global_rect().size).is_equal(Vector2(800, 450))
+		assert_vector(_host.table.get_global_rect().position).is_equal(
+			_host.global_position + Vector2(0, 75)
+		)
+		_host.size = Vector2(1920, 900)
+		assert_vector(_host.table.get_global_rect().size).is_equal(Vector2(1600, 900))
+		assert_vector(_host.table.get_global_rect().position).is_equal(
+			_host.global_position + Vector2(160, 0)
+		)
+		_host.table.emit_signal("exit_requested")
+		assert_bool(prior.has_focus()).is_true()
+		_host.size = Vector2(800, 600)
+	prior.free()
+
+
+func test_more_advances_the_open_hint_without_playing_a_card() -> void:
+	assert_bool(_host.start_duel(&"pier", DuelSetup.of(Duel.GameId.CASSINO, 21))).is_true()
+	var table: DuelStage = _host.table as DuelStage
+	assert_bool(DuelTablePlayer.new(table).to_turn()).is_true()
+	var initial: String = table.session.view().fingerprint()
+	var key: InputEventKey = InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_G
+	for step: int in range(3):
+		table._unhandled_key_input(key)
+		assert_bool(table.balloon.is_waiting()).is_true()
+		assert_int(table.journal.hint_level).is_equal(mini(step + 1, 2))
+	assert_bool(table.balloon.line_text().contains("G ·")).is_false()
+	assert_str(table.session.view().fingerprint()).is_equal(initial)
+
+
+func test_tools_fit_both_skins_and_hidden_tables_ignore_input() -> void:
+	var previous: TableSkin = TableSkin.worn()
+	var daylight: TableSkin = load("res://examples/skins/daylight/daylight.tres")
+	for skin: TableSkin in [previous, daylight]:
+		TableSkin.wear(skin)
+		var chapter: CardEncounter = CardEncounter.new()
+		chapter.encounter_id = &"toolbar"
+		for game: CardEncounter.Game in CardEncounter.Game.values():
+			chapter.game = game
+			assert_bool(chapter.play(_host)).is_true()
+			await get_tree().process_frame
+			var tools: HBoxContainer
+			if _host.table is HandStage:
+				tools = (_host.table as HandStage).hud.tools
+			else:
+				tools = _host.table.get_node("Tools") as HBoxContainer
+			assert_float(tools.position.x + tools.get_combined_minimum_size().x).is_less_equal(
+				1260.0
+			)
+			for label: String in ["G  Hint", "A  Advice", "N  Notes", "Esc  Pause"]:
+				var found: bool = false
+				for child: Node in tools.get_children():
+					if (
+						child is Button
+						and (child as Button).text == label
+						and (child as Button).visible
+					):
+						found = true
+				assert_bool(found).is_true()
+			_host.hide()
+			assert_bool(_host.table.can_process()).is_false()
+			_host.show()
+			assert_bool(_host.table.can_process()).is_true()
+			_host.table.emit_signal("exit_requested")
+	TableSkin.wear(previous)

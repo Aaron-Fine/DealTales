@@ -7,6 +7,9 @@ extends HBoxContainer
 ## table they fold into the last one. They take clicks and never keyboard
 ## focus, which stays with the cards. The stage decides what each press does.
 
+signal hint_pressed
+signal notes_pressed
+signal pause_pressed
 signal advice_pressed
 signal trick_pressed
 signal rules_pressed
@@ -25,13 +28,16 @@ var _buttons: Dictionary[StringName, Button] = {}
 func _init() -> void:
 	name = "TableTools"
 	alignment = BoxContainer.ALIGNMENT_END
-	add_theme_constant_override("separation", 8)
+	add_theme_constant_override("separation", 4)
 	_add(&"advice", "AdviceTool", "A  Advice", advice_pressed)
+	_add(&"hint", "HintTool", "G  Hint", hint_pressed)
+	_add(&"notes", "NotesTool", "N  Notes", notes_pressed)
 	_add(&"trick", "TrickTool", "T  Last trick", trick_pressed)
 	_add(&"rules", "RulesTool", "H  Rules", rules_pressed)
 	_add(&"settings", "SettingsTool", "O  Settings", settings_pressed)
 	_add(&"talk", "TalkTool", "C  Commentary: off", talk_pressed)
-	_add(&"skip", "SkipTool", "S  Skip to my turn", skip_pressed)
+	_add(&"skip", "SkipTool", "S  Skip", skip_pressed)
+	_add(&"pause", "PauseTool", "Esc  Pause", pause_pressed)
 	_add(&"keys", "KeysTool", "?  Keys", keys_pressed)
 	_buttons[&"trick"].disabled = true
 
@@ -63,6 +69,7 @@ func _arrange() -> void:
 	for made: Button in _buttons.values():
 		made.visible = _row or _unfolded
 	_buttons[&"advice"].visible = _advice and (_row or _unfolded)
+	_buttons[&"hint"].visible = _buttons[&"advice"].visible
 	_buttons[&"keys"].visible = true
 	_buttons[&"keys"].text = "?  Keys" if _row else ("?  Close" if _unfolded else "?  Menu")
 

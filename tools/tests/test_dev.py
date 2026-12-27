@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -34,6 +35,30 @@ IMPORT_NOISE = [
     "ERROR: 10 RID allocations of type 'PN13RendererDummy14TextureStorage12DummyTextureE' "
     "were leaked at exit.",
 ]
+
+
+class HostKitTest(unittest.TestCase):
+    def test_kit_preserves_paths_and_excludes_host_settings_and_local_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            for name in ("examples/a file.gd", "addons/dealtales/game.gd", "project.godot",
+                         "addons/gdUnit4/test.gd", "LICENSE", "tests/test.gd"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text("fixture", encoding="utf-8")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            (root / "examples/save.json").touch()
+            archive = root / "my novel.zip"
+            dev.write_host_kit(root, archive)
+            with zipfile.ZipFile(archive) as kit:
+                self.assertCountEqual(kit.namelist(), [
+                    "examples/a file.gd", "addons/dealtales/game.gd", "DealTales-notes/LICENSE"
+                ])
+            with self.assertRaisesRegex(dev.DevError, "exists"):
+                dev.write_host_kit(root, archive)
+            (root / "examples/a file.gd").unlink()
+            with self.assertRaisesRegex(dev.DevError, "Missing"):
+                dev.write_host_kit(root, root / "missing.zip")
 
 
 class ExitNoiseTest(unittest.TestCase):

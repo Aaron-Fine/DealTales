@@ -531,8 +531,8 @@ func _text(text: String, font_size: int, bold: bool, box: Rect2) -> Label:
 
 
 func _build_tools() -> void:
-	_tools.position = Vector2(460.0, 8.0)
-	_tools.size = Vector2(800.0, 30.0)
+	_tools.position = Vector2(340.0, 8.0)
+	_tools.size = Vector2(920.0, 30.0)
 	add_child(_tools)
 
 

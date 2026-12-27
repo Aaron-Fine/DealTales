@@ -316,6 +316,42 @@ def cmd_check(_args: argparse.Namespace) -> None:
     run_engine(engine, ["--script", "res://tools/check.gd"], "native project validation")
 
 
+def host_files(root: Path) -> list[Path]:
+    """Only tracked sources and notices, never an import cache or a user's save."""
+    paths = ["addons/dealtales", "examples", "LICENSE", "dependencies.toml",
+             "docs/provenance.md", "docs/visual-novel.md", "docs/using-it.md"]
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *paths], cwd=root)
+    files = [Path(os.fsdecode(item)) for item in tracked.split(b"\0") if item]
+    for path in files:
+        source = root / path
+        if not source.is_file() or source.resolve() != root.resolve() / path:
+            raise DevError(f"Missing or linked host source: {path}")
+    return files
+
+
+def write_host_kit(root: Path, output: Path) -> None:
+    files = host_files(root)
+    if not files:
+        raise DevError("No tracked host sources. Run from a DealTales checkout.")
+    try:
+        with zipfile.ZipFile(output, "x", compression=zipfile.ZIP_DEFLATED) as kit:
+            for path in files:
+                name = path.as_posix()
+                if path.parts[0] not in ("addons", "examples"):
+                    name = "DealTales-notes/" + path.name
+                kit.write(root / path, name)
+    except FileExistsError as error:
+        raise DevError(f"{output} exists. Choose a new archive name.") from error
+
+
+def cmd_host_kit(args: argparse.Namespace) -> None:
+    try:
+        write_host_kit(ROOT, Path(args.archive))
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise DevError(f"Could not prepare host kit: {error}") from error
+    print(f"Created {args.archive}. Install the two runtime plug-ins listed in DealTales-notes/dependencies.toml.")
+
+
 def cmd_setup(_args: argparse.Namespace) -> None:
     data = manifest()
     engine, version = check_engine()
@@ -1656,6 +1692,9 @@ def main() -> int:
     commands.add_parser(
         "isolation", help="play the lesson in a project with no plug-in installed"
     ).set_defaults(handler=cmd_isolation)
+    kit = commands.add_parser("host-kit", help="pack the tables and rules for a visual novel")
+    kit.add_argument("archive", help="new zip file to create")
+    kit.set_defaults(handler=cmd_host_kit)
     fetch = commands.add_parser("fetch-godot", help="download and verify the pinned engine")
     fetch.add_argument("directory")
     fetch.set_defaults(handler=cmd_fetch_godot)

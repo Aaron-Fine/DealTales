@@ -79,7 +79,7 @@ func _progress() -> void:
 	for game: String in ["hearts", "cassino", "cribbage", "gin"]:
 		_words(
 			(
-				game.capitalize()
+				("Gin Rummy" if game == "gin" else game.capitalize())
 				+ "\n"
 				+ store.progress_text(game, false)
 				+ "\n"
@@ -99,8 +99,8 @@ func start(kind: CardExercise.Topic) -> void:
 	_words(exercise.goal + "\n" + exercise.question)
 	for i: int in range(exercise.options.size()):
 		_choices.append(_button(exercise.options[i], answer.bind(i)))
-	_response = _words("Choose a play or ask for a hint.")
-	_hint = _button("Hint", hint)
+	_response = _words("Choose a play, press G for a hint or A for advice.")
+	_hint = _button("G  Hint", hint)
 	_button("Back (Esc)", home)
 	_choices[0].grab_focus()
 
@@ -111,7 +111,7 @@ func hint() -> void:
 		return
 	_response.text = exercise.hints[_level]
 	_level += 1
-	_hint.text = "Explain" if _level == 1 else "Show recommendation"
+	_hint.text = "G  Explain" if _level == 1 else "G  Advice"
 
 
 func answer(index: int) -> void:
@@ -125,6 +125,21 @@ func answer(index: int) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if (
+		key != null
+		and key.pressed
+		and not key.echo
+		and exercise != null
+		and not _choices[0].disabled
+	):
+		if key.keycode in [KEY_G, KEY_A]:
+			get_viewport().set_input_as_handled()
+			if key.keycode == KEY_G:
+				hint()
+			else:
+				answer(exercise.best())
+			return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		if _home:

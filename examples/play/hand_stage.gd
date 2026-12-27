@@ -180,6 +180,9 @@ func _ready() -> void:
 	_balloon.exempt = _hud.tools.controls()
 	_board.table_rebuilt.connect(_update_tools)
 	_hud.tools.advice_pressed.connect(show_advice)
+	_hud.tools.hint_pressed.connect(_hint)
+	_hud.tools.notes_pressed.connect(open_rules.bind(true))
+	_hud.tools.pause_pressed.connect(pause)
 	_hud.tools.trick_pressed.connect(show_previous_trick)
 	_hud.tools.rules_pressed.connect(open_rules)
 	_hud.tools.settings_pressed.connect(open_settings)
@@ -426,7 +429,8 @@ func _hint() -> void:
 			"A low lead can hand control to another seat. Check for known voids."
 		]
 	book.assisted = true
-	_hud.set_line(hints[book.hint_level] + "   G · More")
+	var next: String = "G · More" if book.hint_level == 0 else "G · Advice"
+	_hud.set_line(hints[book.hint_level] + "   " + next)
 	book.hint_level += 1
 
 

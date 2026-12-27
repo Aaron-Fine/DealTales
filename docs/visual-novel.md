@@ -2,6 +2,21 @@
 
 A ticket clerk offers a shortcut if you beat him at Cribbage. You want to write the two conversations that follow and return to your own dialogue scene between deals. The [sample encounter](../examples/host/station_game.tres) supplies the game and the names of the branches. The novel supplies the words.
 
+## Move the tables into another project
+
+From a DealTales Git checkout, run `python3 tools/dev.py host-kit ../dealtales.zip` with Python 3.11 or later. The command packages the working copies of tracked rules, tables, assets and notices. It needs no engine or development plug-ins. Choose a new archive name each time. Untracked files, tests, editor caches, the standalone project settings and third-party plug-ins stay out.
+
+1. Unpack into a staging folder. Compare the paths with your project first. Godot class names are global. Resolve collisions before copying files.
+2. Copy `addons/dealtales/` and the full `examples/` tree to those same paths under your project root. The supplied scenes use absolute `res://` paths. Keep the bundled notices in `DealTales-notes/` and the asset licenses. The novel keeps its own main scene, input map and window settings.
+3. Install the Simple Cards and Dialogue Manager versions marked `runtime = true` in `DealTales-notes/dependencies.toml`. Enable both editor plug-ins. Check that the project has exactly one autoload named `CardGlobal` pointing to `res://addons/simple_cards/card_global.gd` and one named `DialogueManager` pointing to `res://addons/dialogue_manager/dialogue_manager.gd`. Let Godot finish importing the dialogue and assets.
+4. Try the sample encounter before writing a chapter. Use the pinned Godot 4.7.2 build for parity. For a custom UI, copying only `addons/dealtales/` gives you the rules and opponents without either plug-in.
+
+## Fit the table to the novel
+
+Give the table a parent Control with the space you want to use. It centers a 1280×720 layout inside that rectangle at a uniform scale and follows resizes. Place the parent's edges inside any device safe area. Wide or tall panels leave unused margins. Text and buttons shrink along with the cards, so use a landscape panel as large as practical. This layout does not reflow for phones.
+
+The table captures pointer input within its panel while mounted. Hiding the wrapper disables processing for the table. On exit the wrapper restores focus if the previous control is still available. Keep the novel's own dialogue shortcuts suspended during play, especially handlers in `_input` that run before Godot routes keys to controls.
+
 ## Add an encounter
 
 1. Use the Godot project with its example tables and pinned plug-ins. Add a [StoryTable](../examples/host/story_table.gd) as a full-rect child of your novel's UI. Keep the chapter controller alive and suspend its own advance and skip inputs during play.

@@ -11,8 +11,9 @@ For all four games in a visual novel, start with [a reusable encounter](visual-n
 | You want | Copy |
 |---|---|
 | The rules, the opponents and what they say, with your own table | `addons/dealtales/` alone. It needs no other add-on. `tools/isolation_smoke.gd` plays all four games in a project that holds nothing else. |
-| The two-player tables too | Also `examples/duel/`, `examples/shared/` and `examples/front/`, with Simple Cards and Dialogue Manager at the commits in [the manifest](../dependencies.toml). |
-| The Hearts table and its stories | Also `examples/play/`, `examples/lesson/` and `examples/host/`. |
+| Any supplied table, including a story encounter | Copy the full `examples/` tree alongside `addons/dealtales/`, including fonts, sounds, skins and menus. Install Simple Cards and Dialogue Manager at the commits in [the manifest](../dependencies.toml). |
+
+Use the [host kit instructions](visual-novel.md#move-the-tables-into-another-project) to prepare a ZIP without the standalone project settings.
 
 Keep the license headers and notices. See [CONTRIBUTING](../CONTRIBUTING.md) and [the sources](provenance.md).
 

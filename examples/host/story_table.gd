@@ -13,11 +13,15 @@ signal left(data: Dictionary)
 enum Outcome { WON, LOST, TIED }
 const PLAY: PackedScene = preload("res://examples/play/play.tscn")
 
+const DESIGN_SIZE: Vector2 = Vector2(1280, 720)
+
 var aids: TableAids = TableAids.new()
 var fast: bool = false
 var muted: bool = false
 var reduced_motion: bool = false
 var table: Control
+var _surface: Control = Control.new()
+var _prior_focus: Control
 var _id: StringName
 var _saved: Dictionary = {}
 var _hearts: HandStage
@@ -27,6 +31,32 @@ var _duel: DuelStage
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	clip_contents = true
+	_surface.size = DESIGN_SIZE
+	_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_surface)
+	resized.connect(_fit)
+	visibility_changed.connect(_sync_visibility)
+	_sync_visibility()
+	_fit()
+
+
+func _fit() -> void:
+	var ratio: Vector2 = size / DESIGN_SIZE
+	_surface.scale = Vector2.ONE * maxf(0.001, minf(ratio.x, ratio.y))
+	_surface.position = (size - DESIGN_SIZE * _surface.scale) * 0.5
+
+
+func _sync_visibility() -> void:
+	_surface.process_mode = PROCESS_MODE_INHERIT if is_visible_in_tree() else PROCESS_MODE_DISABLED
+
+
+func _mount() -> void:
+	_prior_focus = get_viewport().gui_get_focus_owner()
+	if _prior_focus != null:
+		_prior_focus.release_focus()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_surface.add_child(table)
 
 
 func start_hearts(story: StringName, setup: HandSetup) -> bool:
@@ -45,7 +75,7 @@ func start_hearts(story: StringName, setup: HandSetup) -> bool:
 	_hearts.continue_requested.connect(_complete_hearts)
 	_hearts.leave_note = "Leaving returns to the story. Only completed hands are kept."
 	table = _hearts
-	add_child(table)
+	_mount()
 	_hearts.muted = muted
 	_hearts.settings.fast = fast
 	_hearts.session.hand_completed.connect(_hand)
@@ -78,7 +108,7 @@ func start_duel(story: StringName, setup: DuelSetup) -> bool:
 	_duel.exit_requested.connect(_leave)
 	_duel.leave_note = DuelTables.kept_note.bind(_duel)
 	table = _duel
-	add_child(table)
+	_mount()
 	return true
 
 
@@ -181,8 +211,13 @@ func _detach() -> void:
 		fast = _hearts.fast
 		reduced_motion = _hearts.reduced_motion
 	table.hide()
-	remove_child(table)
+	_surface.remove_child(table)
 	table.queue_free()
 	table = null
 	_duel = null
 	_hearts = null
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var prior: Control = _prior_focus if is_instance_valid(_prior_focus) else null
+	_prior_focus = null
+	if is_instance_valid(prior) and prior.is_visible_in_tree() and prior.focus_mode != FOCUS_NONE:
+		prior.grab_focus()
