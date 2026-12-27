@@ -66,7 +66,11 @@ jobs:
           curl -fLsS --retry 3 "$url" -o "$RUNNER_TEMP/godot.zip"
           cd "$RUNNER_TEMP"
           test "$digest" = "sha256:$(${{ matrix.python }} -c 'import hashlib; print(hashlib.file_digest(open("godot.zip","rb"),"sha256").hexdigest())')"
-          unzip -q godot.zip -d engine
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python -m zipfile -e godot.zip engine
+          else
+            unzip -q godot.zip -d engine
+          fi
       - name: Import, mount all four games three times and check shutdown
         env:
           GODOT: ${{ runner.temp }}/engine/${{ matrix.engine }}
