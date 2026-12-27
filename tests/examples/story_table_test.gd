@@ -103,9 +103,18 @@ func test_practice_and_progress_stay_separate() -> void:
 	add_child(page)
 	for topic: CardExercise.Topic in CardExercise.Topic.values():
 		page.start(topic)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var strip: Control = page._column.get_node("Position") as Control
+		var first: LessonCardFace = strip.get_child(1).get_child(0) as LessonCardFace
+		assert_object(CardPicture.card_of(first)).is_equal(page.exercise.hand[0])
+		assert_bool(strip.get_global_rect().end.x <= 1280.0).is_true()
 		page.hint()
 		page.hint()
 		page.answer(page.exercise.best())
+		await get_tree().process_frame
+		await get_tree().process_frame
+		assert_bool(page._column.get_global_rect().end.y <= 720.0).is_true()
 		assert_bool(page.store.progress_text("gin", true).contains("No completed")).is_true()
 	var book: TableJournal = TableJournal.new(&"gin")
 	book.assisted = true

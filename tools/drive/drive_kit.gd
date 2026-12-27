@@ -57,7 +57,10 @@ func _announce(scene_name: String, route: String, method: String) -> void:
 ## and that is a failure too.
 func _finish(minimum_checks: int) -> void:
 	# Audio mixes in real time even when --fixed-fps advances hundreds of
-	# frames per second. Let the last clip finish and release its playback.
+	# frames per second. Stop the last playback before draining the mixer.
+	# Some of the clips last longer than the shutdown grace period.
+	for node: Node in get_tree().root.find_children("*", "TableSound", true, false):
+		(node as TableSound).halt()
 	var deadline: int = Time.get_ticks_msec() + 650
 	await _pause(0.65)
 	while Time.get_ticks_msec() < deadline:

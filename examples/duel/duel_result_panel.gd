@@ -126,7 +126,12 @@ func challenge() -> String:
 	match result.game:
 		Duel.GameId.CASSINO:
 			if figures.get("Sweeps", 0) > 0:
-				return "Take more than half the deck, at least 27 cards."
+				var captured: int = figures.get("Cards captured", 0)
+				return (
+					"Beat your haul of %d cards in one deal." % captured
+					if captured >= 27 and captured < 52
+					else "Take at least 27 cards in one deal."
+				)
 			return "Clear the table in a single capture."
 		Duel.GameId.CRIBBAGE:
 			if figures.get("Pegging points", 0) >= 4:

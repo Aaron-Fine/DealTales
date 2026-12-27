@@ -78,6 +78,13 @@ func _run() -> void:
 		await _drive_match()
 	else:
 		await _drive_hand(route)
+	# Play again starts a fresh deal. Tear it down while the mixer can
+	# still release its voices, before the final shutdown checks.
+	if is_instance_valid(_stage):
+		var last_table: WeakRef = weakref(_stage)
+		_stage.queue_free()
+		await get_tree().process_frame
+		_check(last_table.get_ref() == null, "the final hand leaves the tree and is freed")
 	var minimum: int = MINIMUM_CHECKS.get(route, 1000)
 	await _finish(minimum)
 

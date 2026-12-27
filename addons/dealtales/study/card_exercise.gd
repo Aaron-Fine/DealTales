@@ -10,6 +10,9 @@ const TITLES: Array[String] = [
 	"Cribbage · Pegging",
 	"Gin · Knock or wait"
 ]
+## The public position as structured cards for hosts that draw their own table.
+var hand: Array[PlayingCard] = []
+var table: Array[PlayingCard] = []
 var question: String
 var options: Array[String] = []
 var explanations: Array[String] = []
@@ -65,6 +68,7 @@ func _add(label: String, why: String, value: float) -> void:
 func _passing(cards: Array[PlayingCard]) -> void:
 	goal = "Which pass would the coach prefer? Other passes can be legal too."
 	cards.sort_custom(PlayingCard.hand_order)
+	hand = cards.duplicate()
 	question = "Pass three to the left.   Your hand   %s" % DuelView.ids(cards)
 	hints = [
 		"How many spades protect your high cards?",
@@ -134,6 +138,8 @@ func _captures(seen: CassinoView) -> bool:
 	)
 	if takes.size() < 2 or takes[0].cards.size() == takes[-1].cards.size():
 		return false
+	hand = seen.hand.duplicate()
+	table = seen.loose.duplicate()
 	question = (
 		"Your hand   %s     •     Table   %s" % [DuelView.ids(seen.hand), DuelView.ids(seen.loose)]
 	)
@@ -149,6 +155,7 @@ func _captures(seen: CassinoView) -> bool:
 
 
 func _keep(cards: Array[PlayingCard], mine: bool) -> void:
+	hand = cards.duplicate()
 	goal = "Which discard gives the best estimated net count?"
 	question = "%s crib     •     %s" % ["Your" if mine else "Opponent’s", DuelView.ids(cards)]
 	hints = [
@@ -175,11 +182,13 @@ func _peg(deck: Array[PlayingCard]) -> void:
 		"Pairing scores two. A third of that rank could score six in reply."
 	]
 	var lead: PlayingCard = deck[0]
+	table.append(lead)
 	question = "They led %s. Count %d. Which card do you play?" % [lead.id, DuelGame.pips(lead)]
 	for card: PlayingCard in deck.slice(1):
 		var peg: CribbagePeg = CribbagePeg.of([lead, card])
 		if values.has(float(peg.points)):
 			continue
+		hand.append(card)
 		_add(
 			String(card.id),
 			(
@@ -212,6 +221,7 @@ func _knock(rng: DealRandom) -> void:
 			][rng.next_below(3)]
 		)
 	)
+	hand = seen.hand.duplicate()
 	seen.stock_count = 3 + rng.next_below(27)
 	seen.other_count = 10
 	for card: PlayingCard in rng.shuffled_deck():

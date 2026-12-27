@@ -174,12 +174,45 @@ func start(kind: CardExercise.Topic) -> void:
 	_clear(CardExercise.TITLES[kind])
 	_words("C · clubs      D · diamonds      H · hearts      S · spades      T · ten")
 	_words(exercise.goal + "\n" + exercise.question)
+	_illustrate()
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	_column.add_child(row)
 	for i: int in range(exercise.options.size()):
-		_choices.append(_button(exercise.options[i], answer.bind(i)))
+		var option: Button = ExampleStyle.button(exercise.options[i], 19)
+		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		option.pressed.connect(answer.bind(i))
+		row.add_child(option)
+		_choices.append(option)
 	_response = _words("Choose a play, press G for a hint or A for advice.")
 	_hint = _button("G  Hint", hint)
 	_button("Back (Esc)", _back)
 	_choices[0].grab_focus()
+
+
+## Keep the words for readers who use text, with the same faces as a real hand.
+func _illustrate() -> void:
+	var strip: HBoxContainer = HBoxContainer.new()
+	strip.name = "Position"
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation", 24)
+	_column.add_child(strip)
+	_cards(strip, "Your hand", exercise.hand)
+	if not exercise.table.is_empty():
+		_cards(strip, "Table", exercise.table)
+
+
+func _cards(strip: HBoxContainer, title: String, cards: Array[PlayingCard]) -> void:
+	var label: Label = ExampleStyle.title(title, 20)
+	strip.add_child(label)
+	var group: Control = Control.new()
+	var step: float = minf(78.0, 745.0 / cards.size())
+	group.custom_minimum_size = Vector2(step * (cards.size() - 1) + 72.0, 112.0)
+	strip.add_child(group)
+	for index: int in range(cards.size()):
+		var face: LessonCardFace = CardPicture.make(cards[index], 0.74)
+		face.position = Vector2(index * step, 4)
+		group.add_child(face)
 
 
 func hint() -> void:

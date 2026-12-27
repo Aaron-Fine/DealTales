@@ -361,12 +361,12 @@ func _sum_text(nothing_picked: bool) -> String:
 			_taken_text() if CassinoSums.has_number(_chosen) else "matching pictures"
 		)
 		return (
-			"%s takes %s.   %d cards with yours   ·   %d in card points%s"
+			"%s takes %s.   %d cards with yours   ·   %s from cards%s"
 			% [
 				DuelText.capital(name_of),
 				groups,
 				pile.size(),
-				points,
+				DuelText.points(points),
 				" + 1 sweep" if sweep else ""
 			]
 		)

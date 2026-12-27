@@ -298,11 +298,11 @@ func test_capture_preview_counts_the_played_ten_and_obeys_the_sweep_rule() -> vo
 	stage._picked = DuelTestSupport.cards("4D 6C TS")
 	stage._seen().counts_sweeps = true
 	assert_str(stage._sum_text(false)).contains("4 cards with yours")
-	assert_str(stage._sum_text(false)).contains("2 in card points + 1 sweep")
+	assert_str(stage._sum_text(false)).contains("2 points from cards + 1 sweep")
 	stage._seen().counts_sweeps = false
 	assert_bool(stage._sum_text(false).contains("sweep")).is_false()
 	stage.aids.use(TableAids.Level.CLEAN)
-	assert_bool(stage.prompt_text().contains("card points")).is_false()
+	assert_bool(stage.prompt_text().contains("from cards")).is_false()
 
 
 func test_crib_preview_is_the_same_keep_as_the_planner_and_can_be_hidden() -> void:
