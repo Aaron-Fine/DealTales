@@ -10,7 +10,7 @@ dev := python + " tools/dev.py"
 owned := "addons/dealtales examples tests tools"
 gdformat := ".venv/bin/gdformat"
 gdlint := ".venv/bin/gdlint"
-reports := "reports"
+reports := "build/reports"
 screenshots := "build/screenshots"
 export := "build/linux"
 
@@ -41,22 +41,22 @@ lint:
 check:
     {{ dev }} check
 
+# The suites are dealt out over several engines, `--jobs` of them, each
+# with a user folder of its own. Underlying call: `$GODOT --headless --path .
+# -s -d --remote-debug tcp://127.0.0.1:0
+# res://addons/gdUnit4/bin/GdUnitCmdTool.gd --ignoreHeadlessMode -c -a SUITE`.
 # The --remote-debug port is never bound. It keeps a parse error from
 # dropping the engine into its interactive debugger. The isolation step
 # plays the lesson in an empty project that holds only addons/dealtales.
 # Run the headless GdUnit4 tests and require a report with tests in it.
 test:
-    rm -rf {{ reports }}
-    timeout 600 {{ godot }} --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 \
-        res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
-        --ignoreHeadlessMode -c -a res://tests -rd res://{{ reports }}
-    {{ dev }} test-report {{ reports }}
+    {{ dev }} test {{ reports }}
     {{ dev }} isolation
 
 # `just test` runs the same suites headless. This run has a display and a
 # renderer, so focus, layout and drawing code really execute. Underlying
 # call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path . -s
-# res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/examples`.
+# res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a SUITE`, one display each.
 # Run the example scene tests on a private Xvfb display.
 test-scenes:
     {{ dev }} test-scenes build/reports-scenes
@@ -72,6 +72,23 @@ test-tools:
 # Play COUNT generated legal hands and check the invariants at every step.
 test-random count="10000" start="0":
     timeout 1800 {{ godot }} --headless --path . --script res://tools/random_runs.gd \
+        -- --count={{ count }} --start={{ start }}
+
+# Underlying call: `$GODOT --headless --path . --script
+# res://tools/technique_bench.gd -- --game=KEY --who=KEY --seconds=N`. The
+# script takes --only=KEY,KEY and --shard=N too, for more matches at once.
+# Play somebody against the same player with one technique less, in turn.
+bench-techniques game="cassino" who="emily" seconds="50":
+    timeout 600 {{ godot }} --headless --path . --script res://tools/technique_bench.gd \
+        -- --game={{ game }} --who={{ who }} --seconds={{ seconds }}
+
+# Underlying call: `$GODOT --headless --path . --script
+# res://tools/duel_runs.gd -- --count=N --start=N`. A run is named by its
+# number: it picks the game, its rules, the deal and who plays. A range from
+# 0 also prints how often each character beats the others.
+# Play COUNT matches of Cassino, Cribbage and Gin and check every step.
+test-duels count="600" start="0":
+    timeout 1800 {{ godot }} --headless --path . --script res://tools/duel_runs.gd \
         -- --count={{ count }} --start={{ start }}
 
 # Underlying call: `$GODOT --headless --path . --script
@@ -96,7 +113,7 @@ verify: doctor lint check check-typing test-tools test
 play:
     {{ godot }} --path .
 
-# Launch a full hand of Hearts with the standard rules.
+# Launch a full hand of Hearts with the standard rules, the other hands face down.
 play-hand:
     {{ godot }} --path . res://examples/play/play.tscn
 
@@ -107,6 +124,10 @@ play-lesson:
 # Launch the host story, which starts the lesson and reads its result.
 play-host:
     {{ godot }} --path . res://examples/host/host.tscn
+
+# Launch the cribbage story: a match for two with talk between the deals.
+play-story:
+    {{ godot }} --path . res://examples/host/host_duel.tscn
 
 # Underlying call: `xvfb-run -a -s "-screen 0 1280x720x24" $GODOT --path .
 # --script res://tools/drive/drive.gd -- --scene=lesson --route=king

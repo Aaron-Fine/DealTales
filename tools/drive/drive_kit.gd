@@ -20,6 +20,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		var pair: PackedStringArray = argument.trim_prefix("--").split("=", true, 1)
 		_arguments[pair[0]] = pair[1] if pair.size() > 1 else "1"
+	# --skin=res://....tres shows the same run in another look.
+	if _arguments.has("skin"):
+		TableSkin.wear(load(_arguments["skin"]) as TableSkin)
 
 
 func _announce(scene_name: String, route: String, method: String) -> void:
@@ -53,8 +56,16 @@ func _announce(scene_name: String, route: String, method: String) -> void:
 ## Prints the verdict and quits. A run that stopped early has few checks,
 ## and that is a failure too.
 func _finish(minimum_checks: int) -> void:
-	# Let the last sound finish and the mixer release its playback.
+	# Audio mixes in real time even when --fixed-fps advances hundreds of
+	# frames per second. Stop the last playback before draining the mixer.
+	# Some of the clips last longer than the shutdown grace period.
+	for node: Node in get_tree().root.find_children("*", "TableSound", true, false):
+		(node as TableSound).halt()
+	var deadline: int = Time.get_ticks_msec() + 650
 	await _pause(0.65)
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(5)
+		await get_tree().process_frame
 	for failure: String in _failures:
 		printerr("DRIVE CHECK FAILED: %s" % failure)
 	var passed: bool = _failures.is_empty() and _checks >= minimum_checks
@@ -63,9 +74,12 @@ func _finish(minimum_checks: int) -> void:
 	get_tree().quit(0 if passed else 1)
 
 
-func _open(path: String) -> Node:
+## [param prepare] is called with the scene before it enters the tree.
+func _open(path: String, prepare: Callable = Callable()) -> Node:
 	var packed: PackedScene = load(path) as PackedScene
 	var scene: Node = packed.instantiate()
+	if prepare.is_valid():
+		prepare.call(scene)
 	get_tree().root.add_child(scene)
 	get_tree().current_scene = scene
 	return scene
@@ -111,10 +125,19 @@ func _key(keycode: Key) -> void:
 	await _pause(0.12)
 
 
+## Esc and then Leave, by the keys a person is shown.
+func _leave_by_key() -> void:
+	await _key(KEY_ESCAPE)
+	var menus: Array[Node] = get_tree().root.find_children("*", "PauseMenu", true, false)
+	_check(menus.size() == 1, "Esc pauses and does not leave")
+	await _key(KEY_L)
+
+
 func _move(point: Vector2) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
-	motion.position = point
-	motion.global_position = point
+	# Input.parse_input_event takes window pixels, even on a scaled desktop.
+	motion.position = get_viewport().get_final_transform() * point
+	motion.global_position = motion.position
 	Input.parse_input_event(motion)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -125,8 +148,8 @@ func _click(point: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = point
-		event.global_position = point
+		event.position = get_viewport().get_final_transform() * point
+		event.global_position = event.position
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await get_tree().process_frame
@@ -140,7 +163,7 @@ func _drag(from: Vector2, to: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
-		event.position = from if pressed else to
+		event.position = get_viewport().get_final_transform() * (from if pressed else to)
 		event.global_position = event.position
 		event.pressed = pressed
 		Input.parse_input_event(event)

@@ -26,7 +26,7 @@ var rules: HeartsRules:
 	get:
 		return _rules
 
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN:
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED:
 	get:
 		return _visibility
 
@@ -73,8 +73,12 @@ var cue_thresholds: CueThresholds:
 	get:
 		return _thresholds.duplicate_thresholds()
 
+## The card the learner was advised to play this turn, or null. Playing it
+## is not judged: nobody is praised for following advice.
+var advised: PlayingCard
+
 var _rules: HeartsRules
-var _visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var _visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var _length: MatchLength
 var _prefix: StringName
 var _match_id: StringName
@@ -209,6 +213,7 @@ func begin_hand() -> void:
 	_previous = null
 	_standout = null
 	_broke_hearts = false
+	advised = null
 	_scored = null
 
 
@@ -264,7 +269,7 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 	# What the learner could know before the card leaves the hand. Only
 	# the learner's plays are judged, so no bot is ever praised.
 	var seen: SeatObservation = null
-	if Hearts.is_learner(seat) and _thresholds.standout_points > 0:
+	if Hearts.is_learner(seat) and _thresholds.standout_points > 0 and card != advised:
 		seen = _round.observation(seat)
 	# The reason kept for the look back at the trick is worked out from
 	# the card and the public state, before the play and with no hand
@@ -274,6 +279,8 @@ func play(seat: Hearts.Seat, card: PlayingCard, decision: PlayDecision = null) -
 		shown = _round.played_reason(card)
 	var verdict: RuleResult = _round.play(seat, card)
 	_broke_hearts = verdict.allowed and _round.hearts_broken and not was_broken
+	if verdict.allowed and Hearts.is_learner(seat):
+		advised = null
 	if verdict.allowed:
 		_trick_reasons.append(shown)
 		_trick_decisions.append(decision)
@@ -391,8 +398,16 @@ func is_match_over() -> bool:
 			return true
 		MatchLength.Kind.FIXED_HANDS:
 			return _hands_before + _records.size() + 1 >= _length.hand_count
+	return _rules.snapshot.policies.ends_match(_scored.totals_after)
+
+
+## True when a seat has reached the target and the match goes on, because
+## seats are level on the lowest total and the rules say to play on.
+func plays_on_level() -> bool:
+	if _scored == null or _length == null or _length.kind != MatchLength.Kind.TO_TARGET:
+		return false
 	var highest: int = _scored.totals_after.max()
-	return highest >= _rules.snapshot.policies.target_score
+	return highest >= _rules.snapshot.policies.target_score and not is_match_over()
 
 
 ## Adds the scored hand to the match and moves to the next deal. Does

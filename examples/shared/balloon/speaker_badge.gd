@@ -15,7 +15,7 @@ var shape: SpeakerStyle.Shape = SpeakerStyle.Shape.NONE:
 		visible = value != SpeakerStyle.Shape.NONE
 		queue_redraw()
 
-var color: Color = ExampleStyle.ACCENT:
+var color: Color = TableSkin.worn().accent:
 	set(value):
 		color = value
 		queue_redraw()

@@ -123,6 +123,11 @@ func test_an_invalid_combination_shows_the_typed_issue_and_blocks_the_start() ->
 	assert_bool(_screen.start_open_button().disabled).is_true()
 	for issue: SetupIssue in report.issues:
 		assert_str(_screen.issues_text()).contains(HeartsSettingsText.issue_text(issue))
+	# The reason is readable: it stands clear of the buttons it blocks.
+	await _driver.frames(2)
+	var said: Label = _screen.find_child("Issues", true, false)
+	var bottom: float = said.global_position.y + said.get_line_count() * said.get_line_height()
+	assert_float(bottom).is_less_equal(_screen.start_button().global_position.y)
 	for blocked: Button in [_screen.start_button(), _screen.start_open_button()]:
 		blocked.grab_focus()
 		await _driver.press(KEY_ENTER)
@@ -202,6 +207,21 @@ func test_the_sitting_options_shape_the_setup() -> void:
 	assert_int(settings.last_seed).is_equal(random.seed_value)
 
 
+func test_a_named_set_fills_in_the_rows_and_reset_takes_it_back() -> void:
+	var settings: PlaySettings = PlaySettings.plain()
+	_open_screen(settings)
+	_screen.preset_button(HeartsPresets.LOOSE).pressed.emit()
+	assert_str(_screen.rule_row(HeartsSettings.HEARTS_BREAKING).note_text()).is_equal("changed")
+	assert_str(_screen.rule_row(HeartsSettings.FIRST_TRICK).note_text()).is_equal("changed")
+	_screen.preset_button(HeartsPresets.SHORT).pressed.emit()
+	assert_str(_screen.rule_row(HeartsSettings.HEARTS_BREAKING).note_text()).is_equal("default")
+	assert_str(_screen.rule_row(HeartsSettings.TARGET_SCORE).shown_value()).is_equal("50")
+	assert_int(settings.length_kind).is_equal(MatchLength.Kind.TO_TARGET)
+	assert_bool(_screen.can_start()).is_true()
+	_screen.reset_rules()
+	assert_str(settings.rules_line()).is_equal("Standard rules.")
+
+
 func test_the_menu_is_walked_by_keyboard() -> void:
 	_open_menu()
 	await _driver.frames(4)
@@ -235,7 +255,7 @@ func test_the_menu_opens_each_scene_and_frees_it_on_the_way_back() -> void:
 	assert_int(stage.setup.visibility).is_equal(Hearts.Visibility.CONCEALED)
 	assert_object(stage.settings).is_same(_menu.settings)
 	await _driver.press(KEY_M)
-	await _driver.press(KEY_ESCAPE)
+	await _driver.leave()
 	await _driver.frames(4)
 	assert_object(_menu.current).is_null()
 	assert_array(_menu.find_children("*", "HandStage", true, false)).is_empty()
@@ -368,7 +388,7 @@ func test_the_other_entry_starts_cleanly_after_a_hand_in_either_mode() -> void:
 			plays.append(str(result.totals))
 			if normal:
 				assert_array(table.leaks()).is_empty()
-		await _driver.press(KEY_ESCAPE)
+		await _driver.leave()
 		await _driver.frames(4)
 		assert_object(_menu.current).is_null()
 		assert_array(_menu.find_children("*", "HandStage", true, false)).is_empty()
@@ -469,7 +489,7 @@ func test_no_row_of_the_chooser_touches_its_border_or_its_neighbour() -> void:
 	var boxes: Array[Rect2] = []
 	for found: Node in _screen.find_children("*", "PanelContainer", true, false):
 		boxes.append((found as Control).get_global_rect())
-	assert_int(boxes.size()).is_equal(settings.catalog.size() + 7)
+	assert_int(boxes.size()).is_equal(settings.catalog.size() + 8)
 	assert_array(_screen.find_children("*", "Button", false, false)).contains(
 		[_screen.start_button(), _screen.start_open_button()]
 	)

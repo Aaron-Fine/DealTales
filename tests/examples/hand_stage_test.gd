@@ -46,7 +46,7 @@ func test_the_plates_follow_the_score_through_a_match_with_a_moon() -> void:
 	_stage.hud.halt()
 	# After it, both show the new ones: a negative total and three zeros.
 	_check_totals(first.totals_after)
-	assert_str(_stage.hud.plate_text(first.shooter)).contains("Total -26")
+	assert_str(_stage.hud.pad.text()).contains("-26")
 	# The next hand is dealt with those totals on the plates.
 	await _driver.act()
 	await _driver.to_input()
@@ -74,8 +74,7 @@ func test_the_plates_show_the_new_totals_when_the_count_is_off() -> void:
 	assert_int(board.totals_after.max()).is_greater(0)
 	_check_totals(board.totals_after)
 	for seat: Hearts.Seat in Hearts.seats():
-		assert_str(_stage.hud.plate_text(seat)).contains("Hand %d" % board.taken[seat])
-		assert_str(_stage.hud.plate_text(seat)).contains("Total %d" % board.totals_after[seat])
+		assert_str(_stage.hud.plate_text(seat)).contains("%d pt" % board.taken[seat])
 		assert_str(_stage.hud.plate_text(seat)).not_contains("cards")
 
 

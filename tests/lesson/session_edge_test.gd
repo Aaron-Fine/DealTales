@@ -93,10 +93,10 @@ func test_a_leading_learner_gets_the_lead_prompt() -> void:
 	)
 	harness.play("4S")
 	harness.run()
-	assert_array(harness.played_ids()).contains_exactly(["4S", "QS", "4D", "3C"])
+	assert_array(harness.played_ids()).contains_exactly(["4S", "QS", "KH", "5H"])
 	assert_int(harness.results[0].trick.winner).is_equal(Hearts.Seat.JAMES)
 	assert_str(String(harness.results[0].trick.winning_card.id)).is_equal("QS")
-	assert_array(harness.results[0].score_deltas).contains_exactly([0, 0, 0, 13])
+	assert_array(harness.results[0].score_deltas).contains_exactly([0, 0, 0, 15])
 	assert_int(harness.lines.count(&"reason_forced_play")).is_equal(1)
 	assert_int(harness.lines.count(&"remark_void_holds_queen")).is_equal(0)
 

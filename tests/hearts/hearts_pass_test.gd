@@ -27,10 +27,17 @@ func test_k02_cycle_is_left_right_across_hold_and_repeats() -> void:
 	)
 
 
-func test_k02_other_cycles_pass_always_left_or_never() -> void:
+func test_k02_the_other_cycles_pass_as_they_say() -> void:
 	var left: HeartsRules = HandTestSupport.rules(
 		HandTestSupport.ruleset_with(&"pass_cycle", HeartsPolicies.PassCycle.ALWAYS_LEFT)
 	)
+	var three: HeartsRules = HandTestSupport.rules(
+		HandTestSupport.ruleset_with(&"pass_cycle", HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS)
+	)
+	var keys: Array[String] = []
+	for hand_number: int in range(1, 6):
+		keys.append(String(Hearts.pass_direction_key(three.pass_direction(hand_number))))
+	assert_array(keys).contains_exactly(["left", "right", "across", "left", "right"])
 	var never: HeartsRuleset = HandTestSupport.ruleset_with(
 		&"pass_cycle", HeartsPolicies.PassCycle.NONE
 	)

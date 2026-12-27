@@ -12,7 +12,7 @@ const WILLIAM_PLAN: String = (
 	"I’d normally lead my last club so I could throw a heart away next time " + "clubs come around."
 )
 const WILLIAM_REMARK: String = (
-	"But look at James. He has no clubs, and he is holding the queen of spades. "
+	"But look at James. That hand has no clubs, and it holds the queen of spades. "
 	+ "Let’s see who takes it."
 )
 const NEAR: Vector2 = Vector2(0.01, 0.01)

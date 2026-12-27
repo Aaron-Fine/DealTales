@@ -55,7 +55,7 @@ const HANDS: int = 2
 
 ## The seed of the match. Zero draws one at random.
 @export var match_seed: int = 0
-@export var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+@export var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 
 var beat: Beat = Beat.INTRO
 ## The table in play, or null while the story talks.
@@ -72,6 +72,8 @@ var biscuits: int = 0
 ## The result of the match, once its last hand is played.
 var result: MatchResult
 var reduced_motion: bool = false
+## What the tables of the story show to help.
+var aids: TableAids = TableAids.new()
 var muted: bool = false
 
 var balloon: LessonBalloon:
@@ -225,6 +227,7 @@ func _open_table(setup: HandSetup) -> void:
 	stage = PLAY_SCENE.instantiate() as HandStage
 	stage.autostart = false
 	stage.hosted = true
+	stage.aids = aids
 	stage.reduced_motion = reduced_motion
 	add_child(stage)
 	stage.muted = muted
@@ -234,6 +237,7 @@ func _open_table(setup: HandSetup) -> void:
 	stage.match_finished.connect(_on_match_finished)
 	stage.continue_requested.connect(_on_continue_requested)
 	stage.exit_requested.connect(_on_exit_requested)
+	stage.leave_note = "If you leave, the story goes on without the rest of this match."
 	hand_started.emit(stage)
 	if stage == null:
 		return
@@ -374,8 +378,9 @@ func _say(cue: String) -> void:
 		_balloon.clear()
 		_on_cue_ended()
 		return
-	_balloon.show_text(next.character, next.text, "", "", true)
-	line_shown.emit(next.text)
+	var words: String = CastNames.put_in(next.text)
+	_balloon.show_text(next.character, words, "", "", true)
+	line_shown.emit(words)
 
 
 func _on_advance_requested() -> void:
@@ -454,7 +459,7 @@ func _build() -> void:
 	add_child(_window)
 	_help = ExampleStyle.label(ExampleStyle.controls(muted, reduced_motion), 16)
 	_help.position = Vector2(140, 232)
-	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	add_child(_help)
 	var title: Label = ExampleStyle.label("A long wet afternoon", 30, true)
 	title.position = Vector2(140.0, 150.0)
@@ -462,7 +467,7 @@ func _build() -> void:
 	var note: Label = ExampleStyle.label(
 		"A host story around a match of two hands. It keeps the score sheet between them.", 19
 	)
-	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	note.position = Vector2(140.0, 196.0)
 	add_child(note)
 	_ending = ExampleStyle.label("You leave the table. The story goes on from here.", 24)

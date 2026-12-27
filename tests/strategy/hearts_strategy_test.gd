@@ -149,7 +149,7 @@ func test_two_singletons_pick_the_lower_card() -> void:
 	assert_int(decision.reason).is_equal(Hearts.StrategyReason.CREATE_VOID)
 
 
-func test_emily_with_nothing_to_preserve_falls_back() -> void:
+func test_emily_with_one_losing_card_ducks_with_it() -> void:
 	_start(
 		LessonTestSupport.fixture_with_hands(
 			["JC", "4D", "7D", "KH"],
@@ -161,10 +161,10 @@ func test_emily_with_nothing_to_preserve_falls_back() -> void:
 	LessonTestSupport.commit_all(_rules, _state, ["JC"])
 	var decision: PlayDecision = _decide(Hearts.Seat.EMILY)
 	assert_str(String(decision.card.id)).is_equal("3C")
-	assert_int(decision.reason).is_equal(Hearts.StrategyReason.LOWEST_LEGAL)
+	assert_int(decision.reason).is_equal(Hearts.StrategyReason.DUCK_UNDER)
 
 
-func test_james_without_the_queen_discards_his_lowest_card() -> void:
+func test_james_without_the_queen_discards_a_heart() -> void:
 	_start(
 		LessonTestSupport.fixture_with_hands(
 			["JC", "4D", "7D", "KH"],
@@ -176,7 +176,7 @@ func test_james_without_the_queen_discards_his_lowest_card() -> void:
 	LessonTestSupport.commit_all(_rules, _state, ["JC", "9C", "KC"])
 	var decision: PlayDecision = _decide(Hearts.Seat.JAMES)
 	assert_str(String(decision.card.id)).is_equal("2H")
-	assert_int(decision.reason).is_equal(Hearts.StrategyReason.LOWEST_LEGAL)
+	assert_int(decision.reason).is_equal(Hearts.StrategyReason.DISCARD_HEART)
 
 
 func test_every_decision_is_a_card_the_rules_allow() -> void:
@@ -195,4 +195,4 @@ func _start(fixture: HeartsFixture) -> void:
 
 func _decide(seat: Hearts.Seat) -> PlayDecision:
 	var observation: SeatObservation = SeatObservation.from_state(_state, seat, _rules)
-	return HeartsStrategy.for_seat(seat).choose(observation)
+	return HeartsStrategy.for_lesson().choose(observation)

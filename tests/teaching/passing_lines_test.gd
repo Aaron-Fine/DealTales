@@ -35,18 +35,20 @@ func _start(hand_number: int, ruleset: HeartsRuleset = null) -> Array[TeachingRe
 func test_m11_the_explanation_names_this_hand_and_the_hands_that_follow() -> void:
 	var first: Array[TeachingRequest] = _start(1)
 	assert_int(first.size()).is_equal(1)
-	assert_str(first[0].line.rule_text).is_equal(
-		(
-			"Before play, each seat passes 3 cards. This hand they go to the left."
-			+ " The direction changes each hand: the next hand passes to the right,"
-			+ " the one after it passes across the table and the one after that has no pass."
-			+ " Then the round starts again."
-			+ " Every seat chooses before any passed card arrives."
+	(
+		assert_str(first[0].line.rule_text)
+		. is_equal(
+			(
+				"First, give three cards to James. High cards take tricks, so most people give those away."
+				+ " You choose before you see what you get."
+				+ " The direction changes from hand to hand: the next hand passes to the right,"
+				+ " the one after it passes across the table and the one after that has no pass."
+			)
 		)
 	)
 	# A match that starts at its third hand, or was resumed there.
 	var third: Array[TeachingRequest] = _start(3)
-	assert_str(third[0].line.rule_text).contains("This hand they go across the table.")
+	assert_str(third[0].line.rule_text).contains("give three cards to William.")
 	assert_str(third[0].line.rule_text).contains(
 		(
 			"the next hand has no pass, the one after it passes to the left"
@@ -60,10 +62,13 @@ func test_m11_a_pass_that_never_changes_is_not_said_to_change() -> void:
 		&"pass_cycle", HeartsPolicies.PassCycle.ALWAYS_LEFT
 	)
 	var requests: Array[TeachingRequest] = _start(2, always)
-	assert_str(requests[0].line.rule_text).is_equal(
-		(
-			"Before every hand, each seat passes 3 cards to the left."
-			+ " Every seat chooses before any passed card arrives."
+	(
+		assert_str(requests[0].line.rule_text)
+		. is_equal(
+			(
+				"First, give three cards to James. High cards take tricks, so most people give those away."
+				+ " You choose before you see what you get."
+			)
 		)
 	)
 

@@ -140,6 +140,31 @@ func test_k10_a_sole_low_total_is_one_winner_and_no_tie() -> void:
 	)
 
 
+## The same hand under both tie rules, from totals that leave Emily and
+## James level on 3 with William over the target.
+func test_k10_a_match_to_a_target_plays_on_while_the_lowest_are_level() -> void:
+	for ties: HeartsPolicies.Ties in [HeartsPolicies.Ties.SHARED, HeartsPolicies.Ties.PLAY_ON]:
+		var rules: HeartsRuleset = HandTestSupport.ruleset_with(&"ties", ties)
+		var setup: HandSetup = HandSetup.seeded(rules, 7, OPEN, MatchLength.to_target())
+		setup.starting_totals = [95, 0, 0, 0]
+		var harness: HandHarness = HandHarness.started(setup)
+		var result: MatchResult = harness.play_out()
+		assert_array(result.hands[0].totals_after).contains_exactly([101, 3, 14, 3])
+		var said: bool = false
+		for line: LessonLine in harness.lines.lines:
+			said = said or line.rule_text.ends_with(HandText.PLAYS_ON)
+		if ties == HeartsPolicies.Ties.SHARED:
+			assert_int(result.hands_played).is_equal(1)
+			assert_array(result.winners).has_size(2)
+			assert_bool(said).is_false()
+		else:
+			assert_int(result.hands_played).is_greater(1)
+			assert_bool(result.is_tie).is_false()
+			assert_bool(said).is_true()
+			assert_bool(result.boundary.is_over_by_its_own_account()).is_true()
+			assert_array(result.boundary.inconsistent_fields()).is_empty()
+
+
 func test_k11_invalid_lengths_are_refused_before_dealing() -> void:
 	for length: MatchLength in [MatchLength.fixed_hands(0), MatchLength.fixed_hands(-2), null]:
 		var report: SetupReport = _refused(HandTestSupport.seeded(1, length))

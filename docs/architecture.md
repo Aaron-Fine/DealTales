@@ -100,7 +100,7 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - **Lines.** A full hand speaks only as the table: prompts, refusals, a short line per trick, and the score. Bots play without a line. Commentary, cues beyond `queen_taken` and the rules reference are v0.3.
 - **Measured** on 2026-12-20, headless, one desktop core: a legal preview of a 13-card hand takes 0.05 ms on average and 0.74 ms at worst, a bot's play 0.10 ms and 1.4 ms, a bot's pass 0.16 ms and 0.66 ms, over 100 hands. ADR 001's thresholds for investigation are 2 ms and 50 ms. Nothing was optimised.
 
-**As built in v0.3, the headless half.** Teaching lives under `addons/dealtales/teaching/`. The example project does not use it yet.
+**As built in v0.3, the headless half.** Teaching lives under `addons/dealtales/teaching/`. The full-hand table of the example project speaks through it.
 
 - **ADR 004 as built.** Fact, assessment and dialogue are three types. The fact is a `RuleResult`, a `PlayDecision` or a `NarrativeCue`. The decision to speak is a `TeachingRequest` from the side-effect-free `TeachingPlanner`. The words are a `LessonLine` with a key, a speaker, typed arguments, the cards to raise and factual fallback text. One cue carries skill credit: `standout_play`, raised by the exact `StandoutJudge` for the learner's plays. See [teaching](teaching.md) and [narrative events](narrative-events.md).
 - **Setup additions.** `HandSetup.profiles`, `commentary`, `introduced_concepts`, `cue_thresholds`, `consumed_cue_ids`, `praise_voices`, `praise_count` and `praise_last`. The defaults are every seat casual, commentary off and the score thresholds off. The standout threshold is 3 by default, so a default match now raises `standout_play` cues. They add no port call.
@@ -113,3 +113,57 @@ Test the session against fakes of both ports. If a plug-in fails the spike or a 
 - **Rules reference.** `HeartsRulesReference.entries(snapshot)` returns up to eleven `RuleReferenceEntry` records in the order a hand meets them, each with wording that reads the active values and a typed `RuleExample` worked out by `HeartsRules` under the same snapshot. A complete ruleset gives all eleven. A policy the snapshot leaves unset has no entry, so a scenario such as `hearts.last_club` lists only the rules it plays under, and `HandSession.rules_reference()` leaves out the deal for a scenario. The match-end example shows totals whole hands can leave under the rules in play.
 - **Parity.** `HeartsRunner` takes the same setup, profiles and snapshot and collects `boundaries`. A hand record's fingerprint holds every field of its cues, and the runner and the session are compared on results, cue IDs and the snapshot after every hand. `just test-random` plays every twentieth run twice, straight through and from a stored snapshot.
 - **Measured** on 2026-12-20, headless, one desktop core, 100 hands per profile: a casual play decision takes 0.09 ms on average and 0.29 ms at worst, a positional one 0.11 ms and 0.34 ms, a card-tracking one 0.16 ms and 0.57 ms. A pass takes 0.10 to 0.14 ms and 0.27 ms at worst. The planner's calls around one play take 0.03 ms and 0.20 ms at worst. Building the rules reference takes 1.4 ms and writing, storing and reading a snapshot 0.13 ms. ADR 001's thresholds are 2 ms and 50 ms. Nothing was optimised.
+
+## ADR 008 • A pulled session for two-player games
+
+**Decision (2026-12-23).** Cassino, Cribbage and Gin Rummy share `DuelSession`. The scene asks `next()` for one `DuelBeat` at a time and shows it in its own time. When `next()` returns null the session waits for `offer(move)` or `deal_next()`. There is no port and no callback.
+
+**Why not the two ports of ADR 007.** Hearts pushes requests with step IDs and must refuse stale, duplicate and early reports. With one learner, one opponent and no overlapping work, a scene that asks for the next thing needs none of that. A scene that stops asking stops the match. Hearts keeps its ports: two host stories and the lesson depend on them.
+
+**What is shared and what is not.** Shared: setup, options, session, beats, lines, reactions, lessons, the judge's shape and the runner. Not shared: legality, scoring, views, strategies and judges, one set per game. Nothing was extracted from the Hearts code except cards, dealing, the commentary levels and the rules-page records.
+
+**Kept from the earlier decisions.** One evaluation answers legality, feedback and the bots. A side decides from a view that cannot name a hidden card. The seed is the host's. The add-on names no plug-in.
+
+**The example's store.** `FrontStore` under `examples/front/` writes one JSON file, `user://dealtales.json`, schema 1: options, the helpers switched off, results, lessons given, the Hearts settings, a Hearts `HandBoundary` between two hands, and the two-player deal in play. The add-on still writes nothing. A field that cannot be read is dropped and the rest is kept. A stored Hearts match that `HandSetup.validate` refuses is dropped whole. Whole numbers are written as marked text by `WholeNumbers`, since a JSON number cannot hold the 64 bits of a random state.
+
+## ADR 009 • Stay flat, and extend our own card layer
+
+**Decision (2026-12-23).** The tables stay two-dimensional. Hearts and the lesson keep Simple Cards. The two-player tables use `DuelCard`, `DuelField` and `DuelSpot` of the example project, which gained what they lacked: a pack on the table, cards that rise and cast a shadow in flight, a turn in perspective when a card is shown, and hands held in an arc. [Card3D](https://github.com/tdecker91/Card3D) was read and measured and is not used.
+
+**Why not Card3D.** It gives real perspective and lighting. It has no keyboard focus and nothing for assistive tools, and both are requirements here. The tables would have to be rewritten, by an estimate some 2,000 lines, and its drag-and-drop model does not match a game where a card is chosen and confirmed. On the software renderer that CI uses a small 3D table took about 323 ms a frame against 16 ms for the flat one, so the scripted runs would not be practical. On a graphics card the speed would not matter.
+
+**What the look comes from instead.** A room drawn behind the table (`TableRoom`), the other players sitting in it (`Sitter`), lamplight on the cloth and cards with height. These are shapes and shaders, so there is no picture to license.
+
+**Cost.** The room makes a frame about half as dear again on the software renderer, 36 ms against 25 ms for the Hearts table. It is drawn anew each frame though it does not move. Bake it into a texture if that ever matters.
+
+**Look again** when a game needs the player to look around the table, or when Card3D gains keyboard focus.
+
+## ADR 010 • Techniques that add up
+
+**Decision (2026-12-23).** The two-player characters play by utility. A `DuelProfile` is a weighted list of `DuelTechnique`s, each of which values every legal move in points of the game, and `DuelPlanner` plays the move with the highest sum.
+
+**Why not ordered rules as in Hearts.** In Hearts the first rule that applies decides, and that works because the rules seldom pull against each other. In these games they do. A Cassino build that is worth taking may also leave a sweep, and the cards that count most at cribbage may fill the other side's crib. An order can only let one of them win. A sum can weigh them.
+
+**The reason stays honest.** The planner asks which technique changed the move: it leaves out the topmost, then the next. The first whose absence gives another move explains it. When none does, the lowest with something to say speaks. No reason is made up afterwards.
+
+**Adaptive.** `matters()` scales a technique by the state of the match, such as holes left to 121. A host may pass a profile of its own in `DuelSetup.opponent_profile`. Profiles are immutable, so a changed copy cannot alter a match under way.
+
+**Cost.** Weights need measuring, and several techniques make no difference that a few hundred matches can show. `just bench-techniques` is the measure. Hearts keeps its ordered rules.
+
+## ADR 011 • A new teaching trick every time
+
+**Decision (2026-12-23).** The one-trick lesson deals at random. `LessonDeals` draws four cards a seat and a leader until the trick teaches: the learner has to follow, has a choice, and pays with one card and not with another. All of that is found by playing the trick out with the lesson's own rules and strategy. Two in three have the queen of spades in them.
+
+**What stays fixed.** `hearts.last_club` is still the trick of the tests and the scripted runs, which must know their cards. A host sets `LessonStage.trick` or `HostStory.trick` to tell a story about certain cards.
+
+**Lines.** The authored lines of `hearts.last_club` name its cards. A random trick uses `trick_lines.dialogue`, whose lines have slots for the cards, and then the lines of the full hand.
+
+**One set of tactics.** Any seat may hold any problem now, so the three share one ordered list in this lesson. They still differ in a full hand.
+
+## ADR 012 • One resource for the look
+
+**Decision (2026-12-23).** Everything a host would change to fit its own story is in one `TableSkin` resource, which every scene of the examples reads. Its defaults are the look of the examples. `CastNames` in the add-on holds what the characters are called, because the add-on writes sentences about them.
+
+**Why not a Godot theme.** A theme covers labels and buttons. Cards, faces, the room and names are most of the look here.
+
+**Cost.** The skin in use is global, and a table takes it when it is built. Two tables in different looks at the same time are not possible.

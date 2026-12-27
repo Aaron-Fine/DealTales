@@ -14,13 +14,13 @@ func _ready() -> void:
 	set_process(false)
 
 
-func flash(edges: Array[Rect2], duration: float, ink: Color = ExampleStyle.ACCENT) -> void:
+func flash(edges: Array[Rect2], duration: float, ink: Color = Color.TRANSPARENT) -> void:
 	clear()
 	if duration <= 0.0:
 		return
 	_edges.assign(edges)
 	_duration = duration
-	_ink = ink
+	_ink = ink if ink.a > 0.0 else TableSkin.worn().accent
 	_progress = 0.0
 	set_process(true)
 
@@ -52,5 +52,5 @@ func _draw() -> void:
 		var span: Vector2 = Vector2.RIGHT * edge.size.x * t * 0.5
 		draw_line(middle - span, middle + span, Color(_ink, 0.18 * fade), 7.0, true)
 		draw_line(middle - span, middle + span, Color(_ink, fade), 2.0, true)
-		draw_circle(middle + span, 2.5, Color(ExampleStyle.TEXT, fade), true, -1, true)
-		draw_circle(middle - span, 2.5, Color(ExampleStyle.TEXT, fade), true, -1, true)
+		draw_circle(middle + span, 2.5, Color(TableSkin.worn().text, fade), true, -1, true)
+		draw_circle(middle - span, 2.5, Color(TableSkin.worn().text, fade), true, -1, true)

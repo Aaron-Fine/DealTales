@@ -74,7 +74,7 @@ func present_line(step_id: int, line: LessonLine) -> void:
 	if serial != _serial:
 		return
 	if not text.is_empty():
-		speaker = BalloonLinePresenter.SPEAKER_NAMES[line.speaker]
+		speaker = BalloonLinePresenter.speaker_name(line.speaker)
 	else:
 		text = await _table_text(line)
 		if serial != _serial:

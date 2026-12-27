@@ -1,6 +1,6 @@
 # Delivery plan
 
-Created 2026-12-18 · Revised 2026-12-21 · Proposed milestones · Spike built, not yet shown to a learner · v0.1 headless core built
+Created 2026-12-18 · Revised 2026-12-23 · v0.1 to v0.4 built · not yet shown to a learner
 
 Three questions, in order of how likely each is to end the project.
 
@@ -82,9 +82,31 @@ Started 2026-12-20 by the owner's decision after playing v0.1. The learner sitti
 
 **Exit** — All MVP checks pass in a packaged desktop build. Document remaining issues, whether learners can explain a legal restriction and apply a tactic on a new deal, and whether they chose to play a second hand.
 
-## After the MVP
+## Four games • v0.4
 
-Defer named presets and house-rule comparisons. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Try Cassino first to challenge single-card actions. Use Cribbage and Gin Rummy to test scoring and meld abstractions later. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
+The owner asked on 2026-12-22 for the rest of Hearts and the remaining games. Built 2026-12-23:
+
+- [x] **Cassino, Cribbage and Gin Rummy** as whole matches against any of the three characters, with lessons, advice, reasons, praise, a rules page and options. See [the three games](duel-games.md).
+- [x] **A front door** with the four games, their results and a place to go on from. It is the main scene. The Hearts menu is one step in.
+- [x] **Hearts** gains advice on request, a look back at all thirteen tricks of a scored hand, three named rule sets, settings that last, and matches that go on another day.
+- [x] Hold the rules of the three games against a source. Done 2026-12-23 against Pagat, [row by row](duel-games.md#conventions).
+- [x] **One look for every table**: a room, the other players behind the table, a pack that deals, cards that rise and turn, and voices with the hands face down. Drawn from five mock-ups after a panel of eight agent reviews. See [ADR 009](architecture.md#adr-009--stay-flat-and-extend-our-own-card-layer) and [the panel](verification.md#the-review-panel--v04).
+- [x] **Techniques that layer** for the three new games, with weights, reasons and a way to add more. See [ADR 010](architecture.md#adr-010--techniques-that-add-up).
+- [x] **A random teaching trick** every time. See [ADR 011](architecture.md#adr-011--a-new-teaching-trick-every-time).
+- [x] **One skin resource** for cards, characters, room and names, with a second look as an example. See [ADR 012](architecture.md#adr-012--one-resource-for-the-look).
+- [x] **A story around a two-player game.** The third host story, `examples/host/host_duel.tscn`, plays a match of Cribbage over an evening, keeps it as plain data between deals and goes on another day. See [how a host does it](using-it.md#a-two-player-match-in-a-story).
+- [x] **A pause at every table.** Esc offers Resume, Settings, Rules and Leave with the game stopped, and dealing a begun hand again asks first.
+- [x] **One settings page.** Guided, Standard and Clean set how much every table helps, with a switch for each helper, beside sound, motion and speed. See [how a host sets it](using-it.md#decide-how-much-the-table-helps).
+- [x] **Practice in discarding.** Gin has a page of discards out of real deals, with a hint, Emily's choice and the reason between the two cards. See [how it chooses them](duel-games.md#practicing-discards).
+- [ ] Watch a person learn a game they do not know. Nothing here has been tried by a learner.
+
+**Exit** — The checks of [v0.4](requirements.md#four-games--v040) pass in a packaged build and the open point is closed.
+
+## After v0.4
+
+**What is left needs a person.** Every open box on this page asks for one: watch somebody play, launch the export by hand, or look at the baselines and sign them. Two may hold code up afterwards. The baseline comparison becomes a gate in CI once `REVIEW.toml` is signed, and a learner's trouble decides what to change next.
+
+House-rule comparisons stay deferred. Named presets came in v0.4. Toggleable policies and the example project's settings chooser moved into v0.2 on 2026-12-20 at the owner's request. Hearts still has no mid-hand save. Revisit mid-hand saves, branches, deeper comparison and adaptive teachers only with a demonstrated need. See [the Rust decision](architecture.md) for performance escalation.
 
 ## Dependency decisions • 2026-12-19
 

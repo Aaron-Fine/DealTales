@@ -225,9 +225,12 @@ func observation(seat: Hearts.Seat) -> SeatObservation:
 	var options: Array[RuleResult] = []
 	if _phase == Phase.PLAYING:
 		options = _rules.evaluate(_state, seat)
-	return SeatObservation.new(seat, _state.hand(seat), _state.trick(), options).with_knowledge(
-		knowledge
+	var seen: SeatObservation = SeatObservation.new(
+		seat, _state.hand(seat), _state.trick(), options
 	)
+	if _phase == Phase.PLAYING and _rules.bars_penalties(_state):
+		seen.with_barred_penalties()
+	return seen.with_knowledge(knowledge)
 
 
 ## Every field of the hand as one line, pending passes included.

@@ -9,7 +9,8 @@ extends RefCounted
 ## queen, hearts and high cards when void. It is the v0.2 bot unchanged.
 ## [br]- POSITIONAL plans. It passes a short suit away, leads toward a void,
 ## keeps low cards, drops the queen under a higher spade and wins a trick
-## that costs nothing when it plays last.
+## that costs nothing when it plays last. It notices a seat that has taken
+## every point and stands in its way.
 ## [br]- CARD_TRACKING adds what was played: who failed to follow which
 ## suit, whether the queen is still out and which cards of a suit remain.
 ## Its memory is a [CardMemory], built from the public history alone.
@@ -62,12 +63,15 @@ static func choose_pass(kind: Kind, observation: SeatObservation, count: int) ->
 static func _positional_rules() -> Array[StrategyRule]:
 	var ordered: Array[StrategyRule] = [
 		ForcedPlayRule.new(),
+		StopMoonRule.new(),
 		DiscardQueenRule.new(),
 		VoidByDiscardRule.new(),
 		DiscardHeartRule.new(),
 		DiscardHighRule.new(),
 		UnloadQueenRule.new(),
+		FreeFirstTrickRule.new(),
 		LastSeatSafeRule.new(),
+		SpendHighRule.new(),
 		PreserveLowRule.new(),
 		DuckRule.new(),
 		CreateVoidRule.new(),
@@ -81,13 +85,16 @@ static func _positional_rules() -> Array[StrategyRule]:
 static func _tracking_rules() -> Array[StrategyRule]:
 	var ordered: Array[StrategyRule] = [
 		ForcedPlayRule.new(),
+		StopMoonRule.new(),
 		DiscardQueenRule.new(),
 		ShedHighSpadeRule.new(),
 		VoidByDiscardRule.new(),
 		DiscardHeartRule.new(),
 		DiscardHighRule.new(),
 		UnloadQueenRule.new(),
+		FreeFirstTrickRule.new(),
 		LastSeatSafeRule.new(),
+		SpendHighRule.new(),
 		PreserveLowRule.new(),
 		DuckRule.new(),
 		FlushQueenRule.new(),

@@ -78,7 +78,8 @@ func evaluate(state: HeartsState, seat: Hearts.Seat) -> Array[RuleResult]:
 ## [method evaluate] gives every allowed card this reason.
 ##
 ## The two forced exceptions are public too. A heart led while hearts may
-## not lead shows a hand of nothing but hearts, and a heart or the queen
+## not lead shows a hand of nothing but hearts (or hearts and the queen of
+## spades, where the rules spare her), and a heart or the queen
 ## of spades discarded on a first trick that bars them shows a hand of
 ## nothing else.
 func played_reason(
@@ -91,6 +92,15 @@ func played_reason(
 	if has_lead:
 		return _followed_reason(card, led, opening_trick)
 	return _led_reason(card, opening_trick, hearts_broken)
+
+
+## True on a first trick to which nobody may play a heart or the queen of
+## spades, short of holding nothing else.
+func bars_penalties(state: HeartsState) -> bool:
+	return (
+		state.opening_trick
+		and _snapshot.policies.first_trick == HeartsPolicies.FirstTrick.NO_PENALTY_CARDS
+	)
 
 
 func _followed_reason(
@@ -121,8 +131,15 @@ func _led_reason(card: PlayingCard, opening_trick: bool, hearts_broken: bool) ->
 	)
 	if hearts_may_lead:
 		return Hearts.RuleReason.OPEN_LEAD
+	var spares_queen: bool = policies.hearts_breaking == HeartsPolicies.HeartsBreaking.QUEEN_SPARED
 	if card.is_heart():
-		return Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
+		return (
+			Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD
+			if spares_queen
+			else Hearts.RuleReason.ONLY_HEARTS_TO_LEAD
+		)
+	if spares_queen and card.is_queen_of_spades():
+		return Hearts.RuleReason.QUEEN_MAY_LEAD
 	return Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS
 
 
@@ -208,6 +225,13 @@ func pass_direction(hand_number: int) -> Hearts.PassDirection:
 				Hearts.PassDirection.HOLD,
 			]
 			return cycle[posmod(hand_number - 1, cycle.size())]
+		HeartsPolicies.PassCycle.LEFT_RIGHT_ACROSS:
+			var round_of_three: Array[Hearts.PassDirection] = [
+				Hearts.PassDirection.LEFT,
+				Hearts.PassDirection.RIGHT,
+				Hearts.PassDirection.ACROSS,
+			]
+			return round_of_three[posmod(hand_number - 1, round_of_three.size())]
 	return Hearts.PassDirection.HOLD
 
 
@@ -284,7 +308,20 @@ func _restricted_cards(
 			restricted.append(card)
 	if restricted.size() == candidates.size():
 		restricted.clear()
+	elif not state.has_lead() and _only_the_queen_is_left(candidates, restricted):
+		restricted.clear()
 	return restricted
+
+
+## True when the rules spare a leader the queen of spades and she is all
+## that is left beside the hearts.
+func _only_the_queen_is_left(candidates: Array[PlayingCard], hearts: Array[PlayingCard]) -> bool:
+	if _snapshot.policies.hearts_breaking != HeartsPolicies.HeartsBreaking.QUEEN_SPARED:
+		return false
+	for card: PlayingCard in candidates:
+		if not hearts.has(card) and not card.is_queen_of_spades():
+			return false
+	return true
 
 
 ## True for a void seat on a first trick that bars penalty cards, and for a

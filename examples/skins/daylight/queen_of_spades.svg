@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="432" viewBox="0 0 200 432">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<rect width="200" height="432" rx="18" fill="#2b2346"/><circle cx="142" cy="78" r="34" fill="#f4e3a6"/><circle cx="156" cy="68" r="30" fill="#2b2346"/>
+<path d="M10 432q4-190 60-214h60q56 24 60 214z" fill="#6d4aa0"/><path d="M52 262q-6-130 48-130t48 130z" fill="#12101f"/>
+<path d="M84 196h32v36q-16 18-32 0z" fill="#e9c3a4"/><ellipse cx="100" cy="176" rx="31" ry="38" fill="#e9c3a4"/><path d="M68 172q0-44 32-44t32 44q-12-20-32-22-20 2-32 22z" fill="#12101f"/>
+<path d="M70 136l-4-34 18 16 16-24 16 24 18-16-4 34z" fill="#f0b23c"/><circle cx="88" cy="180" r="4" fill="#12101f"/><circle cx="112" cy="180" r="4" fill="#12101f"/><path d="M91 198q9 5 18 0" stroke="#9c2f45" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path d="M100 288c10 22 40 32 40 56 0 20-24 26-34 10l8 34h-28l8-34c-10 16-34 10-34-10 0-24 30-34 40-56z" fill="#f4e3a6"/></svg>

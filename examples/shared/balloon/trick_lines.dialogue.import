@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://icuj8cs6wd66"
+path="res://.godot/imported/trick_lines.dialogue-ad6f8a84b893304dc82c717547e58eae.tres"
+
+[deps]
+
+source_file="res://examples/shared/balloon/trick_lines.dialogue"
+dest_files=["res://.godot/imported/trick_lines.dialogue-ad6f8a84b893304dc82c717547e58eae.tres"]
+
+[params]
+
+defaults=true

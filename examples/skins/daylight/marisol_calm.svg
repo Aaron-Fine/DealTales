@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="440" viewBox="0 0 256 440">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<g fill="#4a2418"><circle cx="84" cy="80" r="38"/><circle cx="172" cy="80" r="38"/><circle cx="128" cy="58" r="42"/><circle cx="70" cy="122" r="28"/><circle cx="186" cy="122" r="28"/></g>
+<path d="M20 320v-60q0-58 66-66h84q66 8 66 66v180H20z" fill="#d9942e"/>
+<path d="M106 160h44v36q-22 26-44 0z" fill="#b9784f"/><path d="M106 172q22 20 44 0v8q-22 18-44 0z" fill="#000" opacity=".15"/>
+<ellipse cx="128" cy="112" rx="50" ry="58" fill="#b9784f"/>
+<path d="M80 98q10-44 48-44t48 44q-22-20-48-20t-48 20z" fill="#4a2418"/>
+<circle cx="90" cy="130" r="9" fill="#e2716b" opacity=".35"/><circle cx="166" cy="130" r="9" fill="#e2716b" opacity=".35"/>
+<circle cx="104" cy="112" r="6" fill="#2a2330"/><circle cx="152" cy="112" r="6" fill="#2a2330"/><path d="M115 140q13 8 26 0" fill="none" stroke="#7c2f3a" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#f3d36b" stroke-width="4"><circle cx="76" cy="146" r="8"/><circle cx="180" cy="146" r="8"/></g>
+</svg>

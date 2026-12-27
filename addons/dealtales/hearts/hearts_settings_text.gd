@@ -27,23 +27,26 @@ const DESCRIPTIONS: Dictionary[StringName, String] = {
 	HeartsSettings.QUEEN_POINTS: "What the queen of spades costs the seat that takes her.",
 	HeartsSettings.MOON: "What happens when one seat takes every heart and the queen of spades.",
 	HeartsSettings.TARGET_SCORE: "A match played to a target ends once a seat reaches it.",
-	HeartsSettings.TIES: "What happens when seats finish level on the lowest score.",
+	HeartsSettings.TIES: "What happens when the lowest score is a tie.",
 }
 
 ## Keyed by setting ID, a slash and the option ID.
 const OPTION_LABELS: Dictionary[String, String] = {
 	"pass_cycle/left_right_across_hold": "Left, right, across, then no pass",
+	"pass_cycle/left_right_across": "Left, right, across, and again",
 	"pass_cycle/always_left": "Always to the left",
 	"pass_cycle/none": "No passing",
 	"opening_lead/two_of_clubs": "The two of clubs leads",
-	"first_trick/no_penalty_cards": "No hearts or queen of spades, unless nothing else is held",
+	"first_trick/no_penalty_cards": "No penalty cards, unless nothing else is held",
 	"first_trick/any_card": "Any card may be played",
 	"hearts_breaking/heart_played": "After a heart has been played",
-	"hearts_breaking/heart_or_queen_played": "After a heart or the queen of spades has been played",
+	"hearts_breaking/heart_or_queen_played": "After a heart or the queen has been played",
+	"hearts_breaking/queen_spared": "After a heart, or with penalty cards only",
 	"hearts_breaking/any_time": "At any time",
 	"moon/add_to_others": "Every other seat scores the hand's total",
 	"moon/subtract_from_shooter": "The shooter's score drops by the hand's total",
-	"ties/shared": "Seats level on the lowest score share the result",
+	"ties/shared": "Seats tied on the lowest score share the win",
+	"ties/play_on": "Target matches play on until one is lowest",
 }
 
 const ERROR_TEXTS: Dictionary[Hearts.SetupError, String] = {

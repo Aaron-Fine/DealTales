@@ -56,6 +56,9 @@ const REASON_TEXTS: Dictionary[Hearts.RuleReason, String] = {
 	Hearts.RuleReason.HEARTS_OR_QUEEN_NOT_PLAYED:
 	"No heart or queen of spades has been played yet.",
 	Hearts.RuleReason.ONLY_HEARTS_TO_LEAD: "Only hearts in hand.",
+	Hearts.RuleReason.ONLY_HEARTS_OR_QUEEN_TO_LEAD:
+	"Only hearts, or hearts and the queen of spades, in hand.",
+	Hearts.RuleReason.QUEEN_MAY_LEAD: "May lead.",
 	Hearts.RuleReason.OPEN_LEAD_NOT_HEARTS: "May lead. Hearts may not lead yet.",
 }
 

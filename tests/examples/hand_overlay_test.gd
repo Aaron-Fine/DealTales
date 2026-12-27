@@ -54,7 +54,7 @@ func test_rules_opened_while_the_cards_arrive_keep_the_pass_out_of_reach() -> vo
 func test_rules_opened_while_a_bot_plays_keep_the_learners_turn_out_of_reach() -> void:
 	_begin(11, OFF)
 	assert_bool(await _driver.to_phase(PASS_INPUT)).is_true()
-	_stage.board.sweep_seconds = 0.2
+	_stage.board.sweep_seconds = 1.0
 	await _driver.pass_cards(HandSceneDriver.highest(_driver.learner_cards(), 3))
 	assert_int(_driver.phase()).is_equal(HandObservation.Phase.PASS_ANIMATING)
 	await _driver.press(KEY_H)

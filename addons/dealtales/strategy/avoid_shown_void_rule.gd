@@ -28,6 +28,9 @@ func decide(observation: SeatObservation) -> PlayDecision:
 	for card: PlayingCard in clean:
 		if not card.is_queen_of_spades():
 			plain.append(card)
+	# Led into spades she loses to nobody, the queen is no safe lead at all.
+	if plain.is_empty() and not memory.cannot_win_if_led(clean[0]):
+		return null
 	var chosen: PlayingCard = StrategyRule.lowest(clean if plain.is_empty() else plain)
 	var avoided: PlayingCard.Suit = risky[0].suit
 	var void_seat: Hearts.Seat = memory.other_void_seat(avoided)

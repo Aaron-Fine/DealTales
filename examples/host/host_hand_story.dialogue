@@ -6,14 +6,14 @@
 
 ~ intro
 Aunt Clara: The rain has settled in, so we are playing properly today. Two hands, and the lower score takes the last slice of cake.
-Aunt Clara: William will explain as he goes, Emily will count every card, and James will be James. Stop them whenever you have heard enough.
+Aunt Clara: William will explain as we go, Emily will count every card, and James will be James. Stop them whenever you have heard enough.
 => END
 
 ~ between
 if moon_shooter == "learner"
-	Aunt Clara: Every heart and the queen besides, and all of it on purpose? The others pay for that, not you. I should not have lent you my chair.
+	Aunt Clara: Every heart and the queen besides, and all of it on purpose? The others pay for that, not you. You have {{learner_total}} on the sheet.
 elif moon_shooter != ""
-	Aunt Clara: {{moon_name}} took every penalty card on the table, and so the rest of you pay for it. It does not happen often. Watch for it next time.
+	Aunt Clara: {{moon_name}} took every penalty card on the table, and so the rest of you pay for it. You have {{learner_total}} on the sheet.
 elif queen_taker == "learner"
 	Aunt Clara: The queen of spades went home with you. It happens to everyone once. You have {{learner_total}} on the sheet after one hand.
 elif queen_taker != "" and queen_fresh

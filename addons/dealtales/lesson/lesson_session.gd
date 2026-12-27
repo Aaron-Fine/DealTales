@@ -276,7 +276,7 @@ func _begin_npc_turn(seat: Hearts.Seat) -> void:
 	var observation: SeatObservation = SeatObservation.new(
 		seat, _state.hand(seat), _state.trick(), _options
 	)
-	_decision = HeartsStrategy.for_seat(seat).choose(observation)
+	_decision = HeartsStrategy.for_lesson().choose(observation)
 	_pending_lines.clear()
 	_pending_lines.append(_reason_line(_decision))
 	# Face-up commentary comes after the decision and cannot change it.
@@ -505,6 +505,8 @@ func _reason_line(decision: PlayDecision) -> LessonLine:
 	)
 	line.card = decision.card
 	line.decision = decision
+	if _state.has_lead():
+		line.with_led_suit(_state.led_suit())
 	for option: RuleResult in _options:
 		if option.card == decision.card:
 			line.rule_result = option

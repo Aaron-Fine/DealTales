@@ -42,6 +42,7 @@ static func void_queen_remark(state: HeartsState, decision: PlayDecision) -> Les
 				evidence
 			)
 			line.card = queen
+			line.with_led_suit(decision.card.suit)
 			return line.about_seat(seat)
 		seat = Hearts.next_seat(seat)
 	return null

@@ -13,6 +13,10 @@ A player’s strategic knowledge, memory, calculation budget, risk preference an
 
 ## First lesson • One trick, four perspectives
 
+**Every visit deals another trick.** `LessonDeals` draws random cards and a random leader until the trick teaches. The learner must follow suit, holds another suit that is refused, and has a choice in which one card costs points and another does not. The queen of spades is in two tricks of three. “Another trick” deals again and R plays the same one again, to compare choices. A test reads 80 of them.
+
+The rest of this section describes the arranged trick `hearts.last_club`. The tests and the scripted runs use it, and a host may ask for it. The lines of a random trick are in `trick_lines.dialogue` and have slots for its cards.
+
 Start mid-hand with hearts already broken, William leading and four cards per seat. This is a partial fixture. Score only this trick. Seat order is clockwise as listed.
 
 | Seat | Hand | Decision and reason |
@@ -25,7 +29,7 @@ Start mid-hand with hearts already broken, William leading and four cards per se
 Only the acting seat's hand and public state inform selection. The characters teach through their own actions. Face-up observations can explain the cost of a tactic without changing it.
 
 0. **Table** — “In Hearts, points are bad. Every heart you take costs 1 and the queen of spades costs 13. Lowest score wins, so try not to win a trick that holds them.” Highlight every penalty card the audience may see, here K♥, 5♥, 8♥, 2♥ and Q♠, until the learner advances. The two costs come from the ruleset in play. Nobody has played yet. The table keeps a one-line reminder in view for the rest of the lesson: “Lowest score wins. Hearts cost 1, the queen of spades costs 13.”
-1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
+1. **William** — “I’d normally lead my last club so I could throw a heart away next time clubs come around.” Highlight J♣. In open play only, he adds “But look at James. That hand has no clubs, and it holds the queen of spades. Let’s see who takes it.” Keep J♣ marked and highlight James’s Q♠. Use the second line only after checking both claims against the whole table. James is void in clubs, and James holds Q♠. If either fails, omit the line and the highlight.
 2. **Emily** — “Both clubs lose to the jack. I’ll keep the three for later.” Keep the led J♣ marked alongside 3♣ and 9♣ until the learner advances, then play 9♣.
 3. **Table** — “Clubs were led. You still have clubs, so you must play one.” Highlight 5♣ and K♣. Repeat the explanation if the learner tries 4♠ or 8♥. An illegal attempt never forfeits the turn.
 4. **James** — “No clubs here. I can discard any card, and I want to get rid of the queen.” Highlight the queen, then commit it.
@@ -37,13 +41,18 @@ Restart the whole scene to compare choices. The objective is a concept explained
 
 Use one read-only Godot scenario resource, `hearts.last_club`, for the table and the headless tests. Store the stable ID, four ordered hands, leader, broken-hearts flag, concept IDs and a typed [HeartsRuleset](rules.md) reference. Start each run from a fresh copy. Expected plays and scores belong in test assertions. Keep the resource free of scripted moves.
 
-The rules evaluator explains every held card. The strategy considers only allowed cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the seat’s tactic, then fall back to the lowest legal card with a stable suit order for ties.
+The rules evaluator explains every held card. The strategy considers only allowed cards. The first applicable rule supplies both the move and the reason ID. Check for a forced play first, then the tactics in order, then fall back to the lowest legal card with a stable suit order for ties.
 
-| Seat | Tactic | Reason ID |
+In this lesson all three share one list, since any of them may hold any problem. After the forced play:
+
+| Order | Tactic | Reason ID |
 |---|---|---|
-| William | On lead, shed a non-penalty singleton. | `create_void` |
-| Emily | When following with two or more cards that lose to the current winner, play the highest of them and keep the lower ones. With fewer than two there is no low card left to preserve, so the tactic does not apply and the fallback chooses. | `preserve_low` |
-| James | When void, discard the queen if legal and it cannot win. | `discard_queen` |
+| 1 | On lead, shed a non-penalty singleton. | `create_void` |
+| 2 | When void, discard the queen of spades. | `discard_queen` |
+| 3 | When void without her, discard the highest heart, then the highest card. | `discard_heart`, `discard_high` |
+| 4 | When following with two or more cards that lose to the current winner, play the highest of them and keep the lower ones. | `preserve_low` |
+| 5 | When following with one such card, play it. | `duck_under` |
+| 6 | Keep the queen back when another card will do. | `keep_queen` |
 
 Keep exposed-hand remarks separate from the ordinary reasons. Verify the entire table observation before using William’s remark about James. It makes two claims, that James is void in clubs and that he holds Q♠. If either fails, omit it. The remark never changes William’s lead. James can choose another legal discard. The queen is his preference.
 
@@ -133,12 +142,30 @@ The example project shows all of the above at the full-hand table, `examples/pla
 - **The level.** The chooser sets it before the deal. At the table C, or the button that shows the level, steps it: full, off, rules only. It takes effect from the next line and moves no card (H02). A match made from the settings keeps the level for the next one.
 - **Skip.** S, or its button, calls `skip_to_learner()` and plays the other seats' cards at once.
 - **The last trick.** T, or its button, opens `TrickPanel`: the four cards where their seats played them, the order, who took the trick, what it cost and the rule's sentence about it. It is drawn from `previous_trick()` alone, so it is the same with hands open and concealed.
-- **The rules.** H at the table, or “Rules reference” in the menu, opens `RulesScreen`, built from `rules_reference()` for the match in play or from the settings chosen in the menu. Each rule has its worked example drawn with card faces: what is on the table, what a seat holds, which cards it may play and which card wins.
+- **The rules.** H at the table, or “How to play” in the menu, opens `RulesScreen`, built from `rules_reference()` for the match in play or from the settings chosen in the menu. Each rule has its worked example drawn with card faces: what is on the table, what a seat holds, which cards it may play and which card wins.
 - **A new project talks.** `PlaySettings` now starts at full commentary with the teaching bots. `PlaySettings.plain()` is the quiet table of v0.2, and a `HandSetup` nobody touches is as quiet as before.
 
 With hands concealed the characters say little by design: no bot explains a play from a hand nobody sees, so the table explains the rules and a character speaks only to praise.
 
 `examples/host/host_hand.tscn` is the host's side of it: a story beat, a hand started with the teaching bots, a beat chosen from the cues of the hand, the `HandBoundary` kept as plain data and the match resumed from it on a second table. See [narrative events](narrative-events.md).
+
+## Advice in Hearts as built • v0.4
+
+`HandSession.advise()` returns a `HandAdvice` for the learner's pass or play: what the card-tracking profile would do with the learner's ordinary observation, in both visibility modes, and its catalogued reason. It returns null when it is not the learner's turn. Asking changes no state digest and no bot decision. When the advised card is then played, the standout judge is not asked, so nobody is praised for following advice. The table shows it in the strip above the hand, where the reason a card is refused also stands, and lights the card. It is one player's preference and is worded as Emily's, never as the best play.
+
+The other three games do the same. See [the three games](duel-games.md#who-you-play-against).
+
+## Looking back as built • v0.4
+
+Once a hand is scored, `Hindsight` looks for a trick in which the learner took points and a lower card of theirs was certain to lose: a card already on the table outranked it. The costliest one stands under the scores as one sentence. All cards have been played by then, so nothing hidden is told. A learner who led that trick, or who took every point, is told nothing. This is the one place where the table corrects a play with the hands face down.
+
+With hands concealed the characters also talk about what everybody saw: `TableTalk` reacts to public cues at most three times a hand, at `FULL` only, and never waits for an answer.
+
+The lessons a learner has had are kept between matches. “Lessons” in the settings brings them back.
+
+## Spending high cards and stopping a moon • v0.4
+
+The positional and the card-tracking profile gained three rules after an expert read-through. On the first trick, where no points can fall, they win with the highest card (`free_first_trick`). Last to play and unable to duck, they win with the highest card and keep the queen of spades back (`spend_high`). When one other seat has every point so far and at least six, they take a heart from it when they can and give it none (`stop_moon`). In 260 sampled hands the tracker let a moon run while last to play with a stopper 11 times instead of 57.
 
 ## Four small fixtures
 

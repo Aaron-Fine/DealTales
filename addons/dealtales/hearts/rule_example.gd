@@ -10,12 +10,32 @@ extends RefCounted
 ## One about a trick sets [member trick], [member winner] and
 ## [member points]. The passing example sets [member directions], the moon
 ## example [member taken] and [member charged], the match end
-## [member totals] and [member winners].
+## [member totals] and [member winners]. The two-player games show rows of
+## cards, each with what it is worth, in [member rows].
+
+
+## A row of cards with a heading above it and what it comes to beside it.
+class Row:
+	extends RefCounted
+	var heading: String = ""
+	var cards: Array[PlayingCard] = []
+	var result: String = ""
+
+	func _init(row_heading: String, ids: String, row_result: String = "") -> void:
+		heading = row_heading
+		result = row_result
+		for id: String in ids.split(" ", false):
+			cards.append(PlayingCard.from_id(StringName(id)))
+
 
 ## What the example shows, in a sentence.
-var caption: String = ""
+var caption: String = "":
+	set(value):
+		caption = CastNames.put_in(value)
 ## What happens, in a sentence that reads the active values.
-var outcome: String = ""
+var outcome: String = "":
+	set(value):
+		outcome = CastNames.put_in(value)
 ## The seat that has to choose. Meaningful when [member has_seat].
 var seat: Hearts.Seat = Hearts.Seat.EMILY
 var has_seat: bool = false
@@ -40,3 +60,4 @@ var charged: Array[int] = []
 ## Totals at the end of a match and the seats that win it.
 var totals: Array[int] = []
 var winners: Array[Hearts.Seat] = []
+var rows: Array[Row] = []

@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://ornf4dwiw3u0"
+path="res://.godot/imported/duel_lines.dialogue-ba11e9e562fbc21f0ffb3b77a10b8454.tres"
+
+[deps]
+
+source_file="res://examples/duel/duel_lines.dialogue"
+dest_files=["res://.godot/imported/duel_lines.dialogue-ba11e9e562fbc21f0ffb3b77a10b8454.tres"]
+
+[params]
+
+defaults=true

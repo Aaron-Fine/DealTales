@@ -23,6 +23,8 @@ One weakness of shipping fallback alone: a bot's reason is worded in the third p
 
 The keys come from the [reason catalogue](../addons/dealtales/teaching/reason_catalogue.gd) and the planner. Which bot can say which reason depends on its profile. The counts of use come from 1,600 hands (400 four-hand matches, seeds 0 to 399, standard rules, hands open, commentary full, the planner's memory carried through each match) under the teaching assignment: William positional, Emily card-tracking, James casual. They show how often a line would be heard, not how good it is.
 
+**Added 2026-12-23.** The random teaching trick has lines of its own in `trick_lines.dialogue`: seventeen reasons that suit a single trick, three remarks about a void hand that holds the queen, and nine about who took her. They are outside the count of 32.
+
 ## Table lines
 
 The table speaks these. Each is said once per session and waits for the learner. All thirteen already read correctly as fallback, since the table has no voice of its own.

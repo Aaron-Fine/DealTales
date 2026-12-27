@@ -1,0 +1,79 @@
+[gd_resource type="Resource" script_class="TableSkin" format=3]
+
+[ext_resource type="Script" path="res://examples/shared/skin/table_skin.gd" id="skin"]
+[ext_resource type="Script" path="res://examples/shared/skin/character_skin.gd" id="person"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/back.svg" id="back"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/queen_of_spades.svg" id="queen_of_spades"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/veranda.svg" id="veranda"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/theo_calm.svg" id="theo_calm"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/theo_pleased.svg" id="theo_pleased"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/theo_rueful.svg" id="theo_rueful"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/hana_calm.svg" id="hana_calm"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/hana_pleased.svg" id="hana_pleased"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/hana_rueful.svg" id="hana_rueful"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/marisol_calm.svg" id="marisol_calm"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/marisol_pleased.svg" id="marisol_pleased"]
+[ext_resource type="Texture2D" path="res://examples/skins/daylight/marisol_rueful.svg" id="marisol_rueful"]
+
+[sub_resource type="Resource" id="william"]
+script = ExtResource("person")
+key = "william"
+shown_name = "Theo"
+color = Color(0.5608, 0.7608, 1, 1)
+mark = 2
+face = ExtResource("theo_calm")
+face_pleased = ExtResource("theo_pleased")
+face_rueful = ExtResource("theo_rueful")
+figure_height = 104.5
+figure_bottom = 78.5
+
+[sub_resource type="Resource" id="emily"]
+script = ExtResource("person")
+key = "emily"
+shown_name = "Hana"
+color = Color(1, 0.6627, 0.7333, 1)
+mark = 3
+face = ExtResource("hana_calm")
+face_pleased = ExtResource("hana_pleased")
+face_rueful = ExtResource("hana_rueful")
+figure_height = 104.5
+figure_bottom = 78.5
+
+[sub_resource type="Resource" id="james"]
+script = ExtResource("person")
+key = "james"
+shown_name = "Marisol"
+color = Color(1, 0.7882, 0.4196, 1)
+mark = 4
+face = ExtResource("marisol_calm")
+face_pleased = ExtResource("marisol_pleased")
+face_rueful = ExtResource("marisol_rueful")
+figure_height = 104.5
+figure_bottom = 78.5
+
+[resource]
+script = ExtResource("skin")
+paper = Color(1, 0.9922, 0.9647, 1)
+diamonds = Color(0.7098, 0.3255, 0.0471, 1)
+clubs = Color(0.1216, 0.4196, 0.2706, 1)
+back = ExtResource("back")
+middles = Dictionary[StringName, Texture2D]({
+&"QS": ExtResource("queen_of_spades")
+})
+characters = Array[ExtResource("person")]([SubResource("william"), SubResource("emily"), SubResource("james")])
+backdrop = ExtResource("veranda")
+cloths = Dictionary[StringName, Color]({
+&"cassino": Color(0.1843, 0.4353, 0.5608, 1),
+&"cribbage": Color(0.5412, 0.2941, 0.2353, 1),
+&"gin": Color(0.3569, 0.2902, 0.5255, 1),
+&"hearts": Color(0.1843, 0.4902, 0.4196, 1)
+})
+panel = Color(0.07, 0.11, 0.17, 0.95)
+ink_panel = Color(0.0863, 0.149, 0.2157, 1)
+panel_border = Color(0.6118, 0.7686, 0.8314, 1)
+button = Color(0.1137, 0.2275, 0.3137, 1)
+button_hover = Color(0.1686, 0.3294, 0.4392, 1)
+button_pressed = Color(0.0706, 0.149, 0.2118, 1)
+gold = Color(0.6627, 0.8275, 0.8745, 1)
+title = Color(0.902, 0.9569, 0.9686, 1)
+text_muted = Color(0.7412, 0.8157, 0.8471, 1)

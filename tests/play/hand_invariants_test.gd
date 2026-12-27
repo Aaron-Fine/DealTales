@@ -107,14 +107,14 @@ func test_the_runs_cover_every_policy_combination_and_both_ways_of_playing() -> 
 		assert_bool(report.is_ok()).is_true()
 		seen[",".join(HeartsSettingsText.summary_keys(HeartsSetup.snapshot_of(ruleset)))] = true
 		modes[HeartsInvariants.plays_as_bots(run_index)] += 1
-	assert_int(seen.size()).is_equal(108)
+	assert_int(seen.size()).is_equal(192)
 	assert_int(modes[true]).is_equal(108)
 	assert_int(modes[false]).is_equal(192)
 
 
 func test_bots_stay_legal_under_every_policy_combination() -> void:
 	var runner: HeartsRunner = HeartsRunner.new()
-	for run_index: int in range(36):
+	for run_index: int in range(64):
 		var ruleset: HeartsRuleset = HeartsInvariants.ruleset_for(run_index)
 		var result: MatchResult = runner.run(
 			HandSetup.seeded(
@@ -128,15 +128,15 @@ func test_bots_stay_legal_under_every_policy_combination() -> void:
 			assert_int(record.tricks.size()).is_equal(13)
 
 
-## T01: 108 policy combinations, each played once by four seats of every
+## T01: 192 policy combinations, each played once by four seats of every
 ## profile and checked step by step against the independent account.
 func test_every_profile_stays_legal_under_every_policy_combination() -> void:
 	var failures: Array[String] = []
 	var settings_seen: Dictionary[String, bool] = {}
-	for combination: int in range(108):
+	for combination: int in range(192):
 		for kind: StrategyProfile.Kind in StrategyProfile.kinds():
 			var run: HeartsInvariants = HeartsInvariants.new()
-			run.index = 108 + combination
+			run.index = 192 + combination
 			run.profiles_override = ProfileAssignment.uniform(kind)
 			run.play()
 			assert_bool(run.uses_bots).is_true()
@@ -144,7 +144,7 @@ func test_every_profile_stays_legal_under_every_policy_combination() -> void:
 			if run.report() != "":
 				failures.append(run.report())
 	assert_array(failures).is_empty()
-	assert_int(settings_seen.size()).is_equal(108)
+	assert_int(settings_seen.size()).is_equal(192)
 
 
 func test_the_runs_seat_every_profile_at_every_seat() -> void:

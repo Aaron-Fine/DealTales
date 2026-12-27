@@ -25,6 +25,9 @@ const BALLOON_SCENE: PackedScene = preload("res://examples/shared/balloon/lesson
 const STORY_PATH: String = "res://examples/host/host_story.dialogue"
 const ROOM: Color = Color("2b2433")
 
+## A trick to play in every lesson instead of a random one.
+@export var trick: HeartsFixture
+
 var muted: bool:
 	get:
 		return _sound.muted
@@ -57,7 +60,9 @@ var _help: Label
 var _window: RainWindow = RainWindow.new()
 var _story: DialogueResource
 var _line: DialogueLine
-var _state: Dictionary = {"queen_recipient": "", "queen_points": 0}
+var _state: Dictionary = {
+	"queen_recipient": "", "queen_name": "", "queen_points": 0, "learner_points": 0
+}
 var _serial: int = 0
 var _choice_panel: PanelContainer
 var _again_button: Button
@@ -100,6 +105,7 @@ func start_lesson() -> void:
 	lessons_started += 1
 	stage = LESSON_SCENE.instantiate() as LessonStage
 	stage.hosted = true
+	stage.trick = trick
 	stage.reduced_motion = _balloon.reduced_motion
 	add_child(stage)
 	stage.muted = _sound.muted
@@ -126,8 +132,9 @@ func _say(cue: String) -> void:
 		_balloon.clear()
 		_on_cue_ended()
 		return
-	_balloon.show_text(next.character, next.text, "", "", true)
-	line_shown.emit(next.text)
+	var words: String = CastNames.put_in(next.text)
+	_balloon.show_text(next.character, words, "", "", true)
+	line_shown.emit(words)
 
 
 func _on_advance_requested() -> void:
@@ -151,6 +158,8 @@ func _on_lesson_completed(result: LessonResult) -> void:
 	_state["queen_recipient"] = (
 		String(Hearts.seat_key(result.queen_recipient)) if result.queen_taken else ""
 	)
+	_state["queen_name"] = HandText.seat_name(result.queen_recipient) if result.queen_taken else ""
+	_state["learner_points"] = result.score_delta(Hearts.Seat.LEARNER)
 	_state["queen_points"] = result.score_delta(result.queen_recipient)
 	_sound.muted = stage.muted
 	_balloon.reduced_motion = stage.reduced_motion
@@ -196,7 +205,7 @@ func _build() -> void:
 	add_child(_window)
 	_help = ExampleStyle.label(ExampleStyle.controls(false, false), 16)
 	_help.position = Vector2(140, 232)
-	_help.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	_help.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	add_child(_help)
 	var title: Label = ExampleStyle.label("A rainy afternoon", 30, true)
 	title.position = Vector2(140.0, 150.0)
@@ -204,7 +213,7 @@ func _build() -> void:
 	var note: Label = ExampleStyle.label(
 		"A host story in three lines. The card table is a lesson it starts and hears back from.", 19
 	)
-	note.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	note.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	note.position = Vector2(140.0, 196.0)
 	add_child(note)
 	_ending = ExampleStyle.label("You leave the table. The story goes on from here.", 24)
@@ -220,7 +229,7 @@ func _build() -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	_choice_panel.add_child(row)
-	_again_button = ExampleStyle.button("Play the trick again")
+	_again_button = ExampleStyle.button("Play another trick")
 	_again_button.pressed.connect(_sound.click)
 	_again_button.pressed.connect(start_lesson)
 	row.add_child(_again_button)

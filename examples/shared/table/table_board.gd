@@ -40,12 +40,6 @@ signal trick_clearing(cards: Array[Card])
 ## Hook: the table was rebuilt from a snapshot.
 signal table_rebuilt
 
-const SEAT_NAMES: Dictionary[Hearts.Seat, String] = {
-	Hearts.Seat.WILLIAM: "William",
-	Hearts.Seat.EMILY: "Emily",
-	Hearts.Seat.LEARNER: "You",
-	Hearts.Seat.JAMES: "James",
-}
 const CARD_SIZE: Vector2 = Vector2(96.0, 134.0)
 const RAISE: Vector2 = Vector2(0.0, -13.0)
 const WIDE_SPACING: float = 100.0
@@ -57,6 +51,7 @@ const HAND_ORIGINS: Dictionary[Hearts.Seat, Vector2] = {
 	Hearts.Seat.JAMES: Vector2(20.0, 240.0),
 }
 const TRICK_ORIGIN: Vector2 = Vector2(442.0, 240.0)
+const PORTRAIT: float = 50.0
 const CAPTION_IDLE: String = "Left and Right choose a card. Enter or Space plays it."
 const NAVIGATION_ACTIONS: Array[StringName] = [
 	&"ui_left", &"ui_right", &"ui_up", &"ui_down", &"ui_accept", &"ui_focus_next", &"ui_focus_prev"
@@ -94,6 +89,7 @@ var _seats: Dictionary[StringName, Hearts.Seat] = {}
 var _options: Dictionary[StringName, RuleResult] = {}
 var _highlighted: Array[StringName] = []
 var _plates: Dictionary[Hearts.Seat, Label] = {}
+var _faces: Dictionary[Hearts.Seat, Portrait] = {}
 var _score_labels: Dictionary[Hearts.Seat, Label] = {}
 var _trick_labels: Array[Label] = []
 var _caption_panel: PanelContainer
@@ -152,8 +148,10 @@ func rebuild(view: TableSnapshot) -> void:
 			for _index: int in range(seat_view.card_count):
 				_deal(_make_back(), hand)
 	for play: TrickPlay in view.trick:
-		_trick_labels[_trick.get_card_count()].text = SEAT_NAMES[play.seat]
+		_trick_labels[_trick.get_card_count()].text = HandText.seat_name(play.seat)
 		_deal(_make_card(play.card, play.seat), _trick)
+	for face: Portrait in _faces.values():
+		face.mood = CharacterArt.Mood.CALM
 	show_scores(view.scores)
 	_show_caption("")
 	table_rebuilt.emit()
@@ -224,7 +222,9 @@ func play_card(token: int, seat: Hearts.Seat, card_id: StringName) -> void:
 		play_finished.emit(token)
 		return
 	_apply_highlight(card, false)
-	_trick_labels[mini(_trick.get_card_count(), _trick_labels.size() - 1)].text = SEAT_NAMES[seat]
+	_trick_labels[mini(_trick.get_card_count(), _trick_labels.size() - 1)].text = (
+		HandText.seat_name(seat)
+	)
 	var generation: int = _generation
 	play_started.emit(card, seat)
 	if generation != _generation:
@@ -232,7 +232,7 @@ func play_card(token: int, seat: Hearts.Seat, card_id: StringName) -> void:
 	_reset_card(card)
 	sound.play(TableSound.SLIDE)
 	var config: Card.MoveConfig = Card.MoveConfig.new(0.0 if reduced_motion else move_seconds)
-	config.position_callable = CardFlight.travel
+	config.position_callable = CardFlight.travel.bind(1.0)
 	card.move_completed.connect(_on_play_landed.bind(token, seat, _generation), CONNECT_ONE_SHOT)
 	card.move_to(_trick, config)
 
@@ -401,12 +401,15 @@ func react(_step: int, line: LessonLine) -> void:
 		if index >= 0:
 			var seat: Hearts.Seat = line.trick_result.winner
 			var verb: String = "win" if Hearts.is_learner(seat) else "wins"
-			_trick_labels[index].text = "%s %s" % [SEAT_NAMES[seat], verb]
-			_trick_labels[index].modulate = ExampleStyle.ACCENT
+			_trick_labels[index].text = "%s %s" % [HandText.seat_name(seat), verb]
+			_trick_labels[index].modulate = TableSkin.worn().accent
 		var face: LessonCardFace = winner.get_layout() as LessonCardFace
 		if face != null:
 			face.winner = true
 			face.queue_redraw()
+	for seat: Hearts.Seat in _faces:
+		var hurt: bool = seat == line.trick_result.winner and line.trick_result.points > 0
+		_faces[seat].mood = CharacterArt.Mood.RUEFUL if hurt else CharacterArt.Mood.PLEASED
 	if line.key == LessonLine.RESULT_QUEEN_TAKEN:
 		sound.play(TableSound.QUEEN, -5.0, 0.68)
 		sound.play(TableSound.PLACE, -9.0, 0.55)
@@ -540,12 +543,12 @@ func _build_seat(seat: Hearts.Seat) -> void:
 	var wide: bool = seat == Hearts.Seat.WILLIAM or seat == Hearts.Seat.LEARNER
 	var spacing: float = WIDE_SPACING if wide else SIDE_SPACING
 	var hand: CardHand = _make_hand(HAND_ORIGINS[seat], spacing, LineShape.Alignment.CENTER)
-	hand.name = "Hand%s" % SEAT_NAMES[seat]
+	hand.name = "Hand%s" % HandText.seat_name(seat)
 	hand.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_hands[seat] = hand
-	var plate: Label = ExampleStyle.label(SEAT_NAMES[seat], 24, true)
+	var plate: Label = ExampleStyle.label(HandText.seat_name(seat), 24, true)
 	var score: Label = ExampleStyle.label("", 17)
-	score.add_theme_color_override("font_color", ExampleStyle.TEXT_MUTED)
+	score.add_theme_color_override("font_color", TableSkin.worn().text_muted)
 	var origin: Vector2 = HAND_ORIGINS[seat]
 	if wide:
 		# Name and score sit to the left of a top or bottom hand.
@@ -557,10 +560,17 @@ func _build_seat(seat: Hearts.Seat) -> void:
 		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	else:
 		# Name and score sit above a side hand, clear of a raised card.
-		plate.position = origin + Vector2(2.0, -78.0)
-		score.position = origin + Vector2(104.0, -71.0)
+		plate.position = origin + Vector2(2.0 + PORTRAIT + 12.0, -80.0)
+		var bold: Font = TableSkin.worn().interface_bold_font
+		var width: float = bold.get_string_size(plate.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 24).x
+		score.position = plate.position + Vector2(maxf(88.0, width + 12.0), 7.0)
 	add_child(plate)
 	add_child(score)
+	if not Hearts.is_learner(seat):
+		var face: Portrait = Portrait.new(HandText.seat_name(seat), PORTRAIT * 0.5)
+		face.position = plate.position + Vector2(18.0 if wide else -PORTRAIT - 14.0, -10.0)
+		add_child(face)
+		_faces[seat] = face
 	_plates[seat] = plate
 	_score_labels[seat] = score
 

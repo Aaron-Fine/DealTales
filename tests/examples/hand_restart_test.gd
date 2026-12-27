@@ -107,7 +107,7 @@ func test_a_restarted_hand_is_dealt_the_same_cards() -> void:
 	await _driver.act()
 	await _driver.to_input()
 	await _driver.act()
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	await _driver.to_input()
 	assert_array(_stage.board.hand_card_ids(LEARNER)).is_equal(dealt)
 	assert_int(_driver.results.size()).is_equal(0)
@@ -196,7 +196,7 @@ func _interrupt_from_hook(on_learner: bool, close: bool) -> void:
 ## Presses R and requires a whole fresh table with nothing left over.
 func _restart_and_check() -> void:
 	var old: Array[Tween] = _driver.tweens_since(_baseline)
-	await _driver.press(KEY_R)
+	await _driver.deal_again()
 	await _driver.frames(4)
 	for tween: Tween in old:
 		assert_bool(tween.is_valid() and tween.is_running()).is_false()

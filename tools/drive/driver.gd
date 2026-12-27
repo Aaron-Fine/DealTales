@@ -15,6 +15,7 @@ const LESSON_PATH: String = "res://examples/lesson/lesson.tscn"
 const HOST_PATH: String = "res://examples/host/host.tscn"
 const MINIMUM_CHECKS: int = 60
 const HAND_SCENES: Array[String] = ["menu", "play"]
+const DUEL_SCENE: String = "duel"
 const TEACH_SCENES: Array[String] = ["teach", "story"]
 const DESCRIPTIONS: Dictionary[String, String] = {
 	"5C": "Five of clubs. Can play. Follows clubs.",
@@ -27,13 +28,16 @@ const DESCRIPTIONS: Dictionary[String, String] = {
 func _ready() -> void:
 	super()
 	var scene_name: String = _arguments.get("scene", "lesson")
-	if scene_name in HAND_SCENES or scene_name in TEACH_SCENES:
+	if scene_name in HAND_SCENES or scene_name in TEACH_SCENES or scene_name == DUEL_SCENE:
 		# The menu and the full hand have a driver of their own beside this
-		# one, and the talking table and its host story one more.
+		# one, the talking table and its host story one more, and the
+		# two-player tables theirs.
 		var own: Script = get_script()
 		var file: String = "teach_driver.gd" if scene_name in TEACH_SCENES else "hand_driver.gd"
 		if scene_name == "menu":
 			file = "menu_driver.gd"
+		elif scene_name == DUEL_SCENE:
+			file = "duel_driver.gd"
 		var hand_script: GDScript = (
 			load(own.resource_path.get_base_dir().path_join(file)) as GDScript
 		)
@@ -62,8 +66,14 @@ func _run() -> void:
 #region Lesson
 
 
+## The runs below know the cards of the one arranged trick, so they ask for
+## it. A player gets another trick every time.
+static func _set_written_trick(scene: Node) -> void:
+	scene.set("trick", load(HeartsFixture.LAST_CLUB_PATH))
+
+
 func _drive_lesson(route: String, pointer: bool) -> void:
-	var stage: LessonStage = _open(LESSON_PATH) as LessonStage
+	var stage: LessonStage = _open(LESSON_PATH, _set_written_trick) as LessonStage
 	var other: String = "five" if route == "king" else "king"
 	await _play_lesson(stage, route, pointer, true, true)
 	if pointer:
@@ -101,9 +111,13 @@ func _restart_in_flight(stage: LessonStage, pointer: bool) -> void:
 	await _advance(pointer)
 	await _until(func() -> bool: return _line(stage) == &"remark_void_holds_queen")
 	await _pause(0.4)
+	# A slow card, so a slow machine still finds it in the air.
+	var usual: float = stage.board.move_seconds
+	stage.board.move_seconds = 4.0
 	await _advance(pointer)
 	await _until(func() -> bool: return stage.board.trick_card_ids().size() == 1)
 	_check(_phase(stage) == LessonObservation.Phase.ANIMATING, "the led card is in the air")
+	stage.board.move_seconds = usual
 	await _key(KEY_R)
 	var observation: LessonObservation = stage.session.observe()
 	_check(observation.cards_in_hands == 16, "restart in flight restores sixteen cards")
@@ -146,7 +160,7 @@ func _play_lesson(
 		"a run that already stated the objective opens on William"
 	)
 	_check(_ids(board.highlighted_ids()) == ["JC"], "William's plan marks J of clubs")
-	_check(stage.balloon.speaker_text() == "William", "William speaks first")
+	_check(stage.balloon.speaker_text() == CastNames.of(&"william"), "William speaks first")
 	if thorough:
 		await _shot("01-william-plan")
 	await _advance(pointer)
@@ -183,8 +197,7 @@ func _play_lesson(
 			_ids(board.highlighted_ids()) == ["JC", "3C", "9C"], "marks hold during Emily's line"
 		)
 		# A double press advances once. It must not also play a learner card.
-		await _advance(pointer)
-		await _advance(pointer)
+		await _double_press(pointer)
 	else:
 		await _advance(pointer)
 	await _until(func() -> bool: return _phase(stage) == LessonObservation.Phase.LEARNER_INPUT)
@@ -245,7 +258,7 @@ func _play_lesson(
 		await _shot("11c-score-count")
 	await _pause(0.5)
 	_check(board.trick_card_ids().size() == 4, "four cards are in the trick")
-	_check(stage.balloon.speaker_text() == "William", "William voices the result")
+	_check(stage.balloon.speaker_text() == CastNames.of(&"william"), "William voices the result")
 	var footer: String = stage.balloon.footer_text()
 	_check(
 		footer.contains("was the highest club"), "the result says why the club wins: %s" % footer
@@ -424,7 +437,7 @@ func _hover_edges_by_pointer(stage: LessonStage) -> void:
 			_check(face.art_shift() == Vector2.ZERO, "%s is drawn where it is hit" % what)
 			await RenderingServer.frame_post_draw
 			var seen: Color = get_viewport().get_texture().get_image().get_pixelv(Vector2i(point))
-			var gold: Color = ExampleStyle.ACCENT
+			var gold: Color = TableSkin.worn().accent
 			var off: float = absf(seen.r - gold.r) + absf(seen.g - gold.g) + absf(seen.b - gold.b)
 			_check(off < 0.2, "%s shows the card's gold border, saw %s" % [what, seen.to_html()])
 			await _shot("10b-edge-%s-%s" % [strip, card_id.to_lower()])
@@ -473,7 +486,7 @@ func _focus_by_keyboard(board: TableBoard, card_id: String) -> void:
 
 
 func _drive_host(route: String, pointer: bool) -> void:
-	var host: HostStory = _open(HOST_PATH) as HostStory
+	var host: HostStory = _open(HOST_PATH, _set_written_trick) as HostStory
 	var other: String = "five" if route == "king" else "king"
 	for index: int in range(3):
 		await _until(func() -> bool: return host.balloon.is_waiting())
@@ -527,7 +540,7 @@ func _host_lesson(host: HostStory, route: String, pointer: bool, number: int) ->
 	)
 	var closing: String = host.balloon.line_text()
 	var wanted: String = (
-		"So the queen came home with you." if learner_took else "he took the queen himself"
+		"So the queen came home with you." if learner_took else "William has the queen"
 	)
 	_check(closing.contains(wanted), "the closing line fits the result: %s" % closing)
 	_check(closing.contains("13 points"), "the closing line reads the points from the result")
@@ -576,5 +589,28 @@ func _advance(pointer: bool) -> void:
 		await _click(Vector2(640.0, 630.0))
 	else:
 		await _key(KEY_SPACE)
+
+
+## Two presses in one frame. Presses with a wait between them are two single
+## ones on a slow machine, and the second may then play a card by right.
+func _double_press(pointer: bool) -> void:
+	if pointer:
+		await _move(Vector2(640.0, 630.0))
+	for count: int in range(2):
+		for pressed: bool in [true, false]:
+			if pointer:
+				var click: InputEventMouseButton = InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT
+				click.position = Vector2(640.0, 630.0)
+				click.global_position = click.position
+				click.pressed = pressed
+				Input.parse_input_event(click)
+			else:
+				var key: InputEventKey = InputEventKey.new()
+				key.keycode = KEY_SPACE
+				key.physical_keycode = KEY_SPACE
+				key.pressed = pressed
+				Input.parse_input_event(key)
+	await _pause(0.12)
 
 #endregion

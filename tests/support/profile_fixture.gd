@@ -64,12 +64,19 @@ static func observation(
 	for play: TrickPlay in on_table:
 		rules.commit_play(state, play.seat, play.card)
 	var knowledge: HandKnowledge = HandKnowledge.new(4, Hearts.PassDirection.HOLD, false)
-	knowledge.with_public(state, tricks)
-	return (
+	# The points of the settled tricks, as every seat has seen them fall.
+	var tally: HeartsState = state.duplicate_state()
+	for trick: TrickResult in tricks:
+		tally.capture(trick)
+	knowledge.with_public(tally, tricks)
+	var seen: SeatObservation = (
 		SeatObservation
 		. new(seat, state.hand(seat), state.trick(), rules.evaluate(state, seat))
 		. with_knowledge(knowledge)
 	)
+	if rules.bars_penalties(state):
+		seen.with_barred_penalties()
+	return seen
 
 
 ## Why no real hand can reach the position, or nothing. A seat that played

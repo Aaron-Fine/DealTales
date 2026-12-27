@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="440" viewBox="0 0 256 440">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+<path d="M20 320v-60q0-58 66-66h84q66 8 66 66v180H20z" fill="#5b7fb8"/>
+<path d="M106 160h44v36q-22 26-44 0z" fill="#e8b58c"/><path d="M106 172q22 20 44 0v8q-22 18-44 0z" fill="#000" opacity=".15"/>
+<ellipse cx="128" cy="112" rx="50" ry="58" fill="#e8b58c"/>
+<path d="M74 104q-6-62 54-62t56 60q-14-10-20-30-30 22-74 8-10 10-16 24z" fill="#3d2b28"/>
+<circle cx="90" cy="130" r="9" fill="#e2716b" opacity=".35"/><circle cx="166" cy="130" r="9" fill="#e2716b" opacity=".35"/>
+<circle cx="104" cy="115" r="5" fill="#2a2330"/><circle cx="152" cy="115" r="5" fill="#2a2330"/><path d="M92 100l20-8M164 100l-20-8" stroke="#2a2330" stroke-width="5" stroke-linecap="round"/><path d="M115 148q13-9 26 0" fill="none" stroke="#7c2f3a" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#2a2330" stroke-width="4"><circle cx="104" cy="112" r="16"/><circle cx="152" cy="112" r="16"/><path d="M120 110h16"/></g>
+</svg>

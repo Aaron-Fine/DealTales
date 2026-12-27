@@ -15,7 +15,7 @@ const DEFAULT_MATCH_ID: StringName = &"hearts.match"
 
 var source: Source = Source.SEED
 var ruleset: HeartsRuleset
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 var length: MatchLength
 ## The seed of the first deal. Later hands follow from it.
 var seed_value: int = 0

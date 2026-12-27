@@ -1,4 +1,5 @@
-# Three lanes on the engine and add-ons pinned in dependencies.toml.
+# Verification on the engine and add-ons pinned in dependencies.toml.
+#   desktop   Windows and macOS native windows, mouse input and release archives
 #   fast      the same `just verify` a developer runs, headless
 #   rendered  scene tests and scripted runs on a virtual display, with
 #             named screenshots kept as an artifact
@@ -33,6 +34,73 @@ env:
   ENGINE_DIR: /home/runner/.cache/dealtales/godot
 
 jobs:
+  desktop:
+    name: Native UI and export (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            asset: win64.exe.zip
+            engine: Godot_v4.7.2-stable_win64_console.exe
+            python: python
+          - os: macos-15
+            asset: macos.universal.zip
+            engine: Godot.app/Contents/MacOS/Godot
+            python: python3
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download official Godot and verify the release asset digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: Godot_v4.7.2-stable_${{ matrix.asset }}
+        run: |
+          gh api repos/godotengine/godot/releases/tags/4.7.2-stable > "$RUNNER_TEMP/release.json"
+          url=$(jq -er '.assets[] | select(.name == env.ASSET) | .browser_download_url' "$RUNNER_TEMP/release.json")
+          digest=$(jq -er '.assets[] | select(.name == env.ASSET) | .digest' "$RUNNER_TEMP/release.json")
+          curl -fLsS --retry 3 "$url" -o "$RUNNER_TEMP/godot.zip"
+          cd "$RUNNER_TEMP"
+          test "$digest" = "sha256:$(${{ matrix.python }} -c 'import hashlib; print(hashlib.file_digest(open("godot.zip","rb"),"sha256").hexdigest())')"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python -m zipfile -e godot.zip engine
+          else
+            unzip -q godot.zip -d engine
+          fi
+          echo 'GODOT=${{ runner.temp }}/engine/${{ matrix.engine }}' >> "$GITHUB_ENV"
+      - name: Check host shutdown and play all four games
+        id: setup
+        run: ${{ matrix.python }} tools/verify_host.py --setup --games
+      - name: Build and inspect native release
+        id: package
+        run: ${{ matrix.python }} tools/native_desktop.py build
+      - name: Verify native windows, scaled mouse clicks and four games
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: ${{ matrix.python }} tools/native_desktop.py editor
+      - name: Launch release and replay all four games with the mouse
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        run: ${{ matrix.python }} tools/native_desktop.py release
+      - name: Keep native game package
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DealTales-${{ matrix.os }}
+          path: build/native/DealTales.zip
+          compression-level: 0
+          if-no-files-found: error
+      - name: Keep native frames and diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-evidence-${{ matrix.os }}
+          path: build/native/evidence/
+          if-no-files-found: warn
+
   fast:
     name: just verify (headless)
     runs-on: ubuntu-24.04
@@ -60,8 +128,14 @@ jobs:
       - name: Set up
         run: just setup
 
+      - name: Check host lifecycle and shutdown on Linux
+        run: python3 tools/verify_host.py --games
+
       - name: Verify
         run: just verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
+
+      - name: Generated matches of Cassino, Cribbage and Gin
+        run: just test-duels 200 2>&1 | tee "$RUNNER_TEMP/test-duels.log"
 
       - name: Record versions
         if: always()
@@ -78,8 +152,9 @@ jobs:
         with:
           name: verify-report
           path: |
-            reports/
+            build/reports/
             ${{ runner.temp }}/verify.log
+            ${{ runner.temp }}/test-duels.log
             ${{ runner.temp }}/versions.txt
           if-no-files-found: error
 
@@ -114,6 +189,9 @@ jobs:
 
       - name: Set up
         run: just setup
+
+      - name: Click the scaled notebook and back buttons in all four games
+        run: python3 tools/verify_host.py --rendered
 
       - name: Scene tests on a display
         run: just test-scenes 2>&1 | tee "$RUNNER_TEMP/test-scenes.log"

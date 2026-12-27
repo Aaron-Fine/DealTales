@@ -142,7 +142,7 @@ func test_l1_the_match_end_example_shows_totals_a_match_can_reach() -> void:
 	assert_array(standard.totals).is_equal([100, 0, 30, 0])
 	assert_array(standard.winners).is_equal([Hearts.Seat.EMILY, Hearts.Seat.JAMES])
 	assert_str(standard.caption).is_equal(
-		"After 5 hands the totals are William 100, Emily 0, the learner 30 and James 0."
+		"After 5 hands the totals are William 100, Emily 0, you 30 and James 0."
 	)
 	assert_str(standard.outcome).is_equal(
 		"William has reached 100, so the match is over. Emily and James share the win on 0."
@@ -151,13 +151,13 @@ func test_l1_the_match_end_example_shows_totals_a_match_can_reach() -> void:
 
 func test_l2_the_hearts_example_states_the_premise_its_policy_needs() -> void:
 	var heart: RuleExample = _entries(HandTestSupport.standard_ruleset())["breaking_hearts"].example
-	assert_str(heart.caption).ends_with("and leads and no heart has been played.")
+	assert_str(heart.caption).ends_with("and leads. No heart has been played.")
 	var either: RuleExample = (
 		_with(&"hearts_breaking", HeartsPolicies.HeartsBreaking.HEART_OR_QUEEN_PLAYED)["breaking_hearts"]
 		. example
 	)
 	assert_str(either.caption).ends_with(
-		"and leads and neither a heart nor the queen of spades has been played."
+		"and leads. Neither a heart nor the queen of spades has been played."
 	)
 	assert_str(HandTestSupport.ids(either.illegal)).is_equal("7H 3H")
 	var free: RuleExample = (

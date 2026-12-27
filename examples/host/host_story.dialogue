@@ -6,14 +6,16 @@
 ~ intro
 Aunt Clara: Rain again. Come and sit down, there is a seat open at the card table.
 Aunt Clara: We are in the middle of a hand of Hearts. Everyone has agreed to lay their cards face up while you learn.
-Aunt Clara: Watch what William and Emily do, then it is your turn. Try not to go home with the queen of spades.
+Aunt Clara: Watch what the others play, and then it is your turn. Try not to go home with the queen of spades, or with a heart if you can help it.
 => END
 
 ~ closing
 if queen_recipient == "learner"
 	Aunt Clara: So the queen came home with you. That is {{queen_points}} points for one card. Now you know why nobody wants her.
-elif queen_recipient == "william"
-	Aunt Clara: You slipped under William’s jack and he took the queen himself. That is {{queen_points}} points on his side of the sheet. He will sulk until supper.
+elif queen_recipient != ""
+	Aunt Clara: You kept out of that one, and {{queen_name}} has the queen. That is {{queen_points}} points on that side of the sheet, and there will be sulking until supper.
+elif learner_points > 0
+	Aunt Clara: No queen this time, but a heart is a point all the same. They add up quicker than you would think.
 else
-	Aunt Clara: Well, that trick went somewhere I did not expect. Shall we look at it again?
+	Aunt Clara: No queen this time, and the hearts went to somebody else. That is how it is done.
 => END

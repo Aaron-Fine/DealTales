@@ -43,7 +43,7 @@ var phase: Phase = Phase.IDLE
 var step_id: int = 0
 var hand_id: StringName = &""
 var hand_number: int = 0
-var visibility: Hearts.Visibility = Hearts.Visibility.OPEN
+var visibility: Hearts.Visibility = Hearts.Visibility.CONCEALED
 ## The table as the audience may see it. Null before start.
 var table: TableSnapshot
 ## The seat to act. Valid when [member has_active_seat].

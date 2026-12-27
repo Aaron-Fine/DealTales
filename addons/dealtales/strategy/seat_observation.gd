@@ -23,6 +23,12 @@ var options: Array[RuleResult]:
 	get:
 		return _options.duplicate()
 
+## True on a trick to which the rules let nobody play a heart or the queen
+## of spades while holding another card. The rules in play are public.
+var is_penalty_barred: bool:
+	get:
+		return _is_penalty_barred
+
 ## The public course of the hand and this seat's side of the pass. Null in
 ## the one-trick lesson, which has no history.
 var knowledge: HandKnowledge:
@@ -30,6 +36,7 @@ var knowledge: HandKnowledge:
 		return _knowledge
 
 var _knowledge: HandKnowledge
+var _is_penalty_barred: bool = false
 var _seat: Hearts.Seat
 var _hand: Array[PlayingCard] = []
 var _trick: Array[TrickPlay] = []
@@ -51,16 +58,24 @@ func _init(
 static func from_state(
 	state: HeartsState, observed_seat: Hearts.Seat, rules: HeartsRules
 ) -> SeatObservation:
-	return SeatObservation.new(
+	var seen: SeatObservation = SeatObservation.new(
 		observed_seat,
 		state.hand(observed_seat),
 		state.trick(),
 		rules.evaluate(state, observed_seat)
 	)
+	if rules.bars_penalties(state):
+		seen.with_barred_penalties()
+	return seen
 
 
 func with_knowledge(seat_knowledge: HandKnowledge) -> SeatObservation:
 	_knowledge = seat_knowledge
+	return self
+
+
+func with_barred_penalties() -> SeatObservation:
+	_is_penalty_barred = true
 	return self
 
 
@@ -74,12 +89,13 @@ func fingerprint() -> String:
 	for option: RuleResult in _options:
 		verdicts.append("%s:%s:%d" % [option.card.id, option.allowed, option.reason])
 	return (
-		"seat=%d hand=[%s] trick=[%s] options=[%s] %s"
+		"seat=%d hand=[%s] trick=[%s] options=[%s] barred=%s %s"
 		% [
 			_seat,
 			CardList.new(_hand).ids(),
 			" ".join(plays),
 			" ".join(verdicts),
+			_is_penalty_barred,
 			_knowledge.fingerprint() if _knowledge != null else "",
 		]
 	)

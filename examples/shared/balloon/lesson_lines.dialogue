@@ -17,7 +17,7 @@ William: I’d normally lead my last club so I could throw a heart away next tim
 => END
 
 ~ remark_void_holds_queen_william_to_james
-William: But look at James. He has no clubs, and he is holding the queen of spades. Let’s see who takes it.
+William: But look at James. That hand has no clubs, and it holds the queen of spades. Let’s see who takes it.
 => END
 
 ~ reason_preserve_low_emily
@@ -50,4 +50,13 @@ William: There goes my jack, and I get the queen with it.
 
 ~ result_queen_taken_william_to_learner
 William: Your king beat my jack, so the queen landed with you.
+=> END
+
+# Said when the trick held no queen. Under it stands who took the trick and
+# what it costs.
+~ result_trick_taken
+if points > 0
+	Table: That is the trick. Whoever takes it pays for what is in it.
+else
+	Table: That is the trick. There was no heart in it and no queen of spades, so it costs nothing.
 => END
