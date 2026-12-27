@@ -43,6 +43,7 @@ def window(binary: Path, cwd: Path, label: str, args: list[str]) -> list[str]:
     log = EVIDENCE / f"{label}.log"
     log.unlink(missing_ok=True)
     command = [str(binary), "--audio-driver", "Dummy", "--resolution", "1280x720",
+               "--position", "0,0", "--borderless", "--rendering-driver", "opengl3_angle",
                "--log-file", str(log), *args]
     print("Opening", label, binary, flush=True)
     result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -103,6 +104,8 @@ def main() -> None:
         shutil.copytree(PACKAGE, stage, dirs_exist_ok=True, symlinks=True)
         binary = executable(stage)
         dev.write_drive_files(binary.parent)
+        if not WINDOWS:
+            dev.write_drive_files(binary.parent.parent / "Resources")
         play(binary, binary.parent, True)
 
 

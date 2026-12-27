@@ -132,6 +132,8 @@ func _leave_by_key() -> void:
 
 func _move(point: Vector2) -> void:
 	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	if OS.get_name() in ["Windows", "macOS"]:
+		get_viewport().warp_mouse(point)
 	motion.position = point
 	motion.global_position = point
 	Input.parse_input_event(motion)

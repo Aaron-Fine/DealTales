@@ -49,7 +49,7 @@ Eight separate reviews by agents looked at the four games on 2026-12-23: softwar
 
 ### Desktop host checks
 
-Run `python3 tools/verify_host.py --games` after setup with the pinned engine. Native Linux, macOS and Windows jobs mount and release all four games three times in one process, check weak references after each exit and inspect engine diagnostics at shutdown. Separate keyboard runs play concealed Hearts, Cassino, Cribbage and Gin Rummy and compare outcomes with the rules runner. The Windows and macOS jobs use headless editor binaries.
+Run `python3 tools/verify_host.py --games` after setup with the pinned engine. Native Linux, macOS and Windows jobs mount and release all four games three times in one process, check weak references after each exit and inspect engine diagnostics at shutdown. Separate keyboard runs play concealed Hearts, Cassino, Cribbage and Gin Rummy and compare outcomes with the rules runner. Headless keyboard checks are followed by separate native window and release runs on Windows and macOS. See the [desktop recipes](tooling.md#native-windows-and-macos).
 
 On Linux, `python3 tools/verify_host.py --rendered` uses Xvfb. In a 960×600 panel offset from the top left, mouse events must open the notebook and return to each game. The main rendered and Linux export jobs also exercise full games with keyboard and mouse. The real-time wait at the end of accelerated drives lets the audio mixer release the final clip.
 

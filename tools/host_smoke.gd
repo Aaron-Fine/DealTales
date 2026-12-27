@@ -21,6 +21,17 @@ func _play() -> void:
 	beat.duel_target = 0
 	beat.fixed_seed = 23
 	var pointer: bool = DisplayServer.get_name() != "headless"
+	if pointer:
+		get_viewport().warp_mouse(Vector2(400, 300))
+		await get_tree().create_timer(0.5).timeout
+		print(
+			"host: window=",
+			get_window().size,
+			" viewport=",
+			get_viewport().get_visible_rect(),
+			" mouse=",
+			get_viewport().get_mouse_position()
+		)
 	var count: int = 0
 	for cycle: int in range(3):
 		for game: CardEncounter.Game in CardEncounter.Game.values():
@@ -68,6 +79,16 @@ func _click(button: Button) -> void:
 	motion.global_position = point
 	Input.parse_input_event(motion)
 	await get_tree().process_frame
+	print(
+		"host: target=",
+		button.name,
+		" point=",
+		point,
+		" hover=",
+		get_viewport().gui_get_hovered_control(),
+		" actual=",
+		get_viewport().get_mouse_position()
+	)
 	for down: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.position = point
